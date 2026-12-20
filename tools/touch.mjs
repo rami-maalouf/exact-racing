@@ -1,0 +1,77 @@
+// check narrow layouts and two simultaneous pointers on the browser build.
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+const browser = await chromium.launch({ channel: "chromium", headless: true });
+try {
+  const page = await browser.newPage({
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1.5,
+  });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const shot = async (name) => {
+    if (process.env.SHOTS)
+      await page.screenshot({ path: join(process.env.SHOTS, "touch-" + name + ".jpg"), quality: 94 });
+  };
+  const button = (id, group = "#garage") => page.locator(group + ' [data-action="' + id + '"]');
+  const read = () =>
+    page.evaluate(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent));
+  const session = await page.context().newCDPSession(page);
+  const finger = async (key, id) => {
+    const { x, y, width, height } = await page.locator('[data-key="' + key + '"]').boundingBox();
+    return { x: x + width / 2, y: y + height / 2, id };
+  };
+  const touch = (type, touchPoints = []) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await page.goto(process.argv[2] || "http://127.0.0.1:8794/");
+  await page.waitForSelector("#garage");
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+    [844, 390],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const box = await button("watch").boundingBox();
+    assert(box.y + box.height <= height + 1);
+    await shot(String(width));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("launch").tap();
+  await page.waitForSelector("#hud");
+  await shot("grid");
+  const gas = await finger("gas", 1),
+    right = await finger("right", 2);
+  await touch("touchStart", [gas]);
+  await page.waitForFunction(
+    () => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].speed > 6,
+    null,
+    { timeout: 9500 },
+  );
+  await touch("touchStart", [gas, right]);
+  await page.waitForTimeout(220);
+  const c = (await read()).cars[0];
+  assert(c.throttle > 0.9 && c.steer > 0.25, JSON.stringify(c));
+  await shot("driving");
+  await touch("touchEnd");
+  await page.waitForTimeout(150);
+  assert.equal((await read()).cars[0].throttle, 0);
+  await button("pause", "#hud").tap();
+  await page.waitForSelector("#pause");
+  await shot("pause");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await button("pause", "#pause").tap();
+  await page.waitForTimeout(200);
+  await shot("wide");
+  await touch("touchStart", [await finger("brake", 3)]);
+  await page.waitForTimeout(150);
+  assert((await read()).cars[0].brake > 0.9);
+  await touch("touchEnd");
+  assert.deepEqual(errors, []);
+  console.log("touch launch, simultaneous throttle and steering, release, pause, rotation and brake passed");
+} finally {
+  await browser.close();
+}
