@@ -238,7 +238,10 @@ impl Car {
             };
             let space = (other.offset + 3.0 * side).clamp(-5., 5.);
             if (offset - other.offset) * side < 2.8 {
-                let weight = ((36. - distance) / 20.).clamp(0., 1.);
+                // leave more of the steering budget for the bend as lateral load rises.
+                let urgency = ((36. - distance) / 20.).clamp(0., 1.);
+                let load = (look.curve.abs() * v * v / spec.grip_at(v)).min(1.);
+                let weight = urgency * (1. - load * 0.55);
                 offset += (space - offset) * weight;
             }
             if distance > 0. && gap.abs() < 2.1 {

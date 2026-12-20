@@ -312,4 +312,39 @@ mod tests {
             assert!(race.cars[1..].iter().all(|c| c.finish == 0.));
         }
     }
+
+    #[test]
+    fn passing_in_the_first_bend_keeps_grip_for_turning() {
+        // cover a range of keyboard sampling intervals and braking lookaheads.
+        for formula in [false, true] {
+            let options = Options {
+                playing: true,
+                formula,
+                ..Default::default()
+            };
+            for lookahead in [0.12, 0.2, 0.25] {
+                for interval in 3..=8 {
+                    let mut race = Race::grid(&options);
+                    let mut manual = Controls::default();
+                    for tick in 0..200 * ExactRacing::HZ {
+                        let car = race.cars[0];
+                        if car.finish > 0. {
+                            break;
+                        }
+                        if tick % interval == 0 {
+                            let limit = plan(formula).at(car.s + car.speed * lookahead).speed;
+                            manual.pedal = if car.speed < limit { 1. } else { -1. };
+                        }
+                        race.advance(&options, manual);
+                        assert_eq!(
+                            race.cars[0].hits, 0,
+                            "contact at {} m, formula={formula}, lookahead={lookahead}, interval={interval}",
+                            car.s
+                        );
+                    }
+                    assert!(race.cars[0].finish > 0.);
+                }
+            }
+        }
+    }
 }
