@@ -1,406 +1,315 @@
-use exact_game::character::Character;
-use exact_game::collect::{drift, Collectable};
-use exact_game::spawn::Spawner;
 use exact_game::*;
+use std::fmt::Write;
+
+mod line;
+mod track;
+mod vehicle;
+use line::{plan, LENGTH};
+use vehicle::{Car, Controls, Spec};
+
+const COUNTDOWN: u32 = 3 * ExactRacing::HZ;
+const LAPS: u32 = 2;
+const SECTORS: u32 = 3;
 
 #[derive(Default, Args)]
 pub struct Options {
-    pub seed: u64,
-    #[live]
-    pub paused: bool,
     #[restart]
     pub restart: bool,
-}
-#[derive(Default, Component)]
-pub struct Beacon {
-    pub lit: bool,
-}
-/// The critter sleeps until the player comes near, then follows the player,
-/// runs from lit beacons and drops coins, and starves unless fed.
-#[derive(Default, Component)]
-pub struct Critter {
-    pub awake: bool,
-    pub starved: bool,
-    /// The tick it last ate (or woke); hunger is the time since, read by `hunger`.
-    pub fed_at: u64,
-    /// Its turning rate while it wanders, for `steer::wander`.
-    pub turn: f32,
-    /// When its next coin is owed, and that coin's serial.
-    pub drops: Spawner,
-    /// Serials of coins owed but not yet dropped: at most five lie on the ground.
-    pub owed: Vec<u32>,
-}
-impl Critter {
-    /// From 0, just fed, to 1, starved.
-    pub fn hunger(&self, tick: u64) -> f32 {
-        // Apart, so rustfmt lays this out the same whatever name a new game gives the type.
-        let starves = (STARVES_AFTER_S * ExactRacing::HZ) as f32;
-        (tick.saturating_sub(self.fed_at) as f32 / starves).min(1.0)
-    }
-}
-/// The shape of this game's saves. `Game::restorable` refuses a save of another
-/// version by name, so a save from before a change fails at restore, not on a
-/// later tick.
-#[derive(Default, Resource)]
-pub struct SaveContract {
-    pub version: u32,
-}
-/// Bump when a save from the previous version cannot run in this one. Version 2
-/// adds the critter, its coins and the shop.
-pub const SAVE_CONTRACT: u32 = 2;
-/// What the player owns: coins and the shoes' level.
-#[derive(Default, Resource)]
-pub struct Shop {
-    pub coins: u32,
-    /// Every coin the player has picked up, spent or not.
-    pub earned: u32,
-    pub shoes: u32,
-}
-/// One shop row as the HUD shows it.
-#[derive(Clone, Debug, Default, PartialEq, Data)]
-pub struct ShopRow {
-    pub key: String,
-    pub name: String,
-    pub price: u32,
-    pub action: String,
-    /// Why it cannot be bought now; empty when it can.
-    pub reason: String,
-}
-#[derive(Default, Data)]
-struct Hud {
-    coins: u32,
-    critter: String,
-    shop: Vec<ShopRow>,
+    pub playing: bool,
+    pub trial: bool,
+    pub formula: bool,
+    #[live]
+    pub automatic: bool,
+    #[live]
+    pub unassisted: bool,
+    #[live]
+    pub recovery: bool,
+    #[live]
+    pub paused: bool,
+    #[live]
+    pub analog: String,
 }
 
-/// Seconds from fed to starved; a critter can eat once it is half hungry.
-pub const STARVES_AFTER_S: u32 = 40;
-/// Seconds between coins while the critter is awake and fed.
-pub const COIN_EVERY_S: u32 = 2;
-pub const FEED_PRICE: u32 = 6;
-/// Each pair of shoes costs this more than the last, up to three.
-pub const SHOES_PRICE: u32 = 8;
-/// Shop rows in key order: key, name and the `Actions` button that buys it.
-pub const ITEMS: [(&str, &str, &str); 2] = [("1", "Feed", "feed"), ("2", "Shoes", "shoes")];
-
-/// Item `i`'s price, or why it is locked.
-fn price(w: &World, i: usize) -> Result<u32, &'static str> {
-    let shop = w.resource::<Shop>();
-    let critter = w.get::<Critter>("critter");
-    match i {
-        0 => match critter {
-            None => Err("No critter"),
-            Some(c) if !c.awake => Err("Asleep"),
-            Some(c) if c.starved => Err("Starved"),
-            Some(c) if c.hunger(w.tick()) < 0.5 => Err("Not hungry"),
-            Some(_) => Ok(FEED_PRICE),
-        },
-        _ if shop.shoes == 3 => Err("Max level"),
-        _ => Ok(SHOES_PRICE * (shop.shoes + 1)),
+fn manual(input: &Input, frame: &str) -> Controls {
+    let read = |s: &str| {
+        s.parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .unwrap_or(0.)
+            .clamp(-1., 1.)
+    };
+    let (x, y) = frame.split_once(',').unwrap_or(("", ""));
+    let stronger = |a: f32, b: f32| if a.abs() > b.abs() { a } else { b };
+    let wheel = stronger(read(x), input.stick("steer").x);
+    let mut steer = wheel * (0.62 + 0.38 * wheel.abs());
+    let mut pedal = stronger(read(y), input.stick("pedals").y);
+    if input.held("left") || input.held("right") {
+        steer = (input.held("right") as i8 - input.held("left") as i8) as f32;
     }
+    if input.held("brake") {
+        pedal = -1.
+    } else if input.held("gas") {
+        pedal = 1.
+    }
+    Controls { steer, pedal }
 }
-/// The shop as the HUD shows it.
-pub fn shop_rows(w: &World) -> Vec<ShopRow> {
-    let coins = w.resource::<Shop>().coins;
-    ITEMS
-        .iter()
-        .enumerate()
-        .map(|(i, &(key, name, action))| {
-            let (price, reason) = match price(w, i) {
-                Ok(p) if p > coins => (p, format!("Need {p}")),
-                Ok(p) => (p, String::new()),
-                Err(lock) => (0, lock.to_owned()),
+
+#[derive(Resource, Default)]
+pub struct Race {
+    pub cars: Vec<Car>,
+    pub ticks: u32,
+    pub assisted: bool,
+    pub sectors: Vec<f32>,
+    pub last: f32,
+    pub best: f32,
+    sector_start: f32,
+    recovery: bool,
+}
+
+impl Race {
+    pub fn grid(o: &Options) -> Self {
+        let cars = if o.trial {
+            vec![Car::grid(0., 0.)]
+        } else {
+            vec![
+                Car::grid(-15., 2.),
+                Car::grid(0., -2.),
+                Car::grid(-5., 2.),
+                Car::grid(-10., -2.),
+            ]
+        };
+        Self {
+            cars,
+            recovery: o.recovery,
+            ..Default::default()
+        }
+    }
+    fn elapsed(&self) -> f32 {
+        self.ticks.saturating_sub(COUNTDOWN) as f32 / ExactRacing::HZ as f32
+    }
+    fn phase(&self, o: &Options) -> &'static str {
+        if !o.playing {
+            "menu"
+        } else if self.cars[0].finish > 0. {
+            "finished"
+        } else if self.ticks < COUNTDOWN {
+            "grid"
+        } else {
+            "racing"
+        }
+    }
+
+    pub fn advance(&mut self, o: &Options, manual: Controls) {
+        if o.paused || !o.playing || self.cars[0].finish > 0. {
+            return;
+        }
+        self.ticks += 1;
+        if self.ticks <= COUNTDOWN {
+            self.recovery = o.recovery;
+            return;
+        }
+        if self.recovery != o.recovery {
+            self.cars[0].recover();
+            self.assisted = true;
+            self.recovery = o.recovery;
+        }
+        self.assisted |= o.automatic;
+        let spec = if o.formula { Spec::FORMULA } else { Spec::GT };
+        let line = plan(o.formula);
+        let dt = 1. / ExactRacing::HZ as f32;
+        let elapsed = self.elapsed();
+        let mut controls = [Controls::default(); 4];
+        for (i, c) in self.cars.iter().enumerate() {
+            controls[i] = if i == 0 && !o.automatic {
+                if o.unassisted {
+                    manual
+                } else {
+                    // soften a tap around the current line while preserving full
+                    // authority to pull out, defend a position or change sides.
+                    let aim = c.controller(line, spec, 1., &self.cars, i).steer;
+                    let assist = if manual.steer == 0. { 0.88 } else { 0.28 };
+                    Controls {
+                        steer: manual.steer + (aim - manual.steer) * assist,
+                        pedal: manual.pedal,
+                    }
+                }
+            } else {
+                c.controller(line, spec, [1., 0.945, 0.895, 0.845][i], &self.cars, i)
             };
-            ShopRow {
-                key: key.into(),
-                name: name.into(),
-                price,
-                action: action.into(),
-                reason,
+        }
+        for (i, c) in self.cars.iter_mut().enumerate() {
+            let old = c.s;
+            if c.finish > 0. {
+                // cruise beyond the stripe so late finishers have a clear approach.
+                c.s += c.speed * dt;
+                c.speed = (c.speed - 3. * dt).max(0.);
+                c.offset *= 0.98;
+                continue;
             }
-        })
-        .collect()
+            c.drive(controls[i], spec, dt);
+            let crossed =
+                |at: f32| elapsed - dt * ((c.s - at) / (c.s - old).max(0.001)).clamp(0., 1.);
+            if i == 0 {
+                let sector = self.sectors.len() as u32 + 1;
+                let end = sector as f32 / SECTORS as f32 * LENGTH;
+                if sector <= LAPS * SECTORS && c.s >= end {
+                    let time = crossed(end);
+                    self.sectors.push(time - self.sector_start);
+                    self.sector_start = time;
+                    if sector % SECTORS == 0 {
+                        self.last = self.sectors[self.sectors.len() - SECTORS as usize..]
+                            .iter()
+                            .sum();
+                        if self.best == 0. || self.last < self.best {
+                            self.best = self.last;
+                        }
+                    }
+                }
+            }
+            if c.s >= LENGTH * LAPS as f32 {
+                c.finish = crossed(LENGTH * LAPS as f32);
+            }
+        }
+        for i in 1..self.cars.len() {
+            let (others, car) = self.cars.split_at_mut(i);
+            for other in others {
+                car[0].contact(other);
+            }
+        }
+    }
+
+    fn position(&self) -> usize {
+        let player = self.cars[0];
+        1 + self.cars[1..]
+            .iter()
+            .filter(|c| {
+                if c.finish > 0. {
+                    player.finish == 0. || c.finish < player.finish
+                } else {
+                    player.finish == 0. && c.s > player.s
+                }
+            })
+            .count()
+    }
+
+    fn publish(&self, o: &Options) -> String {
+        let player = self.cars[0];
+        let position = self.position();
+        let elapsed = if player.finish > 0. {
+            player.finish
+        } else {
+            self.elapsed()
+        };
+        let countdown = COUNTDOWN
+            .saturating_sub(self.ticks)
+            .div_ceil(ExactRacing::HZ);
+        let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
+        let mut json = String::with_capacity(2100);
+        write!(json,r#"{{"phase":"{}","paused":{},"auto":{},"steeringAssist":{},"assisted":{},"trial":{},"formula":{},"countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.phase(o),o.paused,o.automatic,!o.unassisted,self.assisted,o.trial,o.formula,countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        for (i, c) in self.cars.iter().enumerate() {
+            if i > 0 {
+                json.push(',');
+            }
+            write!(json,r#"{{"s":{:.4},"offset":{:.4},"h":{:.6},"speed":{:.3},"steer":{:.3},"brake":{:.3},"throttle":{:.3},"rpm":{:.0},"gear":{},"finish":{:.4},"hits":{}}}"#,
+                c.s,c.offset,c.heading(),c.speed,c.steer,c.brake,c.throttle,c.rpm,c.gear,c.finish,c.hits).unwrap();
+        }
+        json.push_str("],\"guide\":[");
+        let line = plan(o.formula);
+        let start = (player.s / 4.).floor() * 4.;
+        for i in 0..36 {
+            if i > 0 {
+                json.push(',');
+            }
+            let s = start + 4. * i as f32;
+            let node = line.at(s);
+            write!(json, "[{:.0},{:.3},{:.2}]", s, node.offset, node.speed).unwrap();
+        }
+        json.push_str("]}");
+        json
+    }
 }
+
 pub struct ExactRacing;
 impl Game for ExactRacing {
     const ID: &'static str = "exact-racing";
-    const HZ: u32 = 120;
+    const HZ: u32 = 60;
     type Args = Options;
     fn actions() -> Actions {
         Actions::new()
-            .stick("move", Stick::wasd().or_arrows().or_pad(Pad::Left))
-            .button("light", &["KeyE", "GamepadWest"])
-            .button("jump", &["Space", "GamepadSouth"])
-            .button("feed", &["Digit1"])
-            .button("shoes", &["Digit2"])
+            .button("gas", &["KeyW", "ArrowUp"])
+            .button("brake", &["KeyS", "ArrowDown", "Space"])
+            .button("left", &["KeyA", "ArrowLeft"])
+            .button("right", &["KeyD", "ArrowRight"])
+            .stick("steer", Stick::pad(Pad::Left))
+            .stick("pedals", Stick::pad(Pad::Triggers))
     }
-    fn restorable(saved: &World) -> Result<(), String> {
-        match saved.try_resource::<SaveContract>().map(|c| c.version) {
-            Some(SAVE_CONTRACT) => Ok(()),
-            found => Err(format!(
-                "its save contract is {}; this build reads version {SAVE_CONTRACT}",
-                found.map_or("absent (version 1)".into(), |v| v.to_string())
-            )),
-        }
+    fn setup(w: &mut World, o: &Options) {
+        let race = Race::grid(o);
+        w.publish("frame", race.publish(o));
+        w.publish("phase", race.phase(o));
+        w.insert_resource(race);
+        w.spawn_named("camera", (Transform::at(0., 3., 5.), Camera::default()));
     }
-    fn register(w: &mut World, _: &std::collections::BTreeMap<&str, Value>) {
-        // Coins first appear after setup; a fresh process restores them only if registered.
-        w.register::<Collectable>();
-    }
-    fn setup(w: &mut World, args: &Options) {
-        w.reseed(args.seed);
-        w.insert_resource(SaveContract {
-            version: SAVE_CONTRACT,
-        });
-        // Colours are CSS, as in app.contract; the renderer decodes them to linear light.
-        let sky = Color::hex("#bad6d1");
-        w.insert_resource(Environment {
-            background: Some(sky),
-            fog: Some(Fog {
-                color: Some(sky),
-                ..Fog::new(0.02, 0.08)
-            }),
-            ..Environment::default()
-        });
-        w.spawn((
-            Transform::default(),
-            Mesh::plane(40.0, 40.0),
-            Material::grid(Color::hex("#6f8486"), 1.0),
-        ));
-        let player = w.spawn_named(
-            "player",
-            (
-                Transform::at(0.0, 0.9, 0.0),
-                Mesh::capsule(0.4, 1.8),
-                Material::hex("#e7aa59"),
-                Character::new().ground(0.9).bounds_xz(-19.6..=19.6),
-            ),
-        );
-        w.spawn_named(
-            "camera",
-            (
-                Transform::default(),
-                Camera::default(),
-                Follow::new(player).offset(0.0, 9.0, 13.0).lag(0.15),
-            ),
-        );
-        w.spawn_named(
-            "sun",
-            (
-                Transform::at(5.0, 10.0, 5.0).looking_at(Vec3::ZERO, Vec3::Y),
-                DirectionalLight::default(),
-            ),
-        );
-        for (i, x) in [2.0, 6.0].into_iter().enumerate() {
-            w.spawn_named(
-                format!("plinth-{}", i + 1),
-                (
-                    Transform::at(x, 0.1, 0.0),
-                    Mesh::cylinder(0.9, 0.2),
-                    Material::hex("#95aaad"),
-                ),
-            );
-            w.spawn_named(
-                format!("beacon-{}", i + 1),
-                (
-                    Transform::at(x, 0.7, 0.0),
-                    Mesh::sphere(0.5),
-                    // Emission is linear light and may exceed 1: it blooms.
-                    Material::hex("#81d7df").emissive(3., 0.45, 0.025),
-                    Glow::default(),
-                    Beacon::default(),
-                ),
-            );
-        }
-        let critter = w.spawn_named(
-            "critter",
-            (
-                Transform::at(-4.0, 0.35, 0.0).looking_at(Vec3::new(0.0, 0.35, 0.0), Vec3::Y),
-                Mesh::sphere(0.35),
-                Material::hex("#b98ad6"),
-                Critter::default(),
-            ),
-        );
-        // A nose, so the way it faces shows.
-        w.spawn((
-            Parent(critter),
-            Transform::at(0.0, 0.05, -0.32),
-            Mesh::sphere(0.12),
-            Material::hex("#6d4a85"),
-        ));
-        w.insert_resource(Shop::default());
-        w.publish("total", w.count::<Beacon>(|_| true));
-        w.publish("lit", 0);
-        w.publish("near", "");
-        publish_shop(w);
-    }
-    fn paused(args: &Options) -> bool {
-        args.paused
-    }
-    fn tick(w: &mut World, input: &Input, _: &Options) {
-        w.character("player")
-            .step(input.stick_xz("move"), input.pressed("jump"));
-        let mut near = "";
-        if let Some((_, mut beacon)) = w.nearest_xz_mut::<Beacon>("player", 1.5, |b| !b.lit) {
-            if input.pressed("light") {
-                beacon.lit = true;
-                beacon.glow_to(1.0, 0.5);
-            } else {
-                near = beacon.name().unwrap_or_default();
+    fn tick(w: &mut World, input: &Input, o: &Options) {
+        let (frame, phase) = {
+            let mut race = w.resource_mut::<Race>();
+            if !o.playing || race.cars[0].finish > 0. {
+                return;
             }
-        }
-        w.publish("lit", w.count::<Beacon>(|b| b.lit));
-        w.publish("near", near);
-        critter(w);
-        coins(w);
-        shop(w, input);
-        publish_shop(w);
+            race.advance(o, manual(input, &o.analog));
+            (race.publish(o), race.phase(o))
+        };
+        w.publish("frame", frame);
+        w.publish("phase", phase);
     }
 }
 
-/// Wake on the player's approach; then run from the nearest lit beacon, else
-/// follow the player, else wander; owe coins while fed; starve when not.
-fn critter(w: &mut World) {
-    let (dt, tick) = (w.dt(), w.tick());
-    let player = w.require::<Transform>("player").position;
-    let lights: Vec<Vec3> = w
-        .query::<(&Transform, &Beacon)>()
-        .iter()
-        .filter(|(_, (_, b))| b.lit)
-        .map(|(_, (t, _))| t.position)
-        .collect();
-    let mut droppers = Vec::new();
-    for (e, (pose, critter)) in w.query::<(&mut Transform, &mut Critter)>().iter() {
-        let level = |p: Vec3| Vec3::new(p.x, pose.position.y, p.z);
-        let from_player = level(player) - pose.position;
-        if !critter.awake {
-            if from_player.length() > 2.5 {
-                continue;
-            }
-            critter.awake = true;
-            critter.fed_at = tick;
-            critter.drops = Spawner {
-                next: tick + u64::from(COIN_EVERY_S * ExactRacing::HZ),
-                ..Spawner::every(u64::from(COIN_EVERY_S * ExactRacing::HZ))
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finish_order_uses_crossing_time_after_the_checkered_flag() {
+        let mut race = Race::grid(&Options::default());
+        assert_eq!(race.position(), 4);
+        race.cars[0].s = 2. * LENGTH;
+        race.cars[0].finish = 145.;
+        race.cars[1].finish = 144.;
+        race.cars[2].finish = 145.001;
+        race.cars[2].s = 2. * LENGTH + 0.1;
+        assert_eq!(race.position(), 2);
+    }
+
+    #[test]
+    fn guide_speed_with_binary_pedals_can_win_without_automatic_driving() {
+        for formula in [false, true] {
+            let options = Options {
+                playing: true,
+                formula,
+                ..Default::default()
             };
-        }
-        if critter.starved || critter.hunger(tick) >= 1.0 {
-            // It earns nothing more, but the coins it already owes still drop.
-            critter.starved = true;
-            if !critter.owed.is_empty() {
-                droppers.push((e, pose.position));
-            }
-            continue;
-        }
-        // Its hunger and its next coin come on later ticks, which observation
-        // cannot see: `clock settle` keeps running while it is awake and fed.
-        w.busy("critter awake: hunger and coins pending");
-        // Equal distances keep the first beacon in entity order.
-        let nearest = lights.iter().map(|l| level(*l)).min_by(|a, b| {
-            a.distance(pose.position)
-                .total_cmp(&b.distance(pose.position))
-        });
-        let s = nearest
-            .and_then(|light| steer::flee(pose, light, 3.0, 3.5, 5.0, dt))
-            .unwrap_or_else(|| {
-                if from_player.length() < 12.0 {
-                    // Stop a little short of the player rather than inside it.
-                    let short = level(player) - from_player.normalize_or_zero() * 1.2;
-                    steer::arrive(pose, short, 2.0, 3.0, 5.0, dt)
-                } else {
-                    steer::wander(pose, &mut w.rng(), &mut critter.turn, 1.2, 2.0, dt)
+            let mut sim = Sim::<ExactRacing>::new(options).unwrap();
+            sim.run(3000.);
+            for _ in 0..2_000 {
+                let c = sim.world().resource::<Race>().cars[0];
+                if c.finish > 0. {
+                    break;
                 }
-            });
-        pose.position =
-            (pose.position + s.velocity * dt).clamp(Vec3::splat(-19.6), Vec3::splat(19.6));
-        pose.rotation = s.facing;
-        while let Some(serial) = critter.drops.due(tick) {
-            critter.owed.push(serial);
-        }
-        if !critter.owed.is_empty() {
-            droppers.push((e, pose.position));
-        }
-    }
-    // Five coins on the ground at most; owed ones wait in the critter, in order.
-    for (critter, at) in droppers {
-        while w.count::<Collectable>(|_| true) < 5 {
-            let mut owed = w.require_mut::<Critter>(critter);
-            if owed.owed.is_empty() {
-                break;
+                let target = plan(formula).at(c.s + c.speed * 0.12).speed;
+                if c.speed < target {
+                    sim.key_up("ArrowDown");
+                    sim.key_down("ArrowUp");
+                } else {
+                    sim.key_up("ArrowUp");
+                    sim.key_down("ArrowDown");
+                }
+                sim.run(100.);
             }
-            let serial = owed.owed.remove(0);
-            drop(owed);
-            let at = Vec3::new(at.x + w.rand(-0.5..0.5), 0.06, at.z + w.rand(-0.5..0.5));
-            w.spawn_named(
-                format!("coin-{serial}"),
-                (
-                    Transform::at(at.x, at.y, at.z),
-                    Mesh::cylinder(0.22, 0.06),
-                    Material::hex("#f2c94c").emissive(0.6, 0.45, 0.1),
-                    Collectable,
-                ),
-            );
+            let race = sim.world().resource::<Race>();
+            assert!(!race.assisted);
+            assert!(race.cars[0].finish > 0.);
+            assert!(race.cars[1..].iter().all(|c| c.finish == 0.));
         }
     }
-}
-
-/// Coins within 3 m fly to the player and are counted on arrival.
-fn coins(w: &mut World) {
-    let dt = w.dt();
-    let player = w.require::<Transform>("player").position;
-    let mut taken = Vec::new();
-    for (coin, pose) in w.query::<&mut Transform>().with::<Collectable>().iter() {
-        let d = drift(pose.position, player, 3.0, 6.0, dt);
-        pose.position = d.position;
-        if d.taken {
-            taken.push(coin);
-        }
-    }
-    for coin in taken {
-        w.despawn(coin);
-        let mut shop = w.resource_mut::<Shop>();
-        shop.coins += 1;
-        shop.earned += 1;
-    }
-}
-
-/// Buy on the number keys (or a HUD button holding the same action).
-fn shop(w: &mut World, input: &Input) {
-    for (i, (_, _, action)) in ITEMS.iter().enumerate() {
-        // `pressed`: a tap can go down and up between two ticks.
-        if !input.pressed(action) {
-            continue;
-        }
-        let Ok(price) = price(w, i) else { continue };
-        if price > w.resource::<Shop>().coins {
-            continue;
-        }
-        w.resource_mut::<Shop>().coins -= price;
-        if i == 0 {
-            let tick = w.tick();
-            w.require_mut::<Critter>("critter").fed_at = tick;
-        } else {
-            let shoes = {
-                let mut shop = w.resource_mut::<Shop>();
-                shop.shoes += 1;
-                shop.shoes
-            };
-            w.require_mut::<Character>("player").speed = 4.0 + shoes as f32;
-        }
-    }
-}
-
-fn publish_shop(w: &World) {
-    let critter = match w.get::<Critter>("critter") {
-        Some(c) if !c.awake => "asleep",
-        Some(c) if c.starved => "starved",
-        Some(c) if c.hunger(w.tick()) >= 0.5 => "hungry",
-        Some(_) => "fed",
-        None => "gone",
-    };
-    w.publish_record(&Hud {
-        coins: w.resource::<Shop>().coins,
-        critter: critter.into(),
-        shop: shop_rows(w),
-    });
 }
