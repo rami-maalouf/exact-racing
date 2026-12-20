@@ -1,0 +1,13 @@
+{
+  "name": "exact-racing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vendor": "bun build tools/vendor.js --minify --outfile deck/three.js && cp node_modules/three/LICENSE deck/three-license.txt",
+    "build": "bun tools/track.mjs --check && bun run vendor && bun exact.mjs web-build",
+    "dev": "bun exact.mjs web"
+  },
+  "dependencies": {
+    "three": "0.184.0"
+  }
+}

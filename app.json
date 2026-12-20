@@ -1,0 +1,13 @@
+{
+  "name": "Exact Racing",
+  "app": { "id": "com.exact.racing", "name": "Exact Racing" },
+  "version": "0.1.0",
+  "host": {
+    "web": {
+      "head": [
+        {"link":{"rel":"stylesheet","href":"./deck/racing.css"}},
+        {"script":{"type":"module","src":"./deck/racing.js"}}
+      ]
+    }
+  }
+}
