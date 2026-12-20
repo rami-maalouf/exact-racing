@@ -1,0 +1,36 @@
+#!/bin/bash
+set -eu
+cd -P "$(dirname "$0")"
+if [[ -f /Volumes/Exact/env.sh ]]; then
+  source /Volumes/Exact/env.sh
+  export EXACT="$EXACT2"
+fi
+url=http://127.0.0.1:8794/
+site=target/web-dist
+if [[ ! -d node_modules/three ]]; then bun install --frozen-lockfile; fi
+if [[ ! -f "$site/index.html" || ! -f "$site/deck/racing.js" ]] ||
+    [[ -n "$(find deck logic/src app.contract app.json tools/vendor.js bun.lock -type f -newer "$site/index.html" -print -quit)" ]]; then
+  bun run build
+fi
+ready() {
+  curl -fsS --max-time 2 "${url}deck/racing.js" 2>/dev/null | cmp -s - "$site/deck/racing.js"
+}
+open_game() {
+  if [[ "${1:-}" != --no-open ]] && command -v open >/dev/null; then open "$url"; fi
+}
+if ready; then
+  echo "Exact Racing is running at $url"
+  open_game "$@"
+  exit 0
+fi
+if [[ "${1:-}" != --no-open ]]; then
+  (
+    for attempt in {1..60}; do
+      if ready; then open_game; exit 0; fi
+      sleep .25
+    done
+  ) &
+fi
+echo "Keep this terminal open to play at $url. Press Control-C to stop the server."
+unset EXACT_APP_DIR EXACT_WEB_DIST
+bun "${EXACT:-.exact/checkout}/host/web/serve.mjs" "$PWD/$site" --port 8794 --loopback
