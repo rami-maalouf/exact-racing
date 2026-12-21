@@ -2,7 +2,15 @@
 // sdk pin, render and serialization checks. the web driving checks live in tools/.
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
-import { proof, completedWorldFrame, worldPixels } from "./.exact/checkout/game/proof.mjs";
+
+// the cli sets exact to the installed sdk. a proof snapshot only contains
+// its js imports, without the sdk's dependencies, manifests or build tools.
+const { proof, completedWorldFrame, worldPixels } = process.env.EXACT
+  ? await import(resolve(process.env.EXACT, "game/proof.mjs"))
+  : await import("./.exact/checkout/game/proof.mjs");
+
+// include the ignored browser bundle produced by bun run vendor in the snapshot.
+export const proofData = ["deck/three.js", "deck/three-license.txt"];
 
 // the world exists from the moment the garage opens.
 const play = async (session) => session.world("world");
