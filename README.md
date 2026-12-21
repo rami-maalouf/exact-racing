@@ -8,7 +8,7 @@ Costa Aurelia is an original 2.402 km coastal circuit. Pick **Formula** or **Vec
 
 ## Driving the first corner
 
-**You steer and operate both pedals.** Holding W alone will take you off the track. Keep left on the approach, use the distance boards to judge your braking point, ease off the brakes as you steer right, then build throttle as you unwind the wheel. The GT needs more braking distance. If you enter too fast, more steering can send you wide. Ease off the throttle and open the steering slightly so the front tyres can regain grip.
+**You steer and operate both pedals.** Holding W alone will take you off the track. Keep left on the approach and use the distance boards to judge your braking point. You can start steering right while you slow down. Ease off the brakes to tighten the turn, then build throttle as you unwind the wheel. The GT needs more braking distance. If you enter too fast, the front tyres can run out of grip and carry you wide.
 
 Each panel pivots around its own trailing edge. A steep red panel calls for heavy braking. Ease off through yellow. Flat green means the guide sees no immediate need to brake. The dash shows the target speed just ahead on the planned path. If you run wide or arrive sideways, you may need to slow down further. Press G twice to hide both the markers and the target. The controls stay the same.
 
@@ -31,7 +31,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Each tyre divides the grip it has between turning and braking or accelerating. Weight transfer, downforce and the surface under that wheel affect the amount available. The car can travel sideways while its nose rotates. Steering unwinds when released, with no correction toward a path.
 
-Both classes have braking, traction and stability assistance. Hard braking leaves the front tyres some grip to turn, the driven wheels reduce torque as they slide, and the outside front brake can help catch a rear slide. These systems work with the racing line visible or hidden. The [handling notes](docs/handling.md) explain the original spin, the reference measurements and the limits of the tests.
+Both classes have braking, traction and stability assistance. [Steering under braking](docs/handling.md#turning-as-speed-falls) follows the front tyres' available grip as you slow down. The outside front brake can help catch a rear slide. [Power on exit](docs/handling.md#power-on-exit) builds more gradually at low speeds, rises and falls with engine revs in each gear and backs off as the rear tyres slide. These systems work with the racing line visible or hidden.
 
 The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. Kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. A wing or bumper can reach it before the centre of the car does.
 
@@ -39,7 +39,7 @@ The [planner](logic/src/line.rs) compares five paths constrained by the tarmac e
 
 ### Checks and limits
 
-From 200 km/h, Formula stopped in 65.72 m on asphalt. The GT took 98.21 m on asphalt and 142.70 m on uniform gravel. On the second lap of a separate solo test, the demonstration driver's mean absolute speed difference from the guide was 0.46 m/s in Formula and 0.37 m/s in GT. Both cars are fictional. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
+From 200 km/h, Formula stopped in 65.72 m on asphalt. The GT took 98.21 m on asphalt and 142.70 m on uniform gravel. On the second lap of a separate solo test, the demonstration driver's mean absolute speed difference from the guide was 0.35 m/s in Formula and 0.29 m/s in GT. Both cars are fictional. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
 
 Motion is planar. The collision hulls are rigid rectangles and the car body pitches and rolls visually. Suspension travel, wheel rotation dynamics, individual wheel impacts, rollovers, deformation, wear, fuel and tyre temperature are outside this model. The [scanned asphalt and kerbs](deck/surface.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
 
@@ -63,7 +63,7 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
 | `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
-| `bun run test:handling` | Ten manual turn-in tests under braking and power with keyboard, simulated gamepad and touch |
+| `bun run test:handling` | Ten first-corner runs with keyboard, simulated gamepad and touch, ten steering checks at different speeds and four brake-to-throttle transitions |
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
 | `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
 | `bun run test:traffic` | After `bun run test`, run 1,024 two-lap races in the simulation with varied timing of steering and pedal inputs |

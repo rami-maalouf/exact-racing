@@ -12,24 +12,24 @@ Speeds in km/h. The first row comes from the video display at 0.2 s intervals. T
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Formula Racer video, gravel | 224 | 204 | 188 | 173 | 161 | 150 |
 | Formula, old gravel at `9fd09b4` | 224 | 226.99 | 230.08 | 233.23 | 236.42 | 239.61 |
-| Formula, four tyres in gravel | 224 | 216.14 | 209.21 | 202.86 | 196.95 | 191.44 |
-| Exact Formula, asphalt | 224 | 229.42 | 234.55 | 239.40 | 243.99 | 248.34 |
+| Formula, four tyres in gravel | 224 | 216.46 | 209.60 | 203.22 | 197.28 | 191.75 |
+| Exact Formula, asphalt | 224 | 228.21 | 232.77 | 237.21 | 241.52 | 245.69 |
 | GT, old gravel at `9fd09b4` | 224 | 223.26 | 222.50 | 221.74 | 221.00 | 220.26 |
-| GT, four tyres in gravel | 224 | 214.22 | 205.15 | 196.85 | 189.24 | 182.25 |
-| Exact GT, asphalt | 224 | 226.04 | 228.01 | 229.91 | 231.74 | 233.51 |
+| GT, four tyres in gravel | 224 | 214.18 | 205.11 | 196.81 | 189.21 | 182.22 |
+| Exact GT, asphalt | 224 | 225.81 | 227.78 | 229.68 | 231.50 | 233.24 |
 
 The [regression test](../logic/src/vehicle/tests.rs) starts a single car at station 0 m, aligned with the road at 224 km/h in gear 7 for Formula or 5 for GT. It holds full throttle and zero steering for 240 steps of 1/240 s, [resolving contacts](../logic/src/contact.rs) each step. The table samples every 48 steps. The old model classified the whole car by its centre at ±10.2 m. The new offsets are 0 m, ±8.75 m and ±10.64 m. The last puts all four tyres in gravel. No run struck the wall during the measurement.
 
 ## Time lost to the surface
 
-The old fixed resistance let the Formula car accelerate in gravel. The [new tyre model](../logic/src/vehicle.rs) samples the surface at each wheel and adds resistance that increases with speed and the amount of the car in gravel. The same rules apply to rivals. After one second, a car starting with two wheels off was still going 216 to 219 km/h in Formula and 201 km/h in GT. The slight bend makes the two sides differ.
+The old fixed resistance let the Formula car accelerate in gravel. The [tyre model](../logic/src/vehicle.rs) samples the surface at each wheel and adds resistance that increases with speed and the amount of the car in gravel. The same rules apply to rivals. After one second, a car starting with two wheels off was still going about 217 km/h in Formula and 201 km/h in GT. The slight bend makes the two sides differ.
 
 At a test gate 50 m down the straight, the loss comes from the car's motion. The race clock adds no penalty. A separate check starts at rest in gravel on both sides and requires both classes to steer back onto the road under power without a wall hit.
 
 | Elapsed time to 50 m | Asphalt | Two tyres off, left / right | Four tyres off, left / right |
 | --- | ---: | ---: | ---: |
-| Formula | 0.769 s | 0.811 / 0.812 s | 0.862 / 0.864 s |
-| Vector GT | 0.790 s | 0.840 / 0.841 s | 0.882 / 0.884 s |
+| Formula | 0.774 s | 0.813 / 0.814 s | 0.861 / 0.863 s |
+| Vector GT | 0.790 s | 0.841 / 0.842 s | 0.882 / 0.884 s |
 
 ## What the cockpit shot adds
 
