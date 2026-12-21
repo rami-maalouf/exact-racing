@@ -31,6 +31,7 @@ impl Car {
         // leave room for a car beside us. compare displacement from a narrower
         // copy of the line so a turn alone does not reverse the passing side.
         let mut lane = 0_f32;
+        let mut holding = 0_f32;
         let mut left = f32::NEG_INFINITY;
         let mut right = f32::INFINITY;
         for (i, other) in others.iter().enumerate() {
@@ -49,6 +50,8 @@ impl Car {
             if side.abs() > 0.75 && distance.abs() < 10. {
                 let overlap = 2. * spec.half_length + 0.8;
                 let near = ((10. - distance.abs()) / (10. - overlap)).min(1.);
+                // hold the arc once level. a car still behind must yield.
+                holding = holding.max(near * (1. - distance / spec.half_length).clamp(0., 1.));
                 let clearance = 2. * spec.half_width + 1.;
                 let (sin, cos) = math::sin_cos(other.relative);
                 let travel = 0.2 * (sin * other.speed + cos * other.lateral).clamp(-6., 6.);
@@ -91,7 +94,10 @@ impl Car {
             // gap as well before committing the nose alongside a rear wheel.
             let behind = distance > spec.half_length && gap.abs() < 2. * spec.half_width + 0.9;
             if distance > 0. && (side.abs() < 2.65 || behind) {
-                speed = speed.min(other.speed + (distance - 6.4 - v * 0.063) * 1.12);
+                // leave time to scrub off 1.5 m/s of closing speed even
+                // when the car has little downforce to help it brake.
+                let headway = (1.5 / spec.braking(v)).max(0.063);
+                speed = speed.min(other.speed + (distance - 6.4 - v * headway) * 1.12);
             }
         }
         let width = 1. - lane.abs() * 0.45;
@@ -122,7 +128,16 @@ impl Car {
         // curvature feedforward, leaving feedback to correct the tracking error.
         let error = offset - self.offset;
         let angle = wrap(heading - self.relative - slip);
-        let curve = line.at(self.s + look).curve;
+        // the solo line can unwind while an outside car is still beside
+        // us. keep turning along our own radius until we clear its nose.
+        let mut curve = line.at(self.s + look).curve;
+        if holding > 0. {
+            let next = road(self.s + look).1;
+            let lane_curve = next / (1. - offset * next).max(0.6);
+            if lane * next > 0. && lane_curve.abs() > curve.abs() {
+                curve += (lane_curve - curve) * holding * lane.abs();
+            }
+        }
         let grip = spec.grip_at(v);
         let mut lateral =
             curve * v * v + 2. * v.max(7.) * v.max(7.) / horizon * (angle + error / horizon);

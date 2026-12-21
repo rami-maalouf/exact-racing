@@ -39,64 +39,80 @@ fn keys(car: Car, line: &Line) -> Controls {
     }
 }
 
+fn drive(formula: bool, run: u32) -> (bool, bool, f32) {
+    let options = Options {
+        playing: true,
+        formula,
+        ..Default::default()
+    };
+    let line = plan(formula);
+    let mut race = Race::grid(&options);
+    race.ticks = COUNTDOWN;
+    let mut seed = run * 104729_u32 + 6;
+    let mut update = 1;
+    let mut input = Controls {
+        pedal: 1.,
+        ..Default::default()
+    };
+    let mut touched = false;
+    let mut peak = 0_f32;
+    for frame in 0..210 * ExactRacing::HZ {
+        if frame == update {
+            input = keys(race.cars[0], line);
+            // five to nine ticks between decisions, with repeatable timing.
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let fraction = (seed >> 8) as f32 / 16777216.;
+            update += (5. + 5. * fraction) as u32;
+        }
+        race.advance(&options, input);
+        let car = race.cars[0];
+        touched |= car.impact > 0.;
+        assert!(
+            car.offset.abs() < 8.5,
+            "off track at {} m, formula={formula} run={run}",
+            car.s
+        );
+        if car.speed * car.speed + car.lateral * car.lateral > 64. {
+            let slip = math::atan2(car.lateral, car.speed).abs().to_degrees();
+            peak = peak.max(slip);
+            assert!(
+                slip < 15.,
+                "{slip:.1} degree slide at {} m, formula={formula} run={run} contact={touched}",
+                car.s
+            );
+        }
+        if car.finish > 0. {
+            break;
+        }
+    }
+    assert!(
+        race.cars[0].finish > 0. && !race.assisted,
+        "formula={formula} run={run}"
+    );
+    (touched, race.cars[0].hits > 0, peak)
+}
+
+#[test]
+fn keep_room_during_an_inside_pass_and_when_closing_under_brakes() {
+    // two key sequences that previously pushed the driver into a wall or a spin.
+    for (formula, run) in [(true, 2545), (false, 3830)] {
+        let (touched, _, _) = drive(formula, run);
+        assert!(!touched, "formula={formula} run={run}");
+    }
+}
+
 #[test]
 #[ignore = "1,024 two-lap races, run with bun run test:traffic"]
 fn race_with_uneven_key_timing() {
     for formula in [true, false] {
-        let options = Options {
-            playing: true,
-            formula,
-            ..Default::default()
-        };
-        let line = plan(formula);
         let mut touches = 0;
         let mut hits = 0;
         let mut peak = 0_f32;
         for run in 0..512 {
-            let mut race = Race::grid(&options);
-            race.ticks = COUNTDOWN;
-            let mut seed = run * 104729_u32 + 6;
-            let mut update = 1;
-            let mut input = Controls {
-                pedal: 1.,
-                ..Default::default()
-            };
-            let mut touched = false;
-            for frame in 0..210 * ExactRacing::HZ {
-                if frame == update {
-                    input = keys(race.cars[0], line);
-                    // five to nine ticks between decisions, with repeatable timing.
-                    seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-                    let fraction = (seed >> 8) as f32 / 16777216.;
-                    update += (5. + 5. * fraction) as u32;
-                }
-                race.advance(&options, input);
-                let car = race.cars[0];
-                touched |= car.impact > 0.;
-                assert!(
-                    car.offset.abs() < 8.5,
-                    "off track at {} m, formula={formula} run={run}",
-                    car.s
-                );
-                if car.speed * car.speed + car.lateral * car.lateral > 64. {
-                    let slip = math::atan2(car.lateral, car.speed).abs().to_degrees();
-                    peak = peak.max(slip);
-                    assert!(
-                        slip < 15.,
-                        "{slip:.1} degree slide at {} m, formula={formula} run={run} contact={touched}",
-                        car.s
-                    );
-                }
-                if car.finish > 0. {
-                    break;
-                }
-            }
-            assert!(
-                race.cars[0].finish > 0. && !race.assisted,
-                "formula={formula} run={run}"
-            );
+            let (touched, hit, slip) = drive(formula, run);
             touches += touched as u32;
-            hits += (race.cars[0].hits > 0) as u32;
+            hits += hit as u32;
+            peak = peak.max(slip);
         }
         println!("formula={formula} 512 races, {touches} with contact, {hits} with a hit, peak sideslip {peak:.2} degrees");
     }
