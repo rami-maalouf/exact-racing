@@ -57,9 +57,11 @@ https://basemap.at/
 Geodata from SPW, GIS Steiermark and basemap.at are used under CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/
 We measured and smoothed road edges, height, slope and crossfall, corrected
-artefacts at crossings, scaled distances, derived canopy estimates and
-resampled the terrain in circuit coordinates. The artwork and race setup
-are interpretations. No certification or endorsement is implied.
+artefacts at crossings, scaled distances and resampled the terrain in
+circuit coordinates. We estimated canopy heights from surface and ground
+surveys, and derived coarse vegetation and brightness values from aerial
+imagery for the distant hills. The artwork and race setup are interpretations.
+No certification or endorsement is implied.
 
 Additional trees and materials, CC0 1.0
 Fir Tree 01 by Rob Tuytel and Rico Cilliers, rendered in Blender.

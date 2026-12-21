@@ -41,6 +41,11 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
       uniform vec3 sun;
       uniform vec4 atlas;
       uniform float start,lap,haze;
+      const vec3 white=vec3(.78,.76,.69);
+      const vec3 red=vec3(.56,.023,.018);
+      const vec3 yellow=vec3(.94,.64,.019);
+      const vec3 green=vec3(.018,.28,.18);
+      const vec3 black=vec3(.027,.031,.036);
       float stripe(float d,float r) {
         float aa=max(.008,fwidth(d)*.55);
         return 1.-smoothstep(r-aa,r+aa,abs(d));
@@ -54,6 +59,64 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
         vec3 rock=texture2D(gravel,world.xz/3.).rgb*vec3(3.82,4.78,6.12);
         return rock*(.82+weather*2.3+.062*sin(15.*strip.x+.14*strip.y));
       }
+      #ifdef BELGIUM
+      // measure the painted arcs from the white line. a change in the
+      // width of a kerb must not move the paint on the pavement behind it.
+      vec3 fan(float edge, float span, vec3 base) {
+        float t=edge/max(.01,span);
+        if(t>1.06) return base;
+        vec3 crimson=vec3(.68,.019,.022);
+        vec3 colour=t<.07?black:t<.17?red:t<.22?vec3(.29,.014,.02):
+                    t<.36?crimson:t<.395?vec3(.93,.225,.21):
+                    t<.51?red:t<.555?white:t<.88?yellow:t<.94?white:black;
+        float stroke=max(stripe(edge-span*.745,.105),stripe(edge-span*1.03,.12));
+        return mix(colour,white,stroke*.9);
+      }
+      vec3 spaApron(vec3 base,float s,float side,float edge,float kerb){
+        float outside=edge-kerb;
+        if(side<0. && s>1064. && s<1466.) {
+          // the old escape road below the raidillon stand leads into
+          // the long green apron along the outside of the spectator bank.
+          float inner=1.6+8.*(1.-smoothstep(1208.,1282.,s));
+          float width=15.*smoothstep(1184.,1276.,s)*(1.-smoothstep(1328.,1466.,s));
+          if(width>0. && edge>inner && edge<inner+width) base=green;
+          float span=20.5*smoothstep(1064.,1125.,s)*(1.-smoothstep(1145.,1238.,s));
+          return fan(edge,span,base);
+        }
+        if(side>0. && s>1210. && s<1540.) {
+          // pit exit from the secondary paddock meets the main road here.
+          float merge=max(0.,5.3-.124*(s-1210.));
+          if(s<1253.) base=mix(base,white,stripe(edge-merge,.088));
+          float span=17.3*smoothstep(1243.,1338.,s)*(1.-smoothstep(1400.,1529.,s));
+          float t=edge/max(.001,span);
+          return t>1.?base:t<.12?black:t<.19?white:t<.48?yellow:
+                 t<.54?white:t<.87?red:t<.91?white:black;
+        }
+        if(s>6648. && s<6955.) {
+          if(side<0.){
+            float flare=1.-smoothstep(2.,24.,abs(s-6757.));
+            float span=(9.4+10.3*flare)*smoothstep(6648.,6675.,s)*(1.-smoothstep(6784.,6816.,s));
+            return fan(edge,span,base);
+          }
+          if(s<6766.) return mix(base,green,smoothstep(6702.,6725.,s));
+          // the entry to the pits curves away to the right of turn 19.
+          float turn=1.-smoothstep(0.,50.,abs(s-6823.));
+          float turnIn=6834.-.71*edge;
+          if(s<turnIn){
+            float d=6.7+2.8*turn-edge;
+            return mix(d>0.?green:base,white,stripe(d,.106));
+          }
+          float span=14.7-10.2*smoothstep(6881.,6960.,s);
+          float t=edge/span;
+          vec3 colour=t<.17?black:t<.20?white:t<.39?black:t<.49?white:
+                      t<.73?yellow:t<.78?white:t<.95?red:base;
+          return mix(colour,white,stripe(edge-.65*span,.114));
+        }
+        if(side>0. && s>2408. && s<2464.) return base;
+        if(kerb>.2 || (s>540.&&s<1060.)) return mix(base,green,.82*step(outside,1.64));
+        return base;
+      }
+      #endif
       void main() {
         float d=strip.x,s=strip.y,x=abs(d),edge=x-strip.z;
         float border=verge.y;
@@ -70,11 +133,6 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
         vec2 marks=texture2D(wear,vec2((d-strip.w)/10.+.5,s*floor(lap/83.)/lap)).rg;
         float rubber=(1.-marks.g)*.77;
         tarmac*=1.-.76*rubber-.75*max(0.,marks.g-marks.r);
-        vec3 white=vec3(.78,.76,.69);
-        vec3 red=vec3(.56,.023,.018);
-        vec3 yellow=vec3(.94,.64,.019);
-        vec3 green=vec3(.018,.28,.18);
-        vec3 black=vec3(.027,.031,.036);
         float chips=clamp(.60+.34*fine+2.3*(rough.g-.05),.58,1.19);
         float paint=stripe(edge+.12+.022*(fine-1.),.094);
         float footprint=fwidth(s);
@@ -86,8 +144,10 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
             tarmac*=1.-.36*mix(groove,.125,smoothstep(.008,.04,footprint));
           }
         #endif
-        float dist=s>lap-260.?s-lap:s;
-        if(edge<.02 && dist<start+260.){
+        // keep the wrap discontinuity far from the stripes. derivatives
+        // across that join would otherwise paint a phantom line on the road.
+        float dist=s>lap*.5?s-lap:s;
+        if(edge<.02 && dist>-100. && dist<start+260.){
           // timing stripe, starting line, staggered boxes and launch marks.
           paint=max(paint,max(stripe(dist,.19),stripe(dist-start,.11)));
           float grid=start-3.-dist;
@@ -109,6 +169,16 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
             paint=max(paint,dash*stripe(edge+2.35,.065));
           }
         }
+        #ifndef BELGIUM
+          if(d<0. && (s>3824.&&s<3948. || s>4015.&&s<4110.) && edge>-.67 && edge<0.) {
+            // segmented concrete drain along the inside of the boundary stripe.
+            float joint=stripe(mod(s+1.,2.)-1.,.012);
+            float seam=stripe(edge+.59,.013);
+            float dark=max(joint,seam)*(1.-smoothstep(.04,.27,footprint));
+            vec3 drain=vec3(.14,.151,.162)*(.79+.21*fine)*(1.-.72*dark);
+            tarmac=mix(tarmac,drain,smoothstep(-.61,-.58,edge));
+          }
+        #endif
         tarmac=mix(tarmac,white*chips,paint*(1.-.46*rubber));
         vec3 view=normalize(cameraPosition-world);
         vec2 perturb=texture2D(grain,p/3.).rg-.5;
@@ -142,46 +212,30 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
                 // blue boundary stripe, a narrow red-white ledge, then the
                 // dark outer kerb with paired white triangles at turns 9 and 10.
                 vec3 navy=vec3(.033,.035,.103);
-                float phase=fract(s*.25);
                 float v=clamp((u-.36)/.64,0.,1.);
-                float tooth=step(.5,phase)*step(fract(phase*4.),v);
+                float tooth=step(.5,fract(s*.5))*step(fract(s*2.),v);
                 if(u<.065) slabColor=vec3(.21,.65,.93);
                 else if(u>.36) slabColor=mix(navy,white,tooth);
-                slabColor*=1.-.27*stripe(u-.36,.012);
+                else slabColor=mix(white,red,step(.5,fract(s*.5)));
+                float slot=abs(fract(s+.5)-.5);
+                float pin=length(vec2(abs(slot-.055),abs(abs(v-.5)-.42)));
+                slabColor*=1.-.27*stripe(u-.36,.012)-.64*(1.-smoothstep(.007,.021,pin));
               }
             #endif
             tarmac=slabColor*chips*(1.-.24*weight+.048*rib)*(.99-.31*joint)*(1.-.52*rubber);
             specular*=.54;
           } else if(outside<bed) {
-            tarmac=stones(weather)*(.66+.34*smoothstep(0.,.21,min(outside,bed-outside)));
+            vec3 gravelMix=stones(weather);
+            float flecks=texture2D(gravel,world.xz/1.55).r;
+            tarmac=mix(gravelMix,vec3(dot(gravelMix,vec3(.3,.5,.2))),.44);
+            tarmac*=clamp(.19+1.66*flecks,.28,1.2)*(.66+.34*smoothstep(0.,.21,min(outside,bed-outside)));
             specular*=.16;
           } else if(x<=verge.x) {
             vec3 runoff=tarmac*1.31;
-            float wide=verge.x-strip.z-kerb;
             #ifdef BELGIUM
-              if(d<0. && s>1068. && s<1266. && wide>2.) {
-                // the arcs spread out over the old escape road below the grandstand.
-                float span=mix(5.,21.,smoothstep(1068.,1120.,s))*(1.-smoothstep(1148.,1232.,s));
-                float band=edge/max(.001,span);
-                vec3 crimson=vec3(.71,.016,.026);
-                runoff=band<.11?crimson:band<.18?black:band<.26?red:band<.39?black:
-                       band<.56?crimson:band<.62?vec3(.91,.27,.23):band<.70?white:
-                       band<.89?yellow:band<.94?white:band<1.02?black:runoff;
-                if(band<1.03) runoff=mix(runoff,white,.81*max(stripe(edge-span*.31,.09),stripe(edge-span*.82,.08)));
-              } else if(d>0. && s>1240. && s<1540. && wide>2.) {
-                // the colours sweep back towards the white line over the crest.
-                float span=18.*smoothstep(1248.,1320.,s)*(1.-smoothstep(1410.,1510.,s));
-                float band=1.-edge/max(.001,span);
-                runoff=band<0.?runoff:band<.13?black:band<.39?red:band<.46?white:band<.73?yellow:
-                       band<.81?white:band<.93?black:red;
-              } else if(wide>4. && s>6650. && s<6955.) {
-                float band=outside/max(5.,min(14.,wide));
-                runoff=band<.18?black:band<.42?yellow:band<.67?red:band<.91?white:runoff;
-              } else if(kerb>.2 || s>540.&&s<1060.) {
-                runoff=mix(runoff,green,.82*step(outside,1.64));
-                if(d>0. && s>2408. && s<2464.) runoff=tarmac;
-              }
+              runoff=spaApron(runoff,s,d,edge,kerb);
             #else
+              float wide=verge.x-strip.z-kerb;
               if(s>805. && s<1145.) {
                 // the grand prix course runs straight through the motorcycle chicane.
                 vec2 q=vec2(s,d),a=vec2(961.,-22.),b=vec2(1017.,23.);

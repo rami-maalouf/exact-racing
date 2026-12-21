@@ -3,6 +3,24 @@ import * as belgium from "../survey/spa-hills.js";
 import * as austria from "../survey/spielberg-hills.js";
 import { sun } from "../coast.js";
 
+// light scattered along the view ray needs to agree on the near slopes,
+// the trees and the distant hills, especially when looking into the sun.
+const atmosphere = `
+  uniform vec3 sun;
+  uniform float haze;
+  varying vec4 air;
+  void atmosphere(vec3 ray){
+    float d=length(ray);
+    float glare=pow(max(0.,dot(normalize(ray),sun)),6.);
+    vec3 mist=mix(vec3(.214,.29,.405),vec3(.43,.54,.65),smoothstep(6000.,25000.,d));
+    air=vec4(mist+vec3(.3,.25,.19)*glare,1.-exp(-d*haze));
+  }`;
+
+const daylight = (spa) => ({
+  haze: { value: spa ? 0.00036 : 0.00011 },
+  sun: { value: sun },
+});
+
 function decode(grid) {
   const bytes = Uint8Array.from(atob(grid.data), (c) => c.charCodeAt(0));
   const length = grid.cols * grid.rows;
@@ -68,11 +86,41 @@ function gradeBed(track, grid) {
   for (let i = 0; i < h.length; i++) h[i] = Math.min(h[i], ceiling[i]);
 }
 
+// share the survey buffers and normals across tile edges. three can reject
+// whole sections of the valley behind the player using each tile's bounds.
+function terrain(mesh, grid, source, material) {
+  const { cols, rows } = grid;
+  const { position } = source.attributes;
+  const point = new T.Vector3();
+  const span = 64;
+  for (let z = 0; z < rows - 1; z += span) {
+    for (let x = 0; x < cols - 1; x += span) {
+      const tile = new T.BufferGeometry();
+      for (const [name, attr] of Object.entries(source.attributes)) tile.setAttribute(name, attr);
+      const bounds = new T.Box3();
+      const triangles = [];
+      for (let j = z; j <= Math.min(z + span, rows - 1); j++) {
+        for (let i = x; i <= Math.min(x + span, cols - 1); i++) {
+          const k = i + j * cols;
+          bounds.expandByPoint(point.fromBufferAttribute(position, k));
+          if (i > x && j > z) triangles.push(k - cols - 1, k - 1, k, k - cols - 1, k, k - cols);
+        }
+      }
+      tile.setIndex(triangles);
+      tile.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+      mesh(tile, material);
+    }
+  }
+}
+
 function hills(ctx, near, far) {
   const { mesh, spa } = ctx;
   const { h, cols, rows, stride } = far;
+  const woodland = new T.Color(spa ? 0x344835 : 0x263d36);
+  const meadow = new T.Color(0x869652);
+  const rock = new T.Color(0x928a82);
+  const tint = new T.Color();
   const xyz = [],
-    indices = [],
     rgb = [];
   const xMax = near.x + (near.cols - 1) * near.stride,
     zMax = near.z + (near.rows - 1) * near.stride;
@@ -82,61 +130,66 @@ function hills(ctx, near, far) {
         x = far.x + i * stride,
         z = far.z + j * stride;
       const y = h[q];
-      const slope = (h[q + 1] ?? y) - (h[q - 1] ?? y);
+      const slope = (i + 1 < cols ? h[q + 1] : y) - (i > 0 ? h[q - 1] : y);
       const raised = (h[q + cols] ?? y) - (h[q - cols] ?? y);
-      const exposure = 0.6 + 0.54 * T.MathUtils.clamp((slope + raised) / stride, -0.65, 0.65);
-      const rock = spa ? 0 : T.MathUtils.smoothstep(y, 1470, 1930);
-      const tint = new T.Color(spa ? 0x344835 : 0x425343)
-        .lerp(new T.Color(0x949894), rock)
-        .multiplyScalar(exposure);
+      const light = sun.y - (slope * sun.x + raised * sun.z) / (2 * stride);
+      // each far cell packs three bits of vegetation and five of brightness.
+      const cover = far.canopy[q];
+      const green = (cover >> 5) / 7;
+      const bright = (cover & 31) / 31;
+      const open = T.MathUtils.smoothstep(bright, 0.33, 0.79);
+      const bare = Math.max(
+        1 - T.MathUtils.smoothstep(green, 0.2, 0.66),
+        T.MathUtils.smoothstep(y, 1650, 2050),
+      );
+      tint
+        .copy(woodland)
+        .lerp(meadow, open)
+        .lerp(rock, bare * open)
+        .multiplyScalar((0.47 + bright) * (0.3 + 1.12 * Math.max(0, light)));
       xyz.push(x, y, z);
       rgb.push(tint.r, tint.g, tint.b);
-      if (i && j) indices.push(q - cols - 1, q - 1, q, q - cols - 1, q, q - cols);
     }
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
-  g.setIndex(indices);
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
     vertexColors: true,
     uniforms: {
       edges: { value: new T.Vector4(near.x, near.z, xMax, zMax) },
-      haze: { value: spa ? 0.00042 : 0.000285 },
+      ...daylight(spa),
+      detail: { value: ctx.texture("grass_path_2_Diffuse") },
     },
     vertexShader: `
       varying vec3 ridge;
       varying vec3 surface;
+      ${atmosphere}
       void main(){
         ridge=color;
         surface=position;
+        atmosphere(position-cameraPosition);
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
-        // reserve the far end of the depth buffer for the mountain range,
-        // preserving the ordering of ridges beyond the normal far plane.
-        float d=gl_Position.w;
-        if(d>1700.){
-          float range=1700.+1450.*(d-1700.)/(d-250.);
-          gl_Position.z=gl_Position.w*(projectionMatrix[3].z/range-projectionMatrix[2].z);
-        }
       }`,
     fragmentShader: `
       uniform vec4 edges;
-      uniform float haze;
+      uniform sampler2D detail;
+      varying vec4 air;
       varying vec3 ridge;
       varying vec3 surface;
       void main(){
         vec2 border=min(surface.xz-edges.xy,edges.zw-surface.xz);
         if(min(border.x,border.y)>0.) discard;
-        float d=distance(cameraPosition,surface);
-        float air=1.-exp(-d*haze);
-        vec3 colour=mix(ridge,vec3(.47,.56,.66),.02+.86*air);
+        float canopy=texture2D(detail,surface.xz/730.).g;
+        float shadow=texture2D(detail,surface.xz/4900.).g;
+        vec3 ground=ridge*clamp(.4+canopy*2.+shadow*1.6,.52,1.53);
+        vec3 colour=mix(ground,air.rgb,air.a);
         gl_FragColor=vec4(colour,1.);
         #include <colorspace_fragment>
       }`,
   });
-  const distant = mesh(g, mat);
-  distant.frustumCulled = false;
+  terrain(mesh, far, g, mat);
 }
 
 // the height above ground in the surface survey locates real stands of
@@ -152,7 +205,7 @@ function vegetation(ctx, near, blocked) {
         uniforms: {
           trees: { value: image },
           columns: { value: i === 0 ? 3 : 1 },
-          haze: { value: ctx.scene.fog.density },
+          ...daylight(spa),
         },
         side: T.DoubleSide,
         alphaToCoverage: true,
@@ -162,29 +215,27 @@ function vegetation(ctx, near, blocked) {
       uniform float columns;
       varying vec2 coord;
       varying vec3 shade;
-      varying float depth;
+      ${atmosphere}
       void main(){
         vec3 toCamera=cameraPosition-trunk.xyz;
         vec3 across=normalize(vec3(toCamera.z,0.,-toCamera.x));
         vec3 p=trunk.xyz+trunk.w*(vec3(0.,position.y,0.)+across*position.x*leaf.x);
         coord=vec2((leaf.y+uv.x)/columns,uv.y);
         shade=vec3(leaf.z,leaf.z*leaf.w,leaf.z*.98)*(.41+.75*position.y);
-        depth=length(toCamera);
+        atmosphere(-toCamera);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
         fragmentShader: `
       uniform sampler2D trees;
-      uniform float haze;
       varying vec2 coord;
       varying vec3 shade;
-      varying float depth;
+      varying vec4 air;
       void main(){
         vec4 texel=texture2D(trees,coord);
         float a=smoothstep(.14,.56,texel.a);
         if(a<.04) discard;
         vec3 tree=texel.rgb*shade;
-        float air=1.-exp(-depth*haze*.34);
-        gl_FragColor=vec4(mix(tree,vec3(.45,.54,.65),air),a);
+        gl_FragColor=vec4(mix(tree,air.rgb,air.a),a);
         #include <colorspace_fragment>
       }`,
       }),
@@ -282,7 +333,9 @@ export function landscape(ctx, build) {
   g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  mesh(
+  terrain(
+    mesh,
+    near,
     g,
     new T.ShaderMaterial({
       vertexColors: true,
@@ -291,14 +344,15 @@ export function landscape(ctx, build) {
         grass: { value: texture("grass_path_2_Diffuse") },
         shade: { value: shade },
         atlas: { value: atlas },
-        sun: { value: sun },
+        ...daylight(spa),
       },
       vertexShader: `
       varying vec3 world;
       varying vec3 paint;
-      uniform vec3 sun;
+      ${atmosphere}
       void main(){
         world=position;
+        atmosphere(world-cameraPosition);
         paint=color*(.62+.73*max(0.,dot(normal,sun)));
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
@@ -307,6 +361,7 @@ export function landscape(ctx, build) {
       varying vec3 paint;
       uniform sampler2D grass,shade;
       uniform vec4 atlas;
+      varying vec4 air;
       void main(){
         float detail=texture2D(grass,world.xz/18.).g;
         float grain=texture2D(grass,world.xz/94.).g;
@@ -317,8 +372,7 @@ export function landscape(ctx, build) {
         vec3 pavement=vec3(.81,.89,.97)*(.052+ink.y*.35)*(.74+1.6*detail+.9*grain);
         float fade=1.-smoothstep(.488,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
         land=mix(land,pavement,ink.x*fade)*mix(.29,1.,yard.r);
-        float air=1.-exp(-distance(cameraPosition,world)*.00035);
-        gl_FragColor=vec4(mix(land,vec3(.45,.54,.65),air),1.);
+        gl_FragColor=vec4(mix(land,air.rgb,air.a),1.);
         #include <colorspace_fragment>
       }`,
     }),

@@ -148,6 +148,8 @@ export function createView(canvas) {
       if (scene) disposeCircuit(scene);
       scene = new T.Scene();
       selected = track;
+      // keep the actual valley in view as far as the corners of each survey.
+      camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 3200;
       environment = track.key === "aurelia" ? buildCircuit(scene, track) : buildGrandPrix(scene, track);
       scene.add(fleetGroup);
       chase = null;

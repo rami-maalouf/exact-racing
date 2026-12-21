@@ -8,6 +8,8 @@ Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) or the [Red Bull Ring
 
 The first turn doubles back on itself. Look for the second pit complex on the descent to Eau Rouge. Load builds as you cross the bottom, then drops as you clear Raidillon. The climb continues well beyond the blind crest. The lowest point on this course is much later, near the exit of Stavelot. The corner labels follow the [circuit's guide](https://www.spa-francorchamps.be/en/news/96_the-corners-of-the-spa-francorchamps-circuit) and use [Jacky Ickx for Turn 9](https://www.total-motorsport.com/spa-francorchamps-corner-names-belgian-gp/).
 
+![Nose camera through the left at Pouhon, with the spectators on the outside bank](pouhon.jpg)
+
 ## Red Bull Ring
 
 ![The run from Turn 1 toward Turn 3, with the steel bull to the right](spielberg.jpg)
@@ -15,6 +17,8 @@ The first turn doubles back on itself. Look for the second pit complex on the de
 Turn right at the end of the uphill start straight. Keep going through the gentle left kink past the motorcycle chicane. The approach to Turn 3 climbs sharply. The next heavy stop, at Turn 4, is downhill, so the same pedal input buys less deceleration. The two quick right turns at the end bring you back past the pits.
 
 The [circuit's Formula 1 guide](https://www.redbullring.com/en/events-tickets/formula-1/formula-1-circuit/) gives the corner names and lists 65 m of elevation change. The smoothed centreline in this game spans 63.4 m. We kept the surveyed profile through each corner.
+
+![The descent toward Graz and the mountains on the far side of the valley](valley.jpg)
 
 ## Dimensions and timing
 
@@ -35,6 +39,19 @@ For each cross-section, the heights came from the centre and 2 m and 3.75 m to e
 
 The shipped [Spa](../deck/survey/spa.js) and [Spielberg](../deck/survey/spielberg.js) tables sample the resulting three-dimensional centreline every 2 m. They store east, south and elevation in millimetres, half-width in centimetres, and rise to the driver's right in parts per ten thousand. These are storage units. The source imagery, survey date, smoothing and choice of painted edge all limit accuracy. The nearby terrain uses a separate grid at roughly 10 m intervals.
 
+Beyond the immediate slopes, [the Ardennes](../deck/survey/spa-hills.js) use a 12 km square sampled every 75 m, including the forest canopy. [The Austrian valley](../deck/survey/spielberg-hills.js) covers about 40 km on each side of the square, sampled every 100 m. Each distant cell also stores three bits of vegetation and five of relative brightness derived from aerial imagery. Those values control the pattern of woodland, fields and exposed rock. The game loads the data locally and draws only terrain tiles within the camera's field of view.
+
+### Elevation check
+
+To check the climbs and dips, we compared the finished roads with two 2026 qualifying laps from the [OpenF1 position feed](https://openf1.org/docs/#location). The [comparison script](../tools/elevation.py) reads the positions in [decimetres](https://github.com/theOehrly/Fast-F1/blob/main/fastf1/_api.py). It aligns the horizontal coordinates by rotation and translation, preserving scale. It then compares the feed height with the road at each matched position, subtracting one constant per lap to account for the different height origins.
+
+| Qualifying lap | Samples | Height range in feed | Height range in game | Median absolute difference | 95th percentile |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spa, car 12, lap 14 | 395 | 102.4 m | 102.2 m | 0.16 m | 0.48 m |
+| Spielberg, car 63, lap 19 | 255 | 63.4 m | 63.4 m | 0.11 m | 0.68 m |
+
+These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches two short traces. The game itself works offline.
+
 ### What affects driving
 
 The renderer, tyre contacts, walls, minimap and timing use the same [track geometry](../deck/track.js). The [course model](../logic/src/course.rs) resolves gravity along and across the road and estimates normal load from speed and vertical curvature. The [left and right verge profiles](../deck/gp.js) put kerbs, pavement, grass, gravel and barriers at different distances around the lap. These are hand-fitted. The game simplifies individual kerb shapes and does not resolve suspension travel or airborne motion.
@@ -42,6 +59,8 @@ The renderer, tyre contacts, walls, minimap and timing use the same [track geome
 Each car has its own dry trajectory. The [path solver](../tools/apex.py) varies speed and lateral position together over a complete lap, including the join across the timing stripe. It allows limited use of kerbs and penalises abrupt changes in direction and pedal demand. Only the lateral positions ship. The [runtime planner](../logic/src/line.rs) calculates target speeds using the corresponding car, road and tyre loads. This is a reference for clear conditions. It cannot predict a rival's next move.
 
 At Spielberg, take a look at the outside of the last two turns in the nose camera. A narrow gravel bed separates the blue and white outer kerb from the paved escape area. The [FIA specifies a 2.5 m gravel strip](https://www.fia.com/news/f1-ringing-changes-how-fia-finding-limit-red-bull-ring-thanks-key-circuit-updates) there, and 1.8 m from the white line to gravel at the exits of Turns 4 and 6. We estimated where each strip tapers. Each tyre can cross into gravel, lose grip and pick up grip again on the pavement beyond.
+
+![The blue and white kerb, narrow gravel strip and paved runoff to the left at Spielberg](gravel.jpg)
 
 The [Austrian competition notes, section 27](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_race_directors_competition_notes.pdf) record the removal of the high inside kerbs at Turns 3 and 10. The [Belgian notes, section 30](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf) describe the eased kerb entry at Turn 19 and the asphalt behind the Turn 5 kerb. We estimated the heights and used them for the visible profile, rolling resistance, vibration and sound. Painted surfaces keep the same grip on the lower kerbs. The rain grooves on the Kemmel Straight are a visual detail in dry conditions.
 
