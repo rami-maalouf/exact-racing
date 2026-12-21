@@ -220,6 +220,7 @@ root.addEventListener("click", (event) => {
 });
 function analog() {
   const keys = new Set(held.values());
+  if (keys.has("brake")) keys.delete("gas");
   const field = test("analog");
   field.value = [
     Number(keys.has("right")) - Number(keys.has("left")),
@@ -241,6 +242,15 @@ root.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   e.target.setPointerCapture(e.pointerId);
   held.set(e.pointerId, e.target.dataset.key);
+  analog();
+});
+// pointer capture keeps the original target even after a thumb slides
+// from gas to brake. read the button under each finger until it lifts.
+root.addEventListener("pointermove", (e) => {
+  if (!held.has(e.pointerId)) return;
+  const key = document.elementFromPoint(e.clientX, e.clientY)?.dataset.key;
+  if (key === held.get(e.pointerId)) return;
+  held.set(e.pointerId, key);
   analog();
 });
 root.addEventListener("lostpointercapture", (e) => {

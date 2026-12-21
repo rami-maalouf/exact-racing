@@ -56,9 +56,26 @@ try {
   const c = (await read()).cars[0];
   assert(c.throttle > 0.9 && c.steer > 0.25, JSON.stringify(c));
   await shot("driving");
+  const brake = await finger("brake", 1),
+    left = await finger("left", 2);
+  await touch("touchMove", [brake, left]);
+  const expectInput = (gas, brake, direction) =>
+    page.waitForFunction(
+      ([gas, brake, direction]) => {
+        const c = JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0];
+        return c.throttle === gas && c.brake === brake && Math.abs(c.steer - direction) < 0.05;
+      },
+      [gas, brake, direction],
+      { timeout: 2500 },
+    );
+  await expectInput(0, 1, -1);
+  await touch("touchMove", [gas, right]);
+  await expectInput(1, 0, 1);
+  await touch("touchStart", [gas, right, await finger("brake", 3)]);
+  await expectInput(0, 1, 1);
+  await shot("brake");
   await touch("touchEnd");
-  await page.waitForTimeout(150);
-  assert.equal((await read()).cars[0].throttle, 0);
+  await expectInput(0, 0, 0);
   await button("pause", "#hud").tap();
   await page.waitForSelector("#pause");
   await shot("pause");
@@ -71,7 +88,7 @@ try {
   assert((await read()).cars[0].brake > 0.9);
   await touch("touchEnd");
   assert.deepEqual(errors, []);
-  console.log("touch launch, simultaneous throttle and steering, release, pause, rotation and brake passed");
+  console.log("touch launch, steering and pedal slides, brake priority, release, pause and rotation passed");
 } finally {
   await browser.close();
 }

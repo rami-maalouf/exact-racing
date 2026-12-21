@@ -504,6 +504,7 @@ body {
     gap: 10px;
   }
   #racing .touch button {
+    transition: none;
     width: clamp(66px, 11vw, 120px);
     height: clamp(68px, 14vh, 108px);
     background: #141d29ab;
