@@ -1,0 +1,87 @@
+// shared by the room and browser. only the room accepts controls over the
+// network. all clients receive the same compact, resumable physics snapshot.
+export const courses = ["aurelia", "spa", "spielberg"];
+export const hz = 60;
+const width = 35;
+const base = (slot) => 2 + width * slot;
+const channels = [
+  "s", "offset", "speed", "lateral", "yaw", "relative", "steer", "wheel", "throttle", "brake",
+  "gear", "rpm", "finish", "hits", "impact", "slip", "ax", "ay", "kerb", "gravel", "rearSlip",
+];
+
+export function ranking(frame) {
+  return Array.from({ length: frame[1] }, (_, slot) => ({
+    slot, s: frame[base(slot)], finish: frame[base(slot) + 12],
+  })).sort((a, b) => {
+    if (a.finish < 0 || b.finish < 0) return b.finish - a.finish;
+    if (a.finish || b.finish) return (a.finish || Infinity) - (b.finish || Infinity);
+    return b.s - a.s;
+  });
+}
+
+export function acknowledged(frame, slot) {
+  return frame[base(slot) + 28];
+}
+
+export function grid(module, circuit, formula, count) {
+  const venue = courses.indexOf(circuit);
+  if (venue < 0 || !Number.isInteger(count) || count < 2 || count > 4) throw Error("Invalid grid");
+  const sim = new WebAssembly.Instance(module).exports;
+  const ptr = sim.grid(venue, formula, count);
+  const words = base(count);
+  const frame = () => new Float32Array(sim.memory.buffer, ptr, words);
+
+  function snapshot(ticks = 0) {
+    sim.step(ticks);
+    return frame().slice();
+  }
+
+  function restore(data) {
+    if (data.length !== words || data[1] !== count) throw Error("Wrong grid size");
+    frame().set(data);
+    sim.restore();
+  }
+
+  function guide(slot) {
+    const offset = sim.guide(slot);
+    const panels = new Float32Array(sim.memory.buffer, offset, 48 * 4);
+    const result = [];
+    for (let i = 0; i < panels.length; i += 4)
+      result.push([panels[i], panels[i + 1], panels[i + 2], panels[i + 3]]);
+    return result;
+  }
+
+  function state(slot, forecast = true) {
+    const data = frame();
+    const tick = data[0];
+    const cars = [];
+    for (let i = 0; i < count; i++) {
+      const start = base(i);
+      const car = { slot: i, h: data[start + 24] };
+      for (let j = 0; j < channels.length; j++) car[channels[j]] = data[start + j];
+      if (i === slot) cars.unshift(car);
+      else cars.push(car);
+    }
+    const finish = cars[0].finish;
+    const sectors = [];
+    let last = 0;
+    for (let i = 0; i < 6; i++) {
+      const at = data[base(slot) + 29 + i];
+      if (!at) break;
+      sectors.push(at - last);
+      last = at;
+    }
+    return {
+      online: true, slot, formula, circuit, cars, sectors, paused: false, trial: false, auto: false, assisted: false,
+      phase: finish > 0 ? "finished" : tick < 0 ? "grid" : "racing",
+      countdown: Math.max(0, Math.ceil(-tick / hz)),
+      time: finish > 0 ? finish : Math.max(0, tick / hz),
+      lap: sectors.length >= 3 ? 2 : 1,
+      place: 1 + ranking(data).findIndex(row => row.slot === slot),
+      last: sectors.length >= 3 ? data[base(slot) + 31] : 0,
+      guide: forecast ? guide(slot) : [],
+    };
+  }
+  sim.step(0);
+  return { snapshot, restore, state, control: sim.control, retire: sim.retire, step: sim.step };
+}

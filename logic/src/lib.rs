@@ -11,6 +11,7 @@ mod apex;
 mod circuits;
 mod contact;
 mod course;
+mod field;
 mod line;
 mod pilot;
 #[expect(
@@ -25,8 +26,7 @@ use course::Circuit;
 use vehicle::{Car, Controls, Spec};
 
 const COUNTDOWN: u32 = 3 * ExactRacing::HZ;
-const LAPS: u32 = 2;
-const SECTORS: u32 = 3;
+use field::{LAPS, SECTORS};
 
 #[derive(Default, Args)]
 pub struct Options {
@@ -59,7 +59,7 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> Controls {
     let (x, y) = frame.split_once(',').unwrap_or(("", ""));
     let stronger = |a: f32, b: f32| if a.abs() > b.abs() { a } else { b };
     let wheel = stronger(read(x), input.stick("steer").x);
-    let mut steer = wheel * (0.62 + 0.38 * wheel.abs());
+    let mut steer = field::steering(wheel);
     let mut pedal = stronger(read(y), input.stick("pedals").y);
     if input.held("left") || input.held("right") {
         steer = (input.held("right") as i8 - input.held("left") as i8) as f32;
@@ -91,20 +91,11 @@ pub struct Race {
 impl Race {
     pub fn grid(o: &Options) -> Self {
         let course = Circuit::named(&o.circuit);
-        let slot = |row: f32, side: f32| {
-            let s = if course.start > 0. {
-                course.start - 3. - 8. * row
-            } else {
-                -5. * row
-            };
-            let mut car = Car::grid(s, side);
-            car.venue = course.id;
-            car
-        };
+        let slot = |row, side| field::grid_car(course, row, side);
         let cars = if o.trial {
-            vec![slot(0., 0.)]
+            vec![slot(0, 0.)]
         } else {
-            vec![slot(3., 2.), slot(0., -2.), slot(1., 2.), slot(2., -2.)]
+            vec![slot(3, 2.), slot(0, -2.), slot(1, 2.), slot(2, -2.)]
         };
         Self {
             cars,
@@ -145,8 +136,6 @@ impl Race {
         let spec = if o.formula { Spec::FORMULA } else { Spec::GT };
         let course = self.cars[0].circuit();
         let line = course.plan(o.formula);
-        let finish = course.length() * LAPS as f32;
-        let dt = 1. / ExactRacing::HZ as f32 / 4.;
         let elapsed = self.elapsed();
         let mut controls = [Controls::default(); 4];
         for (i, c) in self.cars.iter().enumerate() {
@@ -158,44 +147,25 @@ impl Race {
         }
         // sample player input at the tick boundary. integrate steering, tyres and
         // rigid contacts four times before publishing one coherent set of poses.
-        for substep in 0..4 {
-            for (i, car) in self.cars.iter_mut().enumerate() {
-                if car.finish > 0. {
-                    car.s += car.speed * dt;
-                    car.speed = (car.speed - 3. * dt).max(0.);
-                    car.offset *= 0.995;
-                    continue;
-                }
-                let old = car.s;
-                car.drive(controls[i], spec, dt);
-                // sample time from actual travel, never from penetration correction.
-                let crossed = |at: f32| {
-                    elapsed - (4 - substep) as f32 * dt
-                        + dt * ((at - old) / (car.s - old).max(0.001)).clamp(0., 1.)
-                };
-                if i == 0 {
-                    let sector = self.sectors.len() as u32 + 1;
-                    let end = course.split(self.sectors.len());
-                    if sector <= LAPS * SECTORS && car.s >= end && car.s > old {
-                        let time = crossed(end);
-                        self.sectors.push(time - self.sector_start);
-                        self.sector_start = time;
-                        if sector.is_multiple_of(SECTORS) {
-                            self.last = self.sectors[self.sectors.len() - SECTORS as usize..]
-                                .iter()
-                                .sum();
-                            if self.best == 0. || self.last < self.best {
-                                self.best = self.last;
-                            }
-                        }
+        field::advance(
+            &mut self.cars,
+            &controls,
+            spec,
+            elapsed,
+            &mut [self.sectors.len()],
+            |_, index, time| {
+                self.sectors.push(time - self.sector_start);
+                self.sector_start = time;
+                if (index as u32 + 1).is_multiple_of(SECTORS) {
+                    self.last = self.sectors[self.sectors.len() - SECTORS as usize..]
+                        .iter()
+                        .sum();
+                    if self.best == 0. || self.last < self.best {
+                        self.best = self.last;
                     }
                 }
-                if car.s >= finish && car.s > old {
-                    car.finish = crossed(finish);
-                }
-            }
-            contact::resolve(&mut self.cars, spec);
-        }
+            },
+        );
     }
 
     pub fn position(&self) -> usize {
@@ -254,7 +224,7 @@ impl Race {
 pub struct ExactRacing;
 impl Game for ExactRacing {
     const ID: &'static str = "exact-racing";
-    const HZ: u32 = 60;
+    const HZ: u32 = field::HZ;
     type Args = Options;
     fn actions() -> Actions {
         Actions::new()

@@ -12,3 +12,5 @@
 /node_modules/
 /deck/three.js
 /deck/three-license.txt
+/deck/grid.wasm
+/grid/target/

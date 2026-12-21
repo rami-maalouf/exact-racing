@@ -232,11 +232,11 @@ pub struct Car {
     pub kerb: f32,
     pub gravel: f32,
     pub rear_slip: f32,
-    shifting: f32,
-    drive_request: f32,
+    pub(crate) shifting: f32,
+    pub(crate) drive_request: f32,
     // pitch transfer follows contact forces. aerodynamic drag also affects
     // measured acceleration but acts through the centre of mass here.
-    transfer: f32,
+    pub(crate) transfer: f32,
 }
 
 // interpolate over a contact patch so crossing an edge does not switch an

@@ -1,0 +1,19 @@
+[package]
+name = "racing-grid"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+exact-game = { path = "../.exact/checkout/game/engine" }
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"
+strip = true
+codegen-units = 1
