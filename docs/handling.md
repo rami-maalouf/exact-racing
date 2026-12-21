@@ -11,10 +11,16 @@ The [simulation test](../logic/src/vehicle/tests.rs) starts 35 km/h above the en
 | Entry speed | GT before | GT now | Formula before | Formula now |
 | --- | ---: | ---: | ---: | ---: |
 | 45 km/h | 8.90° | 21.52° | 14.53° | 21.87° |
-| 70 km/h | 13.13° | 16.37° | 12.25° | 22.02° |
-| 145 km/h | 9.68° | 9.71° | 13.21° | 14.04° |
+| 70 km/h | 13.13° | 16.38° | 12.25° | 22.02° |
+| 145 km/h | 9.68° | 9.70° | 13.21° | 14.04° |
 
-At 45 km/h, half, three-quarter and full steering used to turn the GT 15.43°, 13.31° and 8.90°. They now give 16.06°, 19.21° and 21.52°. The test sweeps 20 steering steps, five brake pressures and 17 speeds from 20 to 100 km/h in each car. It checks that increasing steering never takes away more than 0.01° of turn at the next step.
+At 45 km/h, half, three-quarter and full steering used to turn the GT 15.43°, 13.31° and 8.90°. They now give 16.04°, 19.20° and 21.52°. The test sweeps 20 steering steps, five brake pressures and 17 speeds from 20 to 100 km/h in each car. It checks that increasing steering never takes away more than 0.01° of turn at the next step.
+
+## Launching on a sloped road
+
+At Spielberg, hold W from the back of the grid in a Vector GT. At `81aa52b` this took the car 4.83 m to the right of its starting lane in 8.93 seconds. On the revised model the car moved 0.54 m right in 9.00 seconds. Both measurements came from the [browser game](http://127.0.0.1:8794/?track=spielberg) with zero steering. The [launch test](../logic/src/circuits.rs) checks both sessions and both classes at Spa and Spielberg.
+
+The old tyre model reduced initial cornering stiffness as much as peak force when weight came off the front wheels. On a road tilted sideways, that made the front give way too easily and turned the car downhill. The [vehicle model](../logic/src/vehicle.rs) now estimates the initial response from static axle shares, blending into the loaded tyre curve by one eighth of peak slip angle. Weight transfer uses the lateral force at the tyres, accounting for gravity on the slope. This is an approximation of [load-dependent cornering stiffness](https://research.chalmers.se/publication/513850/file/513850_Fulltext.pdf#page=192). It never reads the racing line or steers the car.
 
 The path changes too. At 45 km/h, after four metres of travel under full braking and steering, the GT moved 43 cm toward the inside of the turn, up from 30 cm. Formula moved 69 cm, up from 50 cm. These are sideways displacements from the original straight ahead, integrated from the car's velocity and heading.
 

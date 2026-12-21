@@ -73,6 +73,43 @@ fn hills_change_coasting_and_vertical_load_without_steering_the_car() {
 }
 
 #[test]
+fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
+    for (track, braking) in [(&SPA, 300.), (&SPIELBERG, 380.)] {
+        for formula in [false, true] {
+            for trial in [false, true] {
+                let mut o = grand_prix(track.key, formula, trial);
+                o.automatic = false;
+                let mut race = Race::grid(&o);
+                race.ticks = COUNTDOWN;
+                let lane = race.cars[0].offset;
+                for _ in 0..60 * 12 {
+                    race.advance(
+                        &o,
+                        Controls {
+                            pedal: 1.,
+                            ..Default::default()
+                        },
+                    );
+                    let c = race.cars[0];
+                    assert_eq!((c.steer, c.wheel, c.impact), (0., 0., 0.));
+                    assert!(
+                        (c.offset - lane).abs() < 1.25,
+                        "{} at {:.1} m, formula={formula} trial={trial} drift {:.2} m",
+                        track.key,
+                        c.s,
+                        c.offset - lane
+                    );
+                    if c.s >= braking {
+                        break;
+                    }
+                }
+                assert!(race.cars[0].s >= braking && !race.assisted);
+            }
+        }
+    }
+}
+
+#[test]
 fn the_line_respects_which_tyre_is_on_a_kerb() {
     let mut road = SPA.at(392.);
     road.left = road.right;

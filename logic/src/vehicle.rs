@@ -293,10 +293,14 @@ fn tyre(
     longitudinal: f32,
     grip: f32,
     peak: f32,
+    stiffness: f32,
     front_sine: Option<f32>,
 ) -> (f32, f32, f32) {
     let q = math::atan2(vy, vx.abs().max(3.5)) / peak;
-    let demand = q.abs().min(1.);
+    // blend out the small-angle stiffness correction in the first eighth
+    // of the slip range. peak force and the subsequent slide stay unchanged.
+    let elastic = (1. - 8. * q.abs()).max(0.);
+    let demand = q.abs().min(1.) * (1. + (stiffness - 1.) * elastic * elastic);
     let slide = (q.abs() - 1.).max(0.);
     let fade = if front_sine.is_some() { 0.32 } else { 0.12 };
     let side = -q.signum() * demand * (2. - demand) * (1. - fade * slide / (1. + slide));
@@ -461,7 +465,10 @@ impl Car {
         let road = self.road();
         let (sw, cw) = math::sin_cos(wheel);
         let (sr, cr) = math::sin_cos(self.relative);
-        let loads = spec.loads(self.speed, self.transfer, self.ay);
+        // lateral transfer comes from the contact forces. remove gravity
+        // from measured acceleration, including on a banked straight.
+        let lateral = self.ay + cr * road.cross_slope() - sr * road.uphill();
+        let loads = spec.loads(self.speed, self.transfer, lateral);
         let mut result = Forces::default();
         for front in [true, false] {
             let (x, load, bias, peak) = if front {
@@ -479,6 +486,12 @@ impl Car {
                     spec.rear_peak(),
                 )
             };
+            // around zero slip the tyre's elastic response is less sensitive
+            // to pitch transfer than its peak force. scale the initial slope
+            // by static axle share so a road crown produces little yaw on launch.
+            let share_at_rest = if front { spec.front } else { 1. - spec.front };
+            let nominal = share_at_rest * (loads.front + loads.rear);
+            let stiffness = (nominal * peak / (load * spec.peak_slip)).clamp(0.5, 2.);
             let vy = self.lateral + self.yaw * x;
             let drive = if front { 0. } else { engine * 0.5 };
             let correction = if front {
@@ -501,7 +514,15 @@ impl Car {
                 let pressure =
                     brake * bias * (0.5 + 0.86 * (share - 0.5)) - y.signum() * correction;
                 let longitudinal = drive - pressure.max(0.) * u.signum();
-                let (fx, fy, slip) = tyre(u, w, longitudinal, grip, peak, front.then_some(sw));
+                let (fx, fy, slip) = tyre(
+                    u,
+                    w,
+                    longitudinal,
+                    grip,
+                    peak,
+                    stiffness,
+                    front.then_some(sw),
+                );
                 let (forward, side) = if front {
                     (cw * fx - sw * fy, sw * fx + cw * fy)
                 } else {

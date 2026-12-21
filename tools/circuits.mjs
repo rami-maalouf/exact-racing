@@ -96,10 +96,18 @@ async function checkLightsOut(t, formula) {
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(
-    () => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).time > 1.25,
+    (braking) =>
+      JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
+    t.key === "spa" ? 290 : 365,
   );
   const c = (await read()).cars[0];
-  assert.ok(c.speed > 4 && c.steer === 0, "the car should respond to throttle without steering");
+  assert.ok(
+    c.speed > 45 && c.steer === 0 && c.wheel === 0,
+    "the car should accelerate with the rack straight",
+  );
+  assert.ok(Math.abs(c.offset - start.cars[0].offset) < 1.25, "the car drifted out of its starting lane");
+  assert.equal(c.hits, 0);
+  await shot(id + "-approach");
   await page.keyboard.down("a");
   await page.waitForTimeout(225);
   await page.keyboard.up("a");

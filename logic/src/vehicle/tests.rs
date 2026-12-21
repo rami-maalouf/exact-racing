@@ -11,11 +11,11 @@ fn hard_braking_loads_the_front_axle_and_consumes_cornering_grip() {
         let braking = spec.loads(v, -13., 0.);
         assert!(braking.front > normal.front && braking.rear < normal.rear);
         let limit = normal.front;
-        let (fx, fy, _) = tyre(v, 5., -limit, limit, spec.front_peak(), Some(0.));
-        let (_, free, _) = tyre(v, 5., 0., limit, spec.front_peak(), Some(0.));
+        let (fx, fy, _) = tyre(v, 5., -limit, limit, spec.front_peak(), 1., Some(0.));
+        let (_, free, _) = tyre(v, 5., 0., limit, spec.front_peak(), 1., Some(0.));
         assert!(fx < 0. && fy < 0. && fy.abs() < free.abs());
         assert!(fx * fx + fy * fy <= limit * limit + 0.0001);
-        let (_, slide, _) = tyre(v, 22., 0., limit, spec.front_peak(), Some(0.));
+        let (_, slide, _) = tyre(v, 22., 0., limit, spec.front_peak(), 1., Some(0.));
         assert!(slide.abs() < free.abs());
     }
 }
@@ -50,7 +50,7 @@ fn partial_braking_retains_fine_control_as_downforce_falls() {
 fn a_light_brake_application_preserves_turn_in_until_grip_runs_out() {
     for spec in [Spec::GT, Spec::FORMULA] {
         let side_force = |brake: f32| {
-            tyre(40., 0.9, -brake, 10., spec.front_peak(), Some(0.))
+            tyre(40., 0.9, -brake, 10., spec.front_peak(), 1., Some(0.))
                 .1
                 .abs()
         };
@@ -387,14 +387,39 @@ fn replay_recorded_corners() {
 fn every_tyre_stays_inside_its_friction_circle() {
     for front in [None, Some(0.), Some(-0.53), Some(0.53)] {
         for vx in [-10., 0., 10., 60.] {
-            for vy in [-16., -2., 0., 2., 16.] {
+            for vy in [-16., -2., -0.03, 0., 0.03, 2., 16.] {
                 for demand in [-12., -3., 0., 3., 12.] {
                     for grip in [0.03, 4., 18.] {
-                        let (fx, fy, _) = tyre(vx, vy, demand, grip, 0.1, front);
-                        assert!(fx * fx + fy * fy <= grip * grip + 0.0001);
-                        assert!(vy * fy <= 0. && demand * fx >= 0.);
+                        for stiffness in [0.5, 1., 2.] {
+                            let (fx, fy, _) = tyre(vx, vy, demand, grip, 0.1, stiffness, front);
+                            assert!(fx * fx + fy * fy <= grip * grip + 0.0001);
+                            assert!(vy * fy <= 0. && demand * fx >= 0.);
+                        }
                     }
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn small_angle_stiffness_preserves_the_limit_and_measured_slip() {
+    for front in [Some(0.), None] {
+        let side = |vy, stiffness| tyre(40., vy, 0., 10., 0.1, stiffness, front);
+        for stiffness in [0.5, 1., 1.5, 2.] {
+            let mut previous = 0.;
+            for index in 0..=500 {
+                let vy = index as f32 * 0.01;
+                let (_, force, slip) = side(vy, stiffness);
+                let (_, baseline, reference) = side(vy, 1.);
+                assert_eq!(slip, reference);
+                if slip >= 0.125 {
+                    assert_eq!(force, baseline);
+                }
+                if slip <= 1. {
+                    assert!(force <= previous);
+                }
+                previous = force;
             }
         }
     }
