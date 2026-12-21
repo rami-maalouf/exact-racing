@@ -59,21 +59,28 @@ function footprint(track) {
   const atlas = new T.Vector4(x, z, 1 / width, 1 / depth);
   // project stationary structures into one world-space light mask.
   function shadow(p, w, d, height, alpha = 0.4, round = false) {
-    c.save();
-    c.translate(p.x - (height * sun.x) / sun.y, p.z - (height * sun.z) / sun.y);
-    c.rotate(p.h ?? 0);
+    const sx = p.x - (height * sun.x) / sun.y,
+      sz = p.z - (height * sun.z) / sun.y;
+    // most of the surrounding forest lies outside the shadow atlas.
+    const reach = (w + d) * 0.5;
+    if (sx + reach < x || sz + reach < z || sx - reach > x + width || sz - reach > z + depth) return;
     c.fillStyle = "rgba(20,20,20," + alpha + ")";
     if (round) {
       c.beginPath();
-      c.ellipse(0, 0, w * 0.5, d * 0.5, 0, 0, Math.PI * 2);
+      c.ellipse(sx, sz, w * 0.5, d * 0.5, p.h ?? 0, 0, Math.PI * 2);
       c.fill();
-    } else c.fillRect(-w / 2, -d / 2, w, d);
-    c.restore();
+    } else {
+      c.save();
+      c.translate(sx, sz);
+      c.rotate(p.h ?? 0);
+      c.fillRect(-w / 2, -d / 2, w, d);
+      c.restore();
+    }
   }
   return { shade, atlas, shadow, paved };
 }
 
-export function kit(scene, track) {
+export function kit(scene, track, texture) {
   const spa = track.key === "spa";
   const { shade, atlas, shadow, paved } = footprint(track);
   const glass = new T.MeshStandardMaterial({
@@ -83,35 +90,29 @@ export function kit(scene, track) {
     envMapIntensity: 1.58,
     side: T.DoubleSide,
   });
-  const lots = [];
+  // a tree only needs to check buildings that overlap its column of the map.
+  const lots = new Map();
+  const column = (x) => Math.floor(x / 100);
   function clear(p, w, d) {
-    lots.push({ x: p.x, z: p.z, cs: Math.cos(p.h), sn: Math.sin(p.h), w: w * 0.5 + 6, d: d * 0.5 + 6 });
+    const lot = { x: p.x, z: p.z, cs: Math.cos(p.h), sn: Math.sin(p.h), w: w * 0.5 + 6, d: d * 0.5 + 6 };
+    const span = Math.abs(lot.cs) * lot.w + Math.abs(lot.sn) * lot.d;
+    for (let i = column(p.x - span); i <= column(p.x + span); i++) {
+      if (!lots.has(i)) lots.set(i, []);
+      lots.get(i).push(lot);
+    }
   }
   function built(x, z) {
-    return (
-      paved(x, z) ||
-      lots.some(
-        (p) =>
-          Math.abs((x - p.x) * p.cs + (z - p.z) * p.sn) < p.w &&
-          Math.abs((x - p.x) * p.sn - (z - p.z) * p.cs) < p.d,
-      )
+    if (paved(x, z)) return true;
+    const nearby = lots.get(column(x));
+    if (!nearby) return false;
+    return nearby.some(
+      (p) =>
+        Math.abs((x - p.x) * p.cs + (z - p.z) * p.sn) < p.w &&
+        Math.abs((x - p.x) * p.sn - (z - p.z) * p.cs) < p.d,
     );
   }
   let seed = spa ? 1931 : 1970;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const textures = new Map();
-  function texture(name) {
-    if (!textures.has(name)) {
-      const src =
-        name === "firs" ? "./firs.webp" : "../coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
-      const tex = new T.TextureLoader().load(new URL(src, import.meta.url).href);
-      tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.colorSpace = name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
-      tex.anisotropy = 4;
-      textures.set(name, tex);
-    }
-    return textures.get(name);
-  }
   const visible = [];
   function add(obj, cutoff = 0) {
     obj.matrixAutoUpdate = false;

@@ -9,8 +9,8 @@ import { landmarks } from "./landmarks.js";
 import { support } from "./support.js";
 import { banks } from "./banks.js";
 
-export function buildGrandPrix(scene, track) {
-  const ctx = kit(scene, track);
+export function buildGrandPrix(scene, track, texture) {
+  const ctx = kit(scene, track, texture);
   let screens, flags;
   daylight(scene, ctx.texture, ctx.spa ? 0.00104 : 0.00094);
   landscape(ctx, (ground, trees) => {

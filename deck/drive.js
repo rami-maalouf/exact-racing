@@ -88,20 +88,23 @@ function racingLine(scene, camera) {
   };
 }
 
-function disposeCircuit(scene) {
+function disposeCircuit(scene, textures) {
   const resources = new Set();
+  const materials = new Set();
   if (scene.environment) resources.add(scene.environment);
   scene.traverse((object) => {
     if (object.geometry) resources.add(object.geometry);
     if (object.isInstancedMesh) resources.add(object);
     if (!object.material) return;
     for (const mat of [object.material].flat()) {
-      resources.add(mat);
+      materials.add(mat);
       for (const value of Object.values(mat)) if (value?.isTexture) resources.add(value);
       for (const { value } of Object.values(mat.uniforms ?? {})) if (value?.isTexture) resources.add(value);
     }
   });
+  for (const map of textures.values()) resources.delete(map);
   resources.forEach((resource) => resource.dispose());
+  return materials;
 }
 
 export function createView(canvas) {
@@ -114,6 +117,24 @@ export function createView(canvas) {
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   let scene, environment, selected;
+  // file textures live with the renderer. the two grass samplers use
+  // different repeat settings, so they cannot share a texture object.
+  const textures = new Map();
+  const loader = new T.TextureLoader();
+  function texture(name, repeat = 1) {
+    const key = name + ":" + repeat;
+    if (!textures.has(key)) {
+      const tree = name.includes("tree") || name === "firs";
+      const src = name === "firs" ? "./circuits/firs.webp" : "./coast/" + name + (tree ? ".webp" : ".jpg");
+      const tex = loader.load(new URL(src, import.meta.url).href);
+      if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.colorSpace = name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.repeat.setScalar(repeat);
+      textures.set(key, tex);
+    }
+    return textures.get(key);
+  }
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
   const teams = new Map();
@@ -143,14 +164,16 @@ export function createView(canvas) {
     camera.aspect = width / Math.max(1, height);
   }
   function draw(state, options, dt, now, track) {
+    let previousMaterials;
     if (track !== selected) {
       fleetGroup.removeFromParent();
-      if (scene) disposeCircuit(scene);
+      if (scene) previousMaterials = disposeCircuit(scene, textures);
       scene = new T.Scene();
       selected = track;
       // keep the actual valley in view as far as the corners of each survey.
       camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 3200;
-      environment = track.key === "aurelia" ? buildCircuit(scene, track) : buildGrandPrix(scene, track);
+      const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
+      environment = build(scene, track, texture);
       scene.add(fleetGroup);
       chase = null;
       previewTime = 0;
@@ -268,6 +291,8 @@ export function createView(canvas) {
     traces(state, dt, camera, track);
     environment?.(menu ? previewTime : state.time, camera, state);
     renderer.render(scene, camera);
+    // wait for the new scene to acquire shared shaders before releasing the old materials.
+    previousMaterials?.forEach((material) => material.dispose());
   }
   return { draw, models };
 }

@@ -22,11 +22,14 @@ const daylight = (spa) => ({
 });
 
 function decode(grid) {
-  const bytes = Uint8Array.from(atob(grid.data), (c) => c.charCodeAt(0));
+  const raw = atob(grid.data);
   const length = grid.cols * grid.rows;
   const h = new Float32Array(length);
-  for (let i = 0; i < length; i++) h[i] = (bytes[i * 2] + 256 * bytes[i * 2 + 1]) * 0.1;
-  const canopy = bytes.subarray(2 * length);
+  const canopy = new Uint8Array(length);
+  for (let i = 0; i < length; i++) {
+    h[i] = (raw.charCodeAt(2 * i) + 256 * raw.charCodeAt(2 * i + 1)) * 0.1;
+    canopy[i] = raw.charCodeAt(2 * length + i);
+  }
   const value = (x, z, arr = h) => {
     const i = T.MathUtils.clamp((x - grid.x) / grid.stride, 0, grid.cols - 1.001);
     const j = T.MathUtils.clamp((z - grid.z) / grid.stride, 0, grid.rows - 1.001);
@@ -120,8 +123,8 @@ function hills(ctx, near, far) {
   const meadow = new T.Color(0x869652);
   const rock = new T.Color(0x928a82);
   const tint = new T.Color();
-  const xyz = [],
-    rgb = [];
+  const xyz = new T.BufferAttribute(new Float32Array(3 * h.length), 3);
+  const rgb = new T.BufferAttribute(new Float32Array(3 * h.length), 3);
   const xMax = near.x + (near.cols - 1) * near.stride,
     zMax = near.z + (near.rows - 1) * near.stride;
   for (let j = 0; j < rows; j++) {
@@ -147,13 +150,13 @@ function hills(ctx, near, far) {
         .lerp(meadow, open)
         .lerp(rock, bare * open)
         .multiplyScalar((0.47 + bright) * (0.3 + 1.12 * Math.max(0, light)));
-      xyz.push(x, y, z);
-      rgb.push(tint.r, tint.g, tint.b);
+      xyz.setXYZ(q, x, y, z);
+      rgb.setXYZ(q, tint.r, tint.g, tint.b);
     }
   }
   const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
-  g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+  g.setAttribute("position", xyz);
+  g.setAttribute("color", rgb);
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
     vertexColors: true,
@@ -257,15 +260,15 @@ function vegetation(ctx, near, blocked) {
     );
     if (height > 6) shadow({ x: px, z: pz }, height * 0.48, height * 0.44, height * 0.49, 0.28, true);
   }
+  const neighbours = [-1, 1, -cols, cols, -cols - 1, -cols + 1, cols - 1, cols + 1];
   for (let j = 1; j < rows - 1; j++)
     for (let i = 1; i < cols - 1; i++) {
       const k = j * cols + i;
       if (canopy[k] < 3) continue;
       const midX = x + i * stride,
         midZ = z + j * stride;
-      const density = [-1, 1, -cols, cols, -cols - 1, -cols + 1, cols - 1, cols + 1].filter(
-        (d) => canopy[k + d] > 4,
-      ).length;
+      let density = 0;
+      for (const d of neighbours) if (canopy[k + d] > 4) density++;
       if (density < 3 || (density < 5 && canopy[k] < 7)) continue;
       const count = density > 5 ? 3 : 2;
       for (let n = 0; n < count; n++) {
@@ -293,6 +296,27 @@ function vegetation(ctx, near, blocked) {
   }
 }
 
+// the terrain samples form a regular grid. use the gradient at the vertex
+// so sunlight on a hillside is independent of the diagonal of the cell.
+function normals(position, cols, rows, stride) {
+  const result = new T.BufferAttribute(new Float32Array(position.count * 3), 3);
+  const n = new T.Vector3();
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const k = j * cols + i;
+      const left = i ? k - 1 : k,
+        right = i < cols - 1 ? k + 1 : k;
+      const top = j ? k - cols : k,
+        bottom = j < rows - 1 ? k + cols : k;
+      const dx = (position.getY(right) - position.getY(left)) / (right - left);
+      const dz = (position.getY(bottom) - position.getY(top)) / ((bottom - top) / cols);
+      n.set(-dx, stride, -dz).normalize();
+      result.setXYZ(k, n.x, n.y, n.z);
+    }
+  }
+  return result;
+}
+
 export function landscape(ctx, build) {
   const { mesh, texture, spa, shade, atlas } = ctx;
   const surveys = spa ? belgium : austria;
@@ -301,10 +325,8 @@ export function landscape(ctx, build) {
   gradeBed(ctx.track, near);
   hills(ctx, near, far);
   const { cols, rows, h, canopy, stride } = near;
-  const xyz = [],
-    uv = [],
-    rgb = [],
-    indices = [];
+  const xyz = new T.BufferAttribute(new Float32Array(3 * h.length), 3);
+  const rgb = new T.BufferAttribute(new Float32Array(3 * h.length), 3);
   const paint = new T.Color(),
     forest = new T.Color(0x252f20);
   const grass = new T.Color(spa ? 0x91a44e : 0x9eb852);
@@ -322,17 +344,13 @@ export function landscape(ctx, build) {
         .multiplyScalar(
           0.89 + 0.09 * Math.sin(0.057 * z + 0.025 * x) + 0.12 * Math.cos(0.015 * x - 0.044 * z),
         );
-      xyz.push(x, y, z);
-      uv.push(x / 16, z / 16);
-      rgb.push(paint.r, paint.g, paint.b);
-      if (i && j) indices.push(k - cols - 1, k - 1, k, k - cols - 1, k, k - cols);
+      xyz.setXYZ(k, x, y, z);
+      rgb.setXYZ(k, paint.r, paint.g, paint.b);
     }
   const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
-  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
-  g.setIndex(indices);
-  g.computeVertexNormals();
+  g.setAttribute("position", xyz);
+  g.setAttribute("color", rgb);
+  g.setAttribute("normal", normals(xyz, cols, rows, stride));
   terrain(
     mesh,
     near,

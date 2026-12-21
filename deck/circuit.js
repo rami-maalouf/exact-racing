@@ -27,25 +27,13 @@ function banner(label, background, text, ratio) {
   return new T.MeshBasicMaterial({ map });
 }
 
-export function buildCircuit(scene, track) {
+export function buildCircuit(scene, track, texture) {
   let seed = 873;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   function mesh(geometry, material) {
     const result = new T.Mesh(geometry, material);
     scene.add(result);
     return result;
-  }
-  const textures = new Map();
-  function texture(name, repeat = 1) {
-    if (!textures.has(name)) {
-      const image = new T.TextureLoader().load(new URL("./coast/" + name + ".jpg", import.meta.url).href);
-      image.wrapS = image.wrapT = T.RepeatWrapping;
-      image.colorSpace = T.SRGBColorSpace;
-      image.anisotropy = 4;
-      if (repeat !== 1) image.repeat.setScalar(repeat);
-      textures.set(name, image);
-    }
-    return textures.get(name);
   }
 
   // batch repeated solids by shape, tinting per instance. smaller batches of
@@ -56,8 +44,7 @@ export function buildCircuit(scene, track) {
   const leaves = new T.PlaneGeometry(1, 1);
   const brush = new T.PlaneGeometry(1, 1);
   function canopy(name) {
-    const map = new T.TextureLoader().load(new URL("./coast/" + name + ".webp", import.meta.url).href);
-    map.colorSpace = T.SRGBColorSpace;
+    const map = texture(name);
     return new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide, alphaToCoverage: true });
   }
   const foliage = new Map([
@@ -286,8 +273,8 @@ export function spectators(mesh, random) {
       geometry.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
       geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
       geometry.setIndex(idx.slice());
-      mesh(geometry, new T.MeshBasicMaterial({ map, alphaTest: 0.38, side: T.DoubleSide }),range);
-      pos.length=uv.length=idx.length=0;
+      mesh(geometry, new T.MeshBasicMaterial({ map, alphaTest: 0.38, side: T.DoubleSide }), range);
+      pos.length = uv.length = idx.length = 0;
     },
   };
 }
