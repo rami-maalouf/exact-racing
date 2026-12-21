@@ -1,3 +1,5 @@
+@import "./history.css";
+
 @font-face {
   font-family: Archivo;
   src: url(./archivo.woff2);
@@ -467,8 +469,7 @@ body {
   text-transform: capitalize;
   color: #ff8969;
 }
-#racing .other,
-#racing #finish [data-action="menu"] {
+#racing .other {
   margin-top: 12px;
   width: 100%;
 }
@@ -793,7 +794,7 @@ body {
     );
   }
 }
-@media (max-height: 650px) and (orientation: portrait) {
+@media (max-height: 650px) and (max-aspect-ratio: 24/25) {
   .setup {
     top: 11.5%;
     bottom: 1.5%;
@@ -1010,7 +1011,13 @@ body {
     left: 0;
   }
 }
-@media (max-width: 760px) and (orientation: landscape) {
+@media (max-width: 970px) {
+  .venues {
+    position: static;
+    transform: none;
+  }
+}
+@media (max-width: 760px) and (min-aspect-ratio: 24/25) {
   #racing .venues button {
     font-size: 11px;
     padding: 0 0.62em;
@@ -1024,9 +1031,6 @@ body {
   #garage .wordmark i {
     width: 18px;
     height: 11px;
-  }
-  .venues {
-    left: 59%;
   }
 }
 @media (max-aspect-ratio: 24/25) {
@@ -1094,5 +1098,206 @@ body {
   #hud:has(#takeover:not([hidden])) #dash,
   #hud:has(#takeover:not([hidden])) #minimap {
     bottom: 12vh;
+  }
+}
+
+.garage-tools,
+.secondary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#racing .garage-tools [data-action="history"] {
+  background: #101722db;
+  border: 1px solid #ffffff40;
+  border-radius: 24px;
+  min-height: 42px;
+  font-size: 14px;
+  padding: 0 15px;
+}
+#racing .garage-tools [data-action="history"]:hover {
+  background: #28313e;
+}
+.garage-tools b:not(:empty) {
+  font-size: 12px;
+  padding: 3px 6px;
+  border-radius: 12px;
+  background: #ffffff20;
+}
+.secondary {
+  justify-content: space-between;
+}
+#racing .secondary [data-action="ghost"] {
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+#racing [data-action="ghost"][aria-pressed="true"] :is(b, svg) {
+  color: #77ecfc;
+}
+#racing [data-action="ghost"][aria-pressed="false"] b {
+  color: #b8bec7;
+}
+#racing .secondary [data-action="ghost"] svg {
+  width: 17px;
+}
+#ghost-dot {
+  fill: #7cf3ff;
+  stroke: #122a3a;
+}
+#gap {
+  position: absolute;
+  top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 53px);
+  left: 3vw;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  background: #08121eeb;
+  transform: skewX(-7deg);
+  font-size: 16px;
+  border-left: 3px solid #7cf3ff;
+}
+#gap span,
+#gap small {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+#gap span {
+  color: #8ef5ff;
+}
+#gap small:empty {
+  display: none;
+}
+[data-gap="Ahead"] {
+  color: #83ffbd;
+}
+[data-gap="Behind"] {
+  color: #ffac87;
+}
+#finish .margin {
+  margin-left: 16px;
+  font-size: 14px;
+  white-space: pre;
+}
+#finish p {
+  margin: 18px 0 4px;
+}
+.save-state {
+  font-size: 13px;
+  color: #aabac8;
+  margin-bottom: 20px;
+}
+.ghost-info {
+  margin: 12px 0;
+  white-space: pre;
+  color: #b6c6d5;
+  font-size: 13px;
+}
+#racing #finish .other {
+  font-size: clamp(13px, 3.6vw, 15px);
+}
+@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
+  .tuning [data-action="recover"] {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 1180px) {
+  .garage-tools button span span {
+    display: none;
+  }
+  .garage-tools button span {
+    text-transform: capitalize;
+  }
+}
+@media (max-width: 970px) and (min-aspect-ratio: 24/25), (max-width: 375px) {
+  #racing .garage-tools [data-action="history"] {
+    padding: 0;
+    width: 40px;
+    min-height: 40px;
+  }
+  .garage-tools [data-action="history"] :is(span, b) {
+    display: none;
+  }
+  .garage-tools {
+    gap: 6px;
+  }
+}
+@media (max-width: 480px) and (max-aspect-ratio: 24/25) {
+  #garage .wordmark {
+    font-size: 16px;
+  }
+  #garage .wordmark i {
+    width: 18px;
+    height: 12px;
+  }
+  #racing .garage-tools [data-action="history"] {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .garage-tools {
+    gap: 7px;
+  }
+  .garage-tools b {
+    display: none;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #racing .settings .primary {
+    min-height: 42px;
+  }
+}
+@media (max-height: 560px) {
+  #garage footer {
+    display: none;
+  }
+}
+@media (max-width: 870px) {
+  #garage .keys span {
+    white-space: nowrap;
+  }
+  #garage .keys :is(span:nth-child(3), span:nth-child(4)) {
+    display: none;
+  }
+}
+@media (max-width: 590px) and (min-aspect-ratio: 24/25) {
+  #garage .setup {
+    width: 42vw;
+  }
+  #garage .details {
+    font-size: 11px;
+  }
+  #racing .secondary button[data-action] {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0;
+  }
+}
+@media (max-width: 920px) {
+  #gap {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 44px);
+    padding: 5px 9px;
+    font-size: 14px;
+    gap: 7px;
+  }
+}
+@media (max-aspect-ratio: 24/25) {
+  #gap {
+    left: 50%;
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 49px);
+    transform: translateX(-50%) skewX(-7deg);
+    white-space: nowrap;
+  }
+  #gap span,
+  #gap small {
+    font-size: 10px;
+  }
+  #hud:has(#gap:not([hidden])) #lights {
+    top: max(16%, 115px);
+  }
+  #finish .margin:not([hidden]) {
+    display: block;
+    margin: 6px 0 0;
   }
 }

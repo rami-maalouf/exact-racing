@@ -283,5 +283,5 @@ export function vehicle(formula, index) {
     if (formula) rig.lights.color.setHex(car.brake > 0.05 ? 0xff4a1a : 0x610d0b);
     else rig.lights.emissiveIntensity = car.brake > 0.05 ? 3 : 0.4;
   }
-  return { root, update };
+  return { root, update, rig };
 }

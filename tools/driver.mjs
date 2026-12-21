@@ -13,7 +13,7 @@ const trial = process.env.TRIAL === "1";
 const pad = process.env.PAD === "1";
 const paced = trial || pad || process.env.PACED === "1";
 const scenario = trial ? (pad ? "pad-trial" : "keys-trial") : pad ? "pad" : paced ? "paced" : "keys";
-const pace = trial ? 0.97 : paced ? 0.9 : 0.72;
+const compare = process.env.HISTORY === "1";
 const gp = track.corners.length > 0;
 // stay close to the full racing path on the narrower circuits. in a timed
 // lap, make short corrections before the rack returns all the way to centre.
@@ -32,8 +32,11 @@ function targetSpeed(guide, player, horizon = paced ? 0.27 : 0.2) {
   return speed + ((limit - speed) * (aim - s)) / (next - s);
 }
 
-async function race(car) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+async function race(context, car, reference) {
+  const page = await context.newPage();
+  // vary pace in both directions to cover the live gap and the slower retry.
+  const quicker = car === "formula";
+  const pace = compare ? (quicker === !!reference ? 0.97 : 0.9) : trial ? 0.97 : paced ? 0.9 : 0.72;
   const gamepad = pad && (await connectGamepad(page));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -49,7 +52,10 @@ async function race(car) {
   async function shot(name) {
     if (process.env.SHOTS)
       await page.screenshot({
-        path: join(process.env.SHOTS, [track.key, car, scenario, name].join("-") + ".jpg"),
+        path: join(
+          process.env.SHOTS,
+          [track.key, car, scenario, (reference ? "ghost-" : "") + name].join("-") + ".jpg",
+        ),
         quality: 92,
       });
   }
@@ -59,7 +65,7 @@ async function race(car) {
     await page.waitForSelector("#garage", { timeout: 35000 });
     await click(car);
     await click(trial ? "trial" : "race");
-    assert.equal(await page.textContent("#record"), "");
+    assert.equal(await page.textContent("#record"), reference ? "Personal best   " + reference.time : "");
     await click("launch");
     await phase("grid");
     const grid = await read();
@@ -68,6 +74,13 @@ async function race(car) {
     assert.equal(grid.cars.length, trial ? 1 : 4);
     assert.equal(grid.trial, trial);
     assert.equal(grid.auto, false);
+    if (reference) {
+      await page.waitForFunction(
+        (t) => document.querySelector("#gap strong").textContent === t,
+        reference.time,
+      );
+      assert.ok(await page.isVisible("#gap"));
+    }
     await shot("grid");
     let held = pad ? "" : "w",
       steering = "",
@@ -179,6 +192,10 @@ async function race(car) {
         console.log(car, "sector", sectors, "time", state.time, "place", state.place, "hits", player.hits);
         if (sectors === 3) {
           if (pad) assert.ok(!(await page.isVisible("#target")));
+          if (reference) {
+            assert.equal(await page.textContent("#gap small"), quicker ? "Ahead" : "Behind");
+            assert.equal(state.cars.length, grid.cars.length);
+          }
           await shot("lap");
         }
       }
@@ -203,8 +220,40 @@ async function race(car) {
     assert.ok(state.sectors.every((t) => t > 0));
     assert.ok(Math.abs(state.time - state.sectors.reduce((a, b) => a + b, 0)) < 0.001);
     assert.equal(await page.locator("#finish tbody tr").count(), 2);
-    assert.equal(await page.textContent("#finish p"), "New personal best");
+    assert.equal(
+      await page.textContent("#finish p"),
+      reference && !quicker ? "Personal best   " + reference.time : "New personal best",
+    );
     const time = await page.textContent("#finish .final-time");
+    const best = reference && !quicker ? reference.time : time;
+    if (reference) {
+      const diff = state.time - reference.seconds;
+      assert.equal(diff < 0, quicker);
+      const margin = await page.textContent("#finish .margin");
+      assert.ok(margin.includes(Math.abs(diff).toFixed(3)));
+      assert.ok(margin.includes(quicker ? "Ahead" : "Behind"));
+    }
+    await page.waitForFunction(
+      () => document.querySelector(".save-state").textContent === "Result and replay saved",
+    );
+    await click("history", "finish");
+    assert.equal(await page.locator(".run-list button").count(), reference ? 2 : 1);
+    assert.equal(await page.textContent(".run-total strong"), time);
+    assert.deepEqual(
+      await page.locator("#history tbody td span").allTextContents(),
+      await page.locator("#finish tbody td span").allTextContents(),
+    );
+    if (reference) {
+      const changes = await page.locator("#history tbody td small").allTextContents();
+      assert.equal(changes.length, 8);
+      const sectorGaps = changes.filter((_, i) => i !== 3 && i !== 7);
+      for (const [i, value] of sectorGaps.entries()) {
+        const delta = Number(value.replace("−", "-"));
+        assert.ok(Math.abs(state.sectors[i] - reference.sectors[i] - delta) < 0.00051);
+      }
+    }
+    await shot("history");
+    await page.locator('[data-log="close"]').click();
     sampleTimes.sort((a, b) => a - b);
     console.log({
       circuit: track.name,
@@ -235,26 +284,38 @@ async function race(car) {
     assert.equal(retry.circuit, track.key);
     assert.equal(retry.cars.length, grid.cars.length);
     assert.equal(retry.auto, false);
+    await page.waitForFunction((t) => document.querySelector("#gap strong").textContent === t, best);
     // wait for the visible hud to catch up with the simulation after the restart.
     await click("pause", "hud");
     await page.waitForSelector("#pause");
     await click("menu", "pause");
     await phase("menu");
     await page.waitForSelector("#garage");
-    assert.ok((await page.textContent("#record")).includes(time));
+    assert.ok((await page.textContent("#record")).includes(best));
     await page.reload();
     await page.waitForSelector("#garage");
     await click(car);
     await click(trial ? "trial" : "race");
-    assert.ok((await page.textContent("#record")).includes(time));
+    assert.ok((await page.textContent("#record")).includes(best));
     await shot("record");
+    await click("history");
+    await page.locator('[data-log="review"]').click();
+    await page.waitForSelector("#replay");
+    await page.locator('[data-log="toggle"]').click();
+    await page.locator("#replay input").fill((state.time * 0.7).toFixed(2));
+    await page.waitForFunction(() => document.querySelector(".readout").textContent.includes("Lap 2"));
+    await shot("replay");
+    assert.equal((await read()).phase, "menu");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".run-list button").count(), reference ? 2 : 1);
+    await page.keyboard.press("Escape");
     for (const other of circuits) {
       if (other === track) continue;
       await click("venue-" + other.key);
       assert.equal(await page.textContent("#record"), "");
     }
     await click("venue-" + track.key);
-    assert.ok((await page.textContent("#record")).includes(time));
+    assert.ok((await page.textContent("#record")).includes(best));
     await click(car === "gt" ? "formula" : "gt");
     assert.equal(await page.textContent("#record"), "");
     await click(car);
@@ -262,6 +323,7 @@ async function race(car) {
     assert.equal(await page.textContent("#record"), "");
     assert.deepEqual(errors, []);
     console.log(car, scenario, "retry, menu, saved record and session isolation passed");
+    return { time, seconds: state.time, sectors: state.sectors };
   } catch (error) {
     await shot("failure");
     console.error(car, error.message, errors, (await page.locator("body").innerText()).slice(0, 500));
@@ -272,7 +334,17 @@ async function race(car) {
 }
 
 try {
-  const results = await Promise.allSettled(["formula", "gt"].map(race));
+  const results = await Promise.allSettled(
+    ["formula", "gt"].map(async (car) => {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      try {
+        const reference = await race(context, car);
+        if (compare) await race(context, car, reference);
+      } finally {
+        await context.close();
+      }
+    }),
+  );
   for (const result of results) if (result.status === "rejected") throw result.reason;
 } finally {
   await browser.close();

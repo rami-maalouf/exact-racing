@@ -117,6 +117,9 @@ try {
     await click("menu", "#finish");
     await page.waitForSelector("#garage");
     assert.equal(await page.textContent("#record"), "");
+    await click("history");
+    assert.ok(await page.isVisible("#history .log-empty"), "the demo must not create a saved race");
+    await page.keyboard.press("Escape");
   } else {
     await click("auto", "#hud");
     await page.waitForTimeout(150);

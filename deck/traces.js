@@ -167,7 +167,7 @@ export function tyreTraces(scene) {
   const cars = [];
   let lastTime = -1;
   return (state, dt, camera, track) => {
-    const reset = state.phase === "menu" || state.phase === "grid" || state.time < lastTime;
+    const reset = state.phase === "menu" || state.phase === "grid" || state.time < lastTime || state.cut;
     lastTime = state.time;
     if (reset) {
       if (cars.length) {

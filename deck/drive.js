@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { buildCircuit } from "./circuit.js";
 import { vehicle, loadGT } from "./cars.js";
+import { ghostVehicle } from "./ghost.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
 import { buildGrandPrix } from "./circuits/venue.js";
@@ -137,7 +138,8 @@ export function createView(canvas) {
   }
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
-  const teams = new Map();
+  const teams = new Map(),
+    ghosts = new Map();
   let scale = 1,
     width = 0,
     height = 0,
@@ -163,7 +165,7 @@ export function createView(canvas) {
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(1, height);
   }
-  function draw(state, options, dt, now, track) {
+  function draw(state, options, dt, now, track, ghost) {
     let previousMaterials;
     if (track !== selected) {
       fleetGroup.removeFromParent();
@@ -193,6 +195,7 @@ export function createView(canvas) {
     const menu = state.phase === "menu";
     const formula = menu ? options.formula : state.formula;
     const cars = fleet(formula);
+    for (const model of ghosts.values()) model.root.visible = false;
     for (const [open, team] of teams) {
       team.forEach(
         ({ root }, i) => (root.visible = open === formula && (menu ? i === 0 : i < state.cars.length)),
@@ -227,7 +230,7 @@ export function createView(canvas) {
       chase = null;
     } else {
       const c = state.cars[0];
-      if (lastPhase === "menu" || state.phase === "grid") chase = null;
+      if (lastPhase === "menu" || state.phase === "grid" || state.cut) chase = null;
       camera.clearViewOffset();
       for (const [i, car] of state.cars.entries()) {
         const p = position(track, car.s, car.offset);
@@ -255,8 +258,10 @@ export function createView(canvas) {
       const [pitch, bank] = slope(road, h);
       // keep the car clear of the instruments and touch controls in portrait.
       const portrait = clamp((0.98 - camera.aspect) / 0.31, 0, 1);
-      if (!onBoard && portrait > 0) {
-        camera.setViewOffset(width, height, 0, portrait * Math.max(0.07 * height, 68), width, height);
+      const clearControls = state.replay ? Math.min(height * 0.18, height < 560 ? 69 : 105) : 0;
+      if (!onBoard && (portrait > 0 || clearControls)) {
+        const lift = Math.max(clearControls, portrait * Math.max(0.07 * height, 68));
+        camera.setViewOffset(width, height, 0, lift, width, height);
       }
       const dist = onBoard ? -(formula ? 0.6 : 1.05) : 7.7 + portrait * 1.1 + Math.min(1.2, speed * 0.018);
       let px = x - Math.sin(h) * dist,
@@ -284,6 +289,25 @@ export function createView(canvas) {
           clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) +
           shake * 0.016 * Math.sin(state.time * 49),
       );
+      if (ghost) {
+        if (!ghosts.has(formula)) {
+          const model = ghostVehicle(cars[0].rig);
+          fleetGroup.add(model.root);
+          ghosts.set(formula, model);
+        }
+        const model = ghosts.get(formula);
+        pose(model.root, position(track, ghost.s, ghost.offset), ghost.h);
+        if (formula) model.root.translateZ(-0.196);
+        const distance = model.root.position.distanceTo(camera.position);
+        const separation = model.root.position.distanceTo(cars[0].root.position);
+        // fade through an overtake, including the nose and rear-view cameras.
+        const opacity =
+          T.MathUtils.smoothstep(separation, 0.45, 4.2) *
+          T.MathUtils.smoothstep(distance, 2.6, 6) *
+          (1 - T.MathUtils.smoothstep(distance, 145, 190));
+        model.root.visible = opacity > 0 || state.phase === "grid";
+        model.update(ghost, opacity);
+      }
     }
     camera.updateProjectionMatrix();
     lastPhase = state.phase;

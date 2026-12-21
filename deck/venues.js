@@ -1,6 +1,6 @@
 import { circuits } from "./track.js";
 
-function outline(track, miniature = false) {
+export function outline(track, miniature = false) {
   const { points } = track;
   const x = points.map((p) => p.x),
     z = points.map((p) => p.z);
@@ -66,6 +66,13 @@ export function showCircuit(root, track, dots) {
     dot.setAttribute("stroke-width", 6 * scale);
   }
   $("#minimap svg").append(...dots.toReversed());
+  const marker = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  marker.id = "ghost-dot";
+  for (const key of ["x", "y"]) marker.setAttribute(key, -scale * 25);
+  for (const key of ["width", "height"]) marker.setAttribute(key, scale * 50);
+  marker.setAttribute("stroke-width", 8 * scale);
+  marker.style.display = "none";
+  dots[0].before(marker);
 }
 
 export function location(track, s) {

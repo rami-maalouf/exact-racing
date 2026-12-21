@@ -1,0 +1,128 @@
+// keep the lightweight classification separate from the much larger drives.
+// a single transaction commits both, so a result never points at a partial file.
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("exact-racing", 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("runs", { keyPath: "id" });
+      request.result.createObjectStore("drives");
+    };
+    request.onerror = request.onblocked = () => reject(new Error("Race history unavailable"));
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+  });
+}
+
+function transaction(db, write, perform) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(["runs", "drives"], write ? "readwrite" : "readonly");
+    tx.onabort = () => reject(tx.error);
+    try {
+      const request = perform(tx.objectStore("runs"), tx.objectStore("drives"));
+      tx.oncomplete = () => resolve(request?.result);
+    } catch (error) {
+      tx.abort();
+      reject(error);
+    }
+  });
+}
+
+export const sameEvent = (a, b) => a.circuit === b.circuit && a.formula === b.formula && a.trial === b.trial;
+
+export function recordKey(circuit, { formula, trial }) {
+  const layout = circuit === "aurelia" ? "aurelia2" : circuit;
+  return "exact-racing:" + layout + ":" + Number(formula) + ":" + Number(trial);
+}
+
+export function savedTime(circuit, options) {
+  try {
+    const seconds = Number(localStorage.getItem(recordKey(circuit, options)));
+    if (Number.isFinite(seconds) && seconds > 0) return seconds;
+  } catch {}
+  return 0;
+}
+
+// preserve old personal bests before the next improvement overwrites the
+// single number. the old format had no date, classification or car poses.
+function oldRecords(circuits, runs) {
+  const records = [];
+  for (const track of circuits) {
+    for (const formula of [true, false]) {
+      for (const trial of [true, false]) {
+        const event = { circuit: track.key, formula, trial, length: track.length };
+        const time = savedTime(track.key, event);
+        if (!time || runs.some((run) => sameEvent(run, event) && run.time === time)) continue;
+        const id = recordKey(track.key, event) + ":" + time;
+        records.push({ ...event, id, time, date: null, legacy: true, assisted: false, recorded: false });
+      }
+    }
+  }
+  return records;
+}
+
+export function bestRun(runs, event, recordedOnly = true) {
+  let best;
+  for (const run of runs) {
+    if (
+      !run.assisted &&
+      (!recordedOnly || run.recorded) &&
+      sameEvent(run, event) &&
+      run.length === event.length &&
+      (!best || run.time < best.time)
+    )
+      best = run;
+  }
+  return best;
+}
+
+export function raceBook(circuits = []) {
+  const runs = [];
+  const pending = new Map();
+  let db;
+  const ready = openDatabase()
+    .then(async (database) => {
+      const saved = await transaction(database, false, (results) => results.getAll());
+      const records = oldRecords(circuits, saved);
+      if (records.length) {
+        await transaction(database, true, (results) => {
+          for (const record of records) results.put(record);
+        }).catch(() => {
+          for (const record of records) pending.set(record.id, null);
+        });
+        runs.push(...records);
+      }
+      for (const run of saved) if (!pending.has(run.id)) runs.push(run);
+      runs.sort((a, b) => b.date - a.date);
+      db = database;
+    })
+    .catch(() => {
+      // private browsing or a denied storage permission can leave only this tab.
+    });
+
+  async function save({ run, frames }) {
+    runs.unshift(run);
+    pending.set(run.id, frames);
+    await ready;
+    try {
+      await transaction(db, true, (results, drives) => {
+        results.add(run);
+        if (frames) drives.add(frames, run.id);
+      });
+      pending.delete(run.id);
+      return true;
+    } catch {
+      // retain the result for retries even when disk space runs out.
+      return false;
+    }
+  }
+
+  async function read(run) {
+    if (pending.has(run.id)) return pending.get(run.id);
+    return transaction(db, false, (_, drives) => drives.get(run.id));
+  }
+
+  return { runs, ready, save, read, temporary: (run) => pending.has(run.id), available: () => !!db };
+}

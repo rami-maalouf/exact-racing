@@ -32,8 +32,17 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Chase or nose camera | C |
 | Rear view | Hold Q |
 | Full line, corners, off | G |
+| Show or hide your ghost | H, or the Ghost button in the garage or pause menu |
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
+
+## Racing your ghost
+
+Finish a manual race or time trial without using **Recover car**. The next time you start with that car, circuit and session, the [translucent car](docs/ghost.jpg) follows your quickest recorded two-lap run from the same grid slot. Its cyan diamond on the map stays visible even when the car is out of sight. The gap measures how much earlier or later you reached the same point on the same lap. A green minus means you’re ahead. An orange plus means you’re behind. Passing through the ghost has no effect on either car.
+
+Open [Race history](docs/history.jpg) from the garage or the finish screen. Choose **Race this ghost** to challenge a particular result, including a slower one. Retries keep that choice until you return to the garage. **Watch replay** plays the saved field at half, normal or double speed. Drag the timeline or press the left and right arrows to move five seconds at a time. Press C to change cameras and Escape to return to the results.
+
+The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Recordings stay in this browser at this game address. Clearing site data removes them. Earlier personal bests appear as time-only entries. Recovery and taking over a running demo save results without a replay. Watching a demo, restarting or leaving early creates no result.
 
 ## How the driving works
 
@@ -67,7 +76,8 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | --- | --- |
 | `bun run dev` | Build the local Three.js bundle and start Exact's web development loop |
 | `bun run build` | Check the geometry, bundle Three.js and package the web game |
-| `bun run test` | Track consistency, Rust gameplay, determinism and Contract diagnostics |
+| `bun run test` | Track consistency, ghost timing and playback, Rust gameplay, determinism and Contract diagnostics |
+| `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |
 | `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
 | `FULL=1 bun run test:circuits` | Also complete four two-lap runs across the two Grand Prix tracks and check timing, results and frame intervals |
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |

@@ -1,0 +1,589 @@
+#history {
+  --muted: #abb7c7;
+  --hairline: #ffffff24;
+  width: min(936px, 94vw);
+  max-width: 100%;
+  max-height: 100%;
+  color: var(--cream);
+  background: #0c121c;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  color-scheme: dark;
+}
+#history::backdrop {
+  background: #060c17a8;
+  backdrop-filter: blur(10px);
+}
+#history .log {
+  width: 100%;
+  padding: clamp(20px, 3.5vh, 38px);
+  display: flex;
+  flex-direction: column;
+  height: min(750px, 91dvh);
+}
+.log-head,
+.filters,
+.log-body,
+.run-total,
+.stats,
+.run-actions,
+.run-list button span,
+.review-head,
+.review-title,
+.readout,
+.playback-controls {
+  display: flex;
+  align-items: center;
+}
+.log-head {
+  gap: 18px;
+  margin-bottom: clamp(16px, 2.8vh, 28px);
+}
+#racing #history h2 {
+  font-size: clamp(34px, 5.4vh, 56px);
+  margin: 8px 0 0;
+}
+#log-count {
+  font-size: 11px;
+}
+#racing .export {
+  margin-left: auto;
+  font-size: 14px;
+  color: #d8e2ee;
+  padding: 0 10px;
+}
+#history [data-log="close"] {
+  flex-shrink: 0;
+}
+#history .export[hidden] + button {
+  margin-left: auto;
+}
+.filters {
+  gap: 10px;
+  padding-bottom: 20px;
+}
+.filters select {
+  min-width: 0;
+  padding: 0 10px;
+  font:
+    600 14px Archivo,
+    sans-serif;
+  height: 40px;
+  color: #edf2f7;
+  background: #171f2b;
+  border: 1px solid #ffffff2b;
+  border-radius: 0;
+  cursor: pointer;
+}
+.log-body {
+  align-items: stretch;
+  gap: 24px;
+  min-height: 0;
+  flex: 1;
+  border-top: 1px solid var(--hairline);
+}
+.run-list,
+.run-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+}
+.run-list {
+  width: 39%;
+  padding-right: 6px;
+}
+#racing .run-list button {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  padding: 17px 16px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  font-size: 13px;
+  color: #d3deec;
+}
+#racing .run-list button:focus-visible {
+  outline-offset: -2px;
+}
+#racing .run-list button[aria-pressed="true"] {
+  background: #1e2835;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.run-list button span {
+  gap: 10px;
+  justify-content: space-between;
+}
+.run-list span:first-child {
+  font-size: 16px;
+  color: var(--cream);
+}
+.run-list time,
+.run-info small,
+.stats,
+.run-note {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.run-list small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.run-panel {
+  padding: 24px 10px 0 4px;
+  flex: 1;
+}
+#racing .back-list {
+  display: none;
+}
+.run-info {
+  position: relative;
+  padding-right: 96px;
+}
+#history .run-info .eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  gap: 7px;
+}
+#history h3 {
+  margin: 7px 0;
+  font-size: clamp(20px, 2vw, 26px);
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+.run-info svg {
+  position: absolute;
+  width: 86px;
+  height: 77px;
+  right: 2px;
+  top: 0;
+  color: #bccada;
+}
+.run-total {
+  margin: 21px 0;
+  gap: 20px;
+}
+.run-total strong {
+  font:
+    400 clamp(36px, 5.2vh, 56px) / 1 Anton,
+    sans-serif;
+  transform: skewX(-7deg);
+}
+.run-total small {
+  font-weight: 550;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.stats {
+  gap: 38px;
+}
+.stats b {
+  display: block;
+  margin-top: 5px;
+  font-size: 17px;
+  color: var(--cream);
+}
+#history table {
+  font-size: clamp(13px, 1.3vw, 16px);
+  margin-top: 18px;
+}
+#history table small {
+  display: block;
+  margin-top: 3px;
+  font-size: max(11px, 0.78em);
+  font-weight: 550;
+}
+#history table:has(small) :is(td, th) {
+  padding: 7px 0;
+  vertical-align: top;
+}
+.run-note:not(:empty) {
+  margin-top: 20px;
+  line-height: 1.5;
+}
+.run-actions {
+  margin-top: 25px;
+  gap: 14px;
+}
+#racing .run-actions button {
+  padding: 0 14px;
+  font-size: 14px;
+  min-height: 48px;
+}
+#racing .run-actions .primary {
+  width: auto;
+  gap: 20px;
+  font-size: 16px;
+}
+#racing .run-actions svg {
+  width: 18px;
+}
+.log-empty {
+  align-self: center;
+  margin: auto;
+  text-align: center;
+  padding-bottom: 4vh;
+  max-width: 376px;
+}
+#racing .log-empty button {
+  margin: auto;
+  color: #ff8567;
+}
+.empty-mark {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 24px;
+  width: 74px;
+  height: 74px;
+  border: 1px solid #ffffff36;
+  border-radius: 50%;
+  background: #ffffff07;
+  color: #ff7655;
+}
+.empty-mark svg {
+  width: 34px;
+  height: 34px;
+}
+.log-empty p {
+  font-size: 15px;
+  color: #b9c6d5;
+  margin: 12px 0;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+/* the player is a read-only view over the same circuit and cameras. */
+#racing.watching :is(#garage, #finish) {
+  visibility: hidden;
+}
+#racing.watching #history {
+  background: linear-gradient(#01060a66, transparent 18%, transparent 75%, #02060db3);
+  border: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#racing.watching #history::backdrop {
+  background: none;
+  backdrop-filter: none;
+}
+#replay {
+  position: absolute;
+  inset: 0;
+}
+.review-head {
+  position: absolute;
+  top: max(3vh, 12px, env(safe-area-inset-top));
+  left: 3vw;
+  right: 3vw;
+  gap: 9px;
+}
+.review-title {
+  gap: 14px;
+  font-size: 14px;
+  background: #090e17d9;
+  padding-right: 18px;
+  transform: skew(-7deg);
+  margin-right: auto;
+}
+.review-title span {
+  font-size: 15px;
+  font-weight: 850;
+  color: #11171e;
+  text-transform: uppercase;
+  padding: 12px 16px;
+  background: var(--accent);
+}
+.transport {
+  position: absolute;
+  bottom: max(3vh, env(safe-area-inset-bottom));
+  width: min(700px, 94%);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #080f1de6;
+  border: 1px solid #ffffff24;
+  padding: 14px 20px 4px;
+  color: var(--cream);
+  font-size: 14px;
+}
+.readout,
+.playback-controls {
+  justify-content: space-between;
+  white-space: pre;
+}
+#replay input {
+  margin: 0;
+  width: 100%;
+  height: 30px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(90deg, var(--accent) var(--played), #ffffff55 var(--played)) center/100% 4px
+    no-repeat;
+  accent-color: var(--accent);
+  touch-action: none;
+}
+#replay input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--cream);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+#racing .playback-controls button {
+  width: 44px;
+  font-size: 16px;
+}
+.playback-controls {
+  margin-top: -6px;
+}
+@media (max-width: 810px) {
+  #history {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  #history .log {
+    height: 100%;
+    padding: max(20px, env(safe-area-inset-top)) 5vw max(12px, env(safe-area-inset-bottom));
+  }
+  .log-head {
+    gap: 6px;
+  }
+  #log-count {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+  .run-list {
+    width: 100%;
+    padding-right: 0;
+  }
+  #racing .run-list button {
+    position: relative;
+    padding-right: 30px;
+  }
+  #racing .run-list button::after {
+    content: "";
+    position: absolute;
+    top: 45%;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--muted);
+    border-top: 2px solid var(--muted);
+    transform: rotate(45deg);
+  }
+  .run-panel {
+    padding: 4px 0;
+  }
+  #history:not(.detail-open) .run-panel,
+  #history.detail-open :is(.filters, .run-list),
+  #history .export span {
+    display: none;
+  }
+  #racing #history .back-list {
+    display: flex;
+    font-size: 14px;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  .filters {
+    gap: 5px;
+    padding-bottom: 14px;
+  }
+  .filters select {
+    flex: 1 1 0;
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .filters select:first-child {
+    flex-grow: 1.3;
+  }
+  .stats {
+    gap: 7vw;
+  }
+  .stats b {
+    font-size: 15px;
+  }
+  .run-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  #racing .run-actions button,
+  #racing .run-actions .primary {
+    flex: auto;
+  }
+  #history .run-info {
+    padding-right: 76px;
+  }
+  .run-info svg {
+    width: 64px;
+  }
+  .review-title {
+    background: none;
+    display: block;
+    font-size: 12px;
+    padding: 0;
+  }
+  .review-title span {
+    display: inline-block;
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .review-title b {
+    display: block;
+    padding: 7px;
+    background: #080f1de6;
+  }
+  .review-head button {
+    flex-shrink: 0;
+  }
+  .transport {
+    padding: 10px 12px 2px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  #racing #history h2 {
+    font-size: 28px;
+  }
+  .stats {
+    gap: 16px;
+  }
+  .run-total {
+    gap: 12px;
+  }
+  #racing .run-list button {
+    padding: 14px 26px 14px 8px;
+  }
+  #racing .run-actions button,
+  #racing .run-actions .primary {
+    padding: 0 8px;
+    min-height: 46px;
+    font-size: 13px;
+    gap: 6px;
+  }
+}
+@media (max-height: 780px) {
+  .run-panel {
+    padding-top: 12px;
+  }
+  .run-total {
+    margin: 14px 0;
+  }
+  .run-actions {
+    margin-top: 15px;
+  }
+  #history table {
+    margin-top: 10px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #history .log {
+    height: 100dvh;
+    padding: 10px 4vw;
+  }
+  #history {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  #racing #history h2 {
+    font-size: 28px;
+    margin: 4px 0 0;
+  }
+  .log-head {
+    margin-bottom: 9px;
+  }
+  .filters {
+    padding-bottom: 10px;
+  }
+  .filters select {
+    font-size: 12px;
+    height: 32px;
+  }
+  .log-empty {
+    padding-bottom: 0;
+  }
+  .empty-mark {
+    display: none;
+  }
+  .run-panel {
+    padding: 8px 4px 0 0;
+  }
+  .run-detail {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+  #history .run-info {
+    padding-right: 0;
+  }
+  .run-info svg {
+    display: none;
+  }
+  #history .run-info h3 {
+    font-size: 18px;
+    margin: 3px 0;
+  }
+  .run-info small {
+    font-size: 11px;
+  }
+  .run-total {
+    display: block;
+    margin: 0;
+  }
+  .run-total strong {
+    font-size: 28px;
+  }
+  .run-total small {
+    display: block;
+    font-size: 11px;
+  }
+  .stats,
+  .run-actions,
+  #history table,
+  .run-note {
+    grid-column: span 2;
+    margin: 0;
+    justify-content: space-between;
+  }
+  .run-note:empty {
+    display: none;
+  }
+  #history table {
+    order: 1;
+  }
+  #history :is(th, td) {
+    padding: 5px 0;
+  }
+  #racing .run-actions button,
+  #racing .run-actions .primary {
+    flex: auto;
+    min-height: 38px;
+    font-size: 14px;
+  }
+  #racing #history .back-list {
+    margin: 0 0 4px;
+    min-height: 33px;
+  }
+  .transport {
+    width: min(430px, 90%);
+    padding: 4px 12px 0;
+    font-size: 12px;
+    bottom: max(1.5vh, env(safe-area-inset-bottom));
+  }
+  #replay input {
+    height: 21px;
+  }
+  #racing .playback-controls button {
+    min-height: 33px;
+  }
+}

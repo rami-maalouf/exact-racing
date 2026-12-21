@@ -2,6 +2,10 @@ import { createView } from "./drive.js";
 import { circuits, circuit } from "./track.js";
 import { selector, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
+import { recorder, playback } from "./recording.js";
+import { raceBook, bestRun, recordKey, savedTime } from "./runs.js";
+import { raceHistory } from "./history.js";
+import { time, gap, lapTable } from "./timing.js";
 
 const root = document.createElement("div");
 root.id = "racing";
@@ -12,6 +16,11 @@ const glyphs = {
   mute: '<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>',
   arrow: '<path d="M2 12h19m-7-7 7 7-7 7"/>',
   watch: '<path d="M6 3l14 9-14 9z"/>',
+  history: '<path d="M3 5v6h6M3 11a9 9 0 1 1 2.5 7.5M12 6v6l4 2.5"/>',
+  ghost: '<path d="M4 21V10a8 8 0 1 1 16 0v11l-4-2.5-4 2.5-4-2.5zM9 9v4m6-4v4"/>',
+  close: '<path d="m5 5 14 14M5 19 19 5"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  back: '<path d="M22 12H3m7-7-7 7 7 7"/>',
 };
 function icon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${glyphs[name]}</svg>`;
@@ -27,7 +36,10 @@ root.innerHTML = `
   <section id="garage" hidden>
     <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
       <nav class="venues" aria-label="Circuit">${selector}</nav>
-      <button class="audio round" data-action="audio" aria-label="Toggle sound"></button></header>
+      <div class="garage-tools">
+        <button data-action="history" aria-label="Race history">${icon("history")} <span><span>Race </span>history</span><b></b></button>
+        <button class="audio round" data-action="audio" aria-label="Toggle sound"></button>
+      </div></header>
     <div class="setup">
       <div class="eyebrow"></div>
       <h1 aria-live="polite"></h1>
@@ -36,7 +48,10 @@ root.innerHTML = `
         <div class="switch" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button></div>
         <div class="details"></div>
         ${action("launch", "Start race")}
-        <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
+        <div class="secondary">
+          <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
+          <button data-action="ghost">${icon("ghost")}Ghost <b></b></button>
+        </div>
       </div>
     </div>
     <footer><div class="keys">${controls}</div><div id="record"></div></footer>
@@ -44,6 +59,7 @@ root.innerHTML = `
   </section>
   <section id="hud" hidden>
     <div id="position"><div id="place"></div><div id="lap"></div></div>
+    <div id="gap" hidden><span>Ghost</span><strong></strong><small></small></div>
     <div class="timing"><strong id="clock"></strong><small id="split"></small></div>
     <div class="buttons"><button class="round" data-action="camera" aria-label="Switch camera">${icon("camera")}</button><button class="round" data-action="pause" aria-label="Pause">${icon("pause")}</button></div>
     <div id="minimap"></div>
@@ -59,8 +75,10 @@ root.innerHTML = `
       <h2>Paused</h2>
       <div class="tuning"><button data-action="camera">Camera <b></b></button><button data-action="line">Racing line <b></b></button>
       <button data-action="audio">Sound <b></b></button>
+      <button data-action="ghost">Ghost <b></b></button>
       <button data-action="recover">Recover car</button></div>
-      <div class="keys">${controls}</div>
+      <div class="ghost-info"></div>
+      <div class="keys">${controls}<span><kbd>H</kbd> Ghost</span></div>
       ${action("pause", "Resume")}
       <div class="other"><button data-action="restart">Restart</button><button data-action="menu">Exit to garage</button></div>
     </div>
@@ -68,29 +86,38 @@ root.innerHTML = `
   <section id="finish" class="overlay" hidden>
     <div class="sheet"><div class="eyebrow"></div>
       <h2></h2><strong class="final-time"></strong>
-      <table><thead><tr><th>Lap</th><th>S1</th><th>S2</th><th>S3</th><th>Time</th></tr></thead><tbody></tbody></table>
+      <span class="margin" hidden></span>
+      <div class="lap-table"></div>
       <p></p>
+      <div class="save-state" role="status"></div>
       ${action("restart", "Race again")}
-      <button data-action="menu">Exit to garage</button>
+      <div class="other"><button data-action="history">${icon("history")}Race history</button>
+        <button data-action="menu">Exit to garage</button></div>
     </div>
   </section>
 `;
 document.body.append(root);
 const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
-const time = (s) => {
-  const ms = Math.round(s * 1000);
-  return (
-    Math.floor(ms / 60000) +
-    ":" +
-    String(Math.floor(ms / 1000) % 60).padStart(2, "0") +
-    "." +
-    String(ms % 1000).padStart(3, "0")
-  );
+const book = raceBook(circuits);
+const options = {
+  formula: true,
+  trial: false,
+  camera: "chase",
+  line: "full",
+  behind: false,
+  sound: true,
+  ghost: true,
 };
-const options = { formula: true, trial: false, camera: "chase", line: "full", behind: false, sound: true };
+try {
+  options.ghost = localStorage.getItem("exact-racing:ghost") !== "off";
+} catch {}
 const engine = powerUnit();
+const log = raceHistory(root, book, icon, challenge, () => {
+  if (options.sound) engine.start();
+});
 const held = new Map();
+let attempt, pinned, ghostCar, finishedRun;
 let state,
   ready = false,
   previous,
@@ -99,19 +126,101 @@ const set = (selector, value) => {
   const node = $(selector);
   if (node.textContent !== String(value)) node.textContent = value;
 };
-const recordKey = () =>
-  "exact-racing:" +
-  (track.key === "aurelia" ? "aurelia2" : track.key) +
-  ":" +
-  Number(options.formula) +
-  ":" +
-  Number(options.trial);
 function record() {
+  const saved = savedTime(track.key, options);
+  const best = bestRun(book.runs, { ...options, circuit: track.key, length: track.length }, false);
+  return best && (!saved || best.time < saved) ? best.time : saved;
+}
+function selectTrack(next) {
+  if (track === next) return;
+  track = next;
+  showCircuit(root, track, dots);
+  const url = new URL(location.href);
+  url.searchParams.set("track", track.key);
+  history.replaceState(history.state, "", url);
+}
+function setGhost(enabled) {
+  options.ghost = enabled;
   try {
-    return Number(localStorage.getItem(recordKey())) || 0;
-  } catch {
-    return 0;
+    localStorage.setItem("exact-racing:ghost", enabled ? "on" : "off");
+  } catch {}
+}
+function challenge(drive) {
+  pinned = drive;
+  setGhost(true);
+  options.formula = drive.run.formula;
+  options.trial = drive.run.trial;
+  selectTrack(circuit(drive.run.circuit));
+  act("launch");
+}
+function startAttempt(s) {
+  const session = { capture: recorder(), drive: pinned };
+  attempt = session;
+  if (s.auto || pinned) return;
+  const best = bestRun(book.runs, { ...s, length: track.length });
+  if (!best) return;
+  // keep a single reference throughout both laps, including after a pause.
+  session.loading = true;
+  book
+    .read(best)
+    .then((frames) => {
+      if (attempt !== session) return;
+      session.drive = playback(best, frames);
+    })
+    .catch(() => {
+      session.unavailable = true;
+    })
+    .finally(() => {
+      session.loading = false;
+      if (attempt === session) updateGhost(state);
+    });
+}
+function updateGhost(s) {
+  const drive = attempt?.drive;
+  const marker = $("#ghost-dot");
+  const enabled = options.ghost && !s.auto;
+  const grid = s.phase === "grid";
+  const active = enabled && (grid || (s.phase === "racing" && drive));
+  const comparison = active && drive ? drive.compare(s.time, s.cars[0].s) : null;
+  ghostCar = comparison?.ghost;
+  marker.style.display = ghostCar ? "" : "none";
+  if (ghostCar) {
+    const p = track.at(ghostCar.s);
+    marker.setAttribute("transform", "translate(" + p.x + " " + p.z + ") rotate(45)");
   }
+  $("#gap").hidden = !active;
+  if (s.paused) {
+    set(
+      ".ghost-info",
+      s.auto
+        ? "Ghost unavailable during a demo."
+        : attempt.unavailable
+          ? "The saved recording could not be loaded."
+          : !drive
+            ? "Finish without recovery to record a ghost."
+            : (pinned ? "Selected ghost   " : "Best ghost   ") + time(drive.run.time),
+    );
+  }
+  if (!active) return;
+  if (grid) {
+    $("#gap").dataset.gap = "";
+    set(
+      "#gap strong",
+      drive
+        ? time(drive.run.time)
+        : attempt.loading
+          ? "Loading…"
+          : attempt.unavailable
+            ? "Unavailable"
+            : "Finish to record",
+    );
+    set("#gap small", "");
+    return;
+  }
+  const delta = gap(comparison.seconds);
+  $("#gap").dataset.gap = delta.label;
+  set("#gap strong", delta.value);
+  set("#gap small", delta.label);
 }
 function choices() {
   for (const [id, active] of Object.entries({
@@ -125,7 +234,16 @@ function choices() {
   const mode = options.trial ? "Solo" : "4 drivers";
   set(".details", mode + "   /   2 laps   /   Manual steering");
   set(".primary span", options.trial ? "Start time trial" : "Start race");
-  set("#record", record() ? "Personal best   " + time(record()) : "");
+  const best = record();
+  set("#record", best ? "Personal best   " + time(best) : "");
+  set('#garage [data-action="history"] b', book.runs.length || "");
+  for (const node of root.querySelectorAll('[data-action="ghost"]')) {
+    node.setAttribute("aria-pressed", options.ghost);
+    node.querySelector("b").textContent = options.ghost ? "On" : "Off";
+    node.title = pinned
+      ? "H · Show the selected run"
+      : "H · Show your fastest recorded run for this car, circuit and session";
+  }
   $(".audio").innerHTML = icon(options.sound ? "sound" : "mute");
   $(".audio").setAttribute("aria-pressed", options.sound);
   if (!state) return;
@@ -142,20 +260,20 @@ function results(s) {
   const improved = !s.assisted && (!best || s.time < best);
   if (improved)
     try {
-      localStorage.setItem(recordKey(), String(s.time));
+      localStorage.setItem(recordKey(track.key, options), String(s.time));
     } catch {}
   const type = s.formula ? "Formula" : "Vector GT";
   set("#finish .eyebrow", type + " / " + track.name);
   set("#finish h2", s.trial ? "Trial complete" : s.place === 1 ? "Victory" : "Finished P" + s.place);
   set("#finish .final-time", time(s.time));
-  const sec = s.sectors;
-  $("#finish tbody").innerHTML = [0, 3]
-    .map((start, j) => {
-      const row = sec.slice(start, start + 3);
-      const lapTime = row.reduce((a, b) => a + b, 0);
-      return `<tr><th>${j + 1}</th>${row.map((n, i) => `<td class="${n <= sec[3 - start + i] ? "fast" : ""}">${n.toFixed(3)}</td>`).join("")}<td>${time(lapTime)}</td></tr>`;
-    })
-    .join("");
+  $("#finish .lap-table").innerHTML = lapTable(s.sectors);
+  const comparison = options.ghost && attempt?.drive && !s.auto;
+  $("#finish .margin").hidden = !comparison;
+  if (comparison) {
+    const { label, value } = gap(s.time - attempt.drive.run.time, 3);
+    $("#finish .margin").dataset.gap = label;
+    set("#finish .margin", "Ghost   " + value + "   " + label);
+  }
   set(
     "#finish p",
     s.assisted
@@ -165,6 +283,25 @@ function results(s) {
         : "Personal best   " + time(best),
   );
   set("#finish .primary span", s.auto ? "Watch again" : s.trial ? "Retry time trial" : "Race again");
+  finishedRun = undefined;
+  if (s.auto) {
+    set(".save-state", "Demo runs aren't saved.");
+  } else {
+    const result = attempt.capture.finish(s, track);
+    finishedRun = result.run;
+    set(".save-state", "Saving…");
+    book.save(result).then((saved) => {
+      if (finishedRun !== result.run) return;
+      set(
+        ".save-state",
+        !saved
+          ? "Storage unavailable. This result is only in this tab."
+          : result.run.recorded
+            ? "Result and replay saved"
+            : "Result saved without replay",
+      );
+    });
+  }
 }
 function send(id) {
   test(id).click();
@@ -173,17 +310,18 @@ function send(id) {
 function act(id) {
   if (!ready || !state) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
-    const next = circuit(id.slice(6));
-    if (track === next) return;
-    track = next;
-    showCircuit(root, track, dots);
-    const url = new URL(location.href);
-    url.searchParams.set("track", track.key);
-    history.replaceState(history.state, "", url);
+    selectTrack(circuit(id.slice(6)));
     choices();
     return;
   }
   switch (id) {
+    case "history":
+      log.open(state.phase === "finished" ? finishedRun : undefined);
+      return;
+    case "ghost":
+      setGhost(!options.ghost);
+      updateGhost(state);
+      break;
     case "formula":
     case "gt":
       options.formula = id === "formula";
@@ -273,9 +411,13 @@ root.addEventListener("lostpointercapture", (e) => {
 window.addEventListener(
   "keydown",
   (e) => {
-    if (!state || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!state || log.visible || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
+    if (e.code === "KeyH" && (playing || state.phase === "menu")) {
+      act("ghost");
+      return;
+    }
     if (state.phase === "menu" && ["ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
       const index =
@@ -325,6 +467,15 @@ function status(s) {
     showCircuit(root, track, dots);
   }
   const phase = s.paused ? "paused" : s.phase;
+  if (s.phase === "menu") {
+    attempt = pinned = finishedRun = undefined;
+  } else {
+    if (!attempt || (s.phase === "grid" && previous?.phase !== "grid") || (previous?.auto && !s.auto)) {
+      startAttempt(s);
+    }
+    attempt.capture.sample(s);
+  }
+  updateGhost(s);
   if (phase !== previousPhase) {
     // a pedal held on the grid must carry through the green light.
     if (phase !== "racing" || previousPhase !== "grid") release();
@@ -403,7 +554,7 @@ function syncState() {
 
 async function boot() {
   const view = createView($("#asphalt"));
-  await view.models;
+  await Promise.all([view.models, book.ready]);
   ready = true;
   let last = 0,
     started = performance.now(),
@@ -412,10 +563,15 @@ async function boot() {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     syncState();
-    if (state) {
+    const replay = log.frame(dt);
+    if (replay) {
+      view.draw(replay.state, replay.options, replay.dt, now, replay.track);
+      engine.update(replay.state, options.sound);
+      lastDraw = 0;
+    } else if (state) {
       const resting = state.paused || state.phase === "finished";
       if (!resting || now - lastDraw > 120 || state !== previous) {
-        view.draw(state, options, dt, now, track);
+        view.draw(state, options, dt, now, track, ghostCar);
         engine.update(state, options.sound);
         lastDraw = now;
         previous = state;
