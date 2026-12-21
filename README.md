@@ -64,9 +64,9 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
 | `bun run test:handling` | Ten manual turn-in tests under braking and power with keyboard, simulated gamepad and touch |
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
-| `bun run test:limit` | Two separate time trials targeting 97% of guide speed, with no contacts or track excursions allowed |
+| `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
 | `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
-| `bun tools/braking.mjs` | Optional download and analysis of public OpenF1 qualifying data |
+| `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
 
 The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The frame sample measures six seconds of animation callbacks at 1440 by 900. It cannot establish input latency or sustained performance on other hardware. The separate SDK proof pins have no release baseline yet.
 

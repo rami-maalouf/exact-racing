@@ -29,7 +29,7 @@ The intended feel is a race car with stability, braking and traction assistance 
 
 ## Braking and turning references
 
-[OpenF1](https://openf1.org/docs/#car-data) provides speed and a brake switch at about 3.7 Hz. The [analysis script](../tools/braking.mjs) uses 2025 qualifying laps from drivers 1, 4 and 63 within 3% of their own session best. It excludes out laps and requires at least five consecutive brake-on readings with throttle at most 3%, decreasing speed, no gap over 0.5 s and a continuous drop from at least 280 to at most 120 km/h. It interpolates the speed crossings and integrates the speed between them.
+[OpenF1](https://openf1.org/docs/#car-data) provides speed and a brake switch at about 3.7 Hz. The [analysis script](../tools/telemetry.mjs) uses 2025 qualifying laps from drivers 1, 4 and 63 within 3% of their own session best. It excludes out laps and requires at least five consecutive brake-on readings with throttle at most 3%, decreasing speed, no gap over 0.5 s and a continuous drop from at least 280 to at most 120 km/h. It interpolates the speed crossings and integrates the speed between them.
 
 I set Formula braking strength using Monza, Spielberg, Montréal and Sakhir. I then checked Yas Marina and Shanghai without changing the settings. The values in parentheses cover the middle half of events. Both rows use the same events. Samples include real turns and gradients, and the switch cannot tell us how hard the drivers pressed.
 
@@ -38,16 +38,27 @@ I set Formula braking strength using Monza, Spielberg, Montréal and Sakhir. I t
 | 260 to 140 km/h | 1.013 s (0.949 to 1.117) | 0.949 s (0.897 to 1.010) | 1.008 s over 54.20 m |
 | 280 to 120 km/h | 1.462 s (1.345 to 1.763) | 1.353 s (1.266 to 1.402) | 1.361 s over 71.41 m |
 
+I also checked acceleration without retuning the engine. From the same sessions, the script selects strictly increasing speed, at least 97% throttle, no braking and [DRS readings](https://openf1.org/docs/#car-data) of 0, 1 or 8. These exclude known rear-wing openings because our car has a fixed wing. The sample size changes with the speed range.
+
+| Speed range | First four sessions, median | Last two sessions, median | Formula, level straight |
+| --- | ---: | ---: | ---: |
+| 150 to 250 km/h | 3.202 s (50 runs) | 3.121 s (43 runs) | 3.155 s |
+| 200 to 280 km/h | 3.824 s (39 runs) | 4.279 s (33 runs) | 3.750 s |
+
+The upper range shows the limits of this comparison. Formula accelerated about half a second faster than the second group's median. The model has one power and drag setup for every lap. The observations come from different circuits, wing setups and corner exits.
+
 For Vector GT, [AUTO BILD's dry tyre test](https://www.autobild.de/produkttests/sommerreifen-test-2024-semislicks-in-275-30-zr20-und-335-30-zr21-25884421.html) measured a 911 GT3 RS on Goodyear Eagle F1 SuperSport RS tyres. Its best stops took 26.79 m from 100 km/h and 98.03 m from 200 km/h. I used these as targets. The simulated GT took 26.92 m and 98.21 m. Different tyres and conditions would change both.
 
 A separate test checks that steering can still use the grip. With full steering, no pedal and a second of tarmac, peak lateral acceleration was 1.36 g and 1.46 g for GT entries at 84 and 136 km/h, and 5.00 g for Formula entering at 290 km/h. The GT reached half its initial grip in 213 to 242 ms and Formula in 192 ms. These are simulation times. [MotorTrend's Road America corner data](https://www.motortrend.com/reviews/2023-porsche-911-gt3-rs-vs-gt3-cup-race-car-comparison-test) and [Mercedes' Suzuka example](https://www.mercedesamgf1.com/news/g-force-and-formula-one-explained) give a scale for the loads. The manoeuvres and circuits differ.
 
 ## Repeat the checks
 
-Run `bun run test` for the simulation. With `./play` running, use `bun run test:handling` for the first turn, `bun run test:pad` for two gamepad races or `bun run test:drive` for the full browser suite. Set `SHOTS` to a directory to keep frames and first-turn telemetry. `bun tools/braking.mjs` downloads the historical OpenF1 sample separately. The game and tests run without this data.
+Run `bun run test` for the simulation. With `./play` running, use `bun run test:handling` for the first turn, `bun run test:pad` for two gamepad races or `bun run test:drive` for the full browser suite. Set `SHOTS` to a directory to keep frames and first-turn telemetry. `bun tools/telemetry.mjs` downloads the historical OpenF1 sample separately. The game and tests run without this data.
 
 The [external test driver](../tools/driver.mjs) reads the track and telemetry and sends ordinary browser input. Across two laps per race, four keyboard races and two simulated gamepad races finished without contact. At 90% of the guide speed the driver adjusted its inputs about every 116 ms. It also ran with the guide hidden on gamepad. Separate [deliberate collisions](../tools/manual.mjs) changed both vehicles' speed and rotation.
 
-For a faster solo check, `bun run test:limit` targets 97% of the guide speed with the markers hidden. The external driver can still read the speed profile. Over two laps in each car it reached 256 km/h in Formula and 199 km/h in GT. Both finished without contact and the centre of each car stayed within the 7.5 m road boundary.
+For a faster solo check, `bun run test:limit` targets 97% of the guide speed on keyboard and simulated gamepad. The markers are hidden during gamepad runs. The external driver can still read the speed profile. Both classes must stay within 7.5 m of the centreline with no contact over two laps.
+
+The initial keyboard driver released steering early and ran onto the kerb near 775 m. In a repeat that continued through the kerb, the centre of the Formula car reached 7.83 m from the centreline. It recovered with no contact or gravel and peaked at 4.5° of sideslip over two laps. The faster keyboard test now holds the key until the car reaches the requested turning rate. This changes the timing of the test's key presses only.
 
 These checks establish how the simulation responds to specific inputs. They cannot establish the feel of a physical controller, pedal set, force feedback wheel or another game's steering. No side-by-side human driving comparison has been made.
