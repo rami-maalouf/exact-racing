@@ -21,6 +21,42 @@ fn hard_braking_loads_the_front_axle_and_consumes_cornering_grip() {
 }
 
 #[test]
+fn partial_braking_retains_fine_control_as_downforce_falls() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        for speed in [0., 10., 20., 40., 60., 80., 92.] {
+            let limit = spec.braking(speed);
+            assert_eq!(spec.brake_force(speed, 0.), 0.);
+            assert_eq!(spec.brake_force(speed, 1.), limit);
+            assert_eq!(spec.brake_input(speed, 2. * limit), 1.);
+            assert_eq!(spec.brake_input(speed, -1.), 0.);
+            let mut previous = 0.;
+            for i in 1..=100 {
+                let pedal = i as f32 / 100.;
+                let force = spec.brake_force(speed, pedal);
+                assert!(force > previous && force <= limit);
+                assert!((spec.brake_input(speed, force) - pedal).abs() < 0.00001);
+                previous = force;
+            }
+        }
+    }
+    let formula = Spec::FORMULA;
+    let low = formula.brake_force(25., 0.5);
+    let high = formula.brake_force(62.5, 0.5);
+    assert!(low > 0.65 * formula.braking(25.) && low < high);
+    assert!(high < 0.6 * formula.braking(62.5));
+}
+
+#[test]
+fn a_light_brake_application_preserves_turn_in_until_grip_runs_out() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        let side_force = |brake: f32| tyre(40., 0.9, -brake, 10., spec.front_peak(), true).1.abs();
+        let coasting = side_force(0.);
+        assert!(side_force(4.) > 0.96 * coasting);
+        assert!(side_force(10.) < 0.8 * coasting);
+    }
+}
+
+#[test]
 fn a_small_steering_tap_during_launch_settles_after_release() {
     for spec in [Spec::FORMULA, Spec::GT] {
         let mut car = Car::grid(0., 0.);
@@ -127,6 +163,76 @@ fn input(steer: f32, pedal: f32) -> Controls {
 
 fn sideslip(car: &Car) -> f32 {
     math::atan2(car.lateral, car.speed).abs().to_degrees()
+}
+
+// the optional comparison receives one row of timed controls per corner.
+// positions and subsequent reference speeds never enter the simulation.
+#[test]
+#[ignore = "run uv run tools/corners.py with the public telemetry sample"]
+fn replay_recorded_corners() {
+    let mut count = 0;
+    for row in std::io::stdin().lines() {
+        let row = row.unwrap();
+        let (class, data) = row.split_once(' ').unwrap();
+        let spec = match class {
+            "formula" => Spec::FORMULA,
+            "gt" => Spec::GT,
+            _ => panic!("unknown vehicle"),
+        };
+        let mut values = data.split_whitespace().map(|s| s.parse::<f32>().unwrap());
+        let mut car = rolling(spec, values.next().unwrap() / 3.6, 0.);
+        if class == "formula" {
+            car.gear = values.next().unwrap() as u8;
+            assert!((1..=8).contains(&car.gear));
+        }
+        let values: Vec<_> = values.collect();
+        let (samples, remainder) = values.as_chunks::<3>();
+        assert!(remainder.is_empty() && samples.len() >= 3 && samples[0][0] == 0.);
+        car.steer = (samples[0][1] / spec.steer_limit(car.speed)).clamp(-1., 1.);
+        let mut min_speed = car.speed;
+        let mut peak = 0_f32;
+        let mut turn = 0.;
+        let mut bearing = None;
+        let mut tick = 0;
+        let mut limited = 0;
+        for pair in samples.windows(2) {
+            let [start, angle, pedal] = pair[0];
+            let [end, next_angle, next_pedal] = pair[1];
+            let (mut dx, mut dz) = (0., 0.);
+            assert!((0.01..=0.501).contains(&(end - start)));
+            while (tick as f32 + 0.5) * DT < end {
+                let t = ((tick as f32 * DT - start) / (end - start)).clamp(0., 1.);
+                let wheel = angle + t * (next_angle - angle);
+                let demand = wheel / spec.steer_limit(car.speed);
+                limited += i32::from(demand.abs() > 1.);
+                let steer = demand.clamp(-1., 1.);
+                // an open skidpad removes our circuit and barriers from the test.
+                car.offset = 0.;
+                car.drive(input(steer, pedal + t * (next_pedal - pedal)), spec, DT);
+                let (s, c) = math::sin_cos(car.heading());
+                dx += (c * car.speed - s * car.lateral) * DT;
+                dz += (s * car.speed + c * car.lateral) * DT;
+                peak = peak.max(sideslip(&car));
+                tick += 1;
+            }
+            // compare speeds and directions only at the recording's sample cadence.
+            min_speed = min_speed.min(car.speed);
+            let direction = math::atan2(dz, dx);
+            if let Some(last) = bearing {
+                turn += wrap(direction - last);
+            }
+            bearing = Some(direction);
+        }
+        assert!(peak < 15. && min_speed.is_finite() && turn.is_finite());
+        let clipped = 100. * limited as f32 / tick as f32;
+        println!(
+            "corner {} {} {peak} {clipped}",
+            min_speed * 3.6,
+            turn.to_degrees()
+        );
+        count += 1;
+    }
+    assert!(count > 0);
 }
 
 #[test]

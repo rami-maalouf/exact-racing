@@ -28,9 +28,8 @@ pub fn forecast(player: Car, formula: bool) -> impl Iterator<Item = Panel> {
         let difference = speed - here.speed;
         let phase = ((difference + 2.) / 2.).clamp(0., 1.);
         let correction = difference.max(0.) / 0.55;
-        let available = spec.braking(speed);
         let pressure = if s < 2. * LENGTH {
-            (phase * (drop + correction) / available).clamp(0., 1.)
+            spec.brake_input(speed, phase * (drop + correction))
         } else {
             0.
         };

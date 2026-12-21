@@ -116,6 +116,19 @@ impl Spec {
     pub fn braking(self, v: f32) -> f32 {
         (self.grip_at(v) * self.brake_grip).min(self.brake)
     }
+    // light pedal pressure acts on the brake hardware. as downforce falls,
+    // blend smoothly towards the tyre limit, keeping the full pedal travel.
+    fn brake_force(self, v: f32, pedal: f32) -> f32 {
+        let limit = self.braking(v);
+        limit * pedal / (pedal + (1. - pedal) * limit / self.brake)
+    }
+    // invert the same response for the guide and the other drivers.
+    pub(crate) fn brake_input(self, v: f32, force: f32) -> f32 {
+        let limit = self.braking(v);
+        let force = force.clamp(0., limit);
+        let pressure = force / self.brake;
+        pressure / (1. - force / limit + pressure)
+    }
     pub fn resistance(self, v: f32) -> f32 {
         0.19 + self.drag * v * v
     }
@@ -229,7 +242,13 @@ fn tyre(vx: f32, vy: f32, longitudinal: f32, grip: f32, peak: f32, front: bool) 
         // ease front brake pressure on turn-in, leaving grip for steering.
         let limit = grip * (0.985 - 0.31 * side.abs());
         let fx = longitudinal.clamp(-limit, limit);
-        (fx, side * remaining(fx), q.abs())
+        // light trail braking leaves the initial steering response intact.
+        // as brake demand approaches available grip, reduce lateral stiffness.
+        let available = remaining(fx);
+        let lateral = (side * grip).clamp(-available, available);
+        let usage = (longitudinal.abs() / grip).min(1.);
+        let fy = lateral + (side * available - lateral) * usage * usage;
+        (fx, fy, q.abs())
     } else {
         // the driven wheels shed torque and brake pressure as lateral load
         // builds. preserve some combined-slip loss even under traction control.
@@ -423,7 +442,9 @@ impl Car {
         self.impact = (self.impact * (1. - dt * 6.)).max(0.);
         let v = self.speed;
         let rolling = spec.resistance(v).min(v.abs() / dt);
-        let brake = self.brake * spec.braking(v).min((v.abs() / dt - rolling).max(0.));
+        let brake = spec
+            .brake_force(v, self.brake)
+            .min((v.abs() / dt - rolling).max(0.));
         let forces = self.forces(spec, self.wheel, self.drive_force(spec), brake);
         self.slip = forces.slip;
         self.kerb = forces.kerb;

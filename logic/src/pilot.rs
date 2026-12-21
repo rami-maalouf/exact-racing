@@ -112,7 +112,7 @@ impl Car {
         // force. clipping the engine request as well would count that loss twice.
         let (force, pedal) = if braking {
             let force = command.max(-traction(spec, v, required, true));
-            (force, force / spec.braking(v))
+            (force, -spec.brake_input(v, -force))
         } else {
             let force = command.min(spec.thrust(v) * pace * pace);
             (force, force / spec.thrust(v))
