@@ -59,6 +59,15 @@ The [external test driver](../tools/driver.mjs) reads the track and telemetry an
 
 For a faster solo check, `bun run test:limit` targets 97% of the guide speed on keyboard and simulated gamepad. The markers are hidden during gamepad runs. The external driver can still read the speed profile. Both classes must stay within 7.5 m of the centreline with no contact over two laps.
 
+All four runs completed both laps with no contact. These are peak values at the driver's sampling times, about 116 ms apart.
+
+| Input | Car | Speed | Sideslip | Distance from centreline |
+| --- | --- | ---: | ---: | ---: |
+| Keyboard | Formula | 264 km/h | 5.20° | 4.43 m |
+| Keyboard | Vector GT | 208 km/h | 3.84° | 3.65 m |
+| Simulated gamepad | Formula | 256 km/h | 1.77° | 4.33 m |
+| Simulated gamepad | Vector GT | 199 km/h | 3.15° | 3.85 m |
+
 The initial keyboard driver released steering early and ran onto the kerb near 775 m. In a repeat that continued through the kerb, the centre of the Formula car reached 7.83 m from the centreline. It recovered with no contact or gravel and peaked at 4.5° of sideslip over two laps. The faster keyboard test now holds the key until the car reaches the requested turning rate. This changes the timing of the test's key presses only.
 
 These checks establish how the simulation responds to specific inputs. They cannot establish the feel of a physical controller, pedal set, force feedback wheel or another game's steering. No side-by-side human driving comparison has been made.

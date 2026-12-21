@@ -61,6 +61,7 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run build` | Check the geometry, bundle Three.js and package the web game |
 | `bun run test` | Track consistency, Rust gameplay, determinism and Contract diagnostics |
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
+| `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
 | `bun run test:handling` | Ten manual turn-in tests under braking and power with keyboard, simulated gamepad and touch |
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
@@ -68,6 +69,8 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
 | `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
 
-The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The frame sample measures six seconds of animation callbacks at 1440 by 900. It cannot establish input latency or sustained performance on other hardware. The separate SDK proof pins have no release baseline yet.
+The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The frame sample measures six seconds of animation callbacks at 1440 by 900. It cannot establish input latency or sustained performance on other hardware.
+
+The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](proof.mjs) on the Linux and web development hosts. The proof includes the local Three.js bundle and verifies a rendered frame on web. Release builds are unpinned.
 
 See the [vehicle credits](deck/credits.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library.
