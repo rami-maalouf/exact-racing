@@ -71,30 +71,38 @@ fn stopping_from_200_kmh_depends_on_car_and_surface() {
 }
 
 #[test]
-fn formula_mid_braking_times_stay_within_the_reference_range() {
-    // enter already braking so the comparison does not include reaction time.
-    for (from, to, window) in [(260., 140., 0.93..1.10), (280., 120., 1.25..1.53)] {
-        let mut car = rolling(Spec::FORMULA, 300. / 3.6, 0.);
+fn formula_speed_changes_stay_within_the_reference_ranges() {
+    // enter each speed range already on the pedal, without reaction time.
+    for (from, to, window) in [
+        (260_f32, 140_f32, 0.93..1.10),
+        (280., 120., 1.25..1.53),
+        (150., 250., 2.87..3.34),
+        (200., 280., 3.40..4.78),
+    ] {
+        let braking = from > to;
+        let pedal = if braking { -1. } else { 1. };
+        let mut car = rolling(Spec::FORMULA, if braking { 300. / 3.6 } else { 0. }, 0.);
+        let band = |v: f32| v.clamp(from.min(to) / 3.6, from.max(to) / 3.6);
         let mut time = 0.;
         let mut distance = 0.;
-        for _ in 0..720 {
+        for _ in 0..3600 {
             let before = car.speed;
             car.offset = 0.;
-            car.drive(input(0., -1.), Spec::FORMULA, DT);
+            car.drive(input(0., pedal), Spec::FORMULA, DT);
             // linearly interpolate the two speed crossings inside each step.
-            let a = before.min(from / 3.6);
-            let b = car.speed.max(to / 3.6);
-            if a > b {
+            let a = band(before);
+            let b = band(car.speed);
+            if a != b {
                 let elapsed = (a - b) / (before - car.speed) * DT;
                 time += elapsed;
                 distance += 0.5 * (a + b) * elapsed;
             }
-            if car.speed <= to / 3.6 {
+            if pedal * (car.speed - to / 3.6) >= 0. {
                 break;
             }
         }
         println!("{from} to {to} km/h in {time:.3} s over {distance:.2} m");
-        assert!(car.speed <= to / 3.6 && window.contains(&time));
+        assert!(pedal * (car.speed - to / 3.6) >= 0. && window.contains(&time));
     }
 }
 
@@ -170,6 +178,36 @@ fn ordinary_turns_settle_after_release_across_speeds_and_pedals() {
                             car.yaw
                         );
                     }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn reversing_the_wheel_while_changing_pedals_is_recoverable() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        for speed in [12., 24., 40., 58., 72.] {
+            for amplitude in [0.4, 0.75, 1.] {
+                for hold in [5, 10, 20, 40] {
+                    let mut car = rolling(spec, speed, 0.);
+                    // durations are in input frames. simulate the four chassis steps per frame.
+                    for (steer, pedal, frames) in [
+                        (amplitude, 1., hold),
+                        (-amplitude, -1., hold),
+                        (amplitude, 0., hold),
+                        (-amplitude, 1., hold),
+                        (0., 1., 60),
+                    ] {
+                        for _ in 0..frames * 4 {
+                            car.offset = 0.;
+                            car.drive(input(steer, pedal), spec, DT);
+                            if car.speed * car.speed + car.lateral * car.lateral > 25. {
+                                assert!(sideslip(&car) < 16.);
+                            }
+                        }
+                    }
+                    assert!(car.yaw.abs() < 0.04 && car.steer == 0. && sideslip(&car) < 4.);
                 }
             }
         }
