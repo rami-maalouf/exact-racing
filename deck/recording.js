@@ -85,6 +85,7 @@ export function recorder() {
       peak: Math.round(peak * 3.6),
       length: track.length,
       recorded: !!frames,
+      ...(state.online ? { online: true, drivers: cars.length, slot: state.slot } : {}),
     };
     return { run, frames };
   }
@@ -103,7 +104,7 @@ function lowerBound(size, value, at) {
 }
 
 export function playback(run, frames) {
-  const count = run.trial ? 1 : 4;
+  const count = run.trial ? 1 : run.drivers ?? 4;
   const width = stride(count);
   const size = frames?.length / width;
   if (

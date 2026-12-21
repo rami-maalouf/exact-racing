@@ -1,0 +1,55 @@
+// a length-prefixed summary followed by the original float32 recording.
+// align the start of the recording so loading a replay needs no second copy.
+export const maxRunBytes = 8 * 1024 * 1024;
+const validId = /^[a-zA-Z0-9:_.-]{1,96}$/;
+const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+const positive = (n) => Number.isFinite(n) && n > 0 && n < 86400;
+
+export function summary(input) {
+  const { id, circuit, formula, trial, time, date, length, assisted, recorded, place, hits, peak, sectors } = input;
+  const online = input.online === true;
+  if (
+    typeof id !== "string" ||
+    !validId.test(id) ||
+    !["aurelia", "spa", "spielberg"].includes(circuit) ||
+    ![formula, trial, assisted, recorded].every((v) => typeof v === "boolean") ||
+    !positive(time) || !positive(length)
+  ) throw Error("Invalid result");
+  const base = { id, circuit, formula, trial, time, length, assisted, recorded };
+  if (input.legacy === true && !recorded && !assisted && !online) {
+    return { ...base, legacy: true, date: null };
+  }
+  if (
+    !integer(date, 1, 8640000000000000) ||
+    !integer(place, 1, trial ? 1 : online ? input.drivers : 4) ||
+    !integer(hits, 0, 10000000) || !integer(peak, 0, 2000) ||
+    !Array.isArray(sectors) || sectors.length !== 6 || !sectors.every(positive) ||
+    Math.abs(sectors.reduce((total, t) => total + t, 0) - time) > 0.1 ||
+    (assisted && recorded) ||
+    (online && (trial || !integer(input.drivers, 2, 4) || !integer(input.slot, 0, input.drivers - 1)))
+  ) throw Error("Invalid splits or classification");
+  return {
+    ...base, date, place, hits, peak, sectors,
+    ...(online ? { online, drivers: input.drivers, slot: input.slot } : {}),
+  };
+}
+
+export function pack(run, frames) {
+  const json = new TextEncoder().encode(JSON.stringify(summary(run)));
+  const start = 4 + Math.ceil(json.length / 4) * 4;
+  const data = new Uint8Array(start + (frames?.byteLength ?? 0));
+  new DataView(data.buffer).setUint32(0, json.byteLength, true);
+  data.set(json, 4);
+  if (frames) data.set(new Uint8Array(frames.buffer, frames.byteOffset, frames.byteLength), start);
+  return data.buffer;
+}
+
+export function unpack(buffer) {
+  const size = new DataView(buffer).getUint32(0, true);
+  const start = 4 + Math.ceil(size / 4) * 4;
+  if (size > 2048 || start > buffer.byteLength || buffer.byteLength % 4) throw Error("Invalid file");
+  const run = summary(JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))));
+  const frames = start === buffer.byteLength ? null : new Float32Array(buffer, start);
+  if (!!frames !== run.recorded) throw Error("Missing recording");
+  return { run, frames };
+}

@@ -97,7 +97,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
   const scrub = $("#replay input");
   let filtered, selected, review, loading;
   const storage = () =>
-    !book.available() || book.runs.some(book.temporary) ? "Session only" : "This browser";
+    book.number ? "Driver #" + book.number : !book.available() || book.runs.some(book.temporary) ? "Session only" : "This browser";
 
   function detail(run) {
     selected = run;

@@ -1,0 +1,114 @@
+#racing .garage-tools [data-action="account"] {
+  padding: 0 14px;
+  min-height: 42px;
+  border-radius: 24px;
+  border: 1px solid #ffffff40;
+  background: #101722db;
+  font-size: 14px;
+}
+#racing .garage-tools [data-action="account"]:hover { background: #28313e; }
+#racing .garage-tools [data-action="account"] span {
+  text-transform: none;
+  max-width: 95px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.member-active svg, .sync-info button { color: #6ce4f4; }
+#racing .pit {
+  color-scheme: dark;
+  background: #0c121c;
+  color: var(--cream);
+  padding: clamp(18px, 4vw, 36px);
+  width: min(490px, 94vw);
+  max-width: 100%;
+  max-height: 94dvh;
+  border: 1px solid #ffffff24;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.pit::backdrop {
+  background: #040b16a8;
+  backdrop-filter: blur(10px);
+}
+.pit-head, .pit-row, .license, .license div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pit-head { margin-bottom: 24px; }
+.pit-head button { flex: none; }
+#racing .pit h2 {
+  font-size: clamp(31px, 6vw, 48px);
+  margin: 10px 0 0;
+}
+.pit .eyebrow { font-size: 11px; color: var(--accent); }
+.license {
+  background: #192432;
+  padding: 16px;
+  border-left: 3px solid #6ce4f4;
+  margin-bottom: 20px;
+}
+.license strong { overflow-wrap: anywhere; }
+.license svg { width: 23px; flex: none; }
+.license span { color: #a6ddea; white-space: nowrap; font-size: 14px; }
+.pit p, .pit small, .pit-foot a, .sync-info span {
+  font-weight: 500;
+  color: #b7c3d3;
+  line-height: 1.5;
+  font-size: 15px;
+}
+.pit p { margin: 0 0 20px; }
+.pit label, .pit small { display: block; margin: 9px 0; }
+.pit small, .pit-foot a { font-size: 13px; }
+.pit input:not([type=file]) {
+  appearance: none;
+  border: 1px solid #ffffff50;
+  padding: 0 12px;
+  font: inherit;
+  min-width: 0;
+  flex: 1;
+  height: 48px;
+  color: #fff;
+  background: #080e17;
+  border-radius: 0;
+  user-select: text;
+  touch-action: manipulation;
+}
+#racing .pit button:not(.round) { font-size: 15px; }
+#racing .pit button:disabled { opacity: 0.5; cursor: wait; }
+#racing .pit .primary { min-height: 50px; font-size: 17px; padding: 0 16px; }
+#racing .pit .pit-row .primary { flex: none; width: auto; min-height: 48px; }
+.pit .sync-info, .pit details { border-top: 1px solid #ffffff24; margin-top: 16px; padding-top: 10px; }
+.pit .sync-info span { font-size: 14px; }
+#racing .pit .sync-info button { color: #74e6f3; flex: none; }
+.pit .pit-feedback:not(:empty) { margin: 14px 0; font-size: 14px; font-weight: 500; color: #ffcf95; }
+.pit summary { cursor: pointer; min-height: 40px; line-height: 40px; font-size: 14px; }
+.pit details .pit-row { justify-content: flex-start; gap: 20px; }
+.pit details p { margin-bottom: 4px; font-size: 14px; }
+.pit-foot { margin-top: 14px; }
+#racing .pit-foot button { color: #c2cbd8; font-size: 13px; }
+@media (max-width: 1580px) and (min-aspect-ratio: 24/25) {
+  #racing #garage .venues { position: static; transform: none; }
+}
+@media (max-width: 1150px) and (min-aspect-ratio: 24/25), (max-width: 700px) {
+  #racing .garage-tools [data-action="account"] { min-height: 40px; width: 40px; padding: 0; }
+  #racing .garage-tools [data-action="account"] span { display: none; }
+}
+@media (max-width: 680px) and (min-aspect-ratio: 24/25), (max-width: 450px) {
+  #racing .garage-tools [data-action="history"] { min-height: 40px; width: 40px; padding: 0; }
+  #racing .garage-tools [data-action="history"] :is(span, b) { display: none; }
+  #racing .garage-tools { gap: 4px; }
+  #racing .garage-tools .audio { min-height: 40px; height: 40px; width: 40px; }
+}
+@media (max-width: 620px) and (min-aspect-ratio: 24/25) {
+  #racing #garage .wordmark { font-size: 0; }
+  #garage .wordmark i { margin-right: 0; }
+}
+@media (max-width: 370px) {
+  .pit .license { padding: 12px; font-size: 14px; }
+  .pit .license svg { display: none; }
+  .pit .license span { font-size: 12px; }
+}

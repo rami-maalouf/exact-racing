@@ -4,6 +4,8 @@ import { selector, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
 import { recorder, playback } from "./recording.js";
 import { raceBook, bestRun, recordKey, savedTime } from "./runs.js";
+import { driverBook, profile } from "./sync.js";
+import { accountPanel } from "./account.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
 
@@ -21,6 +23,7 @@ const glyphs = {
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   back: '<path d="M22 12H3m7-7-7 7 7 7"/>',
+  driver: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
 };
 function icon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${glyphs[name]}</svg>`;
@@ -37,6 +40,7 @@ root.innerHTML = `
     <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
       <nav class="venues" aria-label="Circuit">${selector}</nav>
       <div class="garage-tools">
+        <button data-action="account">${icon("driver")}<span>Sign in</span></button>
         <button data-action="history" aria-label="Race history">${icon("history")} <span><span>Race </span>history</span><b></b></button>
         <button class="audio round" data-action="audio" aria-label="Toggle sound"></button>
       </div></header>
@@ -99,7 +103,9 @@ root.innerHTML = `
 document.body.append(root);
 const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
-const book = raceBook(circuits);
+const guest = raceBook(circuits);
+const signedIn = profile();
+let book, account, identity, log;
 const options = {
   formula: true,
   trial: false,
@@ -113,9 +119,6 @@ try {
   options.ghost = localStorage.getItem("exact-racing:ghost") !== "off";
 } catch {}
 const engine = powerUnit();
-const log = raceHistory(root, book, icon, challenge, () => {
-  if (options.sound) engine.start();
-});
 const held = new Map();
 let attempt, pinned, ghostCar, finishedRun;
 let state,
@@ -127,7 +130,7 @@ const set = (selector, value) => {
   if (node.textContent !== String(value)) node.textContent = value;
 };
 function record() {
-  const saved = savedTime(track.key, options);
+  const saved = book.number ? 0 : savedTime(track.key, options);
   const best = bestRun(book.runs, { ...options, circuit: track.key, length: track.length }, false);
   return best && (!saved || best.time < saved) ? best.time : saved;
 }
@@ -258,7 +261,7 @@ function choices() {
 function results(s) {
   const best = record();
   const improved = !s.assisted && (!best || s.time < best);
-  if (improved)
+  if (improved && !book.number)
     try {
       localStorage.setItem(recordKey(track.key, options), String(s.time));
     } catch {}
@@ -315,6 +318,9 @@ function act(id) {
     return;
   }
   switch (id) {
+    case "account":
+      account.open();
+      return;
     case "history":
       log.open(state.phase === "finished" ? finishedRun : undefined);
       return;
@@ -411,7 +417,7 @@ root.addEventListener("lostpointercapture", (e) => {
 window.addEventListener(
   "keydown",
   (e) => {
-    if (!state || log.visible || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!state || root.querySelector("dialog[open]") || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
     if (e.code === "KeyH" && (playing || state.phase === "menu")) {
@@ -554,7 +560,27 @@ function syncState() {
 
 async function boot() {
   const view = createView($("#asphalt"));
-  await Promise.all([view.models, book.ready]);
+  identity = await signedIn;
+  function changed() {
+    account?.draw();
+    if (!state || state.phase === "menu") choices();
+    if (finishedRun && book.backed?.(finishedRun)) set(".save-state", "Saved to your account");
+  }
+  book = identity?.player ? driverBook(circuits, identity.player.number, changed) : guest;
+  await Promise.all([view.models, book.ready, guest.ready]);
+  account = accountPanel(root, icon, identity, book, guest, changed);
+  log = raceHistory(root, book, icon, challenge, () => {
+    if (options.sound) engine.start();
+  });
+  if (book.number) {
+    book.sync();
+    window.addEventListener("online", () => book.sync());
+  }
+  if (location.hash === "#account" || location.hash === "#sign-in-expired") {
+    const message = identity?.player ? "" : "Sign-in expired. Try again.";
+    history.replaceState(null, "", location.pathname + location.search);
+    account.open(message);
+  }
   ready = true;
   let last = 0,
     started = performance.now(),

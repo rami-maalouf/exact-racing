@@ -1,8 +1,8 @@
 // keep the lightweight classification separate from the much larger drives.
 // a single transaction commits both, so a result never points at a partial file.
-function openDatabase() {
+function openDatabase(number) {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("exact-racing", 1);
+    const request = indexedDB.open(number ? "exact-racing-driver-" + number : "exact-racing", 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore("runs", { keyPath: "id" });
       request.result.createObjectStore("drives");
@@ -30,7 +30,8 @@ function transaction(db, write, perform) {
   });
 }
 
-export const sameEvent = (a, b) => a.circuit === b.circuit && a.formula === b.formula && a.trial === b.trial;
+export const sameEvent = (a, b) =>
+  a.circuit === b.circuit && a.formula === b.formula && a.trial === b.trial && !!a.online === !!b.online;
 
 export function recordKey(circuit, { formula, trial }) {
   const layout = circuit === "aurelia" ? "aurelia2" : circuit;
@@ -78,14 +79,14 @@ export function bestRun(runs, event, recordedOnly = true) {
   return best;
 }
 
-export function raceBook(circuits = []) {
+export function raceBook(circuits = [], number = null) {
   const runs = [];
   const pending = new Map();
   let db;
-  const ready = openDatabase()
+  const ready = openDatabase(number)
     .then(async (database) => {
       const saved = await transaction(database, false, (results) => results.getAll());
-      const records = oldRecords(circuits, saved);
+      const records = number ? [] : oldRecords(circuits, saved);
       if (records.length) {
         await transaction(database, true, (results) => {
           for (const record of records) results.put(record);
@@ -102,14 +103,12 @@ export function raceBook(circuits = []) {
       // private browsing or a denied storage permission can leave only this tab.
     });
 
-  async function save({ run, frames }) {
-    runs.unshift(run);
-    pending.set(run.id, frames);
-    await ready;
+  async function cache({ run, frames }) {
+    if (!db) return false;
     try {
       await transaction(db, true, (results, drives) => {
-        results.add(run);
-        if (frames) drives.add(frames, run.id);
+        results.put(run);
+        if (frames) drives.put(frames, run.id);
       });
       pending.delete(run.id);
       return true;
@@ -119,10 +118,17 @@ export function raceBook(circuits = []) {
     }
   }
 
-  async function read(run) {
-    if (pending.has(run.id)) return pending.get(run.id);
-    return transaction(db, false, (_, drives) => drives.get(run.id));
+  async function save(result) {
+    runs.unshift(result.run);
+    pending.set(result.run.id, result.frames);
+    await ready;
+    return cache(result);
   }
 
-  return { runs, ready, save, read, temporary: (run) => pending.has(run.id), available: () => !!db };
+  async function read(run) {
+    if (pending.has(run.id)) return pending.get(run.id);
+    if (db && run.recorded) return transaction(db, false, (_, drives) => drives.get(run.id));
+  }
+
+  return { runs, ready, save, read, cache, number, temporary: (run) => pending.has(run.id), available: () => !!db };
 }
