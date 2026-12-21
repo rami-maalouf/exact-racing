@@ -39,7 +39,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Each tyre divides the grip it has between turning and braking or accelerating. Weight transfer, downforce and the surface under that wheel affect the amount available. The car can travel sideways while its nose rotates. Steering unwinds when released, with no correction toward a path.
 
-Both classes have braking, traction and stability assistance. [Steering under braking](docs/handling.md#turning-as-speed-falls) follows the front tyres' available grip as you slow down. The outside front brake can help catch a rear slide. [Power on exit](docs/handling.md#power-on-exit) builds more gradually at low speeds, rises and falls with engine revs in each gear and backs off as the rear tyres slide. These systems work with the racing line visible or hidden.
+Both classes have braking, traction and stability assistance. When you [brake mid-corner](docs/handling.md#braking-mid-corner), the inside rear tyre can take more braking load and the outside front can ease off to keep the car turning. If the rear slides, the outside front brake helps catch it. [Steering travel](docs/handling.md#turning-as-speed-falls) increases as you slow down. [Power on exit](docs/handling.md#power-on-exit) builds gradually at low speeds, rises and falls with revs in each gear and backs off as the rear tyres slide. These systems work with the racing line visible or hidden.
 
 The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. On Costa Aurelia, kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. Spa and Spielberg have separate left and right [barrier and runoff profiles](deck/gp.js) that change along the lap.
 
@@ -73,7 +73,8 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
 | `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
-| `bun run test:handling` | Ten first-corner runs with keyboard, simulated gamepad and touch, ten steering checks at different speeds and four brake-to-throttle transitions |
+| `bun run test:handling` | Ten first-corner runs on keys, simulated gamepad and touch, ten brake-first turns, four mid-corner brake applications and four brake-to-throttle transitions |
+| `bun run test:braking` | After `bun run test`, check 47,040 mid-corner brake applications for sudden straightening, slides and inconsistent stopping power |
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
 | `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
 | `bun run test:traffic` | After `bun run test`, run 1,024 two-lap races in the simulation with varied timing of steering and pedal inputs |
