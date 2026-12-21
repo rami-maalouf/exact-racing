@@ -5,8 +5,13 @@ mod advice;
 mod contact;
 mod line;
 mod pilot;
+#[expect(
+    clippy::excessive_precision,
+    reason = "the generated track preserves the fixed precision of the shared web geometry"
+)]
 mod track;
 mod vehicle;
+
 use line::{plan, LENGTH};
 use vehicle::{Car, Controls, Spec};
 
@@ -157,7 +162,7 @@ impl Race {
                         let time = crossed(end);
                         self.sectors.push(time - self.sector_start);
                         self.sector_start = time;
-                        if sector % SECTORS == 0 {
+                        if sector.is_multiple_of(SECTORS) {
                             self.last = self.sectors[self.sectors.len() - SECTORS as usize..]
                                 .iter()
                                 .sum();
@@ -208,8 +213,8 @@ impl Race {
             if i > 0 {
                 json.push(',');
             }
-            write!(json,r#"{{"s":{:.4},"offset":{:.4},"h":{:.6},"speed":{:.3},"steer":{:.3},"brake":{:.3},"throttle":{:.3},"rpm":{:.0},"gear":{},"finish":{:.4},"hits":{},"lateral":{:.3},"yaw":{:.4},"wheel":{:.4},"impact":{:.3},"slip":{:.3},"ax":{:.2},"ay":{:.2},"kerb":{:.2}}}"#,
-                c.s,c.offset,c.heading(),c.speed,c.steer,c.brake,c.throttle,c.rpm,c.gear,c.finish,c.hits,c.lateral,c.yaw,c.wheel,c.impact,c.slip,c.ax,c.ay,c.kerb).unwrap();
+            write!(json,r#"{{"s":{:.4},"offset":{:.4},"h":{:.6},"speed":{:.3},"steer":{:.3},"brake":{:.3},"throttle":{:.3},"rpm":{:.0},"gear":{},"finish":{:.4},"hits":{},"lateral":{:.3},"yaw":{:.4},"wheel":{:.4},"impact":{:.3},"slip":{:.3},"ax":{:.2},"ay":{:.2},"kerb":{:.2},"gravel":{:.2},"rearSlip":{:.3}}}"#,
+                c.s,c.offset,c.heading(),c.speed,c.steer,c.brake,c.throttle,c.rpm,c.gear,c.finish,c.hits,c.lateral,c.yaw,c.wheel,c.impact,c.slip,c.ax,c.ay,c.kerb,c.gravel,c.rear_slip).unwrap();
         }
         json.push_str("],\"guide\":[");
         for (i, panel) in advice::forecast(player, o.formula).enumerate() {

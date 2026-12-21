@@ -131,31 +131,31 @@ impl Line {
     }
 }
 
-// both axles must hold the corner. braking unloads the rear even when
-// there is still ample grip on the front. accelerating does the converse.
+// the front tyres must keep turning as load moves rearward under power.
+// an unloaded inside rear cannot deliver its half of the available torque.
 pub(crate) fn traction(spec: Spec, v: f32, ay: f32, braking: bool) -> f32 {
-    let coast = spec.resistance(v);
+    let drive = spec.thrust(v);
     let mut lo = 0.;
-    let mut hi = if braking {
-        spec.braking(v)
-    } else {
-        spec.accel(v) + coast
-    };
+    let mut hi = if braking { spec.braking(v) } else { drive };
     for _ in 0..8 {
         let force = 0.5 * (lo + hi);
-        let ax = if braking {
-            -force - coast
-        } else {
-            force - coast
-        };
+        let ax = if braking { -force } else { force };
         let Loads {
-            front, rear, bias, ..
+            front,
+            rear,
+            bias,
+            left,
         } = spec.loads(v, ax, ay);
-        let fx = if braking { force * bias } else { 0. };
-        let rx = force - fx;
         let fy = ay * spec.front;
         let ry = ay - fy;
-        if fx * fx + fy * fy <= front * front && rx * rx + ry * ry <= rear * rear {
+        let fx = if braking { force * bias } else { 0. };
+        let rear_limit = (rear * rear - ry * ry).max(0.).sqrt();
+        let available = if braking {
+            rear_limit
+        } else {
+            (rear_limit * left).min(0.5 * drive) + (rear_limit * (1. - left)).min(0.5 * drive)
+        };
+        if fx * fx + fy * fy <= front * front && force - fx <= available {
             lo = force;
         } else {
             hi = force;
@@ -165,12 +165,13 @@ pub(crate) fn traction(spec: Spec, v: f32, ay: f32, braking: bool) -> f32 {
 }
 
 fn budget(spec: Spec, v: f32, curve: f32, braking: bool) -> f32 {
-    let available = traction(spec, v, curve * v * v, braking);
+    let ay = curve * v * v;
+    let available = traction(spec, v, ay, braking);
     let coast = spec.resistance(v);
     if braking {
         coast + available * 0.955
     } else {
-        (available - coast).max(0.)
+        (available - coast - spec.scrub(v, ay)).max(0.)
     }
 }
 

@@ -45,6 +45,13 @@ async function drive(car) {
     await click("launch");
     await page.waitForSelector("#hud");
     await page.keyboard.down("w");
+    // a flat launch now leaves room beside the pack. deliberately turn
+    // into the rear quarter of the car alongside, then let go on impact.
+    const launch = await wait(car === "formula" ? 3.5 : 3.95);
+    assert.equal(launch.cars[0].steer, 0);
+    assert.equal(launch.cars[0].wheel, 0);
+    assert.ok(launch.cars.every((c) => c.hits === 0));
+    await page.keyboard.down("a");
     // capture the first collision on the animation frame it reaches the browser.
     const { before, hit, steer } = await page.evaluate(
       () =>
@@ -65,8 +72,9 @@ async function drive(car) {
           step();
         }),
     );
+    await page.keyboard.up("a");
     await shot("contact");
-    assert.equal(steer, 0);
+    assert.ok(steer > 0.8 && hit.cars[0].steer < 0);
     const rival = hit.cars.findIndex((c, i) => i > 0 && c.hits && c.impact > 0);
     assert.ok(rival > 0);
     const driver = hit.cars[0],
@@ -76,7 +84,9 @@ async function drive(car) {
     assert.ok(driver.speed < before.cars[0].speed);
     assert.ok(other.speed > before.cars[rival].speed);
     assert.ok(Math.abs(driver.yaw - before.cars[0].yaw) > 0.1);
+    assert.ok(Math.abs(other.yaw - before.cars[rival].yaw) > 0.1);
     const after = await wait(hit.time + 0.65);
+    assert.equal(after.cars[0].steer, 0);
     assert.ok(Math.abs(after.cars[0].h - before.cars[0].h) > 0.03);
     assert.ok(Math.abs(after.cars[0].offset - driver.offset) > 0.3);
     await shot("deflected");
@@ -86,7 +96,7 @@ async function drive(car) {
       hit.time,
       "seconds, speeds in km/h",
       [0, rival].map((i) => [before, hit].map((s) => Number((s.cars[i].speed * 3.6).toFixed(1)))),
-      "max steering",
+      "peak steering before contact",
       steer,
     );
     await page.keyboard.up("w");

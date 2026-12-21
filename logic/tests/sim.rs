@@ -126,6 +126,26 @@ fn rivals_lap_a_stationary_player_and_finish() {
 }
 
 #[test]
+fn a_flat_launch_leaves_room_for_the_driver_in_both_classes() {
+    for formula in [true, false] {
+        let mut sim = Sim::<ExactRacing>::new(start(formula, false, false)).unwrap();
+        sim.key_down("KeyW");
+        sim.run(3000.);
+        for _ in 0..160 {
+            sim.run(50.);
+            let race = state(&sim);
+            let car = race.cars[0];
+            assert!(race.cars.iter().all(|c| c.hits == 0));
+            assert_eq!((car.steer, car.wheel), (0., 0.));
+            if car.s >= 180. {
+                break;
+            }
+        }
+        assert!(state(&sim).cars[0].s >= 180.);
+    }
+}
+
+#[test]
 fn full_throttle_cannot_win_by_riding_the_barriers() {
     for formula in [false, true] {
         let options = start(formula, false, false);

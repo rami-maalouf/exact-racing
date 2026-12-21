@@ -200,13 +200,9 @@ export function tyreTraces(scene) {
         z = p.z + c.offset * Math.sin(p.h);
       const relative = c.h - p.h;
       const speed = Math.abs(c.speed);
-      // a front tyre at the limit is not proof of a rear slide. resolve
-      // the actual sideways velocity of the rear contact patch first.
+      // only the rear contacts can leave the pair of marks behind the car.
       const sideways = Math.abs(c.lateral - c.yaw * (state.formula ? 1.556 : 1.306));
-      const slip = Math.min(
-        c.slip,
-        Math.atan2(sideways, Math.max(3.5, speed)) / (state.formula ? 0.085 : 0.11),
-      );
+      const slip = c.rearSlip;
       const sliding = slip > 1.1 && sideways > 2.3 && speed > 5 && dt < 0.16;
       history.slide = sliding ? history.slide + dt : 0;
       const strength = history.slide > 0.08 ? clamp((slip - 1.05) * 0.97, 0.14, 1) : 0;
@@ -233,11 +229,7 @@ export function tyreTraces(scene) {
         const edge = Math.abs(c.offset - rear * Math.sin(relative) + lateral * Math.cos(relative));
         const alpha = edge < 7.48 ? strength * 0.61 : 0;
         const distance = w.x == null ? 0 : Math.hypot(a - w.x, b - w.z);
-        if (
-          (w.alpha || alpha) &&
-          distance < Math.min(8, 1 + dt * (speed + sideways + 5)) &&
-          distance > 0.035
-        ) {
+        if ((w.alpha || alpha) && distance < Math.min(8, 1 + dt * (speed + sideways + 5)) && distance > 0.035) {
           marks.add(w, a, b, cs * width, sn * width, alpha);
         }
         w.x = a;
@@ -246,7 +238,7 @@ export function tyreTraces(scene) {
         w.dz = sn * width;
         w.alpha = alpha;
 
-        const dirt = edge > 9.36 && speed > 5;
+        const dirt = edge > 9.4 && speed > 5;
         const rate = dirt ? Math.min(36, speed * 1.38) : alpha * 55;
         if (!near || !rate) {
           w.rate = 0;

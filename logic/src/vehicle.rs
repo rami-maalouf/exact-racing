@@ -7,6 +7,7 @@ pub struct Spec {
     pub inertia: f32,
     pub wheelbase: f32,
     pub half_width: f32,
+    pub half_track: f32,
     pub half_length: f32,
     pub front: f32,
     pub peak_slip: f32,
@@ -15,7 +16,10 @@ pub struct Spec {
     pub max: f32,
     pub drag: f32,
     pub launch: f32,
-    pub brake: f32,
+    // brake grip as a fraction of lateral grip, then the hardware ceiling
+    // in n/kg. calibration and limitations are in docs/handling.md.
+    brake_grip: f32,
+    brake: f32,
     pub power: f32,
     pub aero_front: f32,
     pub height: f32,
@@ -29,7 +33,7 @@ pub(crate) struct Loads {
     pub front: f32,
     pub rear: f32,
     pub bias: f32,
-    left: f32,
+    pub left: f32,
 }
 
 impl Spec {
@@ -42,7 +46,7 @@ impl Spec {
             - ax * roll / self.wheelbase)
             / grip)
             .clamp(0.16, 0.84);
-        let shift = (ay * roll / (1.62 * grip)).clamp(-0.48, 0.48);
+        let shift = (ay * roll / (2. * self.half_track * grip)).clamp(-0.48, 0.48);
         let available = grip * (1. - 0.32 * shift * shift);
         Loads {
             front: front * available,
@@ -52,12 +56,19 @@ impl Spec {
         }
     }
 
+    pub(crate) fn front_peak(self) -> f32 {
+        self.peak_slip * 1.12
+    }
+    pub(crate) fn rear_peak(self) -> f32 {
+        self.peak_slip * 0.85
+    }
     pub const GT: Self = Self {
         mass: 1440.,
         inertia: 2350.,
         wheelbase: 2.72,
         half_length: 2.26,
         half_width: 1.01,
+        half_track: 0.938,
         front: 0.48,
         aero_front: 0.445,
         height: 0.48,
@@ -68,7 +79,8 @@ impl Spec {
         max: 78.,
         launch: 8.9,
         power: 365.,
-        brake: 20.0,
+        brake_grip: 0.98,
+        brake: 14.7,
         drag: 0.00072,
         gear_limits: &[19., 30., 42., 54., 67., 79.],
         redline: 8200.,
@@ -80,6 +92,7 @@ impl Spec {
         wheelbase: 3.42,
         half_length: 2.46,
         half_width: 1.03,
+        half_track: 0.824,
         front: 0.455,
         aero_front: 0.435,
         height: 0.29,
@@ -90,7 +103,8 @@ impl Spec {
         max: 92.,
         launch: 13.7,
         power: 701.,
-        brake: 53.,
+        brake_grip: 0.86,
+        brake: 46.,
         drag: 0.00086,
         gear_limits: &[22., 32., 42., 52., 62., 72., 82., 94.],
         redline: 13000.,
@@ -100,17 +114,25 @@ impl Spec {
         self.grip + self.downforce * v * v
     }
     pub fn braking(self, v: f32) -> f32 {
-        (self.grip_at(v) * 0.975).min(self.brake)
+        (self.grip_at(v) * self.brake_grip).min(self.brake)
     }
     pub fn resistance(self, v: f32) -> f32 {
         0.19 + self.drag * v * v
     }
-    pub fn accel(self, v: f32) -> f32 {
-        ((self.power / v.abs().max(1.)).min(self.launch) - self.resistance(v)).max(0.)
+    pub(crate) fn thrust(self, v: f32) -> f32 {
+        (self.power / v.abs().max(1.)).min(self.launch)
+    }
+    // invert the rising side of the lateral force curve for the planner.
+    pub(crate) fn slip_fraction(self, v: f32, ay: f32) -> f32 {
+        let load = (ay.abs() / self.grip_at(v)).min(1.);
+        ay.signum() * (1. - (1. - load).sqrt())
+    }
+    pub(crate) fn scrub(self, v: f32, ay: f32) -> f32 {
+        ay * self.peak_slip * self.slip_fraction(v, ay)
     }
     // finite steering rack travel and speed-sensitive input gearing, independent of the road.
     pub fn steer_limit(self, v: f32) -> f32 {
-        (self.wheelbase * self.grip_at(v) / (v * v + 16.) + self.peak_slip * 0.60).min(self.lock)
+        (self.wheelbase * self.grip_at(v) / (v * v + 16.) + self.peak_slip * 0.44).min(self.lock)
     }
 }
 
@@ -143,46 +165,78 @@ pub struct Car {
     pub ax: f32,
     pub ay: f32,
     pub kerb: f32,
+    pub gravel: f32,
+    pub rear_slip: f32,
     shifting: f32,
+    // pitch transfer follows contact forces. aerodynamic drag also affects
+    // measured acceleration but acts through the centre of mass here.
+    transfer: f32,
 }
 
-// forces below are expressed per unit vehicle mass. normal load is split
-// between the two tyres at each axle, including lateral load transfer.
-fn surface(offset: f32) -> (f32, f32) {
-    match offset.abs() {
-        x if x <= 7.5 => (1., 0.),
-        x if x <= 8.8 => (0.84, 1.),
-        _ => (0.43, 0.),
+// interpolate over a contact patch so crossing an edge does not switch an
+// entire axle to gravel. positive y is the right side of the chassis.
+struct Surface {
+    kerb: f32,
+    gravel: f32,
+    shoulder: f32,
+}
+impl Surface {
+    fn at(offset: f32) -> Self {
+        let past = |edge: f32| ((offset.abs() - edge) / 0.22 + 0.5).clamp(0., 1.);
+        // the painted strip between the kerb and the stones is still paved.
+        let gravel = past(9.4);
+        Self {
+            kerb: past(7.5) - past(8.8),
+            shoulder: past(8.8) - gravel,
+            gravel,
+        }
+    }
+    fn grip(&self) -> f32 {
+        1. - 0.16 * self.kerb - 0.1 * self.shoulder - 0.70 * self.gravel
+    }
+    // an additional resistive force at each tyre, opposite its actual motion.
+    fn drag(&self, vx: f32, vy: f32) -> f32 {
+        if self.kerb == 0. && self.gravel == 0. {
+            return 0.;
+        }
+        let squared = vx * vx + vy * vy;
+        let loose = self.gravel * (1.2 + 0.0011 * squared).min(6.3);
+        0.25 * (loose + 0.6 * self.kerb) / squared.sqrt().max(2.)
     }
 }
 
-struct Axle {
-    grip: f32,
+#[derive(Default)]
+struct Forces {
+    forward: f32,
+    side: f32,
+    moment: f32,
+    gravel: f32,
+    rear_slip: f32,
+    slip: f32,
     kerb: f32,
 }
 
-fn axle(offset: f32, limit: f32, left_share: f32) -> Axle {
-    let (left, kl) = surface(offset - 0.81);
-    let (right, kr) = surface(offset + 0.81);
-    Axle {
-        grip: limit * (left_share * left + (1. - left_share) * right),
-        kerb: kl + kr,
-    }
-}
-
-// slip force builds progressively to a peak and drops as a sliding tyre scrubs.
-// the tyre cannot allocate its full force to both braking and turning.
-pub(crate) fn tyre(vx: f32, vy: f32, longitudinal: f32, grip: f32, peak: f32) -> (f32, f32, f32) {
+// a shared friction circle per contact. lateral demand climbs smoothly to
+// peak slip and then falls, with more reserve at the rear for stability.
+fn tyre(vx: f32, vy: f32, longitudinal: f32, grip: f32, peak: f32, front: bool) -> (f32, f32, f32) {
     let q = math::atan2(vy, vx.abs().max(3.5)) / peak;
     let demand = q.abs().min(1.);
     let slide = (q.abs() - 1.).max(0.);
-    let fy = -q.signum() * demand * (2. - demand) * (1. - 0.22 * slide / (1. + slide)) * grip;
-    // saturate the combined demand in its own direction. allocating drive
-    // force first would erase all rear cornering stiffness during launch.
-    let fx = longitudinal.clamp(-grip, grip);
-    let combined = (fx * fx + fy * fy).sqrt();
-    let scale = grip / combined.max(grip);
-    (fx * scale, fy * scale, q.abs())
+    let fade = if front { 0.32 } else { 0.12 };
+    let side = -q.signum() * demand * (2. - demand) * (1. - fade * slide / (1. + slide));
+    let remaining = |force: f32| (grip * grip - force * force).max(0.).sqrt();
+    if front {
+        // ease front brake pressure on turn-in, leaving grip for steering.
+        let limit = grip * (0.985 - 0.31 * side.abs());
+        let fx = longitudinal.clamp(-limit, limit);
+        (fx, side * remaining(fx), q.abs())
+    } else {
+        // the driven wheels shed torque and brake pressure as lateral load
+        // builds. preserve some combined-slip loss even under traction control.
+        let fy = side * remaining(0.245 * longitudinal.clamp(-grip, grip));
+        let limit = remaining(fy);
+        (longitudinal.clamp(-limit, limit), fy, q.abs())
+    }
 }
 
 impl Car {
@@ -233,63 +287,152 @@ impl Car {
         self.rpm += (target - self.rpm) * dt * 22.;
     }
 
+    fn steer_toward(&mut self, demand: f32, spec: Spec, dt: f32) {
+        let speed = (self.speed * self.speed + self.lateral * self.lateral).sqrt();
+        let returning = self.steer * demand < 0. || demand.abs() < self.steer.abs();
+        let rate = if returning {
+            8.5
+        } else {
+            5.15 - (speed / 55.).min(1.)
+        };
+        self.steer += (demand - self.steer).clamp(-rate * dt, rate * dt);
+        self.wheel = self.steer * spec.steer_limit(speed);
+    }
+
+    fn drive_force(&self, spec: Spec) -> f32 {
+        let (direction, governor) = if self.gear == 0 {
+            (-1., 12.)
+        } else {
+            (1., spec.max)
+        };
+        let torque = if self.shifting > 0. { 0.12 } else { 1. };
+        self.throttle
+            * torque
+            * direction
+            * spec.thrust(self.speed)
+            * ((governor - direction * self.speed) * 2.).clamp(0., 1.)
+    }
+
+    // brake the outside front wheel and release the inside one when the
+    // rear steps out. both requests stay inside the tyre friction circles.
+    fn stability_brake(&self, spec: Spec) -> f32 {
+        let v = self.speed;
+        let rear = spec.wheelbase * spec.front * self.yaw - self.lateral;
+        if v <= 5. || rear * self.yaw <= 0. {
+            return 0.;
+        }
+        let slip = rear.abs() / v;
+        let limit = spec.grip_at(v) * 0.95 / v;
+        let excess = (self.yaw.abs() - limit).max(0.);
+        // when only one side digs into gravel, oppose the unrequested yaw.
+        // the reference is the rack angle, never the tangent of the road.
+        let requested = (self.wheel * v / spec.wheelbase * self.yaw.signum()).max(0.);
+        let pull = (self.yaw.abs() - requested - 0.02).max(0.);
+        let loose = (2. * self.gravel).min(1.);
+        let split = pull * 6. * loose * (4. * slip / spec.peak_slip).min(1.);
+        let drift = (slip - spec.peak_slip * 0.54).max(0.);
+        let moment = (12. * excess.max(split) + 27. * drift) * spec.inertia / spec.mass;
+        self.yaw.signum() * moment / spec.half_track
+    }
+
+    pub(crate) fn predicted_yaw_acceleration(&self, spec: Spec, wheel: f32, force: f32) -> f32 {
+        let forces = self.forces(spec, wheel, force.max(0.), (-force).max(0.));
+        spec.mass * forces.moment / spec.inertia
+    }
+
+    fn forces(&self, spec: Spec, wheel: f32, engine: f32, brake: f32) -> Forces {
+        let (sw, cw) = math::sin_cos(wheel);
+        let (sr, cr) = math::sin_cos(self.relative);
+        let loads = spec.loads(self.speed, self.transfer, self.ay);
+        let mut result = Forces::default();
+        for front in [true, false] {
+            let (x, load, bias, peak) = if front {
+                (
+                    spec.wheelbase * (1. - spec.front),
+                    loads.front,
+                    loads.bias,
+                    spec.front_peak(),
+                )
+            } else {
+                (
+                    -spec.wheelbase * spec.front,
+                    loads.rear,
+                    1. - loads.bias,
+                    spec.rear_peak(),
+                )
+            };
+            let vy = self.lateral + self.yaw * x;
+            let drive = if front { 0. } else { engine * 0.5 };
+            let correction = if front {
+                self.stability_brake(spec)
+            } else {
+                0.
+            };
+            for (y, share) in [
+                (-spec.half_track, loads.left),
+                (spec.half_track, 1. - loads.left),
+            ] {
+                let surface = Surface::at(self.offset + sr * x + cr * y);
+                let vx = self.speed - self.yaw * y;
+                let grip = load * share * surface.grip();
+                let (u, w) = if front {
+                    (cw * vx + sw * vy, cw * vy - sw * vx)
+                } else {
+                    (vx, vy)
+                };
+                let pressure =
+                    brake * bias * (0.5 + 0.86 * (share - 0.5)) - y.signum() * correction;
+                let longitudinal = drive - pressure.max(0.) * u.signum();
+                let (fx, fy, slip) = tyre(u, w, longitudinal, grip, peak, front);
+                let (forward, side) = if front {
+                    (cw * fx - sw * fy, sw * fx + cw * fy)
+                } else {
+                    (fx, fy)
+                };
+                let drag = surface.drag(vx, vy);
+                let forward = forward - vx * drag;
+                let side = side - vy * drag;
+                result.forward += forward;
+                result.side += side;
+                result.moment += x * side - y * forward;
+                result.slip = result.slip.max(slip);
+                result.kerb += 0.25 * surface.kerb;
+                result.gravel += 0.25 * surface.gravel;
+                if !front {
+                    result.rear_slip = result.rear_slip.max(slip);
+                }
+            }
+        }
+        // extra drag in deep gravel acts against the chassis velocity.
+        // a single tyre in the stones contributes very little to this term.
+        if result.gravel > 0. {
+            let speed_sq = self.speed * self.speed + self.lateral * self.lateral;
+            let resistance = result.gravel * result.gravel * (0.0021 * speed_sq).min(9.7);
+            let drag = resistance / speed_sq.sqrt().max(2.);
+            result.forward -= self.speed * drag;
+            result.side -= self.lateral * drag;
+        }
+        result
+    }
+
     pub fn drive(&mut self, c: Controls, spec: Spec, dt: f32) {
         self.throttle = c.pedal.max(0.);
         self.brake = (-c.pedal).max(0.);
         self.gearbox(spec, c.reverse, dt);
+        self.steer_toward(c.steer, spec, dt);
         self.impact = (self.impact * (1. - dt * 6.)).max(0.);
         let v = self.speed;
-        let rate = if self.steer * c.steer <= 0. || c.steer.abs() < self.steer.abs() {
-            10.
-        } else {
-            6.
-        };
-        self.steer += (c.steer - self.steer).clamp(-rate * dt, rate * dt);
-        self.wheel = self.steer * spec.steer_limit(v);
-        let (sw, cw) = math::sin_cos(self.wheel);
-        let front_arm = spec.wheelbase * (1. - spec.front);
-        let rear_arm = spec.wheelbase * spec.front;
-        let (sr, cr) = math::sin_cos(self.relative);
-        let loads = spec.loads(v, self.ax, self.ay);
-        let front = axle(self.offset + sr * front_arm, loads.front, loads.left);
-        let rear = axle(self.offset - sr * rear_arm, loads.rear, loads.left);
-        self.kerb = (front.kerb + rear.kerb) * 0.25;
-        let direction = if self.gear == 0 { -1. } else { 1. };
-        let governor = if self.gear == 0 { 12. } else { spec.max };
-        let torque = if self.shifting > 0. { 0.12 } else { 1. };
-        let engine = self.throttle
-            * torque
-            * direction
-            * (spec.launch.min(spec.power / v.abs().max(1.)))
-            * ((governor - direction * v) * 2.).clamp(0., 1.);
-        let rolling =
-            (spec.resistance(v) + if self.offset.abs() > 8.8 { 2.2 } else { 0. } + self.kerb * 0.6)
-                .min(v.abs() / dt);
-        let brake = self.brake * spec.braking(v).min((v.abs() / dt - rolling).max(0.)) * v.signum();
-        let bias = loads.bias;
-        // transform velocities at each contact patch into that axle's wheel frame.
-        let front_v = self.lateral + self.yaw * front_arm;
-        let rear_v = self.lateral - self.yaw * rear_arm;
-        let (fx, fy, fs) = tyre(
-            cw * v + sw * front_v,
-            cw * front_v - sw * v,
-            -brake * bias,
-            front.grip,
-            spec.peak_slip,
-        );
-        let (rx, ry, rs) = tyre(
-            v,
-            rear_v,
-            engine - brake * (1. - bias),
-            rear.grip,
-            spec.peak_slip,
-        );
-        let front_side = sw * fx + cw * fy;
-        let ax = cw * fx - sw * fy + rx - rolling * v.signum();
-        let ay = front_side + ry;
-        let moment = spec.mass * (front_arm * front_side - rear_arm * ry);
+        let rolling = spec.resistance(v).min(v.abs() / dt);
+        let brake = self.brake * spec.braking(v).min((v.abs() / dt - rolling).max(0.));
+        let forces = self.forces(spec, self.wheel, self.drive_force(spec), brake);
+        self.slip = forces.slip;
+        self.kerb = forces.kerb;
+        self.gravel = forces.gravel;
+        self.rear_slip = forces.rear_slip;
+        let ax = forces.forward - rolling * v.signum();
+        let ay = forces.side;
         let old_yaw = self.yaw;
-        self.yaw += moment / spec.inertia * dt;
+        self.yaw += spec.mass * forces.moment / spec.inertia * dt;
         let rotation = (self.yaw + old_yaw) * 0.5 * dt;
         let (sn, cs) = math::sin_cos(rotation);
         let vx = v + ax * dt;
@@ -297,9 +440,11 @@ impl Car {
         // preserve inertial velocity as the chassis rotates beneath it.
         self.speed = cs * vx + sn * vy;
         self.lateral = cs * vy - sn * vx;
+        self.transfer += (forces.forward - self.transfer) * dt * 16.;
         self.ax += (ax - self.ax) * dt * 16.;
         self.ay += (ay - self.ay) * dt * 16.;
-        self.slip = fs.max(rs).max(engine.abs() / rear.grip.max(0.1));
+
+        let (sr, cr) = math::sin_cos(self.relative);
         let (h, bend) = road(self.s);
         let ds = (cr * vx - sr * vy) * dt / (1. - self.offset * bend).max(0.5);
         self.s += ds;
@@ -309,83 +454,4 @@ impl Car {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hard_braking_loads_the_front_and_consumes_cornering_grip() {
-        for spec in [Spec::GT, Spec::FORMULA] {
-            let v = 45.;
-            let normal = spec.loads(v, 0., 0.);
-            let braking = spec.loads(v, -13., 0.);
-            assert!(braking.front > normal.front && braking.rear < normal.rear);
-            let limit = normal.front;
-            let (fx, fy, _) = tyre(v, 5., -limit, limit, spec.peak_slip);
-            let (_, free, _) = tyre(v, 5., 0., limit, spec.peak_slip);
-            assert!(fx < 0. && fy < 0. && fy.abs() < free.abs());
-            assert!(fx * fx + fy * fy <= limit * limit + 0.0001);
-            let (_, slide, _) = tyre(v, 22., 0., limit, spec.peak_slip);
-            assert!(slide.abs() < free.abs());
-        }
-    }
-
-    #[test]
-    fn a_small_steering_tap_during_launch_settles_after_release() {
-        for spec in [Spec::FORMULA, Spec::GT] {
-            let mut car = Car::grid(0., 0.);
-            let start = car.heading();
-            for i in 0..576 {
-                let steer = if (288..300).contains(&i) { 1. } else { 0. };
-                car.drive(
-                    Controls {
-                        steer,
-                        pedal: 1.,
-                        reverse: false,
-                    },
-                    spec,
-                    1. / 240.,
-                );
-            }
-            let change = wrap(car.heading() - start).to_degrees();
-            println!(
-                "50 ms steering tap at 1.2 s, angle after 1.2 s {change:.2} deg, yaw {:.3} rad/s",
-                car.yaw
-            );
-            assert!((0.5..6.).contains(&change));
-            assert!(car.yaw.abs() < 0.02);
-            assert_eq!(car.steer, 0.);
-        }
-    }
-
-    // integrate distance in the car frame. keep the test on uniform ground.
-    fn stopping_distance(spec: Spec, offset: f32) -> f32 {
-        let mut car = Car::grid(0., offset);
-        car.speed = 200. / 3.6;
-        let mut distance = 0.;
-        let brakes = Controls {
-            pedal: -1.,
-            ..Default::default()
-        };
-        for _ in 0..2400 {
-            car.offset = offset;
-            car.drive(brakes, spec, 1. / 240.);
-            distance += car.speed / 240.;
-            assert!(car.speed >= -0.0001);
-        }
-        assert!(car.speed.abs() < 0.0001);
-        distance
-    }
-
-    #[test]
-    fn stopping_from_200_kmh_depends_on_car_and_surface() {
-        let formula = stopping_distance(Spec::FORMULA, 0.);
-        let gt = stopping_distance(Spec::GT, 0.);
-        let gravel = stopping_distance(Spec::GT, 10.);
-        println!(
-            "200 km/h to rest in metres: formula {formula:.2}, gt {gt:.2}, gt gravel {gravel:.2}"
-        );
-        assert!((50.0..70.).contains(&formula));
-        assert!((85.0..105.).contains(&gt));
-        assert!(gravel > 1.45 * gt);
-    }
-}
+mod tests;

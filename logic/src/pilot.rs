@@ -1,5 +1,5 @@
 use crate::line::{road, traction, wrap, Line, LENGTH};
-use crate::vehicle::{tyre, Car, Controls, Loads, Spec};
+use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
 
 impl Car {
@@ -20,7 +20,7 @@ impl Car {
             return self.rejoin();
         }
         let v = self.speed.max(0.);
-        let horizon = (v * 0.38).max(7.);
+        let horizon = (v * 0.45).max(7.);
         let here = line.at(self.s);
         let bend = road(self.s).1;
         let length = (1. - here.offset * bend).max(0.6);
@@ -31,6 +31,8 @@ impl Car {
         // leave room for a car beside us. compare displacement from a narrower
         // copy of the line so a turn alone does not reverse the passing side.
         let mut lane = 0_f32;
+        let mut left = -6_f32;
+        let mut right = 6_f32;
         for (i, other) in others.iter().enumerate() {
             if i == id || other.finish > 0. {
                 continue;
@@ -42,6 +44,22 @@ impl Car {
             let gap = self.offset - other.offset;
             let side = gap - 0.55 * (here.offset - line.at(other.s).offset);
             let closing = (v - other.speed).max(0.);
+            // anticipate a neighbour's lateral movement for the next 150 ms.
+            // ease away before overlap to keep a bumper off a rear quarter.
+            if side.abs() > 0.75 && distance.abs() < 12. {
+                let near = ((12. - distance.abs()) / 5.).min(1.);
+                let clearance = 2. * spec.half_width + 0.8;
+                let projected = self.offset - side;
+                let (sin, cos) = math::sin_cos(other.relative);
+                let travel = 0.15 * (sin * other.speed + cos * other.lateral).clamp(-4., 4.);
+                if side > 0. {
+                    let edge = projected + clearance + travel.max(0.);
+                    left = left.max(-6. + near * (edge + 6.));
+                } else {
+                    let edge = projected - clearance + travel.min(0.);
+                    right = right.min(6. + near * (edge - 6.));
+                }
+            }
             let range = (17. + closing * 1.25).min(42.);
             let clearance = ((0.91
                 - here.curve.abs() * here.speed * here.speed / spec.grip_at(here.speed))
@@ -65,7 +83,10 @@ impl Car {
             }
         }
         let width = 1. - lane.abs() * 0.45;
-        let offset = here.offset * width + lane * 1.95;
+        let mut offset = here.offset * width + lane * 1.95;
+        if left <= right {
+            offset = offset.clamp(left, right);
+        }
         let heading = math::atan2(slope * width, length);
         speed *= 1. - 0.035 * lane.abs();
         // track velocity direction, including sideslip. the preview provides
@@ -78,21 +99,23 @@ impl Car {
             + 2. * v.max(7.) * v.max(7.) / horizon * (angle + error / horizon))
             .clamp(-grip * 0.98, grip * 0.98);
         let coast = spec.resistance(v);
-        let command = (speed - v) / 0.15 + coast;
+        let command = (speed - v) / 0.15 + coast + spec.scrub(v, self.ay);
         let braking = command < 0.;
         // trade cornering for braking when arriving too fast, otherwise
         // saturating the tyres laterally leaves no force to shed speed.
         let overspeed = (v - here.speed * pace).max(0.);
-        let share = (0.92 - 0.07 * overspeed).max(0.70);
+        let share = (0.90 - 0.07 * overspeed).max(0.70);
         let required = (lateral.abs() * (v / 7.).min(1.))
             .max(self.ay.abs())
             .min(share * grip);
-        let limit = traction(spec, v, required, braking);
-        let force = command.clamp(-limit, limit * pace * pace);
-        let pedal = if braking {
-            force / spec.braking(v)
+        // on exit the traction control at each driven wheel limits delivered
+        // force. clipping the engine request as well would count that loss twice.
+        let (force, pedal) = if braking {
+            let force = command.max(-traction(spec, v, required, true));
+            (force, force / spec.braking(v))
         } else {
-            force / (spec.accel(v) + coast)
+            let force = command.min(spec.thrust(v) * pace * pace);
+            (force, force / spec.thrust(v))
         };
         let steering_load = if braking && overspeed > 1. {
             lateral.clamp(-share * grip, share * grip)
@@ -112,31 +135,28 @@ impl Car {
         }
     }
 
-    // predict the rear side force using the same tyre law as the vehicle.
-    // solve the yaw moment for the front force we need, then invert the
-    // rising side of the tyre curve to request a road wheel angle.
+    // solve for the steering input that produces the desired yaw acceleration.
+    // keep the front tyres on the rising side of their force curve.
     fn stabilize(&self, spec: Spec, lateral: f32, force: f32) -> f32 {
         let v = self.speed.max(4.);
         let rear_arm = spec.front * spec.wheelbase;
         let front_arm = spec.wheelbase - rear_arm;
-        let Loads {
-            front, rear, bias, ..
-        } = spec.loads(v, self.ax, self.ay);
-        let fx = force.min(0.) * bias;
-        let rx = force - fx;
-        let rear_v = self.lateral - rear_arm * self.yaw;
-        let (_, ry, _) = tyre(v, rear_v, rx, rear, spec.peak_slip);
-        let slip = math::atan2(-rear_v, v);
-        let limit = (rear * rear - rx * rx).max(0.01).sqrt();
-        let ratio = (lateral * (1. - spec.front) / limit).clamp(-0.98, 0.98);
-        let ideal_slip = spec.peak_slip * ratio.signum() * (1. - (1. - ratio.abs()).sqrt());
-        let yaw = lateral / v + (ideal_slip - slip) * 2.;
-        let yaw_accel = 12. * (yaw - self.yaw);
-        let fy =
-            (spec.inertia / spec.mass * yaw_accel + rear_arm * ry) / front_arm - self.wheel * fx;
-        let weight = (fy.abs() / (front * front - fx * fx).max(0.01).sqrt()).min(1.);
-        math::atan2(self.lateral + front_arm * self.yaw, v)
-            + spec.peak_slip * fy.signum() * (1. - (1. - weight).sqrt())
+        let rear_slip = math::atan2(self.yaw * rear_arm - self.lateral, v);
+        let steady = spec.rear_peak() * spec.slip_fraction(v, lateral);
+        let yaw = lateral / v + (steady - rear_slip) * 2.;
+        let target = 14. * (yaw - self.yaw);
+        let rolling = math::atan2(self.lateral + front_arm * self.yaw, v);
+        let mut lo = rolling - spec.front_peak();
+        let mut hi = rolling + spec.front_peak();
+        for _ in 0..8 {
+            let angle = (lo + hi) * 0.5;
+            if self.predicted_yaw_acceleration(spec, angle, force) < target {
+                lo = angle;
+            } else {
+                hi = angle;
+            }
+        }
+        (lo + hi) * 0.5
     }
 
     fn rejoin(&self) -> Controls {
@@ -196,7 +216,10 @@ mod tests {
                 }
             }
             assert!(car.s >= 2. * LENGTH);
-            assert!(error / (count as f32) < 1.5);
+            let mean = error / count as f32;
+            println!("mean speed error over a flying lap {mean:.3} m/s");
+            assert!(mean < 0.75, "guide speed error {mean:.3} m/s");
+            assert_eq!(car.hits, 0);
             assert!(peak_brake > 0.7);
         }
     }

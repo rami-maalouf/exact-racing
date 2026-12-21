@@ -38,13 +38,13 @@ pub fn forecast(player: Car, formula: bool) -> impl Iterator<Item = Panel> {
         // trajectory, sample the required pressure anew as speed comes off.
         let remaining = ((s + 4. - player.s) * 0.25).clamp(0., 1.);
         let ay = here.curve * speed * speed;
-        let power = player.throttle * traction(spec, speed, ay, false);
+        let power = (player.throttle * spec.thrust(speed)).min(traction(spec, speed, ay, false));
         let accel = if difference >= 0. && decel > 0. {
             -decel
         } else if player.brake > 0. {
             0.
         } else {
-            power - coast
+            power - coast - spec.scrub(speed, ay)
         };
         speed = (speed * speed + 2. * ds * remaining * accel)
             .max(0.)

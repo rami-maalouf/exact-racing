@@ -61,9 +61,8 @@ export function powerUnit() {
     tyres.gain.setTargetAtTime(motion * 0.09 + scrub * 0.28, t, 0.04);
     skid.band.frequency.setTargetAtTime(1300 + scrub * 182 + speed * 3, t, 0.05);
     skid.gain.setTargetAtTime(scrub * 0.74, t, 0.035);
-    const gravel = Math.max(0, Math.min(1, Math.abs(c.offset) - 8));
     rumble.band.frequency.setTargetAtTime(64 + speed * 1.15, t, 0.025);
-    rumble.gain.setTargetAtTime(motion * (gravel * 1.8 + c.kerb * 2.4), t, 0.016);
+    rumble.gain.setTargetAtTime(motion * (c.gravel * 1.8 + c.kerb * 2.4), t, 0.016);
     if (hit) {
       const impulse = Math.min(1, 0.14 + c.impact / 14);
       for (const [param, scale, release] of [
