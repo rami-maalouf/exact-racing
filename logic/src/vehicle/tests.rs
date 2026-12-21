@@ -348,6 +348,44 @@ fn braking_mid_corner_keeps_the_car_turning_and_still_scrubs_speed() {
 }
 
 #[test]
+fn more_brake_keeps_scrubbing_speed_in_a_fast_sweeper() {
+    for (spec, kmh, steer, pedal) in [
+        (Spec::FORMULA, 255., 1., 1.),
+        (Spec::FORMULA, 275., -1., 1.),
+        (Spec::FORMULA, 295., 1., 1.),
+        (Spec::GT, 265., -0.45, 0.),
+    ] {
+        let mut entry = rolling(spec, kmh / 3.6, 0.);
+        for _ in 0..240 {
+            entry.offset = 0.;
+            entry.drive(input(steer, pedal), spec, DT);
+        }
+        // compare road speed at 0.6 s and 1 s, including lateral motion.
+        let kmh_at = |car: &Car| math::hypot(car.speed, car.lateral) * 3.6;
+        let mut previous = [kmh_at(&entry); 2];
+        for step in 1..=20 {
+            let pressure = step as f32 / 20.;
+            let mut car = entry;
+            let mut tick = 0;
+            for (end, last) in [144, 240].into_iter().zip(&mut previous) {
+                while tick < end {
+                    tick += 1;
+                    car.offset = 0.;
+                    car.drive(input(steer, -pressure), spec, DT);
+                }
+                let speed = kmh_at(&car);
+                assert!(
+                    speed <= *last + 0.05,
+                    "{kmh} km/h, brake {pressure}, tick {end}, speed {last} to {speed}"
+                );
+                assert!(car.yaw * steer > 0. && sideslip(&car) < 12.);
+                *last = speed;
+            }
+        }
+    }
+}
+
+#[test]
 fn a_brake_tap_preserves_the_turn_until_the_driver_unwinds_the_wheel() {
     for spec in [Spec::GT, Spec::FORMULA] {
         for kmh in [85., 125., 200.] {

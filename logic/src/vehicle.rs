@@ -491,12 +491,20 @@ impl Car {
     // at a fixed radius yaw rate falls in proportion to speed. allow that
     // loss plus a faster unwind of any rotation the rack or tyres no longer
     // support. the result is a moment per kg, in the same units as forces.
-    fn brake_moment_limit(&self, spec: Spec, wheel: f32, brake: f32) -> f32 {
+    fn brake_moment_limit(&self, spec: Spec, wheel: f32, brake: f32, forward: f32) -> f32 {
         let v = self.speed;
         let yaw = self.yaw.abs();
         let rack = wheel.abs() * v / spec.wheelbase;
-        let supported = rack.min(spec.grip_at(v) / v).min(self.ay.abs() / v);
-        let unwind = 3. * (yaw - supported).max(0.);
+        // estimate the remaining side force using only as much of the
+        // requested braking as the four contact patches could deliver.
+        let grip = spec.grip_at(v);
+        let braking = brake.min(-forward).max(0.);
+        let lateral = (grip * grip - braking * braking).max(0.).sqrt();
+        let supported = rack.min(lateral / v).min(self.ay.abs() / v);
+        // ease off the intervention as rear slip builds. the same slip
+        // angle means more sideways speed in a fast corner.
+        let slide = 0.011 * v * yaw * (self.rear_slip - 0.25).max(0.);
+        let unwind = 3. * (yaw - supported).max(0.) + slide;
         (brake / v * yaw + unwind) * spec.inertia / spec.mass
     }
 
@@ -610,8 +618,8 @@ impl Car {
         if turning {
             // keep as much stopping force as possible. spend unused rear
             // pressure first and only then ease the outside front brake.
-            let mut excess =
-                -direction * result.moment - self.brake_moment_limit(spec, wheel, brake);
+            let limit = self.brake_moment_limit(spec, wheel, brake, result.forward);
+            let mut excess = -direction * result.moment - limit;
             for change in [inside_rear, outside_front] {
                 let available = direction * change.moment;
                 if excess > 0. && available > 0.0001 {
