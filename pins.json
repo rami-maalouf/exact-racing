@@ -17,9 +17,9 @@
   "profiles": [
     "gpu-dev"
   ],
-  "inputs": "e70c6480d2ed87497af09a7d83bedad5b8307b2d74a118b06d255b9afcb6107b",
-  "sourceInputs": "e70c6480d2ed87497af09a7d83bedad5b8307b2d74a118b06d255b9afcb6107b",
+  "inputs": "cdd56828ffd4cbeca5661c7d68a39f5d129c695cd6f23e2982e2cbcd777a989c",
+  "sourceInputs": "cdd56828ffd4cbeca5661c7d68a39f5d129c695cd6f23e2982e2cbcd777a989c",
   "game": "exact-racing",
-  "generated": "bun ../../engines/exact2/game/prove.mjs /Volumes/Exact/projects/exact-racing --hosts 'linux,web'",
-  "at": "9101a43828cac95bd69dfe4719379675d1e3b40c"
+  "generated": "bun ../../engines/exact2/game/prove.mjs /Volumes/Exact/projects/exact-racing --repin --hosts 'linux,web'",
+  "at": "0e86f0ef8aa66a854a9fbe6d2f3e1525d16ee18e"
 }
