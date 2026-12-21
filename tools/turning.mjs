@@ -55,8 +55,7 @@ async function test(car) {
     }
   }
 
-  async function measure(kmh, mode = "brake", stick = false) {
-    const label = [car, mode + (stick ? "-stick" : ""), kmh].join("-");
+  async function record(kmh, mode, stick, label) {
     await wait("grid");
     const recording = page.evaluate(
       (mode) =>
@@ -96,22 +95,48 @@ async function test(car) {
       await page.keyboard.up("s");
     }
     await page.keyboard.press("r");
+    return { rows, entry };
+  }
+
+  async function measure(kmh, mode = "brake", stick = false) {
+    const label = [car, mode + (stick ? "-stick" : ""), kmh].join("-");
+    let rows, entry;
+    for (let take = 1; ; take++) {
+      ({ rows, entry } = await record(kmh, mode, stick, label));
+      if (mode !== "pickup") break;
+      // a browser frame can span several simulation ticks. missing the
+      // brake release would include braking in the first 50 ms of power.
+      const ticks = new Set(rows.map((c) => Math.round((c.time - entry.time) * 60)));
+      const missing = [1, 3, 15].filter((tick) => !ticks.has(tick));
+      if (!missing.length) break;
+      const why = label + " missed pedal samples at ticks " + missing.join(", ");
+      assert.ok(take < 3, why);
+      console.log(why + ", recording the transition again");
+    }
     const after = (seconds) => rows.find((c) => c.time >= entry.time + seconds - 0.001);
     const end = after(0.6);
     // only the launch contains a first-to-second upshift. after braking
     // the car can already be in second with a negative filtered acceleration.
-    const launch = rows.slice(0, rows.findIndex((c) => c.brake > 0));
+    const launch = rows.slice(
+      0,
+      rows.findIndex((c) => c.brake > 0),
+    );
     const pull = launch.filter((c) => c.gear === 2 && c.throttle === 1);
     const minimum = Math.min(...pull.map((c) => c.ax));
     assert.ok(pull.length > 5 && minimum > (car === "gt" ? 4 : 9), label + " harsh upshift");
-    assert.ok(rows.every((c) => !c.hits && !c.impact && !c.gravel), label + " contact or gravel");
+    assert.ok(
+      rows.every((c) => !c.hits && !c.impact && !c.gravel),
+      label + " contact or gravel",
+    );
     assert.ok(end.time - entry.time < 0.66, label + " missed sample");
     if (mode === "corner") {
       const early = rows.filter((c) => c.time > entry.time && c.time <= entry.time + 0.301);
       const retained = Math.min(...early.map((c) => c.yaw / entry.yaw));
       console.log(label, "minimum turn rate as fraction of entry", retained.toFixed(3));
       assert.ok(entry.brake === 0 && entry.yaw * (stick ? -1 : 1) > 0.25, label + " missed turn");
-      assert.ok(early.length >= 10 && early.every((c) => c.brake === 1 && c.steer === entry.steer && !c.kerb));
+      assert.ok(
+        early.length >= 10 && early.every((c) => c.brake === 1 && c.steer === entry.steer && !c.kerb),
+      );
       assert.ok(retained > 0.65, label + " straightened under braking");
       assert.ok(end.steer === entry.steer && end.brake === 1 && (entry.speed - end.speed) * 3.6 > 18);
       return;
