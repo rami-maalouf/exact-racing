@@ -1,4 +1,4 @@
-use crate::line::{road, wrap};
+use crate::line::{road, wrap, ASPHALT_EDGE, KERB_EDGE};
 use exact_game::{math, Data};
 
 #[derive(Clone, Copy)]
@@ -199,8 +199,8 @@ impl Surface {
         // the painted strip between the kerb and the stones is still paved.
         let gravel = past(9.4);
         Self {
-            kerb: past(7.5) - past(8.8),
-            shoulder: past(8.8) - gravel,
+            kerb: past(ASPHALT_EDGE) - past(KERB_EDGE),
+            shoulder: past(KERB_EDGE) - gravel,
             gravel,
         }
     }

@@ -1,4 +1,4 @@
-use crate::line::{road, traction, wrap, Line, LENGTH};
+use crate::line::{road, traction, wrap, Line, ASPHALT_EDGE, KERB_EDGE, LENGTH};
 use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
 
@@ -31,8 +31,8 @@ impl Car {
         // leave room for a car beside us. compare displacement from a narrower
         // copy of the line so a turn alone does not reverse the passing side.
         let mut lane = 0_f32;
-        let mut left = -6_f32;
-        let mut right = 6_f32;
+        let mut left = f32::NEG_INFINITY;
+        let mut right = f32::INFINITY;
         for (i, other) in others.iter().enumerate() {
             if i == id || other.finish > 0. {
                 continue;
@@ -44,19 +44,28 @@ impl Car {
             let gap = self.offset - other.offset;
             let side = gap - 0.55 * (here.offset - line.at(other.s).offset);
             let closing = (v - other.speed).max(0.);
-            // anticipate a neighbour's lateral movement for the next 150 ms.
-            // ease away before overlap to keep a bumper off a rear quarter.
-            if side.abs() > 0.75 && distance.abs() < 12. {
-                let near = ((12. - distance.abs()) / 5.).min(1.);
-                let clearance = 2. * spec.half_width + 0.8;
-                let projected = self.offset - side;
+            // reserve room for the neighbour's body before our bumpers overlap.
+            // use actual sideways travel here, including a neighbour moving away.
+            if side.abs() > 0.75 && distance.abs() < 10. {
+                let overlap = 2. * spec.half_length + 0.8;
+                let near = ((10. - distance.abs()) / (10. - overlap)).min(1.);
+                let clearance = 2. * spec.half_width + 1.;
                 let (sin, cos) = math::sin_cos(other.relative);
-                let travel = 0.15 * (sin * other.speed + cos * other.lateral).clamp(-4., 4.);
+                let travel = 0.2 * (sin * other.speed + cos * other.lateral).clamp(-6., 6.);
+                let edge = other.offset + side.signum() * clearance + travel;
+                // yield if the car ahead is squeezing us onto the kerb.
+                // never aim beyond it, even if that leaves less passing room.
+                if distance > 0.
+                    && near > 0.5
+                    && side.signum() * edge > ASPHALT_EDGE - spec.half_width
+                {
+                    speed = speed.min(v);
+                }
+                let limit = KERB_EDGE - spec.half_width;
+                let edge = edge.clamp(-limit, limit);
                 if side > 0. {
-                    let edge = projected + clearance + travel.max(0.);
                     left = left.max(-6. + near * (edge + 6.));
                 } else {
-                    let edge = projected - clearance + travel.min(0.);
                     right = right.min(6. + near * (edge - 6.));
                 }
             }
@@ -84,10 +93,14 @@ impl Car {
         }
         let width = 1. - lane.abs() * 0.45;
         let mut offset = here.offset * width + lane * 1.95;
-        if left <= right {
-            offset = offset.clamp(left, right);
+        let mut heading = math::atan2(slope * width, length);
+        let alongside = left <= right && (left.is_finite() || right.is_finite());
+        if alongside {
+            // the racing line can cross an occupied lane even when the target
+            // point itself is clear. constrain the approach angle as well.
+            offset = offset.clamp(left, right).clamp(-6., 6.);
+            heading = heading.clamp((left - offset) / horizon, (right - offset) / horizon);
         }
-        let heading = math::atan2(slope * width, length);
         speed *= 1. - 0.035 * lane.abs();
         // track velocity direction, including sideslip. the preview provides
         // curvature feedforward, leaving feedback to correct the tracking error.
@@ -95,9 +108,19 @@ impl Car {
         let angle = wrap(heading - self.relative - slip);
         let curve = line.at(self.s + look).curve;
         let grip = spec.grip_at(v);
-        let lateral = (curve * v * v
-            + 2. * v.max(7.) * v.max(7.) / horizon * (angle + error / horizon))
-            .clamp(-grip * 0.98, grip * 0.98);
+        let mut lateral =
+            curve * v * v + 2. * v.max(7.) * v.max(7.) / horizon * (angle + error / horizon);
+        if alongside {
+            // solve y(t) = y + vy*t + (ay - road_ay)*t²/2 for each boundary.
+            // the pilot can ask for less turn-in, never move either car directly.
+            let t = 0.35;
+            let (sin, cos) = math::sin_cos(self.relative);
+            let projected = self.offset + t * (sin * v + cos * self.lateral);
+            let road_ay = road(self.s + 0.5 * t * v).1 * v * v;
+            let to_ay = |bound| road_ay + 2. * (bound - projected) / (t * t);
+            lateral = lateral.clamp(to_ay(left), to_ay(right));
+        }
+        let lateral = lateral.clamp(-grip * 0.98, grip * 0.98);
         let coast = spec.resistance(v);
         let command = (speed - v) / 0.15 + coast + spec.scrub(v, self.ay);
         let braking = command < 0.;
@@ -193,6 +216,79 @@ mod tests {
         for _ in 0..4 {
             car.drive(inputs, spec, 1. / 240.);
             contact::resolve(std::slice::from_mut(car), spec);
+        }
+    }
+
+    #[test]
+    fn outside_driver_leaves_room_on_the_first_corner_entry() {
+        let spec = Spec::FORMULA;
+        let line = plan(true);
+        // the outside car starts two metres ahead. both arrive under power
+        // and the inside driver begins trail braking as the road bends right.
+        for speed in [54., 58., 60., 62.] {
+            for closing in [0., 1.5, 3.] {
+                let mut cars = [Car::grid(130., -1.), Car::grid(132., -4.)];
+                cars[0].speed = speed;
+                cars[1].speed = speed - closing;
+                for car in &mut cars {
+                    car.gear = 6;
+                }
+                for frame in 0..90 {
+                    let inside = Controls {
+                        steer: if frame > 10 { 0.2 } else { 0. },
+                        pedal: if cars[0].s > 180. { -0.2 } else { 0.7 },
+                        reverse: false,
+                    };
+                    let outside = cars[1].controller(line, spec, 0.944, &cars, 1);
+                    for _ in 0..4 {
+                        cars[0].drive(inside, spec, 1. / 240.);
+                        cars[1].drive(outside, spec, 1. / 240.);
+                        contact::resolve(&mut cars, spec);
+                        assert!(cars
+                            .iter()
+                            .all(|c| c.impact == 0. && c.offset.abs() < ASPHALT_EDGE));
+                        if (cars[0].s - cars[1].s).abs() < 2. * spec.half_length {
+                            assert!(cars[0].offset - cars[1].offset > 2. * spec.half_width + 0.2);
+                        }
+                    }
+                    if cars[0].s > 215. {
+                        break;
+                    }
+                }
+                assert!(cars.iter().all(|c| c.s > 200.));
+            }
+        }
+    }
+
+    #[test]
+    fn the_trailing_car_yields_when_pinned_against_either_edge() {
+        for (line, spec) in [(plan(false), Spec::GT), (plan(true), Spec::FORMULA)] {
+            for side in [-1., 1.] {
+                let mut cars = [Car::grid(12., side * 5.), Car::grid(10., side * 7.75)];
+                for car in &mut cars {
+                    car.speed = 40.;
+                    car.gear = 4;
+                }
+                let inside = Controls {
+                    pedal: 1.,
+                    ..Default::default()
+                };
+                for frame in 0..96 {
+                    let outside = cars[1].controller(line, spec, 0.944, &cars, 1);
+                    if frame == 0 {
+                        assert!(outside.pedal <= 0.);
+                    }
+                    for _ in 0..4 {
+                        cars[0].drive(inside, spec, 1. / 240.);
+                        cars[1].drive(outside, spec, 1. / 240.);
+                        contact::resolve(&mut cars, spec);
+                        assert_eq!(cars[1].impact, 0.);
+                        assert_eq!(cars[1].gravel, 0.);
+                    }
+                }
+                assert!(cars[0].s - cars[1].s > 2. * spec.half_length);
+                assert!(cars[1].offset.abs() < ASPHALT_EDGE);
+            }
         }
     }
 

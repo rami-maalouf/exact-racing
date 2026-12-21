@@ -4,6 +4,8 @@ use exact_game::math;
 use std::sync::LazyLock;
 
 pub const LENGTH: f32 = TRACK.len() as f32 * STEP;
+pub const ASPHALT_EDGE: f32 = 7.5;
+pub const KERB_EDGE: f32 = 8.8;
 
 fn index(s: f32) -> (usize, usize, f32) {
     let u = (s / STEP).rem_euclid(TRACK.len() as f32);

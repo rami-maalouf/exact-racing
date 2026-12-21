@@ -304,7 +304,8 @@ mod tests {
                     r.advance(&o, controls);
                     let c = r.cars[0];
                     assert_eq!((c.steer, c.wheel), (0., 0.));
-                    if c.hits > 0 || c.s > 120. {
+                    assert!(r.cars.iter().all(|car| car.impact == 0.));
+                    if c.s > 120. {
                         break;
                     }
                     if trial {
