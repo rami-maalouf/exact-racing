@@ -47,7 +47,18 @@ async function drive(car) {
     await page.keyboard.down("w");
     // a flat launch now leaves room beside the pack. deliberately turn
     // into the rear quarter of the car alongside, then let go on impact.
-    const launch = await wait(car === "formula" ? 3.5 : 3.95);
+    const approach = await page.waitForFunction(
+      () => {
+        const state = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
+        const [driver, , rival] = state.cars;
+        const alongside = rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5;
+        return state.phase === "racing" && alongside && state;
+      },
+      null,
+      { timeout: 15000 },
+    );
+    const launch = await approach.jsonValue();
+    assert.ok(launch.cars[2].s > launch.cars[0].s);
     assert.equal(launch.cars[0].steer, 0);
     assert.equal(launch.cars[0].wheel, 0);
     assert.ok(launch.cars.every((c) => c.hits === 0));
@@ -76,7 +87,7 @@ async function drive(car) {
     await shot("contact");
     assert.ok(steer > 0.8 && hit.cars[0].steer < 0);
     const rival = hit.cars.findIndex((c, i) => i > 0 && c.hits && c.impact > 0);
-    assert.ok(rival > 0);
+    assert.equal(rival, 2);
     const driver = hit.cars[0],
       other = hit.cars[rival];
     assert.ok(Math.abs(driver.s - other.s) < 5.5);
