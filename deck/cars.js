@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { vehicleShadow } from "./shadows.js";
 import { vectorGT } from "./vector.js";
 
 const finish = (color, roughness = 0.35, metalness = 0.45) =>
@@ -19,17 +20,6 @@ function texture(width, height, paint) {
   t.anisotropy = 4;
   return t;
 }
-const shadow = new T.MeshBasicMaterial({
-  transparent: true,
-  depthWrite: false,
-  map: texture(256, 512, (c, w, h) => {
-    c.filter = "blur(14px)";
-    c.fillStyle = "#03040bf5";
-    c.fillRect(38, 40, w - 76, h - 80);
-  }),
-});
-const shadowGeometry = new T.PlaneGeometry(3.12, 6.4).rotateX(-Math.PI / 2);
-
 function badge(text, width, height) {
   const map = texture(512, 88, (c, w, h) => {
     c.fillStyle = "#101217";
@@ -269,35 +259,24 @@ export function vehicle(formula, index) {
     rig.paint.metalness = 0.36;
     root.add(rig.tyres);
   }
-  const contact = new T.Mesh(
-    T.mergeGeometries(
-      rig.wheels.map(({ position: p }) =>
-        new T.PlaneGeometry(0.76, 1.13).rotateX(-Math.PI / 2).translate(p.x, 0.03, p.z),
-      ),
-    ),
-    shadow,
-  );
-  root.add(contact);
-  const ground = new T.Mesh(shadowGeometry, shadow);
-  ground.position.y = 0.027;
-  root.add(ground, rig.body, ...rig.wheels);
+  root.add(vehicleShadow(formula, rig.wheels), rig.body, ...rig.wheels);
   let spin = 0;
   function update(car, dt, distance) {
     rig.distance?.(distance);
     spin = (spin + (car.speed * dt) / rig.radius) % (2 * Math.PI);
     for (const wheel of rig.wheels) {
-      wheel.rotation.y = wheel.position.z > 0 ? (-0.35 * car.steer) / (1 + car.speed ** 2 * 0.002) : 0;
+      wheel.rotation.y = wheel.position.z > 0 ? -(car.wheel ?? 0) : 0;
       wheel.userData.hub.rotation.x = spin;
     }
     rig.body.rotation.x = T.MathUtils.damp(
       rig.body.rotation.x,
-      car.brake * 0.019 - car.throttle * 0.009,
+      T.MathUtils.clamp(-(car.ax ?? 0) * (formula ? 0.00063 : 0.0021), -0.027, 0.04),
       12,
       dt,
     );
     rig.body.rotation.z = T.MathUtils.damp(
       rig.body.rotation.z,
-      car.steer * Math.min(1, car.speed * 0.05) * 0.022,
+      T.MathUtils.clamp(-(car.ay ?? 0) * (formula ? 0.0006 : 0.0028), -0.042, 0.042),
       10,
       dt,
     );

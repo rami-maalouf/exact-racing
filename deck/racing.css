@@ -870,3 +870,34 @@ body {
     font-size: 13px;
   }
 }
+#racing #direction {
+  position: absolute;
+  left: 50%;
+  bottom: max(2.5vh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 0 18px;
+  background: #10141cde;
+  border: 1px solid #ffffff40;
+  font-size: 14px;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #racing #direction {
+    bottom: 29vh;
+  }
+}
+#racing #dash #target {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  right: 0;
+  padding: 5px 8px;
+  margin: 0;
+  font-size: clamp(10px, 0.9vw, 14px);
+  white-space: pre;
+  color: #d4f8df;
+  background: #0c171de0;
+  border-right: 3px solid #65ea91;
+}
+#racing #dash #target.over {
+  color: #ffdfd2;
+  border-color: #ff542a;
+}

@@ -51,9 +51,10 @@ root.innerHTML = `
     <div class="timing"><strong id="clock"></strong><small id="split"></small></div>
     <div class="buttons"><button class="round" data-action="camera" aria-label="Switch camera">${icon("camera")}</button><button class="round" data-action="pause" aria-label="Pause">${icon("pause")}</button></div>
     <div id="minimap">${map}</div>
-    <div id="dash"><div class="revs"><i></i></div><div class="numbers"><b id="speed">0</b><small>km/h</small><b id="gear">1</b></div>
+    <div id="dash"><small id="target" hidden></small><div class="revs"><i></i></div><div class="numbers"><b id="speed">0</b><small>km/h</small><b id="gear">1</b></div>
     <div class="pedals"><i></i><i></i></div></div>
     <strong id="lights"></strong>
+    <button id="direction" data-action="reverse" hidden></button>
     <button id="takeover" data-action="auto" hidden>Take control</button>
     <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
   </section>
@@ -61,8 +62,7 @@ root.innerHTML = `
     <div class="sheet"><div class="eyebrow">Costa Aurelia</div>
       <h2>Paused</h2>
       <div class="tuning"><button data-action="camera">Camera <b></b></button><button data-action="line">Racing line <b></b></button>
-      <button data-action="steering-assist">Steering help <b></b></button>
-      <button data-action="auto">Auto drive <b></b></button><button data-action="audio">Sound <b></b></button>
+      <button data-action="audio">Sound <b></b></button>
       <button data-action="recover">Recover car</button></div>
       <div class="keys">${controls}</div>
       ${action("pause", "Resume")}
@@ -96,7 +96,6 @@ const options = { formula: true, trial: false, camera: "chase", line: "full", be
 const engine = powerUnit();
 const held = new Map();
 let state,
-  watch = false,
   ready = false,
   previous,
   previousPhase;
@@ -104,7 +103,7 @@ const set = (selector, value) => {
   const node = $(selector);
   if (node.textContent !== String(value)) node.textContent = value;
 };
-const recordKey = () => "exact-racing:aurelia1:" + Number(options.formula) + ":" + Number(options.trial);
+const recordKey = () => "exact-racing:aurelia2:" + Number(options.formula) + ":" + Number(options.trial);
 function record() {
   try {
     return Number(localStorage.getItem(recordKey())) || 0;
@@ -122,7 +121,7 @@ function choices() {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
   const mode = options.trial ? "Solo" : "4 drivers";
-  set(".details", mode + "   /   2 laps   /   Steering help " + (state?.steeringAssist ? "on" : "off"));
+  set(".details", mode + "   /   2 laps   /   Manual steering");
   set(".primary span", options.trial ? "Start time trial" : "Start race");
   set("#record", record() ? "Personal best   " + time(record()) : "");
   $(".audio").innerHTML = icon(options.sound ? "sound" : "mute");
@@ -131,8 +130,6 @@ function choices() {
   for (const [id, value] of Object.entries({
     camera: options.camera,
     line: options.line,
-    "steering-assist": state.steeringAssist ? "on" : "off",
-    auto: state.auto ? "on" : "off",
     audio: options.sound ? "on" : "off",
   })) {
     set('#pause [data-action="' + id + '"] b', value);
@@ -160,7 +157,7 @@ function results(s) {
   set(
     "#finish p",
     s.assisted
-      ? "Auto drive or recovery used. Personal best unchanged."
+      ? "Demo or recovery used. Personal best unchanged."
       : improved
         ? "New personal best"
         : "Personal best   " + time(best),
@@ -184,9 +181,12 @@ function act(id) {
       break;
     case "launch":
     case "watch":
-      watch = id === "watch";
       if (options.sound) engine.start();
-      send((options.trial ? "trial-" : "start-") + (options.formula ? "formula" : "gt"));
+      send(
+        (id === "watch" ? "demo-" : "") +
+          (options.trial ? "trial-" : "start-") +
+          (options.formula ? "formula" : "gt"),
+      );
       break;
     case "camera":
       options.camera = options.camera === "chase" ? "nose" : "chase";
@@ -201,6 +201,9 @@ function act(id) {
     case "recover":
       send("recover");
       if (state.paused) send("pause");
+      break;
+    case "reverse":
+      if (!state.auto && Math.abs(state.cars[0].speed) < 1.5) send("reverse");
       break;
     case "auto":
       release();
@@ -252,8 +255,16 @@ window.addEventListener(
     if (e.code === "Enter" && e.target.tagName !== "BUTTON" && (!playing || state.paused)) {
       act(state.paused ? "pause" : state.phase === "menu" ? "launch" : "restart");
     } else if (playing) {
+      if (
+        state.auto &&
+        !state.paused &&
+        ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(
+          e.code,
+        )
+      )
+        act("auto");
       if (e.code === "KeyQ") options.behind = true;
-      const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyP: "auto" }[e.code];
+      const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse" }[e.code];
       if (id) {
         e.preventDefault();
         act(id);
@@ -288,16 +299,10 @@ function status(s) {
     $("#hud").hidden = !["grid", "racing"].includes(phase);
     $("#pause").hidden = phase !== "paused";
     $("#finish").hidden = phase !== "finished";
-    if (phase === "grid" && watch) {
-      watch = false;
-      send("auto");
-    }
     if (phase === "finished") results(s);
     previousPhase = phase;
     choices();
   }
-  if (phase === "paused" && (previous?.steeringAssist !== s.steeringAssist || previous?.auto !== s.auto))
-    choices();
   if ($("#hud").hidden) return;
   const c = s.cars[0];
   $("#takeover").hidden = !s.auto;
@@ -316,8 +321,25 @@ function status(s) {
         ? "Lap 1   " + time(s.last)
         : "S" + (((k - 1) % 3) + 1) + "   " + s.sectors[k - 1].toFixed(3),
   );
-  set("#speed", Math.round(c.speed * 3.6));
-  set("#gear", c.gear);
+  // read the same speed envelope as the road panels. this display has no input path.
+  const point = s.guide.find(([station]) => station >= c.s + Math.max(4, c.speed * 0.18));
+  const showTarget =
+    options.line !== "off" &&
+    point &&
+    s.phase === "racing" &&
+    c.gear !== 0 &&
+    !options.behind &&
+    Math.cos(c.h - track.at(c.s).h) > 0.3 &&
+    (options.line === "full" || point[3] > 0.04 || Math.abs(track.at(point[0]).bend) > 0.003);
+  $("#target").hidden = !showTarget;
+  if (showTarget) {
+    set("#target", "Target  " + Math.round(point[2] * 3.6) + " km/h");
+    $("#target").classList.toggle("over", c.speed > point[2] + 1);
+  }
+  set("#speed", Math.round(Math.hypot(c.speed, c.lateral) * 3.6));
+  set("#gear", c.gear === 0 ? "R" : c.gear);
+  $("#direction").hidden = s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5;
+  set("#direction", c.gear === 0 ? "V  ·  Drive" : "V  ·  Reverse");
   $(".revs i").style.transform = "scaleX(" + c.rpm / (s.formula ? 13000 : 8200) + ")";
   $(".pedals i").style.transform = "scaleX(" + c.brake + ")";
   $(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";

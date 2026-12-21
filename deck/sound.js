@@ -1,6 +1,7 @@
 // a firing pulse, its harmonics and filtered air, all following the simulated car.
 export function powerUnit() {
-  let audio, master, tone, motor, air, filter;
+  let audio, master, tone, motor, air, filter, tyres, rumble, skid, crash, chassis;
+  let lastHits = 0;
   function start() {
     if (audio) return audio.resume();
     if (!window.AudioContext) return;
@@ -28,6 +29,21 @@ export function powerUnit() {
     wind.frequency.value = 940;
     noise.loop = true;
     noise.connect(wind).connect(air).connect(master);
+    function band(frequency, q) {
+      const band = audio.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = frequency;
+      band.Q.value = q;
+      const gain = audio.createGain();
+      gain.gain.value = 0;
+      noise.connect(band).connect(gain).connect(master);
+      return { band, gain: gain.gain };
+    }
+    tyres = band(760, 1.4);
+    skid = band(1550, 9);
+    rumble = band(88, 1.15);
+    crash = band(1010, 0.65);
+    chassis = band(104, 1.1);
     noise.start();
   }
   function update(state, enabled) {
@@ -36,10 +52,32 @@ export function powerUnit() {
       t = audio.currentTime;
     const audible = enabled && !state.paused && ["grid", "racing"].includes(state.phase);
     master.gain.setTargetAtTime(audible ? 0.29 : 0, t, 0.05);
+    const hit = c.hits > lastHits;
+    lastHits = c.hits;
     if (!audible) return;
+    const speed = Math.hypot(c.speed, c.lateral);
+    const motion = Math.min(1, speed / 25);
+    const scrub = Math.min(1, Math.max(0, c.slip - 0.67)) * motion;
+    tyres.gain.setTargetAtTime(motion * 0.09 + scrub * 0.28, t, 0.04);
+    skid.band.frequency.setTargetAtTime(1300 + scrub * 182 + speed * 3, t, 0.05);
+    skid.gain.setTargetAtTime(scrub * 0.74, t, 0.035);
+    const gravel = Math.max(0, Math.min(1, Math.abs(c.offset) - 8));
+    rumble.band.frequency.setTargetAtTime(64 + speed * 1.15, t, 0.025);
+    rumble.gain.setTargetAtTime(motion * (gravel * 1.8 + c.kerb * 2.4), t, 0.016);
+    if (hit) {
+      const impulse = Math.min(1, 0.14 + c.impact / 14);
+      for (const [param, scale, release] of [
+        [crash.gain, 1.8, 0.047],
+        [chassis.gain, 4.4, 0.096],
+      ]) {
+        param.cancelScheduledValues(t);
+        param.setValueAtTime(impulse * scale, t);
+        param.exponentialRampToValueAtTime(0.001, t + 4 * release);
+      }
+    }
     tone.frequency.setTargetAtTime((c.rpm / 60) * (state.formula ? 1.5 : 1), t, 0.022);
     motor.gain.setTargetAtTime(0.14 + 0.22 * c.throttle, t, 0.035);
-    air.gain.setTargetAtTime(c.speed * 0.004, t, 0.1);
+    air.gain.setTargetAtTime(speed * 0.004, t, 0.1);
     filter.frequency.setTargetAtTime(560 + c.rpm * 0.108 + 500 * c.throttle, t, 0.035);
   }
   return { start, update };

@@ -1,5 +1,5 @@
-use crate::line::{load, road, traction, wrap, Line, LENGTH};
-use crate::vehicle::{tyre, Car, Controls, Spec};
+use crate::line::{road, traction, wrap, Line, LENGTH};
+use crate::vehicle::{tyre, Car, Controls, Loads, Spec};
 use exact_game::math;
 
 impl Car {
@@ -119,7 +119,9 @@ impl Car {
         let v = self.speed.max(4.);
         let rear_arm = spec.front * spec.wheelbase;
         let front_arm = spec.wheelbase - rear_arm;
-        let (front, rear, bias) = load(spec, v, self.ax, self.ay);
+        let Loads {
+            front, rear, bias, ..
+        } = spec.loads(v, self.ax, self.ay);
         let fx = force.min(0.) * bias;
         let rx = force - fx;
         let rear_v = self.lateral - rear_arm * self.yaw;

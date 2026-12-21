@@ -1,5 +1,5 @@
 use crate::track::{STEP, TRACK};
-use crate::vehicle::Spec;
+use crate::vehicle::{Loads, Spec};
 use exact_game::math;
 use std::sync::LazyLock;
 
@@ -131,24 +131,6 @@ impl Line {
     }
 }
 
-// quasi-steady load transfer for an axle pair on tarmac. force units here
-// and in the chassis are newtons per kilogram.
-pub(crate) fn load(spec: Spec, v: f32, ax: f32, ay: f32) -> (f32, f32, f32) {
-    let grip = spec.grip_at(v);
-    let roll = spec.grip * spec.height / 9.81;
-    let front = ((spec.front * spec.grip + spec.aero_front * spec.downforce * v * v
-        - ax * roll / spec.wheelbase)
-        / grip)
-        .clamp(0.16, 0.84);
-    let shift = (ay * roll / (1.62 * grip)).clamp(-0.48, 0.48);
-    let available = grip * (1. - 0.32 * shift * shift);
-    (
-        front * available,
-        (1. - front) * available,
-        (front + 0.018).min(0.85),
-    )
-}
-
 // both axles must hold the corner. braking unloads the rear even when
 // there is still ample grip on the front. accelerating does the converse.
 pub(crate) fn traction(spec: Spec, v: f32, ay: f32, braking: bool) -> f32 {
@@ -166,7 +148,9 @@ pub(crate) fn traction(spec: Spec, v: f32, ay: f32, braking: bool) -> f32 {
         } else {
             force - coast
         };
-        let (front, rear, bias) = load(spec, v, ax, ay);
+        let Loads {
+            front, rear, bias, ..
+        } = spec.loads(v, ax, ay);
         let fx = if braking { force * bias } else { 0. };
         let rx = force - fx;
         let fy = ay * spec.front;

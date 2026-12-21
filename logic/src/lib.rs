@@ -1,7 +1,10 @@
 use exact_game::*;
 use std::fmt::Write;
 
+mod advice;
+mod contact;
 mod line;
+mod pilot;
 mod track;
 mod vehicle;
 use line::{plan, LENGTH};
@@ -21,7 +24,7 @@ pub struct Options {
     #[live]
     pub automatic: bool,
     #[live]
-    pub unassisted: bool,
+    pub reverse: bool,
     #[live]
     pub recovery: bool,
     #[live]
@@ -30,7 +33,7 @@ pub struct Options {
     pub analog: String,
 }
 
-fn manual(input: &Input, frame: &str) -> Controls {
+fn manual(input: &Input, frame: &str, reverse: bool) -> Controls {
     let read = |s: &str| {
         s.parse::<f32>()
             .ok()
@@ -51,7 +54,11 @@ fn manual(input: &Input, frame: &str) -> Controls {
     } else if input.held("gas") {
         pedal = 1.
     }
-    Controls { steer, pedal }
+    Controls {
+        steer,
+        pedal,
+        reverse,
+    }
 }
 
 #[derive(Resource, Default)]
@@ -116,69 +123,59 @@ impl Race {
         self.assisted |= o.automatic;
         let spec = if o.formula { Spec::FORMULA } else { Spec::GT };
         let line = plan(o.formula);
-        let dt = 1. / ExactRacing::HZ as f32;
+        let dt = 1. / ExactRacing::HZ as f32 / 4.;
         let elapsed = self.elapsed();
         let mut controls = [Controls::default(); 4];
         for (i, c) in self.cars.iter().enumerate() {
             controls[i] = if i == 0 && !o.automatic {
-                if o.unassisted {
-                    manual
-                } else {
-                    // soften a tap around the current line while preserving full
-                    // authority to pull out, defend a position or change sides.
-                    let aim = c.controller(line, spec, 1., &self.cars, i).steer;
-                    let assist = if manual.steer == 0. { 0.88 } else { 0.28 };
-                    Controls {
-                        steer: manual.steer + (aim - manual.steer) * assist,
-                        pedal: manual.pedal,
-                    }
-                }
+                manual
             } else {
-                c.controller(line, spec, [1., 0.945, 0.895, 0.845][i], &self.cars, i)
+                c.controller(line, spec, [1., 0.982, 0.963, 0.944][i], &self.cars, i)
             };
         }
-        for (i, c) in self.cars.iter_mut().enumerate() {
-            let old = c.s;
-            if c.finish > 0. {
-                // cruise beyond the stripe so late finishers have a clear approach.
-                c.s += c.speed * dt;
-                c.speed = (c.speed - 3. * dt).max(0.);
-                c.offset *= 0.98;
-                continue;
-            }
-            c.drive(controls[i], spec, dt);
-            let crossed =
-                |at: f32| elapsed - dt * ((c.s - at) / (c.s - old).max(0.001)).clamp(0., 1.);
-            if i == 0 {
-                let sector = self.sectors.len() as u32 + 1;
-                let end = sector as f32 / SECTORS as f32 * LENGTH;
-                if sector <= LAPS * SECTORS && c.s >= end {
-                    let time = crossed(end);
-                    self.sectors.push(time - self.sector_start);
-                    self.sector_start = time;
-                    if sector % SECTORS == 0 {
-                        self.last = self.sectors[self.sectors.len() - SECTORS as usize..]
-                            .iter()
-                            .sum();
-                        if self.best == 0. || self.last < self.best {
-                            self.best = self.last;
+        // sample player input at the tick boundary. integrate steering, tyres and
+        // rigid contacts four times before publishing one coherent set of poses.
+        for substep in 0..4 {
+            for (i, car) in self.cars.iter_mut().enumerate() {
+                if car.finish > 0. {
+                    car.s += car.speed * dt;
+                    car.speed = (car.speed - 3. * dt).max(0.);
+                    car.offset *= 0.995;
+                    continue;
+                }
+                let old = car.s;
+                car.drive(controls[i], spec, dt);
+                // sample time from actual travel, never from penetration correction.
+                let crossed = |at: f32| {
+                    elapsed - (4 - substep) as f32 * dt
+                        + dt * ((at - old) / (car.s - old).max(0.001)).clamp(0., 1.)
+                };
+                if i == 0 {
+                    let sector = self.sectors.len() as u32 + 1;
+                    let end = sector as f32 / SECTORS as f32 * LENGTH;
+                    if sector <= LAPS * SECTORS && car.s >= end && car.s > old {
+                        let time = crossed(end);
+                        self.sectors.push(time - self.sector_start);
+                        self.sector_start = time;
+                        if sector % SECTORS == 0 {
+                            self.last = self.sectors[self.sectors.len() - SECTORS as usize..]
+                                .iter()
+                                .sum();
+                            if self.best == 0. || self.last < self.best {
+                                self.best = self.last;
+                            }
                         }
                     }
                 }
+                if car.s >= LENGTH * LAPS as f32 && car.s > old {
+                    car.finish = crossed(LENGTH * LAPS as f32);
+                }
             }
-            if c.s >= LENGTH * LAPS as f32 {
-                c.finish = crossed(LENGTH * LAPS as f32);
-            }
-        }
-        for i in 1..self.cars.len() {
-            let (others, car) = self.cars.split_at_mut(i);
-            for other in others {
-                car[0].contact(other);
-            }
+            contact::resolve(&mut self.cars, spec);
         }
     }
 
-    fn position(&self) -> usize {
+    pub fn position(&self) -> usize {
         let player = self.cars[0];
         1 + self.cars[1..]
             .iter()
@@ -204,26 +201,27 @@ impl Race {
             .saturating_sub(self.ticks)
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
-        let mut json = String::with_capacity(2100);
-        write!(json,r#"{{"phase":"{}","paused":{},"auto":{},"steeringAssist":{},"assisted":{},"trial":{},"formula":{},"countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.phase(o),o.paused,o.automatic,!o.unassisted,self.assisted,o.trial,o.formula,countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        let mut json = String::with_capacity(3000);
+        write!(json,r#"{{"phase":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.phase(o),o.paused,o.automatic,self.assisted,o.trial,o.formula,countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
             }
-            write!(json,r#"{{"s":{:.4},"offset":{:.4},"h":{:.6},"speed":{:.3},"steer":{:.3},"brake":{:.3},"throttle":{:.3},"rpm":{:.0},"gear":{},"finish":{:.4},"hits":{}}}"#,
-                c.s,c.offset,c.heading(),c.speed,c.steer,c.brake,c.throttle,c.rpm,c.gear,c.finish,c.hits).unwrap();
+            write!(json,r#"{{"s":{:.4},"offset":{:.4},"h":{:.6},"speed":{:.3},"steer":{:.3},"brake":{:.3},"throttle":{:.3},"rpm":{:.0},"gear":{},"finish":{:.4},"hits":{},"lateral":{:.3},"yaw":{:.4},"wheel":{:.4},"impact":{:.3},"slip":{:.3},"ax":{:.2},"ay":{:.2},"kerb":{:.2}}}"#,
+                c.s,c.offset,c.heading(),c.speed,c.steer,c.brake,c.throttle,c.rpm,c.gear,c.finish,c.hits,c.lateral,c.yaw,c.wheel,c.impact,c.slip,c.ax,c.ay,c.kerb).unwrap();
         }
         json.push_str("],\"guide\":[");
-        let line = plan(o.formula);
-        let start = (player.s / 4.).floor() * 4.;
-        for i in 0..36 {
+        for (i, panel) in advice::forecast(player, o.formula).enumerate() {
             if i > 0 {
                 json.push(',');
             }
-            let s = start + 4. * i as f32;
-            let node = line.at(s);
-            write!(json, "[{:.0},{:.3},{:.2}]", s, node.offset, node.speed).unwrap();
+            write!(
+                json,
+                "[{:.0},{:.3},{:.2},{:.3}]",
+                panel.s, panel.offset, panel.limit, panel.pressure
+            )
+            .unwrap();
         }
         json.push_str("]}");
         json
@@ -257,7 +255,7 @@ impl Game for ExactRacing {
             if !o.playing || race.cars[0].finish > 0. {
                 return;
             }
-            race.advance(o, manual(input, &o.analog));
+            race.advance(o, manual(input, &o.analog, o.reverse && !o.automatic));
             (race.publish(o), race.phase(o))
         };
         w.publish("frame", frame);
@@ -282,69 +280,74 @@ mod tests {
     }
 
     #[test]
-    fn guide_speed_with_binary_pedals_can_win_without_automatic_driving() {
+    fn manual_steering_is_independent_of_the_guide_and_nearby_cars() {
         for formula in [false, true] {
-            let options = Options {
-                playing: true,
-                formula,
-                ..Default::default()
-            };
-            let mut sim = Sim::<ExactRacing>::new(options).unwrap();
-            sim.run(3000.);
-            for _ in 0..2_000 {
-                let c = sim.world().resource::<Race>().cars[0];
-                if c.finish > 0. {
-                    break;
+            for trial in [false, true] {
+                let o = Options {
+                    formula,
+                    trial,
+                    playing: true,
+                    ..Default::default()
+                };
+                let mut r = Race::grid(&o);
+                let start = r.cars[0].heading();
+                let controls = Controls {
+                    pedal: 1.,
+                    ..Default::default()
+                };
+                for _ in 0..COUNTDOWN + 10 * ExactRacing::HZ {
+                    r.advance(&o, controls);
+                    let c = r.cars[0];
+                    assert_eq!((c.steer, c.wheel), (0., 0.));
+                    if c.hits > 0 || c.s > 120. {
+                        break;
+                    }
+                    if trial {
+                        assert!(line::wrap(c.heading() - start).abs() < 0.001);
+                    }
                 }
-                let target = plan(formula).at(c.s + c.speed * 0.12).speed;
-                if c.speed < target {
-                    sim.key_up("ArrowDown");
-                    sim.key_down("ArrowUp");
-                } else {
-                    sim.key_up("ArrowUp");
-                    sim.key_down("ArrowDown");
+                let left = Controls {
+                    steer: -1.,
+                    ..controls
+                };
+                for _ in 0..15 {
+                    r.advance(&o, left);
                 }
-                sim.run(100.);
+                assert_eq!(r.cars[0].steer, -1.);
             }
-            let race = sim.world().resource::<Race>();
-            assert!(!race.assisted);
-            assert!(race.cars[0].finish > 0.);
-            assert!(race.cars[1..].iter().all(|c| c.finish == 0.));
         }
     }
 
     #[test]
-    fn passing_in_the_first_bend_keeps_grip_for_turning() {
-        // cover a range of keyboard sampling intervals and braking lookaheads.
+    fn rear_impact_changes_both_drivers_progress_after_they_separate() {
         for formula in [false, true] {
-            let options = Options {
+            let o = Options {
                 playing: true,
                 formula,
                 ..Default::default()
             };
-            for lookahead in [0.12, 0.2, 0.25] {
-                for interval in 3..=8 {
-                    let mut race = Race::grid(&options);
-                    let mut manual = Controls::default();
-                    for tick in 0..200 * ExactRacing::HZ {
-                        let car = race.cars[0];
-                        if car.finish > 0. {
-                            break;
-                        }
-                        if tick % interval == 0 {
-                            let limit = plan(formula).at(car.s + car.speed * lookahead).speed;
-                            manual.pedal = if car.speed < limit { 1. } else { -1. };
-                        }
-                        race.advance(&options, manual);
-                        assert_eq!(
-                            race.cars[0].hits, 0,
-                            "contact at {} m, formula={formula}, lookahead={lookahead}, interval={interval}",
-                            car.s
-                        );
-                    }
-                    assert!(race.cars[0].finish > 0.);
-                }
+            let setup = |gap: f32| {
+                let mut r = Race::grid(&o);
+                r.ticks = COUNTDOWN;
+                r.cars = vec![Car::grid(25., 0.), Car::grid(25. + gap, 0.)];
+                r.cars[0].speed = 48.;
+                r.cars[1].speed = 20.;
+                r
+            };
+            let gap = 6.;
+            let clear_gap = 70.;
+            let mut hit = setup(gap);
+            let mut clear = setup(clear_gap);
+            for _ in 0..60 {
+                hit.advance(&o, Controls::default());
+                clear.advance(&o, Controls::default());
             }
+            let (trailer, leader) = (hit.cars[0], hit.cars[1]);
+            assert!(trailer.hits > 0 && leader.hits > 0);
+            assert!(clear.cars.iter().all(|c| c.hits == 0));
+            assert!(leader.s - trailer.s > 5.);
+            assert!(trailer.s + 7. < clear.cars[0].s);
+            assert!(leader.s - gap > clear.cars[1].s - clear_gap + 7.);
         }
     }
 }

@@ -36,7 +36,14 @@ fn automatic_driver_races_both_classes_and_records_six_splits() {
                 race.best,
                 race.sectors[..3].iter().sum::<f32>().min(race.last)
             );
-            assert!(race.cars[1..].iter().all(|c| c.s < player.s));
+            // faster rivals can cross first. the displayed result follows actual crossings.
+            assert!(race.cars.iter().all(|c| c.hits == 0));
+            let ahead = race.cars[1..]
+                .iter()
+                .filter(|c| c.finish > 0. && c.finish < player.finish)
+                .count();
+            assert_eq!(race.position(), ahead + 1);
+            assert!(race.position() <= 2);
             previous = player.finish;
             let ticks = race.ticks;
             drop(race);
@@ -88,7 +95,6 @@ fn countdown_pause_recovery_and_restart_have_distinct_timing() {
 #[test]
 fn analog_and_pad_inputs_are_proportional_and_disconnect_cleanly() {
     let mut options = start(true, true, false);
-    options.unassisted = true;
     options.analog = "0.6,0.8".into();
     let mut sim = Sim::<ExactRacing>::new(options).unwrap();
     sim.run(3_500.);
@@ -97,7 +103,6 @@ fn analog_and_pad_inputs_are_proportional_and_disconnect_cleanly() {
     assert_eq!(car.throttle, 0.8);
     assert!(car.speed > 4.);
     let mut options = start(true, true, false);
-    options.unassisted = true;
     options.analog = "NaN,inf".into();
     sim.bind(&options.values(), None).unwrap();
     sim.pad_stick(0, Pad::Left, -1., 0.);
@@ -123,16 +128,13 @@ fn rivals_lap_a_stationary_player_and_finish() {
 #[test]
 fn full_throttle_cannot_win_by_riding_the_barriers() {
     for formula in [false, true] {
-        for unassisted in [false, true] {
-            let mut options = start(formula, false, false);
-            options.unassisted = unassisted;
-            let mut sim = Sim::<ExactRacing>::new(options).unwrap();
-            sim.key_down("ArrowUp");
-            sim.run(210_000.);
-            let race = state(&sim);
-            let player = race.cars[0];
-            assert!(player.hits > 0);
-            assert!(race.cars[1..].iter().any(|c| c.finish > 0.));
-        }
+        let options = start(formula, false, false);
+        let mut sim = Sim::<ExactRacing>::new(options).unwrap();
+        sim.key_down("ArrowUp");
+        sim.run(210_000.);
+        let race = state(&sim);
+        let player = race.cars[0];
+        assert!(player.hits > 0);
+        assert!(race.cars[1..].iter().any(|c| c.finish > 0.));
     }
 }

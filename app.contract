@@ -7,23 +7,25 @@ component ExactRacing
   state trial = false
   state formula = false
   state automatic = false
-  state unassisted = false
+  state reverse = false
   state paused = false
   state recovery = false
   state analog = ""
   resource hud = exactSurface("world") as shape Hud
 
-  action start(openWheel: bool, solo: bool)
+  action start(openWheel: bool, solo: bool, demo: bool)
     formula = openWheel
     trial = solo
     playing = true
-    automatic = false
+    automatic = demo
     paused = false
+    reverse = false
     analog = ""
     again = not again
 
   action restart
     paused = false
+    reverse = false
     analog = ""
     again = not again
 
@@ -31,19 +33,21 @@ component ExactRacing
     playing = false
     paused = false
     automatic = false
+    reverse = false
     analog = ""
     again = not again
 
   action pause
     paused = not paused
 
-  action toggleAuto
-    automatic = not automatic
+  action takeControl
+    automatic = false
 
-  action toggleAssist
-    unassisted = not unassisted
+  action toggleReverse
+    reverse = not reverse
 
   action recover
+    reverse = false
     recovery = not recovery
 
   action setAnalog(value: string)
@@ -53,25 +57,33 @@ component ExactRacing
     main width="100%" height="100%"
       input testId="analog" value=analog input=setAnalog display="none"
       row display="none"
-        button testId="start-gt" press=start(false, false)
+        button testId="start-gt" press=start(false, false, false)
           text "Race GT"
-        button testId="start-formula" press=start(true, false)
+        button testId="start-formula" press=start(true, false, false)
           text "Race open wheel"
-        button testId="trial-gt" press=start(false, true)
+        button testId="trial-gt" press=start(false, true, false)
           text "GT time trial"
-        button testId="trial-formula" press=start(true, true)
+        button testId="trial-formula" press=start(true, true, false)
           text "Open wheel time trial"
+        button testId="demo-start-gt" press=start(false, false, true)
+          text "Watch GT"
+        button testId="demo-start-formula" press=start(true, false, true)
+          text "Watch Formula"
+        button testId="demo-trial-gt" press=start(false, true, true)
+          text "Watch a GT trial"
+        button testId="demo-trial-formula" press=start(true, true, true)
+          text "Watch a Formula trial"
         button testId="restart" press=restart
           text "Restart"
         button testId="menu" press=menu
           text "Return to menu"
         button testId="pause" press=pause
           text "Pause or resume"
-        button testId="auto" press=toggleAuto
-          text "Toggle automatic driver"
-        button testId="steering-assist" press=toggleAssist
-          text "Toggle steering assist"
+        button testId="auto" press=takeControl
+          text "Take control"
+        button testId="reverse" press=toggleReverse
+          text "Toggle reverse"
         button testId="recover" press=recover
           text "Recover car"
-      canvas surface=world(restart=again, playing=playing, trial=trial, formula=formula, paused=paused, automatic=automatic, unassisted=unassisted, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, playing=playing, trial=trial, formula=formula, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
         text hud.frame testId="race-state" aria-hidden=true font-size=0

@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { buildCircuit } from "./circuit.js";
 import { vehicle, loadGT } from "./cars.js";
+import { tyreTraces } from "./traces.js";
 import { track } from "./track.js";
 
 const clamp = T.MathUtils.clamp;
@@ -27,7 +28,7 @@ function racingLine(scene, camera) {
     side: T.DoubleSide,
   });
   mat.forceSinglePass = true;
-  const mesh = new T.InstancedMesh(tile, mat, 36);
+  const mesh = new T.InstancedMesh(tile, mat, 48);
   mesh.frustumCulled = false;
   const axis = new T.Object3D(),
     color = new T.Color();
@@ -37,20 +38,26 @@ function racingLine(scene, camera) {
     if (!mesh.visible) return;
     const { guide, cars } = state,
       player = cars[0];
-    const v = player.speed;
+    if (player.gear === 0 || Math.abs(delta(player.h - track.at(player.s).h)) > 1.35) {
+      mesh.visible = false;
+      return;
+    }
     mesh.count = 0;
-    const decel = state.formula ? 20.2 + 0.00418 * v * v : 14.4 + 0.00086 * v * v;
     for (let i = 0; i < guide.length - 1; i++) {
-      const [s, side, limit] = guide[i];
+      const [s, side, , effort] = guide[i];
       if (s < player.s + 4 || s > track.length * 2) continue;
-      const [nextS, nextOffset, nextLimit] = guide[i + 1];
+      const [nextS, nextOffset] = guide[i + 1];
       const p = position(s, side),
         next = position(nextS, nextOffset);
-      const braking = Math.max(0, (limit ** 2 - nextLimit ** 2) / (2 * decel * (nextS - s)));
-      const projected = v + Math.min(0.45, (s - player.s) / Math.max(v, 1)) * player.throttle * 4;
-      const effort = clamp((projected - limit + 2) / 6, 0, 1) * clamp(braking + (projected - limit) / 9, 0, 1);
       if (mode === "corners" && Math.abs(p.bend) < 0.003 && effort < 0.02) continue;
-      if (cars.some((other, j) => j && Math.abs(other.s - s) < 3 && Math.abs(other.offset - side) < 2))
+      if (
+        cars.some(
+          (other, j) =>
+            j &&
+            Math.abs(other.s - s - track.length * Math.round((other.s - s) / track.length)) < 3 &&
+            Math.abs(other.offset - side) < 2,
+        )
+      )
         continue;
       axis.position.set(p.x, 0.052, p.z);
       axis.rotation.set(effort * 0.94, -Math.atan2(next.x - p.x, p.z - next.z), 0, "YXZ");
@@ -62,7 +69,7 @@ function racingLine(scene, camera) {
             ((axis.position.distanceTo(camera.position) + 4) * Math.sin(pitch)) / camera.position.y);
       axis.scale.z = Math.min(1, 2.8 / projectedSpan);
       axis.updateMatrix();
-      const demand = Math.max(effort, limit < v + 1 && braking > 0.02 ? 0.31 : 0);
+      const demand = Math.min(1, effort * 1.24);
       color.setHSL(demand < 0.32 ? 0.36 - (0.23 * demand) / 0.32 : (0.13 * (1 - demand)) / 0.68, 0.98, 0.53);
       mesh.setMatrixAt(mesh.count, axis.matrix);
       mesh.setColorAt(mesh.count++, color);
@@ -82,7 +89,8 @@ export function createView(canvas) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   const environment = buildCircuit(scene, track),
-    line = racingLine(scene, camera);
+    line = racingLine(scene, camera),
+    traces = tyreTraces(scene);
   const teams = new Map();
   let scale = 1,
     width = 0,
@@ -167,28 +175,52 @@ export function createView(canvas) {
         const obj = cars[i];
         obj.root.position.set(p.x, 0, p.z);
         obj.root.rotation.y = Math.PI - car.h;
+        if (formula) obj.root.translateZ(-0.196);
         obj.update(car, state.paused ? 0 : dt, Math.abs(car.s - c.s));
       }
       const { x, z } = cars[0].root.position;
       const onBoard = options.camera === "nose",
         lookBack = options.behind;
-      const lag = state.paused ? 0 : 1 - Math.exp(-12 * dt);
-      chase = chase === null || onBoard ? c.h : chase + delta(c.h - chase) * lag;
+      const speed = Math.hypot(c.speed, c.lateral);
+      // the camera responds to inertia and slip, never to a planned route.
+      const slip = Math.atan2(c.lateral, Math.max(8, c.speed));
+      const facing = c.h + (onBoard ? 0 : clamp(slip, -0.9, 0.9) * 0.38);
+      const lag = state.paused ? 0 : 1 - Math.exp(-13 * dt);
+      chase = chase === null || onBoard ? facing : chase + delta(facing - chase) * lag;
       const h = chase + (lookBack ? Math.PI : 0);
-      const aim = h + (lookBack ? 0 : delta(track.at(c.s + 14).h - h) * 0.29);
-      const dist = onBoard ? -1.38 : 7.9 + Math.min(1.25, c.speed * 0.02);
-      camera.position.set(
-        x - Math.sin(h) * dist,
-        onBoard ? (formula ? 0.86 : 1.18) : 3.15,
-        z + Math.cos(h) * dist,
+      const shake = Math.min(1, c.impact / 14);
+      const bump = Math.sin(c.s * 2.65) * c.kerb * Math.min(1, speed / 17);
+      const bounce = shake * 0.108 * Math.sin(state.time * 85) + bump * 0.026;
+      const head = onBoard ? (formula ? 0.88 : 1.1) : 3.22;
+      const dist = onBoard ? -(formula ? 0.6 : 1.05) : 7.7 + Math.min(1.2, speed * 0.018);
+      let px = x - Math.sin(h) * dist,
+        pz = z + Math.cos(h) * dist;
+      // keep the chase boom on the driver's side of the catch fence in spins.
+      if (!onBoard) {
+        const road = track.at(c.s),
+          side = Math.cos(road.h),
+          sine = Math.sin(road.h);
+        const extent = c.offset + (px - x) * side + (pz - z) * sine;
+        const correction = clamp(extent, -11.25, 11.25) - extent;
+        px += side * correction;
+        pz += sine * correction;
+      }
+      camera.position.set(px, head + bounce + clamp(c.ax * 0.003, -0.085, 0.05), pz);
+      const ahead = onBoard ? 24 : 12;
+      camera.fov = (onBoard ? 69 : 53) + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
+      camera.lookAt(
+        x + Math.sin(h) * ahead,
+        (onBoard ? 0.55 : 1.05) + clamp(c.ax * 0.012, -0.38, 0.2),
+        z - Math.cos(h) * ahead,
       );
-      const ahead = onBoard ? 21 : 12;
-      camera.fov = (onBoard ? 65 : 53) + Math.min(14, c.speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
-      camera.lookAt(x + Math.sin(aim) * ahead, onBoard ? 0.68 : 1.04, z - Math.cos(aim) * ahead);
+      camera.rotateZ(
+        clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) + shake * 0.016 * Math.sin(state.time * 49),
+      );
     }
     camera.updateProjectionMatrix();
     lastPhase = state.phase;
-    line(state, options.line);
+    line(state, options.behind ? "off" : options.line);
+    traces(state, dt, camera);
     environment?.(menu ? previewTime : state.time, camera, state);
     renderer.render(scene, camera);
   }

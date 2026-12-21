@@ -1,52 +1,116 @@
-use crate::line::{road, wrap, Line, LENGTH};
+use crate::line::{road, wrap};
 use exact_game::{math, Data};
 
 #[derive(Clone, Copy)]
 pub struct Spec {
+    pub mass: f32,
+    pub inertia: f32,
+    pub wheelbase: f32,
+    pub half_width: f32,
+    pub half_length: f32,
+    pub front: f32,
+    pub peak_slip: f32,
     pub grip: f32,
     pub downforce: f32,
     pub max: f32,
-    launch: f32,
-    power: f32,
-    brake: f32,
-    drag: f32,
+    pub drag: f32,
+    pub launch: f32,
+    pub brake: f32,
+    pub power: f32,
+    pub aero_front: f32,
+    pub height: f32,
+    lock: f32,
     gear_limits: &'static [f32],
     redline: f32,
-    response: f32,
+    shift_time: f32,
 }
+
+pub(crate) struct Loads {
+    pub front: f32,
+    pub rear: f32,
+    pub bias: f32,
+    left: f32,
+}
+
 impl Spec {
+    // quasi-steady load transfer for an axle pair on tarmac. force units here
+    // and in the chassis are newtons per kilogram.
+    pub(crate) fn loads(self, v: f32, ax: f32, ay: f32) -> Loads {
+        let grip = self.grip_at(v);
+        let roll = self.grip * self.height / 9.81;
+        let front = ((self.front * self.grip + self.aero_front * self.downforce * v * v
+            - ax * roll / self.wheelbase)
+            / grip)
+            .clamp(0.16, 0.84);
+        let shift = (ay * roll / (1.62 * grip)).clamp(-0.48, 0.48);
+        let available = grip * (1. - 0.32 * shift * shift);
+        Loads {
+            front: front * available,
+            rear: (1. - front) * available,
+            bias: (front + 0.018).min(0.85),
+            left: 0.5 + shift,
+        }
+    }
+
     pub const GT: Self = Self {
+        mass: 1440.,
+        inertia: 2350.,
+        wheelbase: 2.72,
+        half_length: 2.26,
+        half_width: 1.01,
+        front: 0.48,
+        aero_front: 0.445,
+        height: 0.48,
+        lock: 0.56,
+        peak_slip: 0.11,
         grip: 13.9,
         downforce: 0.0012,
         max: 78.,
         launch: 8.9,
         power: 365.,
-        brake: 14.4,
+        brake: 20.0,
         drag: 0.00072,
         gear_limits: &[19., 30., 42., 54., 67., 79.],
         redline: 8200.,
-        response: 10.,
+        shift_time: 0.082,
     };
     pub const FORMULA: Self = Self {
+        mass: 808.,
+        inertia: 1260.,
+        wheelbase: 3.42,
+        half_length: 2.46,
+        half_width: 1.03,
+        front: 0.455,
+        aero_front: 0.435,
+        height: 0.29,
+        lock: 0.43,
+        peak_slip: 0.085,
         grip: 17.9,
         downforce: 0.0058,
         max: 92.,
         launch: 13.7,
         power: 701.,
-        brake: 20.2,
+        brake: 53.,
         drag: 0.00086,
         gear_limits: &[22., 32., 42., 52., 62., 72., 82., 94.],
         redline: 13000.,
-        response: 15.,
+        shift_time: 0.032,
     };
     pub fn grip_at(self, v: f32) -> f32 {
         self.grip + self.downforce * v * v
     }
     pub fn braking(self, v: f32) -> f32 {
-        self.brake + self.downforce * v * v * 0.72
+        (self.grip_at(v) * 0.975).min(self.brake)
+    }
+    pub fn resistance(self, v: f32) -> f32 {
+        0.19 + self.drag * v * v
     }
     pub fn accel(self, v: f32) -> f32 {
-        ((self.power / v.max(1.)).min(self.launch) - self.drag * v * v - 0.29).max(0.)
+        ((self.power / v.abs().max(1.)).min(self.launch) - self.resistance(v)).max(0.)
+    }
+    // finite steering rack travel and speed-sensitive input gearing, independent of the road.
+    pub fn steer_limit(self, v: f32) -> f32 {
+        (self.wheelbase * self.grip_at(v) / (v * v + 16.) + self.peak_slip * 0.60).min(self.lock)
     }
 }
 
@@ -54,24 +118,71 @@ impl Spec {
 pub struct Controls {
     pub steer: f32,
     pub pedal: f32,
+    pub reverse: bool,
 }
 
 #[derive(Clone, Copy, Default, Data)]
 pub struct Car {
     pub s: f32,
     pub offset: f32,
+    // vehicle frame in metres per second. positive yaw and lateral motion go right.
     pub speed: f32,
+    pub lateral: f32,
+    pub yaw: f32,
+    pub relative: f32,
     pub steer: f32,
+    pub wheel: f32,
     pub throttle: f32,
     pub brake: f32,
     pub gear: u8,
     pub rpm: f32,
     pub finish: f32,
     pub hits: u32,
-    relative: f32,
-    yaw: f32,
+    pub impact: f32,
+    pub slip: f32,
+    pub ax: f32,
+    pub ay: f32,
+    pub kerb: f32,
     shifting: f32,
-    impact_time: f32,
+}
+
+// forces below are expressed per unit vehicle mass. normal load is split
+// between the two tyres at each axle, including lateral load transfer.
+fn surface(offset: f32) -> (f32, f32) {
+    match offset.abs() {
+        x if x <= 7.5 => (1., 0.),
+        x if x <= 8.8 => (0.84, 1.),
+        _ => (0.43, 0.),
+    }
+}
+
+struct Axle {
+    grip: f32,
+    kerb: f32,
+}
+
+fn axle(offset: f32, limit: f32, left_share: f32) -> Axle {
+    let (left, kl) = surface(offset - 0.81);
+    let (right, kr) = surface(offset + 0.81);
+    Axle {
+        grip: limit * (left_share * left + (1. - left_share) * right),
+        kerb: kl + kr,
+    }
+}
+
+// slip force builds progressively to a peak and drops as a sliding tyre scrubs.
+// the tyre cannot allocate its full force to both braking and turning.
+pub(crate) fn tyre(vx: f32, vy: f32, longitudinal: f32, grip: f32, peak: f32) -> (f32, f32, f32) {
+    let q = math::atan2(vy, vx.abs().max(3.5)) / peak;
+    let demand = q.abs().min(1.);
+    let slide = (q.abs() - 1.).max(0.);
+    let fy = -q.signum() * demand * (2. - demand) * (1. - 0.22 * slide / (1. + slide)) * grip;
+    // saturate the combined demand in its own direction. allocating drive
+    // force first would erase all rear cornering stiffness during launch.
+    let fx = longitudinal.clamp(-grip, grip);
+    let combined = (fx * fx + fy * fy).sqrt();
+    let scale = grip / combined.max(grip);
+    (fx * scale, fy * scale, q.abs())
 }
 
 impl Car {
@@ -93,177 +204,107 @@ impl Car {
         *self = fixed;
     }
 
-    // local track coordinates also cover lapped cars straddling the start line.
-    // split lateral overlap, allowing the car against a barrier to hold its line.
-    pub fn contact(&mut self, other: &mut Car) {
-        if self.finish > 0. || other.finish > 0. {
-            return;
-        }
-        let gap = (other.s - self.s + LENGTH * 0.5).rem_euclid(LENGTH) - LENGTH * 0.5;
-        let side = self.offset - other.offset;
-        let overlap = 1.98 - side.abs();
-        let depth = 4.6 - gap.abs();
-        if overlap <= 0. || depth <= 0. {
-            return;
-        }
-        if depth < overlap {
-            // only the trailing vehicle yields distance. a collision cannot
-            // push a stationary leader over a timing line.
-            let (trailing, leading) = if gap >= 0. {
-                (self, other)
-            } else {
-                (other, self)
-            };
-            trailing.s -= depth;
-            let closing = (trailing.speed - leading.speed).max(0.);
-            trailing.speed -= closing * 0.8;
-            leading.speed += closing * 0.28;
-            if closing > 2. {
-                trailing.hits += 1;
-                leading.hits += 1;
-            }
-        } else {
-            let sign = side.signum();
-            let margin = (overlap * 0.5).min(6.58 - self.offset * sign);
-            let shift = (overlap - margin).min(6.58 + other.offset * sign);
-            self.offset += sign * (overlap - shift);
-            other.offset -= sign * shift;
-            if (self.relative - other.relative) * sign < 0. {
-                let mean = (self.relative + other.relative) * 0.5;
-                self.relative = mean + sign * 0.015;
-                other.relative = mean - sign * 0.015;
-                self.speed *= 0.987;
-                other.speed *= 0.987;
-            }
-        }
-    }
-
-    fn gearbox(&mut self, spec: Spec, dt: f32) {
+    fn gearbox(&mut self, spec: Spec, reverse: bool, dt: f32) {
         self.shifting = (self.shifting - dt).max(0.);
         let previous = self.gear;
-        if self.speed > spec.gear_limits[self.gear as usize - 1] * 0.97
-            && (self.gear as usize) < spec.gear_limits.len()
-        {
-            self.gear += 1;
-        } else if self.gear > 1 && self.speed < spec.gear_limits[self.gear as usize - 2] * 0.85 {
-            self.gear -= 1;
+        if self.speed.abs() < 1.5 {
+            self.gear = if reverse { 0 } else { 1 };
         }
-        if self.gear > previous {
-            self.shifting = 0.65 / spec.response;
+        if self.gear > 0 && self.shifting == 0. {
+            let i = self.gear as usize - 1;
+            if self.speed > spec.gear_limits[i] * 0.97 && i + 1 < spec.gear_limits.len() {
+                self.gear += 1;
+            } else if i > 0 && self.speed < spec.gear_limits[i - 1] * 0.84 {
+                self.gear -= 1;
+            }
         }
+        if previous != self.gear {
+            self.shifting = spec.shift_time;
+        }
+        let top = if self.gear == 0 {
+            12.
+        } else {
+            spec.gear_limits[self.gear as usize - 1]
+        };
         let target = spec.redline
-            * (self.speed / spec.gear_limits[self.gear as usize - 1])
-                .max(0.16 + 0.23 * self.throttle);
-        self.rpm += (target - self.rpm) * dt * 18.;
+            * (self.speed.abs() / top)
+                .max(0.15 + 0.19 * self.throttle)
+                .min(1.03);
+        self.rpm += (target - self.rpm) * dt * 22.;
     }
 
-    // bounded tyre force with speed-dependent aerodynamic load. velocity is resolved
-    // along the road tangent and normal, so a wide exit costs actual distance.
     pub fn drive(&mut self, c: Controls, spec: Spec, dt: f32) {
-        let v = self.speed;
-        self.gearbox(spec, dt);
         self.throttle = c.pedal.max(0.);
         self.brake = (-c.pedal).max(0.);
-        let requested = c.steer;
-        let rate = if self.steer * requested <= 0. { 9. } else { 5. };
-        self.steer += (requested - self.steer).clamp(-rate * dt, rate * dt);
-        let available = spec.grip_at(v);
-        let grip = available * (1. - 0.34 * ((self.offset.abs() - 6.2) / 0.85).clamp(0., 1.));
-        let lateral = self.steer * (v * v * 0.17).min(available * 1.08);
-        let load = (lateral.abs() / grip).min(1.);
-        let reserve = (1. - 0.83 * load * load).sqrt();
-        let coast = 0.29 + spec.drag * v * v;
-        let gear = if self.shifting > 0. { 0.32 } else { 1. };
-        self.impact_time = (self.impact_time - dt).max(0.);
-        // a hard barrier impact costs more recovery time than a scrape.
-        // let the player start pulling away immediately at reduced torque.
-        let torque = (1. - self.impact_time * 0.28).max(0.12);
-        let drive = (spec.accel(v) + coast) * self.throttle * gear * torque;
-        let accel = drive.min(grip * reserve) - coast - self.brake * spec.braking(v) * reserve;
-        let usage = (accel / grip).clamp(-1., 1.);
-        let limit = grip * (1. - 0.72 * usage * usage).sqrt();
-        let target = lateral.clamp(-limit, limit) / v.max(0.1);
-        self.yaw += (target - self.yaw) * spec.response * dt;
-        self.speed = (v + accel * dt).clamp(0., spec.max);
-
-        let (h, bend) = road(self.s);
-        let (sin, cos) = math::sin_cos(self.relative + self.yaw * dt * 0.5);
-        self.s += self.speed * cos * dt / (1. - self.offset * bend).max(0.6);
-        self.offset += self.speed * sin * dt;
-        self.relative = wrap(self.relative + self.yaw * dt - wrap(road(self.s).0 - h));
-        if self.offset.abs() > 6.58 {
-            let side = self.offset.signum();
-            self.offset = side * 6.48;
-            if side * self.relative > 0. {
-                let impact = (sin.abs() * self.speed / 5.).min(1.);
-                self.impact_time = 2.5 + 2.0 * impact;
-                self.speed *= (0.75 - 0.45 * impact) * cos.max(0.15);
-                self.relative = -side * 0.045;
-                self.yaw = 0.;
-                self.hits += 1;
-            }
-        }
-    }
-
-    pub fn controller(
-        &self,
-        line: &Line,
-        spec: Spec,
-        pace: f32,
-        others: &[Car],
-        id: usize,
-    ) -> Controls {
+        self.gearbox(spec, c.reverse, dt);
+        self.impact = (self.impact * (1. - dt * 6.)).max(0.);
         let v = self.speed;
-        let ahead = (7. + v * 0.30).clamp(8., 24.);
-        let look = line.at(self.s + ahead);
-        let current = line.at(self.s);
-        let mut offset = look.offset;
-        let mut target = line.at(self.s + 1.).speed * pace;
-        // take the side with room to pass and leave a braking gap when boxed in.
-        for (i, other) in others.iter().enumerate() {
-            if i == id || other.finish > 0. {
-                continue;
-            }
-            let distance = (other.s - self.s + LENGTH * 0.5).rem_euclid(LENGTH) - LENGTH * 0.5;
-            if !(-4.8..36.).contains(&distance) {
-                continue;
-            }
-            let gap = self.offset - other.offset;
-            let side = if gap.abs() > 0.7 {
-                gap.signum()
-            } else if other.offset > 0. {
-                -1.
-            } else {
-                1.
-            };
-            let space = (other.offset + 3.0 * side).clamp(-5., 5.);
-            if (offset - other.offset) * side < 2.8 {
-                // leave more of the steering budget for the bend as lateral load rises.
-                let urgency = ((36. - distance) / 20.).clamp(0., 1.);
-                let load = (look.curve.abs() * v * v / spec.grip_at(v)).min(1.);
-                let weight = urgency * (1. - load * 0.55);
-                offset += (space - offset) * weight;
-            }
-            if distance > 0. && gap.abs() < 2.1 {
-                target = target.min(other.speed + (distance - 6.).max(0.) * 0.9);
-            }
-        }
-        let error = offset - self.offset;
-        let correction = 2. * (error - self.relative * ahead) / (ahead * ahead);
-        let path = line.at(self.s + ahead * 0.35);
-        let desired = (path.curve + correction) * v.max(6.) * v.max(6.);
-        let steer = (desired / spec.grip_at(v) / 1.08).clamp(-1., 1.);
-        let feed = (look.speed - current.speed) * v / ahead;
-        let command = feed + (target - v) * 3.8;
-        let pedal = if command >= 0. {
-            (command + 0.29 + spec.drag * v * v) / (spec.accel(v) + 0.29 + spec.drag * v * v)
+        let rate = if self.steer * c.steer <= 0. || c.steer.abs() < self.steer.abs() {
+            10.
         } else {
-            command / spec.braking(v)
+            6.
         };
-        Controls {
-            steer,
-            pedal: pedal.clamp(-1., 1.),
-        }
+        self.steer += (c.steer - self.steer).clamp(-rate * dt, rate * dt);
+        self.wheel = self.steer * spec.steer_limit(v);
+        let (sw, cw) = math::sin_cos(self.wheel);
+        let front_arm = spec.wheelbase * (1. - spec.front);
+        let rear_arm = spec.wheelbase * spec.front;
+        let (sr, cr) = math::sin_cos(self.relative);
+        let loads = spec.loads(v, self.ax, self.ay);
+        let front = axle(self.offset + sr * front_arm, loads.front, loads.left);
+        let rear = axle(self.offset - sr * rear_arm, loads.rear, loads.left);
+        self.kerb = (front.kerb + rear.kerb) * 0.25;
+        let direction = if self.gear == 0 { -1. } else { 1. };
+        let governor = if self.gear == 0 { 12. } else { spec.max };
+        let torque = if self.shifting > 0. { 0.12 } else { 1. };
+        let engine = self.throttle
+            * torque
+            * direction
+            * (spec.launch.min(spec.power / v.abs().max(1.)))
+            * ((governor - direction * v) * 2.).clamp(0., 1.);
+        let rolling =
+            (spec.resistance(v) + if self.offset.abs() > 8.8 { 2.2 } else { 0. } + self.kerb * 0.6)
+                .min(v.abs() / dt);
+        let brake = self.brake * spec.braking(v).min((v.abs() / dt - rolling).max(0.)) * v.signum();
+        let bias = loads.bias;
+        // transform velocities at each contact patch into that axle's wheel frame.
+        let front_v = self.lateral + self.yaw * front_arm;
+        let rear_v = self.lateral - self.yaw * rear_arm;
+        let (fx, fy, fs) = tyre(
+            cw * v + sw * front_v,
+            cw * front_v - sw * v,
+            -brake * bias,
+            front.grip,
+            spec.peak_slip,
+        );
+        let (rx, ry, rs) = tyre(
+            v,
+            rear_v,
+            engine - brake * (1. - bias),
+            rear.grip,
+            spec.peak_slip,
+        );
+        let front_side = sw * fx + cw * fy;
+        let ax = cw * fx - sw * fy + rx - rolling * v.signum();
+        let ay = front_side + ry;
+        let moment = spec.mass * (front_arm * front_side - rear_arm * ry);
+        let old_yaw = self.yaw;
+        self.yaw += moment / spec.inertia * dt;
+        let rotation = (self.yaw + old_yaw) * 0.5 * dt;
+        let (sn, cs) = math::sin_cos(rotation);
+        let vx = v + ax * dt;
+        let vy = self.lateral + ay * dt;
+        // preserve inertial velocity as the chassis rotates beneath it.
+        self.speed = cs * vx + sn * vy;
+        self.lateral = cs * vy - sn * vx;
+        self.ax += (ax - self.ax) * dt * 16.;
+        self.ay += (ay - self.ay) * dt * 16.;
+        self.slip = fs.max(rs).max(engine.abs() / rear.grip.max(0.1));
+        let (h, bend) = road(self.s);
+        let ds = (cr * vx - sr * vy) * dt / (1. - self.offset * bend).max(0.5);
+        self.s += ds;
+        self.offset += (sr * vx + cr * vy) * dt;
+        self.relative = wrap(self.relative + rotation - wrap(road(self.s).0 - h));
     }
 }
 
@@ -272,24 +313,79 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rear_contact_across_lap_boundary_costs_speed_without_pushing_leader_over_line() {
-        let mut trailer = Car::grid(LENGTH - 4., 1.);
-        let mut leader = Car::grid(0., 1.);
-        trailer.speed = 40.;
-        leader.speed = 10.;
-        trailer.contact(&mut leader);
-        assert!(trailer.speed < 20. && leader.speed > 10.);
-        assert_eq!(leader.s, 0.);
-        assert_eq!((trailer.hits, leader.hits), (1, 1));
-        assert!((LENGTH - trailer.s - 4.6).abs() < 0.001);
+    fn hard_braking_loads_the_front_and_consumes_cornering_grip() {
+        for spec in [Spec::GT, Spec::FORMULA] {
+            let v = 45.;
+            let normal = spec.loads(v, 0., 0.);
+            let braking = spec.loads(v, -13., 0.);
+            assert!(braking.front > normal.front && braking.rear < normal.rear);
+            let limit = normal.front;
+            let (fx, fy, _) = tyre(v, 5., -limit, limit, spec.peak_slip);
+            let (_, free, _) = tyre(v, 5., 0., limit, spec.peak_slip);
+            assert!(fx < 0. && fy < 0. && fy.abs() < free.abs());
+            assert!(fx * fx + fy * fy <= limit * limit + 0.0001);
+            let (_, slide, _) = tyre(v, 22., 0., limit, spec.peak_slip);
+            assert!(slide.abs() < free.abs());
+        }
     }
 
     #[test]
-    fn side_contact_respects_the_barrier() {
-        let mut outer = Car::grid(30., 6.58);
-        let mut inner = Car::grid(30., 5.);
-        outer.contact(&mut inner);
-        assert!(outer.offset <= 6.58);
-        assert!(outer.offset - inner.offset >= 1.979);
+    fn a_small_steering_tap_during_launch_settles_after_release() {
+        for spec in [Spec::FORMULA, Spec::GT] {
+            let mut car = Car::grid(0., 0.);
+            let start = car.heading();
+            for i in 0..576 {
+                let steer = if (288..300).contains(&i) { 1. } else { 0. };
+                car.drive(
+                    Controls {
+                        steer,
+                        pedal: 1.,
+                        reverse: false,
+                    },
+                    spec,
+                    1. / 240.,
+                );
+            }
+            let change = wrap(car.heading() - start).to_degrees();
+            println!(
+                "50 ms steering tap at 1.2 s, angle after 1.2 s {change:.2} deg, yaw {:.3} rad/s",
+                car.yaw
+            );
+            assert!((0.5..6.).contains(&change));
+            assert!(car.yaw.abs() < 0.02);
+            assert_eq!(car.steer, 0.);
+        }
+    }
+
+    // integrate distance in the car frame. keep the test on uniform ground.
+    fn stopping_distance(spec: Spec, offset: f32) -> f32 {
+        let mut car = Car::grid(0., offset);
+        car.speed = 200. / 3.6;
+        let mut distance = 0.;
+        let brakes = Controls {
+            pedal: -1.,
+            ..Default::default()
+        };
+        for _ in 0..2400 {
+            car.offset = offset;
+            car.drive(brakes, spec, 1. / 240.);
+            distance += car.speed / 240.;
+            assert!(car.speed >= -0.0001);
+        }
+        assert!(car.speed.abs() < 0.0001);
+        distance
+    }
+
+    #[test]
+    fn stopping_from_200_kmh_depends_on_car_and_surface() {
+        let formula = stopping_distance(Spec::FORMULA, 0.);
+        let gt = stopping_distance(Spec::GT, 0.);
+        let gravel = stopping_distance(Spec::GT, 10.);
+        println!(
+            "200 km/h to rest in metres: formula {formula:.2}, gt {gt:.2}, gt gravel {gravel:.2}"
+        );
+        assert!((50.0..70.).contains(&formula));
+        assert!((85.0..105.).contains(&gt));
+        assert!(gravel > 1.45 * gt);
     }
 }

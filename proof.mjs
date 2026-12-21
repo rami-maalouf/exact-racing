@@ -71,7 +71,7 @@ if (import.meta.main)
     check("the driver starts behind three opponents", frame.place === 4 && frame.cars[0].s < 0);
     check(
       "the guide looks ahead in track order",
-      frame.guide.length === 36 &&
+      frame.guide.length === 48 &&
         frame.guide.every(
           ([s, offset, v], i) => v > 0 && Math.abs(offset) < 6 && (i === 0 || s > frame.guide[i - 1][0]),
         ),
