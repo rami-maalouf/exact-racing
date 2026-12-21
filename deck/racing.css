@@ -198,6 +198,7 @@ body {
   min-height: clamp(36px, 4.7vh, 54px);
   font-weight: 600;
   color: #e0e2e4;
+  transition: none;
 }
 #racing .switch [aria-pressed="true"] {
   background: var(--cream);

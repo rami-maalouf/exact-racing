@@ -40,6 +40,19 @@ try {
     await shot(String(width));
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  // the text and its selected background must change on the same frame.
+  const selection = (id) =>
+    button(id).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [el.getAttribute("aria-pressed"), style.color, style.backgroundColor];
+    });
+  const selected = await selection("formula");
+  assert.equal(selected[0], "true");
+  for (const id of ["gt", "trial", "formula", "race"]) {
+    await button(id).tap();
+    assert.deepEqual(await selection(id), selected);
+    if (id === "trial") await shot("trial");
+  }
   await button("launch").tap();
   await page.waitForSelector("#hud");
   await shot("grid");
