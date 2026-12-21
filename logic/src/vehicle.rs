@@ -243,6 +243,7 @@ pub struct Car {
 // entire axle to gravel. positive y is the right side of the chassis.
 struct Surface {
     kerb: f32,
+    rumble: f32,
     gravel: f32,
     grass: f32,
     shoulder: f32,
@@ -253,10 +254,15 @@ impl Surface {
         let verge = road.side(offset);
         let outside = past(verge.paved);
         let past_kerb = past(road.half + verge.kerb);
+        let strip = past_kerb - past(road.half + verge.kerb + verge.strip);
+        let kerb = past(road.half) - past_kerb;
         Self {
-            kerb: past(road.half) - past_kerb,
-            shoulder: past_kerb - outside,
-            gravel: outside * verge.gravel,
+            kerb,
+            // the paint still limits grip on a low kerb, but it shakes the
+            // car less and costs less energy than a full-height rib.
+            rumble: kerb * (verge.rise / 0.052),
+            shoulder: past_kerb - strip - outside,
+            gravel: strip + outside * verge.gravel,
             grass: outside * (1. - verge.gravel),
         }
     }
@@ -270,7 +276,7 @@ impl Surface {
         }
         let squared = vx * vx + vy * vy;
         let loose = self.gravel * (1.2 + 0.0011 * squared).min(6.3);
-        0.25 * (loose + self.grass * 0.9 + 0.6 * self.kerb) / squared.sqrt().max(2.)
+        0.25 * (loose + self.grass * 0.9 + 0.6 * self.rumble) / squared.sqrt().max(2.)
     }
 }
 
@@ -594,7 +600,7 @@ impl Car {
                 result.side += side;
                 result.moment += x * side - y * forward;
                 result.slip = result.slip.max(slip);
-                result.kerb += 0.25 * surface.kerb;
+                result.kerb += 0.25 * surface.rumble;
                 result.gravel += 0.25 * surface.gravel;
                 if !front {
                     result.rear_slip = result.rear_slip.max(slip);

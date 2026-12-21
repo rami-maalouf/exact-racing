@@ -42,7 +42,9 @@ fn measured_laps_close_at_the_control_line() {
             for side in [-1., 1.] {
                 let verge = point.side(side);
                 assert!(
-                    verge.wall >= verge.paved && verge.paved >= point.half + verge.kerb - 0.001
+                    verge.wall >= verge.paved
+                        && verge.strip >= 0.
+                        && verge.paved >= point.half + verge.kerb + verge.strip - 0.001
                 );
                 assert!(1. - point.bend * side * verge.wall >= 0.19);
             }

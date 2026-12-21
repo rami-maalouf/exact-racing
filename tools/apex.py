@@ -43,7 +43,9 @@ def trajectory(raw, formula):
 
     def bound(way):
         side = np.array([row[way]["kerb"] for row in raw])
-        return sample(width + apex * gauss(side / 1.25, 3, mode="wrap"))
+        # keep the outer ribs and any gravel beyond them clear on a dry lap.
+        usable = np.minimum(1, side / 1.25)
+        return sample(width + apex * gauss(usable, 3, mode="wrap"))
 
     lo, hi = -bound("left"), bound("right")
     # solve position and kinetic energy together on a closed ring. a change

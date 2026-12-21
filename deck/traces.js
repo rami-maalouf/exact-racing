@@ -250,7 +250,9 @@ export function tyreTraces(scene) {
         w.dz = sn * width;
         w.alpha = alpha;
 
-        const dirt = edge > (side < 0 ? p.left : p.right).paved && speed > 5;
+        const verge = side < 0 ? p.left : p.right;
+        const past = edge - p.half - verge.kerb;
+        const dirt = speed > 5 && (edge > verge.paved || (past > 0 && past < verge.strip));
         const rate = dirt ? Math.min(36, speed * 1.38) : alpha * 55;
         if (!near || !rate) {
           w.rate = 0;

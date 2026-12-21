@@ -90,14 +90,26 @@ function verge(profile, s, half, bend) {
   const f = (s - start) / (end - start);
   // clip the inside of the tightest turns before adjacent normals intersect.
   const wall = Math.max(half + 1.7, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
-  const kerb = kerbs.some(([from, to]) => s >= from && s < to) ? 1.25 : 0;
+  const slab = kerbs.find(([from, to]) => s >= from && s < to);
+  const kerb = slab ? (slab[2] ?? 1.25) : 0;
+  let rise = slab ? (slab[3] ?? 0.052) : 0;
+  if (slab?.[4]) {
+    const t = Math.min(1, (s - slab[0]) / slab[4]);
+    rise *= t * t * (3 - 2 * t);
+  }
+  let strip = 0;
+  for (const [start, entry, exit, end, depth] of profile.strips ?? []) {
+    if (s > start && s < end) {
+      strip = depth * Math.min(1, (s - start) / (entry - start), (end - s) / (end - exit));
+    }
+  }
   const apron = runoff.find(([from, to]) => s >= from && s < to);
   const [from, to, width, gravel = 0, endWidth = width] = apron ?? [0, 1, 0.45];
   const pavement = width + ((endWidth - width) * (s - from)) / (to - from);
-  return { wall, kerb, paved: Math.min(wall, half + kerb + pavement), gravel };
+  return { wall, kerb, rise, paved: Math.min(wall, half + kerb + pavement), gravel, strip };
 }
 
-const beach = { wall: 11.9, kerb: 1.3, paved: 9.4, gravel: 1 };
+const beach = { wall: 11.9, kerb: 1.3, rise: 0.052, paved: 9.4, gravel: 1, strip: 0 };
 function course(data, points, step) {
   const n = points.length,
     length = n * step;
@@ -116,8 +128,10 @@ function course(data, points, step) {
   const side = (a, b, t) => ({
     wall: a.wall + (b.wall - a.wall) * t,
     kerb: a.kerb + (b.kerb - a.kerb) * t,
+    rise: a.rise + (b.rise - a.rise) * t,
     paved: a.paved + (b.paved - a.paved) * t,
     gravel: t < 0.5 ? a.gravel : b.gravel,
+    strip: a.strip + (b.strip - a.strip) * t,
   });
   function at(s) {
     const index = (((s % length) + length) % length) / step,

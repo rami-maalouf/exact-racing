@@ -25,14 +25,17 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
     vertexShader: `
       attribute vec4 road;
       attribute vec4 shoulder;
+      attribute float stripWidth;
+      varying float bed;
       varying vec4 strip,verge;
       varying vec3 world,up;
       void main(){
-        strip=road;verge=shoulder;world=position;up=normal;
+        strip=road;verge=shoulder;bed=stripWidth;world=position;up=normal;
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
       varying vec4 strip,verge;
+      varying float bed;
       varying vec3 world,up;
       uniform sampler2D gravel,grass,base,aggregate,grain,wear,shade;
       uniform vec3 sun;
@@ -46,6 +49,10 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
         vec2 axis=b-a;
         float along=clamp(dot(p-a,axis)/dot(axis,axis),0.,1.);
         return length(p-a-axis*along);
+      }
+      vec3 stones(float weather){
+        vec3 rock=texture2D(gravel,world.xz/3.).rgb*vec3(3.82,4.78,6.12);
+        return rock*(.82+weather*2.3+.062*sin(15.*strip.x+.14*strip.y));
       }
       void main() {
         float d=strip.x,s=strip.y,x=abs(d),edge=x-strip.z;
@@ -70,6 +77,15 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
         vec3 black=vec3(.027,.031,.036);
         float chips=clamp(.60+.34*fine+2.3*(rough.g-.05),.58,1.19);
         float paint=stripe(edge+.12+.022*(fine-1.),.094);
+        float footprint=fwidth(s);
+        #ifdef BELGIUM
+          if(s>1390.&&s<2390.&&edge<0.) {
+            // drainage cuts on kemmel. average them away before they alias.
+            float line=abs(fract((s+.04*d)*20.)-.5);
+            float groove=1.-smoothstep(.03,.095,line);
+            tarmac*=1.-.36*mix(groove,.125,smoothstep(.008,.04,footprint));
+          }
+        #endif
         float dist=s>lap-260.?s-lap:s;
         if(edge<.02 && dist<start+260.){
           // timing stripe, starting line, staggered boxes and launch marks.
@@ -108,11 +124,37 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
             paint2=yellow;
           #endif
           if(outside<0.){
-            float slab=abs(fract(s*.5)-.5);
-            float tint=smoothstep(.005,.022,.5-slab);
-            float weight=1.-smoothstep(.72,.98,edge/max(.01,kerb));
-            vec3 slabColor=mix(paint2,red,step(.5,fract(s*.25)));
-            tarmac=slabColor*chips*(.69+.31*weight)*(.66+.34*tint)*(1.-.29*rubber);
+            float u=edge/max(.01,kerb);
+            float joint=1.-smoothstep(.002,.014,min(fract(s*.5),1.-fract(s*.5)));
+            float rib=sin(6.28318*(s*3.+.11*u))*(1.-smoothstep(.055,.24,footprint));
+            float weight=smoothstep(.64,.92,u);
+            float coat=step(.5,fract(s*.25));
+            vec3 slabColor=mix(paint2,red,coat);
+            #ifdef BELGIUM
+              // the red outside bead caps the concrete blocks at the gravel traps.
+              if(verge.w>.5 && u>.73) {
+                slabColor=red*(.88+.12*rib);
+                slabColor*=1.-.55*stripe(u-.74,.018);
+              }
+              slabColor*=1.-.28*stripe(u-.56,.006);
+            #else
+              if(d<0. && s>3820. && s<4112. && kerb>1.4) {
+                // blue boundary stripe, a narrow red-white ledge, then the
+                // dark outer kerb with paired white triangles at turns 9 and 10.
+                vec3 navy=vec3(.033,.035,.103);
+                float phase=fract(s*.25);
+                float v=clamp((u-.36)/.64,0.,1.);
+                float tooth=step(.5,phase)*step(fract(phase*4.),v);
+                if(u<.065) slabColor=vec3(.21,.65,.93);
+                else if(u>.36) slabColor=mix(navy,white,tooth);
+                slabColor*=1.-.27*stripe(u-.36,.012);
+              }
+            #endif
+            tarmac=slabColor*chips*(1.-.24*weight+.048*rib)*(.99-.31*joint)*(1.-.52*rubber);
+            specular*=.54;
+          } else if(outside<bed) {
+            tarmac=stones(weather)*(.66+.34*smoothstep(0.,.21,min(outside,bed-outside)));
+            specular*=.16;
           } else if(x<=verge.x) {
             vec3 runoff=tarmac*1.31;
             float wide=verge.x-strip.z-kerb;
@@ -137,6 +179,7 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
                 runoff=band<.18?black:band<.42?yellow:band<.67?red:band<.91?white:runoff;
               } else if(kerb>.2 || s>540.&&s<1060.) {
                 runoff=mix(runoff,green,.82*step(outside,1.64));
+                if(d>0. && s>2408. && s<2464.) runoff=tarmac;
               }
             #else
               if(s>805. && s<1145.) {
@@ -167,9 +210,7 @@ function surface({ track, spa, texture, shade, atlas, scene }) {
           } else {
             vec3 grassColor=texture2D(grass,world.xz/12.).rgb*vec3(.61,.93,.4);
             grassColor*=.79+3.*weather+.12*smoothstep(-.05,.05,sin(world.z*.41+world.x*.3));
-            vec3 stones=texture2D(gravel,world.xz/3.).rgb*vec3(4.18,5.02,6.28);
-            stones*=.94+.054*sin(15.*d+.14*s);
-            tarmac=mix(grassColor,stones,smoothstep(.21,.77,verge.w));
+            tarmac=mix(grassColor,stones(weather),smoothstep(.21,.77,verge.w));
             specular*=.17;
           }
           tarmac*=.59+.41*smoothstep(-.6,1.45,border-x);
@@ -197,9 +238,11 @@ export function asphalt(ctx) {
       normals = [],
       road = [],
       verge = [],
+      strips = [],
       idx = [];
     for (let i = start; i <= Math.min(start + 176, n); i++) {
       const p = get(i);
+      const s = i * track.step;
       const line = (formula[i % n] + gt[i % n]) / 2;
       const a = Math.cos(p.h),
         b = Math.sin(p.h);
@@ -210,11 +253,12 @@ export function asphalt(ctx) {
         const first = xyz.length / 3;
         for (let j = 0; j < offsets.length; j++) {
           const d = offsets[j] * sign;
-          const r = onRoad(p, d, j === 2 ? 0.042 * v.kerb : 0);
+          const r = onRoad(p, d, j === 2 ? v.rise : 0);
           xyz.push(r.x, r.y, r.z);
           normals.push(...normal);
-          road.push(d, i * track.step, p.half, line);
+          road.push(d, s, p.half, line);
           verge.push(v.paved, v.wall, v.kerb, v.gravel);
+          strips.push(v.strip);
           if (i > start && j) {
             const k = first + j;
             if (sign > 0) idx.push(k - 11, k - 10, k, k - 11, k, k - 1);
@@ -229,12 +273,67 @@ export function asphalt(ctx) {
       ["normal", normals, 3],
       ["road", road, 4],
       ["shoulder", verge, 4],
+      ["stripWidth", strips, 1],
     ]) {
       geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
     }
     geo.setIndex(idx);
     mesh(geo, material, 1180);
   }
+}
+
+// six metres of moulded impact barrier or precast pit wall. use a single
+// greyscale relief map across the coloured sections, including the foot.
+function wallTexture(padded) {
+  return panel(768, 144, (c) => {
+    const finish = c.createLinearGradient(0, 0, 0, 144);
+    for (const [at, value] of [
+      [0, "#c1c0ba"],
+      [0.035, "#ffffff"],
+      [0.22, "#f4f3ee"],
+      [0.72, "#dfdfdc"],
+      [0.96, "#babbb9"],
+      [1, "#868480"],
+    ])
+      finish.addColorStop(at, value);
+    c.fillStyle = finish;
+    c.fillRect(0, 0, 768, 144);
+    let seed = 340;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    c.fillStyle = padded ? "#16141824" : "#24242439";
+    for (let i = 0; i < (padded ? 1100 : 5800); i++) {
+      c.fillRect(random() * 768, random() * 144, 0.6 + random(), 0.5 + random() * 2);
+    }
+    if (padded) {
+      for (const y of [19, 64, 109]) {
+        c.fillStyle = "#130f123b";
+        c.fillRect(0, y, 768, 2.5);
+        c.fillStyle = "#ffffffab";
+        c.fillRect(0, y + 3, 768, 1.5);
+      }
+      c.fillStyle = "#171920ad";
+      c.fillRect(0, 132, 768, 12);
+      c.fillStyle = "#100f112a";
+      for (let i = 0; i < 58; i++) {
+        const x = random() * 768;
+        c.fillRect(x, 94 + 7 * Math.sin(x / 26) + random() * 12, 2 + random() * 35, 0.5 + random() * 3);
+      }
+    }
+    for (let x = 0; x < 768; x += padded ? 256 : 384) {
+      c.fillStyle = "#1b161c99";
+      c.fillRect(x, 0, padded ? 4 : 2, 144);
+      c.fillStyle = "#ffffff93";
+      c.fillRect(x + (padded ? 4 : 2), 1, 2, 132);
+      for (const y of [34, 91]) {
+        for (const dx of [19, padded ? 237 : 365]) {
+          c.fillStyle = "#fffc";
+          c.fillRect(x + dx - 2, y, 5, 5);
+          c.fillStyle = "#322f3099";
+          c.fillRect(x + dx - 3, y - 2, 6, 5);
+        }
+      }
+    }
+  });
 }
 
 export function barriers(ctx) {
@@ -247,11 +346,14 @@ export function barriers(ctx) {
     depthWrite: false,
   });
   net.forceSinglePass = true;
-  const red = paint(0xad201c),
-    other = paint(spa ? 0xe3b123 : 0xe5e4df);
+  const map = wallTexture(true);
+  const cushions = [spa ? 0xf8c325 : 0xf6f4f0, 0xbf231f].map((color) => ({
+    face: new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }),
+    lid: paint(color),
+  }));
   const base = paint(0x444a43),
     cap = paint(0x9c9fa3),
-    pit = paint(0x999d9a);
+    pit = new T.MeshLambertMaterial({ color: 0xb7b6b0, map: wallTexture(false), side: T.DoubleSide });
   const p = track.points;
   const up = new T.Vector3(0, 1, 0);
   for (let i = 0; i < p.length; i++) {
@@ -271,7 +373,7 @@ export function barriers(ctx) {
         edge.wall > 15 ||
         (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
       const pits = !left && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
-      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15);
+      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
       const top = cushion ? 1.12 : pits ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
@@ -280,16 +382,16 @@ export function barriers(ctx) {
       shadow(centre, 0.85, q.distanceTo(r) + 0.21, top * 0.6, 0.5);
       // continue the face down below the cut in the coarser terrain.
       quad(base, lift(q, -4), lift(r, -4), r, q);
-      const finish = cushion ? (Math.floor(s / 6) % 2 ? red : other) : pits ? pit : steel;
-      quad(finish, q, r, v, u, s / 5.4, 0, track.step / 5.4, 1);
+      const finish = cushion ? cushion.face : pits ? pit : steel;
+      const length = finish === steel ? 5.4 : 6;
+      quad(finish, q, r, v, u, s / length, 0, track.step / length, 1);
       quad(
-        cushion ? finish : cap,
+        cushion ? cushion.lid : cap,
         u,
         v,
         onRoad(b, sign * (next.wall + 0.51), top),
         onRoad(a, sign * (edge.wall + 0.51), top),
       );
-      if (cushion) quad(base, q, r, lift(r, 0.115), lift(q, 0.115));
       if (high) {
         const foot = onRoad(a, sign * (edge.wall + 0.48), top);
         const end = onRoad(b, sign * (next.wall + 0.48), top);

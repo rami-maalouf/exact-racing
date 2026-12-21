@@ -2,9 +2,10 @@ import { stations as spa } from "./survey/spa.js";
 import { stations as spielberg } from "./survey/spielberg.js";
 
 // distances follow the centreline from the timing stripe. each side has a
-// barrier profile [station, distance from centre], intervals of kerbing,
-// and runoff [from, to, paved width beyond kerb, gravel beyond pavement,
-// optional final width for a taper].
+// barrier profile [station, distance from centre], kerbs measured in metres
+// [from, to, width, rise, optional ramp length] with estimated cross sections
+// and runoff [from, to, apron width beyond kerb, gravel beyond the apron,
+// optional final width for a taper]. some aprons have an inset gravel bed.
 const belgium = {
   key: "spa",
   name: "Spa-Francorchamps",
@@ -142,7 +143,7 @@ const belgium = {
       [5936, 5991],
       [6205, 6241],
       [6656, 6786],
-      [6800, 6839],
+      [6800, 6839, 1.25, 0.052, 16],
     ],
     runoff: [
       [378, 399, 1.3, 1],
@@ -268,6 +269,7 @@ const belgium = {
       [1240, 1300, 3, 0, 27],
       [1300, 1468, 38],
       [1468, 1540, 27, 0, 2],
+      [2410, 2455, 2.6],
       [2455, 2660, 0.45, 1],
       [3268, 3452, 3, 1],
       [3788, 3885, 1, 1, 10],
@@ -368,8 +370,14 @@ const austria = {
       [2999, 3084],
       [3214, 3450],
       [3616, 3733],
-      [3824, 3948],
-      [4015, 4110],
+      [3824, 3948, 1.8],
+      [4015, 4110, 1.8],
+    ],
+    // temporary gravel along the left side of the last two exits. dimensions
+    // are [start, full width from, full width to, end, metres across].
+    strips: [
+      [3828, 3836, 3928, 3946, 2.5],
+      [4018, 4026, 4086, 4106, 2.5],
     ],
     runoff: [
       [444, 464, 1, 0, 51],
@@ -382,7 +390,7 @@ const austria = {
       [1176, 1380, 1.1, 1],
       [1380, 1494, 54],
       [1494, 1520, 23, 0, 0.5],
-      [2198, 2568, 0.7, 1],
+      [2198, 2568, 0.55, 1],
       [3158, 3480, 2.3, 1],
       [3744, 3810, 1, 1, 14],
       [3810, 3956, 14, 1, 3],
@@ -440,14 +448,14 @@ const austria = {
       [433, 471],
       [960, 1100],
       [1130, 1216],
-      [1378, 1420],
+      [1378, 1420, 1.25, 0.012],
       [2178, 2248],
       [2540, 2650],
       [2810, 2940],
       [3078, 3210],
       [3248, 3296],
       [3770, 3815],
-      [3984, 4026],
+      [3984, 4026, 1.25, 0.012],
     ],
     runoff: [
       [0, 426, 6],
@@ -457,7 +465,7 @@ const austria = {
       [1016, 1090, 24, 1, 4],
       [1090, 1150, 4, 1, 1.3],
       [1150, 1320, 1.3, 1],
-      [2682, 2936, 1.1, 1],
+      [2682, 2936, 0.55, 1],
       [2986, 3250, 1.8, 1],
       [3815, 3950, 9],
       [4020, 4230, 17],

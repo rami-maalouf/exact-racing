@@ -31,6 +31,12 @@ export function advisories(track, state, lamps) {
     lamps[yellow] = 2;
     if (lamps[green] === 0) lamps[green] = 1;
   }
+  if (track.key === "spa") {
+    // warn drivers before the blind crest. panel 01 is just before the
+    // control line, so panel 06 is at index 4 in distance order.
+    if (lamps[4] === 2) lamps[3] = 2;
+    if (lamps[3] === 2) lamps[2] = 2;
+  }
 }
 
 export function lightPanels(ctx) {

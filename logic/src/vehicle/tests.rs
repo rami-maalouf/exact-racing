@@ -4,6 +4,52 @@ use crate::contact;
 const DT: f32 = 1. / 240.;
 
 #[test]
+fn lowered_kerbs_keep_painted_grip_but_reduce_rumble_and_drag() {
+    use crate::track::{SPA, SPIELBERG};
+    let right = |road: Station| Surface::at(road, road.half + 0.6);
+    let regular = right(SPIELBERG.at(452.));
+    assert_eq!(regular.rumble, 1.);
+    for s in [1394., 4004.] {
+        let low = right(SPIELBERG.at(s));
+        assert_eq!(low.grip(), regular.grip());
+        assert!(low.rumble > 0. && low.rumble < 0.3);
+        assert!(low.drag(36., 0.) < regular.drag(36., 0.));
+    }
+    let left = |road: Station| Surface::at(road, -road.half - 0.6);
+    assert!(SPA.at(6816.).bend < 0.);
+    assert_eq!(left(SPA.at(6800.)).rumble, 0.);
+    assert!((left(SPA.at(6808.)).rumble - 0.5).abs() < 0.01);
+    assert_eq!(left(SPA.at(6816.)).rumble, 1.);
+    assert_eq!(right(SPA.at(6824.)).rumble, 1.);
+}
+
+#[test]
+fn spielberg_gravel_strips_end_before_the_paved_escape_area() {
+    use crate::track::SPIELBERG;
+    for s in [3860., 4060.] {
+        let p = SPIELBERG.at(s);
+        let edge = p.half + p.left.kerb;
+        let exit = |distance: f32| Surface::at(p, -(edge + distance));
+        assert_eq!(exit(-0.2).kerb, 1.);
+        assert_eq!(exit(0.).gravel, 0.5);
+        assert_eq!(exit(0.12).gravel, 1.);
+        assert_eq!(exit(2.38).gravel, 1.);
+        assert_eq!(exit(2.5).gravel, 0.5);
+        assert_eq!(exit(2.62).gravel, 0.);
+        assert_eq!(exit(2.62).shoulder, 1.);
+        assert!(exit(1.).grip() < exit(3.).grip());
+        assert!(exit(1.).drag(60., 0.) > exit(3.).drag(60., 0.));
+        assert_eq!(Surface::at(p, edge + 1.).gravel, 0.);
+    }
+    for (s, side) in [(2260., -1.), (2860., 1.)] {
+        let road = SPIELBERG.at(s);
+        let verge = road.side(side);
+        assert!((verge.paved - road.half - 1.8).abs() < 0.001);
+        assert_eq!(Surface::at(road, side * (verge.paved + 0.2)).gravel, 1.);
+    }
+}
+
+#[test]
 fn hard_braking_loads_the_front_axle_and_consumes_cornering_grip() {
     for spec in [Spec::GT, Spec::FORMULA] {
         let v = 45.;

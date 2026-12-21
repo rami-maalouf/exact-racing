@@ -8,25 +8,32 @@ use std::sync::OnceLock;
 pub struct Verge {
     pub wall: f32,
     pub kerb: f32,
+    pub rise: f32,
     pub paved: f32,
     pub gravel: f32,
+    // inset gravel immediately beyond an exit kerb, with more asphalt after it.
+    pub strip: f32,
 }
 
 impl Verge {
-    const fn new([wall, kerb, paved, gravel]: [f32; 4]) -> Self {
+    const fn new([wall, kerb, rise, paved, gravel, strip]: [f32; 6]) -> Self {
         Self {
             wall,
             kerb,
+            rise,
             paved,
             gravel,
+            strip,
         }
     }
     fn between(self, other: Self, t: f32) -> Self {
         Self {
             wall: self.wall + (other.wall - self.wall) * t,
             kerb: self.kerb + (other.kerb - self.kerb) * t,
+            rise: self.rise + (other.rise - self.rise) * t,
             paved: self.paved + (other.paved - self.paved) * t,
             gravel: if t < 0.5 { self.gravel } else { other.gravel },
+            strip: self.strip + (other.strip - self.strip) * t,
         }
     }
 }
@@ -48,8 +55,8 @@ pub struct Station {
 
 pub const fn station(
     [x, z, h, bend, y, grade, sag, bank, half]: [f32; 9],
-    left: [f32; 4],
-    right: [f32; 4],
+    left: [f32; 6],
+    right: [f32; 6],
 ) -> Station {
     Station {
         x,

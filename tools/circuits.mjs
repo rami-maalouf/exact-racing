@@ -39,6 +39,12 @@ function checkWarnings(t) {
   advisories(t, race, lamps);
   assert.equal(lamps.at(-1), 2);
   assert.equal(lamps[0], 1);
+  if (t.key === "spa") {
+    advisories(t, { ...race, cars: [stop(1410)] }, lamps);
+    assert.deepEqual(Array.from(lamps.slice(2, 5)), [2, 2, 1]);
+    advisories(t, { ...race, cars: [stop(1900)] }, lamps);
+    assert.deepEqual(Array.from(lamps.slice(2, 6)), [2, 2, 2, 1]);
+  }
   // a second incident overrides the green at the next post, in either order.
   for (const cars of [
     [first, next],
