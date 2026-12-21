@@ -52,12 +52,10 @@ try {
   await page.waitForSelector("#pause");
   const pause = await read();
   await shot("pause");
-  await click("steering-assist", "#pause");
   await click("line", "#pause");
   await page.waitForTimeout(220);
-  assert.notEqual((await read()).steeringAssist, pause.steeringAssist);
+  assert.equal(await page.textContent('#pause [data-action="line"] b'), "corners");
   assert.equal((await read()).time, pause.time);
-  await click("steering-assist", "#pause");
   await click("camera", "#pause");
   await click("restart", "#pause");
   await phase("grid");
@@ -110,6 +108,7 @@ try {
   if (process.env.FULL) {
     await phase("finished", 240000);
     const finish = await read();
+    await page.waitForSelector("#finish tbody tr");
     assert.equal(finish.sectors.length, 6);
     assert.equal(finish.assisted, true);
     assert.equal(await page.locator("#finish tbody tr").count(), 2);

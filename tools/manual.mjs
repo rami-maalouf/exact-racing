@@ -1,0 +1,174 @@
+// drive from the keyboard. observe the shipped telemetry without writing simulation state.
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+
+const url = process.argv[2] ?? "http://127.0.0.1:8794/";
+const browser = await chromium.launch({ channel: "chromium", headless: true });
+
+async function drive(car) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const click = (id, section = "garage") => page.locator(`#${section} [data-action="${id}"]`).click();
+  const read = () =>
+    page.evaluate(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent));
+  const wait = async (time) => {
+    const result = await page.waitForFunction(
+      (t) => {
+        const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
+        return s.time >= t && s;
+      },
+      time,
+      { timeout: 20000 },
+    );
+    return result.jsonValue();
+  };
+  async function shot(name) {
+    if (process.env.SHOTS)
+      await page.screenshot({ path: join(process.env.SHOTS, car + "-" + name + ".jpg"), quality: 94 });
+  }
+  const restart = async () => {
+    await page.keyboard.press("r");
+    await page.waitForFunction(
+      () => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).phase === "grid",
+    );
+    const grid = await read();
+    assert.ok(grid.cars.every((c) => c.hits === 0 && c.speed === 0));
+    assert.equal(grid.assisted, false);
+  };
+  try {
+    await page.goto(url);
+    await page.waitForSelector("#garage", { timeout: 35000 });
+    await click(car);
+    await click("race");
+    await click("launch");
+    await page.waitForSelector("#hud");
+    await page.keyboard.down("w");
+    // capture the first collision on the animation frame it reaches the browser.
+    const { before, hit, steer } = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const start = performance.now();
+          let before,
+            steer = 0;
+          function step() {
+            const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
+            const c = s.cars[0];
+            steer = Math.max(steer, Math.abs(c.steer), Math.abs(c.wheel));
+            if (c.hits) return resolve({ before, hit: s, steer });
+            if (performance.now() - start > 18000 || s.time > 7 || s.auto || s.assisted)
+              return reject(Error("expected a manual collision from the grid"));
+            before = s;
+            requestAnimationFrame(step);
+          }
+          step();
+        }),
+    );
+    await shot("contact");
+    assert.equal(steer, 0);
+    const rival = hit.cars.findIndex((c, i) => i > 0 && c.hits && c.impact > 0);
+    assert.ok(rival > 0);
+    const driver = hit.cars[0],
+      other = hit.cars[rival];
+    assert.ok(Math.abs(driver.s - other.s) < 5.5);
+    assert.ok(driver.impact > 0 && Math.abs(driver.impact - other.impact) < 0.01);
+    assert.ok(driver.speed < before.cars[0].speed);
+    assert.ok(other.speed > before.cars[rival].speed);
+    assert.ok(Math.abs(driver.yaw - before.cars[0].yaw) > 0.1);
+    const after = await wait(hit.time + 0.65);
+    assert.ok(Math.abs(after.cars[0].h - before.cars[0].h) > 0.03);
+    assert.ok(Math.abs(after.cars[0].offset - driver.offset) > 0.3);
+    await shot("deflected");
+    console.log(
+      car,
+      "contact at",
+      hit.time,
+      "seconds, speeds in km/h",
+      [0, rival].map((i) => [before, hit].map((s) => Number((s.cars[i].speed * 3.6).toFixed(1)))),
+      "max steering",
+      steer,
+    );
+    await page.keyboard.up("w");
+    await page.keyboard.press("Escape");
+    await click("menu", "pause");
+    await page.waitForSelector("#garage");
+    await click("trial");
+    await click("launch");
+    await page.waitForSelector("#hud");
+    await page.keyboard.down("w");
+    await wait(1.2);
+    const start = await read();
+    await page.keyboard.down("d");
+    await page.waitForTimeout(50);
+    await page.keyboard.up("d");
+    const release = await read();
+    const settled = (await wait(start.time + 1.2)).cars[0];
+    const angle = ((settled.h - start.cars[0].h) * 180) / Math.PI;
+    assert.ok(release.cars[0].steer > 0);
+    assert.equal(settled.steer, 0);
+    assert.ok(angle > 0 && angle < 10 && Math.abs(settled.yaw) < 0.04);
+    console.log(
+      car,
+      "tap in ms",
+      Math.round((release.time - start.time) * 1000),
+      "heading change in degrees",
+      angle.toFixed(2),
+    );
+    await page.keyboard.up("w");
+    await page.keyboard.down("s");
+    await wait(5);
+    await page.keyboard.up("s");
+    await page.waitForSelector("#direction");
+    const stopped = (await read()).cars[0];
+    assert.ok(Math.abs(stopped.speed) < 0.2);
+    await page.keyboard.press("v");
+    await page.waitForFunction(() => document.querySelector("#gear").textContent === "R");
+    await page.keyboard.down("w");
+    const backwards = (await wait(6)).cars[0];
+    assert.ok(backwards.speed < 0 && backwards.s < stopped.s);
+    await page.keyboard.up("w");
+    if (car === "formula") {
+      const attempts = [];
+      for (const visible of [true, false]) {
+        await restart();
+        if (!visible) {
+          await page.keyboard.press("g");
+          await page.keyboard.press("g");
+        }
+        await page.keyboard.down("w");
+        const approach = await wait(5.95);
+        assert.equal(await page.isVisible("#target"), visible);
+        assert.ok(approach.guide.some((p) => p[3] > 0.7));
+        await shot(visible ? "braking" : "no-guide");
+        const impact = await page.waitForFunction(
+          () => {
+            const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
+            return s.cars[0].hits > 0 && s;
+          },
+          null,
+          { timeout: 7000 },
+        );
+        const s = await impact.jsonValue();
+        assert.ok(Math.abs(s.cars[0].offset) > 9 && s.cars[0].impact > 0);
+        assert.equal(s.cars[0].steer, 0);
+        attempts.push(s.time);
+        await shot(visible ? "wall" : "no-guide-wall");
+        await page.keyboard.up("w");
+      }
+      assert.ok(Math.abs(attempts[1] - attempts[0]) < 0.15);
+      console.log("wall contact with line shown and hidden", attempts);
+    }
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    await shot("failure");
+    throw error;
+  } finally {
+    await page.close();
+  }
+}
+try {
+  for (const car of ["formula", "gt"]) await drive(car);
+} finally {
+  await browser.close();
+}
