@@ -16,7 +16,7 @@ The Grand Prix layouts use surveyed terrain, measured road edges and original sc
 
 ## Driving the first corner
 
-**You steer and operate both pedals.** Holding W alone will take you off the track. Keep left on the approach and use the distance boards to judge your braking point. You can start steering right while you slow down. Ease off the brakes to tighten the turn, then build throttle as you unwind the wheel. The GT needs more braking distance. If you enter too fast, the front tyres can run out of grip and carry you wide.
+**You steer and operate both pedals.** Hold your starting lane while the cars beside you accelerate. When there is space, move left for the first right turn and use the distance boards to judge your braking point. You can start steering right while you slow down. Ease off the brakes to tighten the turn, then build throttle as you unwind the wheel. The GT needs more braking distance. If you enter too fast, the front tyres can run out of grip and carry you wide.
 
 Each panel pivots around its own trailing edge. A steep red panel calls for heavy braking. Ease off through yellow. Flat green means the guide sees no immediate need to brake. The dash shows the target speed just ahead on the planned path. If you run wide or arrive sideways, you may need to slow down further. Press G twice to hide both the markers and the target. The controls stay the same.
 
