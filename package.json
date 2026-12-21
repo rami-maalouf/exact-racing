@@ -8,6 +8,7 @@
     "dev": "bun run vendor && bun exact.mjs web",
     "test": "bun tools/track.mjs --check && bun exact.mjs test-rust && bun exact.mjs contract build app.contract --json",
     "test:handling": "bun tools/handling.mjs && bun tools/turning.mjs",
+    "test:braking": "cd .shells && cargo test --offline --locked -p exact-racing-logic --lib vehicle::tests::sweep_mid_corner_braking -- --ignored --exact",
     "test:pad": "PAD=1 bun tools/driver.mjs",
     "test:circuits": "bun tools/circuits.mjs",
     "test:traffic": "cd .shells && cargo test --offline --locked -p exact-racing-logic --lib contact::traffic::race_with_uneven_key_timing -- --ignored --exact --nocapture",

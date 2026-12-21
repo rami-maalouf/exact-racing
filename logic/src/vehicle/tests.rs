@@ -347,6 +347,51 @@ fn braking_mid_corner_keeps_the_car_turning_and_still_scrubs_speed() {
     }
 }
 
+// keep the road flat and uniform. compare the same initial state at each
+// pressure, measuring road speed including lateral motion.
+fn compare_brake_pressures(spec: Spec, kmh: f32, steer: f32, pedal: f32, lead: usize) {
+    let advance = |car: &mut Car, pedal| {
+        car.s = 0.;
+        car.offset = 0.;
+        car.drive(input(steer, pedal), spec, DT);
+    };
+    let mut entry = rolling(spec, kmh / 3.6, 0.);
+    for _ in 0..lead {
+        advance(&mut entry, pedal);
+    }
+    assert!(entry.yaw * steer.signum() > 0.05);
+    let kmh_at = |car: &Car| math::hypot(car.speed, car.lateral) * 3.6;
+    let samples = [12, 72, 144, 240, 480];
+    let mut previous = [kmh_at(&entry); 5];
+    for step in 1..=20 {
+        let pressure = step as f32 / 20.;
+        let mut car = entry;
+        let mut tick = 0;
+        for (end, last) in samples.into_iter().zip(&mut previous) {
+            while tick < end {
+                tick += 1;
+                advance(&mut car, -pressure);
+                if tick <= 72 {
+                    assert!(car.yaw / entry.yaw > 0.55);
+                }
+                if car.speed > 8. {
+                    assert!(sideslip(&car) < 12.);
+                }
+            }
+            let speed = kmh_at(&car);
+            assert!(
+                speed <= *last + 0.05,
+                "{} kg, {kmh} km/h, steer {steer}, pedal {pedal}, lead {lead}, brake {pressure}, tick {end}, speed {last} to {speed}",
+                spec.mass
+            );
+            if car.speed > 8. && end <= 240 {
+                assert!(car.yaw * steer > 0.);
+            }
+            *last = speed;
+        }
+    }
+}
+
 #[test]
 fn more_brake_keeps_scrubbing_speed_in_a_fast_sweeper() {
     for (spec, kmh, steer, pedal) in [
@@ -355,31 +400,21 @@ fn more_brake_keeps_scrubbing_speed_in_a_fast_sweeper() {
         (Spec::FORMULA, 295., 1., 1.),
         (Spec::GT, 265., -0.45, 0.),
     ] {
-        let mut entry = rolling(spec, kmh / 3.6, 0.);
-        for _ in 0..240 {
-            entry.offset = 0.;
-            entry.drive(input(steer, pedal), spec, DT);
-        }
-        // compare road speed at 0.6 s and 1 s, including lateral motion.
-        let kmh_at = |car: &Car| math::hypot(car.speed, car.lateral) * 3.6;
-        let mut previous = [kmh_at(&entry); 2];
-        for step in 1..=20 {
-            let pressure = step as f32 / 20.;
-            let mut car = entry;
-            let mut tick = 0;
-            for (end, last) in [144, 240].into_iter().zip(&mut previous) {
-                while tick < end {
-                    tick += 1;
-                    car.offset = 0.;
-                    car.drive(input(steer, -pressure), spec, DT);
+        compare_brake_pressures(spec, kmh, steer, pedal, 240);
+    }
+}
+
+#[test]
+#[ignore = "run bun run test:braking for the full sweep"]
+fn sweep_mid_corner_braking() {
+    for (spec, max) in [(Spec::GT, 265), (Spec::FORMULA, 315)] {
+        for kmh in (55..=max).step_by(10) {
+            for steer in [0.15, 0.3, 0.45, 0.6, 0.8, 1.] {
+                for lead in [60, 96, 144, 240] {
+                    for pedal in [0., 1.] {
+                        compare_brake_pressures(spec, kmh as f32, steer, pedal, lead);
+                    }
                 }
-                let speed = kmh_at(&car);
-                assert!(
-                    speed <= *last + 0.05,
-                    "{kmh} km/h, brake {pressure}, tick {end}, speed {last} to {speed}"
-                );
-                assert!(car.yaw * steer > 0. && sideslip(&car) < 12.);
-                *last = speed;
             }
         }
     }
