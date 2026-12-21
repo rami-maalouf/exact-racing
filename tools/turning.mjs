@@ -13,21 +13,32 @@ async function test(car) {
   const pad = await connectGamepad(page);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const wait = (phase, speed = 0, slowing = false) =>
+  const wait = (phase, speed = 0, slowing = false, time = 0) =>
     page.waitForFunction(
-      ([phase, speed, slowing]) => {
+      ([phase, speed, slowing, time]) => {
         const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
         const kmh = s.cars[0].speed * 3.6;
-        return s.phase === phase && (slowing ? kmh <= speed : kmh >= speed);
+        if (s.phase !== phase || s.time < time || (slowing ? kmh > speed : kmh < speed)) return false;
+        return { time: s.time };
       },
-      [phase, speed, slowing],
+      [phase, speed, slowing, time],
       { timeout: 25000 },
     );
 
-  async function drive(kmh, mode) {
-    const stick = mode === "stick";
+  async function drive(kmh, mode, stick) {
     if (stick) await pad(0, 1);
     else await page.keyboard.down("w");
+    if (mode === "corner") {
+      // enter under power on keys and coasting on a partly deflected stick.
+      // add the brake after the car has already been turning for 400 ms.
+      const start = await wait("racing", kmh);
+      if (stick) await pad(-0.72, 0);
+      else await page.keyboard.down("d");
+      await wait("racing", 0, false, (await start.jsonValue()).time + 0.4);
+      if (stick) await pad(-0.72, -1);
+      else await page.keyboard.down("s");
+      return;
+    }
     await wait("racing", Math.max(105, kmh + 23));
     if (stick) await pad(0, -1);
     else {
@@ -44,12 +55,11 @@ async function test(car) {
     }
   }
 
-  async function measure(kmh, mode = "brake") {
-    const stick = mode === "stick";
-    const label = [car, mode, kmh].join("-");
+  async function measure(kmh, mode = "brake", stick = false) {
+    const label = [car, mode + (stick ? "-stick" : ""), kmh].join("-");
     await wait("grid");
     const recording = page.evaluate(
-      (pickup) =>
+      (mode) =>
         new Promise((resolve, reject) => {
           const rows = [];
           const timeout = setTimeout(() => reject(Error("manoeuvre timed out")), 35000);
@@ -60,7 +70,10 @@ async function test(car) {
             const previous = rows.at(-1);
             if (s.phase === "racing" && s.time !== previous?.time) {
               const c = s.cars[0];
-              if (pickup ? previous?.brake === 1 && c.throttle === 1 : c.steer !== 0) entry ??= previous;
+              let started = c.steer !== 0;
+              if (mode === "corner") started = c.brake > 0;
+              if (mode === "pickup") started = previous?.brake === 1 && c.throttle === 1;
+              if (started) entry ??= previous;
               rows.push({ time: s.time, ...c });
             }
             if (!entry || s.time < entry.time + 0.62) return requestAnimationFrame(sample);
@@ -69,9 +82,9 @@ async function test(car) {
           }
           sample();
         }),
-      mode === "pickup",
+      mode,
     );
-    const [{ rows, entry }] = await Promise.all([recording, drive(kmh, mode)]);
+    const [{ rows, entry }] = await Promise.all([recording, drive(kmh, mode, stick)]);
     if (process.env.SHOTS) {
       await Bun.write(join(process.env.SHOTS, label + ".json"), JSON.stringify(rows));
       await page.screenshot({ path: join(process.env.SHOTS, label + ".jpg"), quality: 90 });
@@ -92,8 +105,18 @@ async function test(car) {
     const minimum = Math.min(...pull.map((c) => c.ax));
     assert.ok(pull.length > 5 && minimum > (car === "gt" ? 4 : 9), label + " harsh upshift");
     assert.ok(rows.every((c) => !c.hits && !c.impact && !c.gravel), label + " contact or gravel");
-    assert.ok(Math.abs(entry.speed * 3.6 - kmh) < 5 && entry.brake === 1, label + " missed entry");
     assert.ok(end.time - entry.time < 0.66, label + " missed sample");
+    if (mode === "corner") {
+      const early = rows.filter((c) => c.time > entry.time && c.time <= entry.time + 0.301);
+      const retained = Math.min(...early.map((c) => c.yaw / entry.yaw));
+      console.log(label, "minimum turn rate as fraction of entry", retained.toFixed(3));
+      assert.ok(entry.brake === 0 && entry.yaw * (stick ? -1 : 1) > 0.25, label + " missed turn");
+      assert.ok(early.length >= 10 && early.every((c) => c.brake === 1 && c.steer === entry.steer && !c.kerb));
+      assert.ok(retained > 0.65, label + " straightened under braking");
+      assert.ok(end.steer === entry.steer && end.brake === 1 && (entry.speed - end.speed) * 3.6 > 18);
+      return;
+    }
+    assert.ok(Math.abs(entry.speed * 3.6 - kmh) < 5 && entry.brake === 1, label + " missed entry");
     if (mode === "pickup") {
       const early = after(0.05);
       const later = after(0.25);
@@ -125,8 +148,10 @@ async function test(car) {
     const slow = await measure(45);
     const medium = await measure(70);
     const fast = await measure(145);
-    const partial = await measure(70, "stick");
+    const partial = await measure(70, "brake", true);
     const released = await measure(45, "release");
+    await measure(125, "corner");
+    await measure(110, "corner", true);
     assert.ok(slow > 18 && slow > fast * 1.3 && medium > fast * 1.3, car + " weak turn while slowing");
     assert.ok(partial > medium * 0.65 && partial < medium + 1, car + " inconsistent stick response");
     assert.ok(released > slow + 1, car + " brake release did not free front grip");

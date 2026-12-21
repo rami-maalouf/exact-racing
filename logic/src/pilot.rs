@@ -104,13 +104,22 @@ impl Car {
                 };
                 lane = pass * weight;
             }
-            // the line can bend away between two cars. check the physical
-            // gap as well before committing the nose alongside a rear wheel.
-            let behind = distance > spec.half_length && gap.abs() < 2. * spec.half_width + 0.9;
+            // a gap on the inside can close as the leader brakes and turns.
+            // project closing speed 200 ms ahead. leave extra space only
+            // while still behind and already using grip to corner.
+            let approach = if distance > spec.half_length {
+                let gain = v - other.speed - 0.2 * other.ax;
+                let load = (self.ay.abs() / spec.grip_at(v)).min(1.);
+                (gain / 6.).clamp(0., 1.) * load
+            } else {
+                0.
+            };
+            let behind = distance > spec.half_length
+                && gap.abs() < 2. * spec.half_width + 0.9 + 3. * approach;
             if distance > 0. && (side.abs() < 2.65 || behind) {
                 // leave time to scrub off 1.5 m/s of closing speed even
                 // when the car has little downforce to help it brake.
-                let headway = (1.5 / spec.braking(v)).max(0.063);
+                let headway = (1.5 / spec.braking(v)).max(0.063) + 0.06 * approach;
                 speed = speed.min(other.speed + (distance - 6.4 - v * headway) * 1.12);
             }
         }

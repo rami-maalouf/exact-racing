@@ -247,6 +247,86 @@ fn shifts_unload_smoothly_without_cutting_the_engine() {
     }
 }
 
+// establish the turn before touching the brake. keep the contact patches
+// on tarmac so the test measures the chassis, even in a long fast sweep.
+fn in_turn(spec: Spec, kmh: f32, steer: f32, pedal: f32) -> Car {
+    let mut car = rolling(spec, kmh / 3.6, 0.);
+    for _ in 0..96 {
+        car.offset = 0.;
+        car.drive(input(steer, pedal), spec, DT);
+    }
+    assert_eq!(car.steer, steer);
+    assert!(car.yaw * steer.signum() > 0.1);
+    car
+}
+
+#[test]
+fn braking_mid_corner_keeps_the_car_turning_and_still_scrubs_speed() {
+    let course = |car: &Car| car.heading() + math::atan2(car.lateral, car.speed);
+    for spec in [Spec::GT, Spec::FORMULA] {
+        for kmh in [55., 85., 125., 170., 230.] {
+            for steer in [-1., -0.65, -0.35, 0.35, 0.65, 1.] {
+                for pedal in [0., 1.] {
+                    let entry = in_turn(spec, kmh, steer, pedal);
+                    let mut previous = entry.speed;
+                    for pressure in [0.2, 0.45, 0.75, 1.] {
+                        let mut car = entry;
+                        for tick in 1..=144 {
+                            car.offset = 0.;
+                            car.drive(input(steer, -pressure), spec, DT);
+                            assert_eq!(car.steer, steer);
+                            if tick <= 72 {
+                                // a single key press used to reverse yaw at speed.
+                                let ratio = car.yaw / entry.yaw;
+                                assert!(
+                                    ratio > if tick <= 4 { 0.80 } else { 0.6 },
+                                    "{} kg, {kmh} km/h, steer {steer}, pedal {pedal}, brake {pressure}, tick {tick}, yaw ratio {ratio}",
+                                    spec.mass
+                                );
+                            }
+                            if car.speed > 8. {
+                                assert!(sideslip(&car) < 12.);
+                            }
+                        }
+                        // the velocity vector must follow the turn as well as the nose.
+                        let arc = wrap(course(&car) - course(&entry));
+                        assert!(arc / entry.yaw > 0.24);
+                        assert!(car.speed < previous);
+                        previous = car.speed;
+                    }
+                    assert!((entry.speed - previous) * 3.6 > 16.);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_brake_tap_preserves_the_turn_until_the_driver_unwinds_the_wheel() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        for kmh in [85., 125., 200.] {
+            for steer in [-1., 1.] {
+                let entry = in_turn(spec, kmh, steer, 1.);
+                let mut held = entry;
+                let mut released = entry;
+                for tick in 0..144 {
+                    let pedal = if tick < 24 { -1. } else { 0. };
+                    held.offset = 0.;
+                    released.offset = 0.;
+                    held.drive(input(steer, pedal), spec, DT);
+                    released.drive(input(if tick < 24 { steer } else { 0. }, pedal), spec, DT);
+                    assert!(held.yaw / entry.yaw > 0.55);
+                }
+                assert!(released.yaw.abs() < 0.08 && released.wheel == 0.);
+                let angle = wrap(held.heading() - released.heading());
+                // holding the wheel should add at least a quarter second
+                // of rotation at the initial turn rate over letting go.
+                assert!(angle / entry.yaw > 0.25);
+            }
+        }
+    }
+}
+
 // approach already on the brakes, as when adding steering at a hairpin.
 // measure the change in world heading, independent of the road underneath.
 fn turn_in(spec: Spec, kmh: f32, steer: f32, brake: f32) -> (f32, f32) {

@@ -285,6 +285,25 @@ struct Forces {
     kerb: f32,
 }
 
+// difference between two feasible forces at the same contact patch.
+// duty cycling between them also stays inside that tyre's friction circle.
+#[derive(Default)]
+struct BrakeChange {
+    forward: f32,
+    side: f32,
+    moment: f32,
+}
+
+impl BrakeChange {
+    fn at(x: f32, y: f32, forward: f32, side: f32) -> Self {
+        Self {
+            forward,
+            side,
+            moment: x * side - y * forward,
+        }
+    }
+}
+
 // a shared friction circle per contact. lateral demand climbs smoothly to
 // peak slip and then falls, with more reserve at the rear for stability.
 fn tyre(
@@ -319,9 +338,11 @@ fn tyre(
         let fy = lateral + (side * available - lateral) * usage * usage;
         (fx, fy, q.abs())
     } else {
-        // the driven wheels shed torque and brake pressure as lateral load
-        // builds. preserve some combined-slip loss even under traction control.
-        let fy = side * remaining(0.245 * longitudinal.clamp(-grip, grip));
+        // let the rear brakes use more of the contact patch than the engine.
+        // reserving almost all of it for cornering leaves only the front
+        // wheels slowing the car when the driver brakes mid-turn.
+        let share = if vx * longitudinal < 0. { 0.5 } else { 0.245 };
+        let fy = side * remaining(share * longitudinal.clamp(-grip, grip));
         let limit = remaining(fy);
         (longitudinal.clamp(-limit, limit), fy, q.abs())
     }
@@ -461,6 +482,18 @@ impl Car {
         spec.mass * forces.moment / spec.inertia
     }
 
+    // at a fixed radius yaw rate falls in proportion to speed. allow that
+    // loss plus a faster unwind of any rotation the rack or tyres no longer
+    // support. the result is a moment per kg, in the same units as forces.
+    fn brake_moment_limit(&self, spec: Spec, wheel: f32, brake: f32) -> f32 {
+        let v = self.speed;
+        let yaw = self.yaw.abs();
+        let rack = wheel.abs() * v / spec.wheelbase;
+        let supported = rack.min(spec.grip_at(v) / v).min(self.ay.abs() / v);
+        let unwind = 3. * (yaw - supported).max(0.);
+        (brake / v * yaw + unwind) * spec.inertia / spec.mass
+    }
+
     fn forces(&self, spec: Spec, wheel: f32, engine: f32, brake: f32) -> Forces {
         let road = self.road();
         let (sw, cw) = math::sin_cos(wheel);
@@ -470,6 +503,11 @@ impl Car {
         let lateral = self.ay + cr * road.cross_slope() - sr * road.uphill();
         let loads = spec.loads(self.speed, self.transfer, lateral);
         let mut result = Forces::default();
+        let turning =
+            brake > 0. && self.speed > 2. && self.yaw * wheel > 0. && self.yaw * self.ay > 0.;
+        let direction = self.yaw.signum();
+        let mut inside_rear = BrakeChange::default();
+        let mut outside_front = BrakeChange::default();
         for front in [true, false] {
             let (x, load, bias, peak) = if front {
                 (
@@ -528,6 +566,27 @@ impl Car {
                 } else {
                     (fx, fy)
                 };
+                if turning && front && direction * y < 0. {
+                    // release only the driver's pressure. retain any brake
+                    // already needed to catch a slide at the rear.
+                    let base = -correction.abs() * u.signum();
+                    let (rx, ry, _) = tyre(u, w, base, grip, peak, stiffness, Some(sw));
+                    outside_front = BrakeChange::at(
+                        x,
+                        y,
+                        cw * rx - sw * ry - forward,
+                        sw * rx + cw * ry - side,
+                    );
+                }
+                if turning && !front && direction * y > 0. && direction * fy > 0. && vx > 0. {
+                    // use the rest of the requested pressure on the inside
+                    // rear, leaving at least 31% of grip for lateral force.
+                    let target = pressure.min(0.95 * grip);
+                    if target > -fx {
+                        let lateral = (grip * grip - target * target).max(0.).sqrt();
+                        inside_rear = BrakeChange::at(x, y, -target - fx, direction * lateral - fy);
+                    }
+                }
                 let drag = surface.drag(vx, vy);
                 let forward = forward - vx * drag;
                 let side = side - vy * drag;
@@ -539,6 +598,22 @@ impl Car {
                 result.gravel += 0.25 * surface.gravel;
                 if !front {
                     result.rear_slip = result.rear_slip.max(slip);
+                }
+            }
+        }
+        if turning {
+            // keep as much stopping force as possible. spend unused rear
+            // pressure first and only then ease the outside front brake.
+            let mut excess =
+                -direction * result.moment - self.brake_moment_limit(spec, wheel, brake);
+            for change in [inside_rear, outside_front] {
+                let available = direction * change.moment;
+                if excess > 0. && available > 0.0001 {
+                    let duty = (excess / available).min(1.);
+                    result.forward += duty * change.forward;
+                    result.side += duty * change.side;
+                    result.moment += duty * change.moment;
+                    excess -= duty * available;
                 }
             }
         }

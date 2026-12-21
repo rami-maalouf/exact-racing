@@ -95,8 +95,9 @@ fn drive(formula: bool, run: u32) -> (bool, bool, f32) {
 
 #[test]
 fn keep_room_during_an_inside_pass_and_when_closing_under_brakes() {
-    // two key sequences that previously pushed the driver into a wall or a spin.
-    for (formula, run) in [(true, 2545), (false, 3830)] {
+    // run 94 brakes into a left turn with an inside rival closing at 7 m/s.
+    // the other sequences previously pushed the driver into a wall or a spin.
+    for (formula, run) in [(true, 94), (true, 2545), (false, 3830)] {
         let (touched, _, _) = drive(formula, run);
         assert!(!touched, "formula={formula} run={run}");
     }
