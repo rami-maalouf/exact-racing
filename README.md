@@ -8,7 +8,7 @@ Costa Aurelia is an original 2.402 km coastal circuit. Pick **Formula** or **Vec
 
 ## Driving the first corner
 
-**You steer and operate both pedals.** Holding W alone will take you off the track. Keep left on the approach, use the distance boards to judge your braking point, ease off the brakes as you steer right, then build throttle as you unwind the wheel. The GT needs more braking distance. Hard acceleration with the rear tyres already sliding will cost you grip.
+**You steer and operate both pedals.** Holding W alone will take you off the track. Keep left on the approach, use the distance boards to judge your braking point, ease off the brakes as you steer right, then build throttle as you unwind the wheel. The GT needs more braking distance. If you enter too fast, more steering can send you wide. Ease off the throttle and open the steering slightly so the front tyres can regain grip.
 
 Each panel pivots around its own trailing edge. A steep red panel calls for heavy braking. Ease off through yellow. Flat green means the guide sees no immediate need to brake. The dash shows the target speed just ahead on the planned path. If you run wide or arrive sideways, you may need to slow down further. Press G twice to hide both the markers and the target. The controls stay the same.
 
@@ -16,7 +16,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | --- | --- |
 | Accelerate, brake, steer | W, S, A, D or arrow keys. Space also brakes |
 | Controller | Left stick and analogue triggers |
-| Touch | Hold gas or brake with one thumb and steer with the other |
+| Touch | Steer with one thumb and slide the other between gas and brake. Brake takes priority |
 | Select reverse or drive | Stop, press V or tap the direction button, then use the accelerator |
 | Start or resume | Enter |
 | Pause, change settings or recover the car | Escape |
@@ -29,21 +29,23 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 ## How the driving works
 
-The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Both axles have a grip budget. Weight transfer, downforce, steering angle, speed, surface and tyre slip affect how much force each can produce. Braking, turning and driving the rear wheels compete for that force. The car can keep travelling sideways while its nose rotates. Steering returns toward centre when released, with no correction toward a path.
+The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Each tyre divides the grip it has between turning and braking or accelerating. Weight transfer, downforce and the surface under that wheel affect the amount available. The car can travel sideways while its nose rotates. Steering unwinds when released, with no correction toward a path.
 
-The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. [Hit a rival](docs/contact.jpg) squarely from behind and you can push them forward. Clip a rear corner and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. Kerbs begin 7.5 m from track centre, gravel starts at 8.8 m and the steel barrier sits at 11.9 m. A wing or bumper can reach it before the centre of the car does.
+Both classes have braking, traction and stability assistance. Hard braking leaves the front tyres some grip to turn, the driven wheels reduce torque as they slide, and the outside front brake can help catch a rear slide. These systems work with the racing line visible or hidden. The [handling notes](docs/handling.md) explain the original spin, the reference measurements and the limits of the tests.
+
+The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. Kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. A wing or bumper can reach it before the centre of the car does.
 
 The [planner](logic/src/line.rs) compares five paths constrained by the tarmac edges. It balances curvature and distance, works backwards from bends to reserve braking distance, then forwards to account for acceleration. It uses the car's axle loads and grip, reserving 9% of nominal lateral force at the corner speed ceiling and 4.5% of available braking force. The [forecast](logic/src/advice.rs) combines this speed profile with the driver's actual speed and pedal input. The display hides markers obscured by cars. It does not re-plan an overtake. The reference is a deterministic estimate for a clear lap, without a learned model or a guarantee of a global optimum.
 
 ### Checks and limits
 
-In the straight-line test from 200 km/h, the Formula car stopped in 58.35 m on asphalt. The GT took 93.47 m on asphalt and 151.82 m on uniform gravel. In a separate solo test, the demonstration driver averaged an absolute speed error of 0.85 m/s in Formula and 0.78 m/s in the GT against each car's guide during the second lap. These numbers describe the simulation. The vehicles use fictional parameters without calibration against real telemetry.
+From 200 km/h, Formula stopped in 65.72 m on asphalt. The GT took 98.21 m on asphalt and 142.70 m on uniform gravel. On the second lap of a separate solo test, the demonstration driver's mean absolute speed difference from the guide was 0.46 m/s in Formula and 0.38 m/s in GT. Both cars are fictional. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads.
 
-Motion is planar. The tyres share an axle model and the collision hulls are rigid rectangles. The car body pitches and rolls visually. Suspension travel, individual wheel impacts, rollovers, deformation, wear, fuel and tyre temperature are outside this model. The [scanned asphalt and kerbs](deck/surface.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
+Motion is planar. The collision hulls are rigid rectangles and the car body pitches and rolls visually. Suspension travel, wheel rotation dynamics, individual wheel impacts, rollovers, deformation, wear, fuel and tyre temperature are outside this model. The [scanned asphalt and kerbs](deck/surface.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
 
 ### Reference notes
 
-In the [ChronoRush footage](https://x.com/chronorushfr/status/2134367657181012290), watch the tyre traces during the slides around 12 and 22 seconds. Here the traces follow simulated slip. The [3D line reference](https://media.contentapi.ea.com/content/dam/eacom/ea-accessibility/f1-25/common/drl-3d.png) and [Gran Turismo braking aids](https://www.gran-turismo.com/us/gt7/apex/how_to_get_started/using_driver_assistance/02) informed the visual cues. The original [Formula Racer post](https://x.com/mindblown_ai/status/2134459280837288244) was unavailable for a direct comparison of its handling. The [later video](https://x.com/mindblown_ai/status/2134706705782943940) shows a full-throttle gravel excursion. We [measured the same starting speed in our simulation](docs/gravel-runoff.md) and found the Formula car accelerates in the runoff.
+In the [ChronoRush footage](https://x.com/chronorushfr/status/2134367657181012290), watch the tyre traces during the slides around 12 and 22 seconds. Here the traces follow simulated rear slip. The [3D line reference](https://media.contentapi.ea.com/content/dam/eacom/ea-accessibility/f1-25/common/drl-3d.png) and [Gran Turismo braking aids](https://www.gran-turismo.com/us/gt7/apex/how_to_get_started/using_driver_assistance/02) informed the visual cues. The original [Formula Racer post](https://x.com/mindblown_ai/status/2134459280837288244) was unavailable for a direct comparison of its handling. The [later video](https://x.com/mindblown_ai/status/2134706705782943940) led to a [full-throttle gravel test](docs/gravel-runoff.md). Both cars now slow down in the runoff, losing more time with four tyres in gravel than with two.
 
 Useful technical background includes [planar vehicle motion](https://www.mathworks.com/help/vdynblks/ref/vehiclebody3dof.html), [Project Chrono's tyre models](https://api.projectchrono.org/wheeled_tire.html), [TUM's trajectory planning](https://github.com/TUMFTM/global_racetrajectory_optimization), [Box2D contact manifolds](https://box2d.org/documentation/md_simulation.html) and [collision impulses and friction](https://gafferongames.com/post/collision_response_and_coulomb_friction/). This game implements its own simplified models.
 
@@ -60,8 +62,12 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run test` | Track consistency, Rust gameplay, determinism and Contract diagnostics |
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
-| `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, a demonstration race and two keyboard races through the results and record screens |
+| `bun run test:handling` | Ten manual turn-in tests under braking and power with keyboard, simulated gamepad and touch |
+| `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
+| `bun run test:limit` | Two separate time trials targeting 97% of guide speed, with no contacts or track excursions allowed |
+| `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
+| `bun tools/braking.mjs` | Optional download and analysis of public OpenF1 qualifying data |
 
-The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots. The [keyboard test driver](tools/driver.mjs) reads the circuit and published state, then presses steering and pedal keys. It runs outside the game. The frame sample measures six seconds of animation callbacks at 1440 by 900. It cannot establish input latency or sustained performance on other hardware. The separate SDK proof pins have no release baseline yet.
+The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The frame sample measures six seconds of animation callbacks at 1440 by 900. It cannot establish input latency or sustained performance on other hardware. The separate SDK proof pins have no release baseline yet.
 
 See the [vehicle credits](deck/credits.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library.
