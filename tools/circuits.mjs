@@ -135,12 +135,15 @@ async function checkLightsOut(t, formula) {
   assert.equal(start.circuit, t.key);
   assert.equal(start.formula, formula);
   assert.equal(start.cars.length, formula ? 4 : 1);
-  // the gantries sit lower in the nose camera. the space between the clock
-  // and the top quarter of the desktop view stays clear in both cameras.
-  const countdown = await page.locator("#lights").boundingBox();
-  const clock = await page.locator("#hud .timing").boundingBox();
-  assert.ok(countdown.y > clock.y + clock.height);
-  assert.ok(countdown.y + countdown.height < page.viewportSize().height / 4);
+  // the world can publish the grid one frame before the hud paints it.
+  await page.locator("#lights").waitFor({ state: "visible" });
+  const besideClock = await page.evaluate(() => {
+    const count = document.querySelector("#lights").getBoundingClientRect();
+    const clock = document.querySelector("#clock").getBoundingClientRect();
+    const buttons = document.querySelector("#hud .buttons").getBoundingClientRect();
+    return count.left > clock.right && count.right < buttons.left && count.bottom < innerHeight * 0.18;
+  });
+  assert.ok(besideClock, "keep the countdown beside the timer and above the gantry");
   assert.ok(Math.abs(start.cars[0].s - t.start + (formula ? 27 : 3)) < 0.01);
   assert.ok(!start.auto && !start.assisted);
   await shot(id + "-grid");
@@ -152,6 +155,7 @@ async function checkLightsOut(t, formula) {
     t.key === "spa" ? 290 : 365,
   );
   const c = (await read()).cars[0];
+  assert.equal(await page.locator("#lights").isVisible(), false);
   assert.ok(
     c.speed > 45 && c.steer === 0 && c.wheel === 0,
     "the car should accelerate with the rack straight",

@@ -64,12 +64,14 @@ root.innerHTML = `
   <section id="hud" hidden>
     <div id="position"><div id="place"></div><div id="lap"></div></div>
     <div id="gap" hidden><span>Ghost</span><strong></strong><small></small></div>
-    <div class="timing"><strong id="clock"></strong><small id="split"></small></div>
+    <div class="timing">
+      <strong id="clock"></strong><small id="split"></small>
+      <strong id="lights"></strong>
+    </div>
     <div class="buttons"><button class="round" data-action="camera" aria-label="Switch camera">${icon("camera")}</button><button class="round" data-action="pause" aria-label="Pause">${icon("pause")}</button></div>
     <div id="minimap"></div>
     <div id="dash"><small id="target" hidden></small><div class="revs"><i></i></div><div class="numbers"><b id="speed">0</b><small>km/h</small><b id="gear">1</b></div>
     <div class="pedals"><i></i><i></i></div></div>
-    <strong id="lights"></strong>
     <button id="direction" data-action="reverse" hidden></button>
     <button id="takeover" data-action="auto" hidden>Take control</button>
     <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
@@ -417,7 +419,8 @@ root.addEventListener("lostpointercapture", (e) => {
 window.addEventListener(
   "keydown",
   (e) => {
-    if (!state || root.querySelector("dialog[open]") || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!state || root.querySelector("dialog[open]") || e.repeat || e.altKey || e.ctrlKey || e.metaKey)
+      return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
     if (e.code === "KeyH" && (playing || state.phase === "menu")) {
