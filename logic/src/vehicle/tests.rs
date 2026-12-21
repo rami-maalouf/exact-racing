@@ -152,7 +152,7 @@ fn rolling(spec: Spec, speed: f32, offset: f32) -> Car {
     car.gear = 1 + spec
         .gear_limits
         .iter()
-        .filter(|&&limit| speed > 0.97 * limit)
+        .filter(|&&limit| speed > UPSHIFT * limit)
         .count() as u8;
     car
 }
@@ -169,14 +169,96 @@ fn sideslip(car: &Car) -> f32 {
     math::atan2(car.lateral, car.speed).abs().to_degrees()
 }
 
+#[test]
+fn drive_builds_with_revs_and_falls_away_near_the_shift_point() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        let first = spec.gear_limits[0];
+        let low = spec.thrust(first * 0.25);
+        let mid = spec.thrust(first * 0.76);
+        let high = spec.thrust(first * 0.96);
+        assert!(spec.thrust(0.) < low);
+        assert!(low < 0.9 * mid && high < 0.93 * mid);
+        assert!(spec.thrust(spec.max) < 0.6 * mid);
+        for step in 0..=200 {
+            let v = spec.max * step as f32 / 200.;
+            let force = spec.thrust(v);
+            assert!(force > 0. && force <= spec.launch && force * v <= spec.power + 0.001);
+        }
+    }
+}
+
+#[test]
+fn low_speed_pickup_is_progressive_and_never_fights_the_brake() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        let mut car = rolling(spec, 10., 0.);
+        let mut fast = rolling(spec, 40., 0.);
+        for _ in 0..4 {
+            let previous = car.drive_force(spec);
+            car.drive(input(0., 1.), spec, DT);
+            fast.drive(input(0., 1.), spec, DT);
+            assert!(car.drive_force(spec) > previous);
+        }
+        assert!(car.drive_force(spec) < 0.5 * fast.drive_force(spec));
+        for _ in 0..48 {
+            car.drive(input(0., 1.), spec, DT);
+        }
+        let full = car.drive_force(spec);
+        assert!(full > 0.8 * spec.launch);
+        // near the rear grip limit, cut the request before applying tyre forces.
+        car.rear_slip = 1.1;
+        car.drive(input(0., 1.), spec, DT);
+        assert!(car.drive_force(spec) < 0.6 * full);
+        car.drive(input(0., -1.), spec, DT);
+        assert_eq!(car.drive_force(spec), 0.);
+        car.drive(input(0., 0.2), spec, DT);
+        assert!(car.drive_force(spec) > 0.);
+        car.drive(input(0., 0.), spec, DT);
+        assert_eq!(car.drive_force(spec), 0.);
+    }
+}
+
+#[test]
+fn shifts_unload_smoothly_without_cutting_the_engine() {
+    for (spec, minimum) in [(Spec::GT, 0.5), (Spec::FORMULA, 0.75)] {
+        let mut car = Car::grid(0., 0.);
+        let mut shifts = 0;
+        let mut before = 0.;
+        let mut lowest = 1_f32;
+        for _ in 0..4800 {
+            let gear = car.gear;
+            let last = car.drive_force(spec);
+            car.offset = 0.;
+            car.drive(input(0., 1.), spec, DT);
+            let force = car.drive_force(spec);
+            assert!((force - last).abs() < 0.13 * spec.launch);
+            if gear != car.gear {
+                before = last;
+                shifts += 1;
+            }
+            if car.shifting > 0. {
+                lowest = lowest.min(force / before);
+                assert!(force > minimum * before);
+            } else if car.gear as usize == spec.gear_limits.len() {
+                break;
+            }
+        }
+        assert_eq!(shifts + 1, spec.gear_limits.len());
+        assert!(lowest < 0.95);
+    }
+}
+
 // approach already on the brakes, as when adding steering at a hairpin.
 // measure the change in world heading, independent of the road underneath.
 fn turn_in(spec: Spec, kmh: f32, steer: f32, brake: f32) -> (f32, f32) {
     let mut car = rolling(spec, (kmh + 35.) / 3.6, 0.);
-    while car.speed * 3.6 > kmh {
+    for _ in 0..240 {
+        if car.speed * 3.6 <= kmh {
+            break;
+        }
         car.offset = 0.;
         car.drive(input(0., -1.), spec, DT);
     }
+    assert!((car.speed * 3.6 - kmh).abs() < 0.5);
     let start = car.heading();
     for _ in 0..144 {
         car.offset = 0.;
@@ -185,6 +267,27 @@ fn turn_in(spec: Spec, kmh: f32, steer: f32, brake: f32) -> (f32, f32) {
     }
     let angle = wrap(car.heading() - start).to_degrees() * steer.signum();
     (angle, car.speed * 3.6)
+}
+
+#[test]
+fn each_step_toward_full_lock_preserves_turning_as_speed_falls() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        for speed in (20..=100).step_by(5) {
+            for brake in [1., 0.75, 0.5, 0.25, 0.] {
+                let mut previous = 0.;
+                for step in 1..=20 {
+                    let steer = step as f32 / 20.;
+                    let (angle, _) = turn_in(spec, speed as f32, steer, brake);
+                    assert!(
+                        angle >= previous - 0.01,
+                        "{} kg, {speed} km/h, brake {brake}, steer {steer}, {previous} to {angle}",
+                        spec.mass
+                    );
+                    previous = angle;
+                }
+            }
+        }
+    }
 }
 
 #[test]

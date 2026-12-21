@@ -1,6 +1,8 @@
 use crate::line::{road, wrap, ASPHALT_EDGE, KERB_EDGE};
 use exact_game::{math, Data};
 
+const UPSHIFT: f32 = 0.97;
+
 #[derive(Clone, Copy)]
 pub struct Spec {
     pub mass: f32,
@@ -27,6 +29,8 @@ pub struct Spec {
     gear_limits: &'static [f32],
     redline: f32,
     shift_time: f32,
+    shift_cut: f32,
+    low_rev_falloff: f32,
 }
 
 pub(crate) struct Loads {
@@ -85,6 +89,8 @@ impl Spec {
         gear_limits: &[19., 30., 42., 54., 67., 79.],
         redline: 8200.,
         shift_time: 0.082,
+        shift_cut: 0.42,
+        low_rev_falloff: 1.15,
     };
     pub const FORMULA: Self = Self {
         mass: 808.,
@@ -109,6 +115,8 @@ impl Spec {
         gear_limits: &[22., 32., 42., 52., 62., 72., 82., 94.],
         redline: 13000.,
         shift_time: 0.032,
+        shift_cut: 0.2,
+        low_rev_falloff: 0.75,
     };
     pub fn grip_at(self, v: f32) -> f32 {
         self.grip + self.downforce * v * v
@@ -132,8 +140,30 @@ impl Spec {
     pub fn resistance(self, v: f32) -> f32 {
         0.19 + self.drag * v * v
     }
+    // return engine rpm and drive force per kg. let revs rise during
+    // clutch take-up, then follow the selected gear's speed at redline.
+    fn engine(self, v: f32, top: f32, throttle: f32) -> (f32, f32) {
+        let ratio = v.abs() / top;
+        let pickup = 0.15 + 0.19 * throttle + 0.2 * ratio;
+        let revs = ratio.max(pickup).min(1.03);
+        // torque peaks at 76% of redline. revs times torque peaks near
+        // 92%, at about 0.85 on this curve.
+        let delta = revs.min(1.) - 0.76;
+        let falloff = if delta < 0. { self.low_rev_falloff } else { 3. };
+        let peak = (self.power / (0.85 * top)).min(self.launch);
+        let pull = peak * (1. - falloff * delta * delta);
+        (
+            self.redline * revs,
+            throttle * pull.min(self.power / v.abs().max(1.)),
+        )
+    }
+    // the driving line forecasts steady acceleration through the same gears.
     pub(crate) fn thrust(self, v: f32) -> f32 {
-        (self.power / v.abs().max(1.)).min(self.launch)
+        let index = self
+            .gear_limits
+            .partition_point(|&top| v.abs() > UPSHIFT * top);
+        let top = self.gear_limits[index.min(self.gear_limits.len() - 1)];
+        self.engine(v, top, 1.).1
     }
     // invert the rising side of the lateral force curve for the planner.
     pub(crate) fn slip_fraction(self, v: f32, ay: f32) -> f32 {
@@ -181,6 +211,7 @@ pub struct Car {
     pub gravel: f32,
     pub rear_slip: f32,
     shifting: f32,
+    drive_request: f32,
     // pitch transfer follows contact forces. aerodynamic drag also affects
     // measured acceleration but acts through the centre of mass here.
     transfer: f32,
@@ -294,7 +325,7 @@ impl Car {
         }
         if self.gear > 0 && self.shifting == 0. {
             let i = self.gear as usize - 1;
-            if self.speed > spec.gear_limits[i] * 0.97 && i + 1 < spec.gear_limits.len() {
+            if self.speed > spec.gear_limits[i] * UPSHIFT && i + 1 < spec.gear_limits.len() {
                 self.gear += 1;
             } else if i > 0 && self.speed < spec.gear_limits[i - 1] * 0.84 {
                 self.gear -= 1;
@@ -302,17 +333,24 @@ impl Car {
         }
         if previous != self.gear {
             self.shifting = spec.shift_time;
+            if self.gear == 0 || previous == 0 {
+                self.drive_request = 0.;
+            }
         }
         let top = if self.gear == 0 {
             12.
         } else {
             spec.gear_limits[self.gear as usize - 1]
         };
-        let target = spec.redline
-            * (self.speed.abs() / top)
-                .max(0.15 + 0.19 * self.throttle)
-                .min(1.03);
-        self.rpm += (target - self.rpm) * dt * 22.;
+        // ease the pickup most at low speed. trim drive as the rear tyres
+        // reach peak slip, before they lose side grip. lifting and braking
+        // release drive immediately, even partway through a shift.
+        let low = (1. - self.speed.abs() / spec.gear_limits[1]).max(0.);
+        let rise = 0.04 + 0.11 * low;
+        let traction = (1. - 2. * (self.rear_slip - 0.85).max(0.)).max(0.);
+        let (rpm, pull) = spec.engine(self.speed, top, self.throttle);
+        self.drive_request = (traction * pull).min(self.drive_request + spec.launch * dt / rise);
+        self.rpm += (rpm - self.rpm) * dt * 22.;
     }
 
     fn steer_toward(&mut self, demand: f32, spec: Spec, dt: f32) {
@@ -332,11 +370,12 @@ impl Car {
         if self.speed <= 2. || lock <= spec.front_peak() || self.steer == 0. {
             return requested;
         }
-        // as the car rotates, the front axle rolls further into the turn.
-        // allow that angle plus peak slip, so adding lock does not push
-        // the tyres deep into a slide. never turn against the driver's input.
+        // the outside front wheel travels faster than the axle centre,
+        // so it reaches peak slip at a smaller steering angle. let lock
+        // build with its direction of travel as the car rotates.
         let across = self.lateral + spec.wheelbase * (1. - spec.front) * self.yaw;
-        let rolling = math::atan2(across * self.steer.signum(), self.speed).max(0.);
+        let outer = self.speed + spec.half_track * self.yaw.abs();
+        let rolling = math::atan2(across * self.steer.signum(), outer).max(0.);
         let useful = rolling + spec.front_peak();
         if useful >= lock {
             return requested;
@@ -355,11 +394,12 @@ impl Car {
         } else {
             (1., spec.max)
         };
-        let torque = if self.shifting > 0. { 0.12 } else { 1. };
-        self.throttle
-            * torque
+        // unload and re-engage the driveline progressively.
+        let phase = self.shifting / spec.shift_time;
+        let engagement = 1. - spec.shift_cut * 4. * phase * (1. - phase);
+        self.drive_request
+            * engagement
             * direction
-            * spec.thrust(self.speed)
             * ((governor - direction * self.speed) * 2.).clamp(0., 1.)
     }
 
