@@ -1,0 +1,326 @@
+import * as T from "../three.js";
+import { sun } from "../coast.js";
+import { rubberMap } from "../surface.js";
+import { panel, wires, zinc } from "../armco.js";
+import { paths } from "../survey/apex.js";
+import { onRoad } from "./kit.js";
+
+function surface({ track, spa, texture, shade, atlas, scene }) {
+  return new T.ShaderMaterial({
+    uniforms: {
+      gravel: { value: texture("gravel") },
+      grass: { value: texture("grass_path_2_Diffuse") },
+      base: { value: texture("clean_asphalt") },
+      aggregate: { value: texture("asphalt_track") },
+      grain: { value: texture("clean_asphalt_normal") },
+      wear: { value: rubberMap() },
+      shade: { value: shade },
+      atlas: { value: atlas },
+      sun: { value: sun },
+      start: { value: track.start },
+      lap: { value: track.length },
+      haze: { value: scene.fog.density },
+    },
+    defines: spa ? { BELGIUM: 1 } : {},
+    vertexShader: `
+      attribute vec4 road;
+      attribute vec4 shoulder;
+      varying vec4 strip,verge;
+      varying vec3 world,up;
+      void main(){
+        strip=road;verge=shoulder;world=position;up=normal;
+        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec4 strip,verge;
+      varying vec3 world,up;
+      uniform sampler2D gravel,grass,base,aggregate,grain,wear,shade;
+      uniform vec3 sun;
+      uniform vec4 atlas;
+      uniform float start,lap,haze;
+      float stripe(float d,float r) {
+        float aa=max(.008,fwidth(d)*.55);
+        return 1.-smoothstep(r-aa,r+aa,abs(d));
+      }
+      float segment(vec2 p,vec2 a,vec2 b) {
+        vec2 axis=b-a;
+        float along=clamp(dot(p-a,axis)/dot(axis,axis),0.,1.);
+        return length(p-a-axis*along);
+      }
+      void main() {
+        float d=strip.x,s=strip.y,x=abs(d),edge=x-strip.z;
+        float border=verge.y;
+        vec2 p=strip.xy;
+        float grit=texture2D(aggregate,p/3.).r;
+        vec3 rough=texture2D(base,p/8.).rgb;
+        float fine=clamp(grit*39.+.15,.49,1.6);
+        float coarse=texture2D(base,p/32.).r;
+        vec3 tarmac=rough*vec3(1.32,1.30,1.32)*fine*(.78+coarse*4.);
+        float weather=texture2D(base,world.xz/46.).g;
+        tarmac*=clamp(.72+weather*5.,.81,1.21);
+        float seam=abs(fract((d+.035*fine)/4.3)-.5);
+        tarmac*=1.-.13*(1.-smoothstep(.001,.007,seam));
+        vec2 marks=texture2D(wear,vec2((d-strip.w)/10.+.5,s*floor(lap/83.)/lap)).rg;
+        float rubber=(1.-marks.g)*.77;
+        tarmac*=1.-.76*rubber-.75*max(0.,marks.g-marks.r);
+        vec3 white=vec3(.78,.76,.69);
+        vec3 red=vec3(.56,.023,.018);
+        vec3 yellow=vec3(.94,.64,.019);
+        vec3 green=vec3(.018,.28,.18);
+        vec3 black=vec3(.027,.031,.036);
+        float chips=clamp(.60+.34*fine+2.3*(rough.g-.05),.58,1.19);
+        float paint=stripe(edge+.12+.022*(fine-1.),.094);
+        float dist=s>lap-260.?s-lap:s;
+        if(edge<.02 && dist<start+260.){
+          // timing stripe, starting line, staggered boxes and launch marks.
+          paint=max(paint,max(stripe(dist,.19),stripe(dist-start,.11)));
+          float grid=start-3.-dist;
+          float slot=floor((grid+3.)/8.);
+          float row=grid-slot*8.;
+          float axis=mod(slot,2.)*4.-2.;
+          float side=abs(d-axis);
+          if(slot>=0. && slot<22.) {
+            float nose=stripe(row+2.58,.07)*step(side,1.33);
+            float foot=stripe(row-2.54,.06)*step(side,.7);
+            float line=stripe(side-1.31,.063)*step(abs(row+.86),1.72);
+            paint=max(paint,max(max(nose,foot),line));
+            float launch=stripe(side-.89,.24)*smoothstep(-4.,-.2,row)*(1.-smoothstep(1.,3.,row));
+            tarmac*=1.-launch*.25;
+            tarmac=mix(tarmac,yellow*chips,stripe(row+2.04,.05)*step(side,.9));
+          }
+          if(d>0.&&dist>start+150.) {
+            float dash=1.-step(2.5,mod(s,6.));
+            paint=max(paint,dash*stripe(edge+2.35,.065));
+          }
+        }
+        tarmac=mix(tarmac,white*chips,paint*(1.-.46*rubber));
+        vec3 view=normalize(cameraPosition-world);
+        vec2 perturb=texture2D(grain,p/3.).rg-.5;
+        vec3 normal=normalize(up+vec3(perturb.x,0.,perturb.y)*.38);
+        float grazing=pow(1.-clamp(dot(view,normal),0.,1.),4.);
+        float highlight=pow(max(0.,dot(normalize(view+sun),normal)),18.);
+        vec3 specular=vec3(.037,.051,.062)*grazing*(1.-.54*rubber)+vec3(.17,.14,.095)*highlight;
+        if(edge>0.) {
+          float kerb=verge.z;
+          float outside=edge-kerb;
+          vec3 paint2=white;
+          #ifdef BELGIUM
+            paint2=yellow;
+          #endif
+          if(outside<0.){
+            float slab=abs(fract(s*.5)-.5);
+            float tint=smoothstep(.005,.022,.5-slab);
+            float weight=1.-smoothstep(.72,.98,edge/max(.01,kerb));
+            vec3 slabColor=mix(paint2,red,step(.5,fract(s*.25)));
+            tarmac=slabColor*chips*(.69+.31*weight)*(.66+.34*tint)*(1.-.29*rubber);
+          } else if(x<=verge.x) {
+            vec3 runoff=tarmac*1.31;
+            float wide=verge.x-strip.z-kerb;
+            #ifdef BELGIUM
+              if(d<0. && s>1068. && s<1266. && wide>2.) {
+                // the arcs spread out over the old escape road below the grandstand.
+                float span=mix(5.,21.,smoothstep(1068.,1120.,s))*(1.-smoothstep(1148.,1232.,s));
+                float band=edge/max(.001,span);
+                vec3 crimson=vec3(.71,.016,.026);
+                runoff=band<.11?crimson:band<.18?black:band<.26?red:band<.39?black:
+                       band<.56?crimson:band<.62?vec3(.91,.27,.23):band<.70?white:
+                       band<.89?yellow:band<.94?white:band<1.02?black:runoff;
+                if(band<1.03) runoff=mix(runoff,white,.81*max(stripe(edge-span*.31,.09),stripe(edge-span*.82,.08)));
+              } else if(d>0. && s>1240. && s<1540. && wide>2.) {
+                // the colours sweep back towards the white line over the crest.
+                float span=18.*smoothstep(1248.,1320.,s)*(1.-smoothstep(1410.,1510.,s));
+                float band=1.-edge/max(.001,span);
+                runoff=band<0.?runoff:band<.13?black:band<.39?red:band<.46?white:band<.73?yellow:
+                       band<.81?white:band<.93?black:red;
+              } else if(wide>4. && s>6650. && s<6955.) {
+                float band=outside/max(5.,min(14.,wide));
+                runoff=band<.18?black:band<.42?yellow:band<.67?red:band<.91?white:runoff;
+              } else if(kerb>.2 || s>540.&&s<1060.) {
+                runoff=mix(runoff,green,.82*step(outside,1.64));
+              }
+            #else
+              if(s>805. && s<1145.) {
+                // the grand prix course runs straight through the motorcycle chicane.
+                vec2 q=vec2(s,d),a=vec2(961.,-22.),b=vec2(1017.,23.);
+                float lane=min(segment(q,a,b),min(segment(q,vec2(835.,0.),a),segment(q,b,vec2(1124.,0.))));
+                float band=d<0.?s*.075+d:s*.12+d;
+                vec3 flag=mix(red,white,step(.49,fract(band/14.)));
+                runoff=lane<5.2?tarmac:lane<5.48?white:lane<6.55||outside<1.?green:flag;
+              } else if((s>414.&&s<618.||s>3744.&&s<4133.)&&wide>2.8) {
+                float band=outside/wide+.002*(s>3970.?s-4044.:s>3744.?s-3850.:s-516.);
+                runoff=mix(red,white,smoothstep(.29,.297,band)*(1.-smoothstep(.663,.67,band)));
+              } else if(kerb>.2) runoff=mix(green,runoff,smoothstep(.9,1.1,outside));
+            #endif
+            #ifdef BELGIUM
+              if(d>0. && s>396. && s<654.) {
+                float merge=8.6-3.8*smoothstep(420.,526.,s);
+                runoff=mix(tarmac,white,stripe(d-merge,.09));
+              }
+            #else
+              if (d>0. && s>420. && s<562.) {
+                float merge=14.-9.*smoothstep(434.,564.,s);
+                runoff=mix(tarmac,white,stripe(d-merge,.09));
+              }
+            #endif
+            if (d>0.&&dist<300.&&dist>-58.) runoff=tarmac;
+            tarmac=runoff*chips*.9;
+          } else {
+            vec3 grassColor=texture2D(grass,world.xz/12.).rgb*vec3(.61,.93,.4);
+            grassColor*=.79+3.*weather+.12*smoothstep(-.05,.05,sin(world.z*.41+world.x*.3));
+            vec3 stones=texture2D(gravel,world.xz/3.).rgb*vec3(4.18,5.02,6.28);
+            stones*=.94+.054*sin(15.*d+.14*s);
+            tarmac=mix(grassColor,stones,smoothstep(.21,.77,verge.w));
+            specular*=.17;
+          }
+          tarmac*=.59+.41*smoothstep(-.6,1.45,border-x);
+        }
+        float mask=texture2D(shade,(world.xz-atlas.xy)*atlas.zw).r;
+        float exposure=.82+.42*dot(normalize(up),sun);
+        vec3 result=(tarmac*exposure+specular)*mix(vec3(.16,.26,.42),vec3(1.),mask);
+        float fog=1.-exp(-dot(cameraPosition-world,cameraPosition-world)*haze*haze);
+        gl_FragColor=vec4(mix(result,vec3(.56,.64,.69),fog),1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// the longitudinal coordinates and crossfalls are shared with the tyre solver.
+export function asphalt(ctx) {
+  const { mesh, track } = ctx;
+  const material = surface(ctx);
+  const n = track.points.length,
+    get = (i) => track.points[(i + n) % n];
+  // the two classes leave one shared rubbered-in path between their apexes.
+  const { formula, gt } = paths[track.key];
+  for (let start = 0; start < n; start += 176) {
+    const xyz = [],
+      normals = [],
+      road = [],
+      verge = [],
+      idx = [];
+    for (let i = start; i <= Math.min(start + 176, n); i++) {
+      const p = get(i);
+      const line = (formula[i % n] + gt[i % n]) / 2;
+      const a = Math.cos(p.h),
+        b = Math.sin(p.h);
+      const normal = [-p.grade * b - p.bank * a, 1, p.grade * a - p.bank * b];
+      for (const sign of [-1, 1]) {
+        const v = sign < 0 ? p.left : p.right;
+        const offsets = [0, p.half, p.half + v.kerb * 0.64, p.half + v.kerb, v.wall + 0.7];
+        const first = xyz.length / 3;
+        for (let j = 0; j < offsets.length; j++) {
+          const d = offsets[j] * sign;
+          const r = onRoad(p, d, j === 2 ? 0.042 * v.kerb : 0);
+          xyz.push(r.x, r.y, r.z);
+          normals.push(...normal);
+          road.push(d, i * track.step, p.half, line);
+          verge.push(v.paved, v.wall, v.kerb, v.gravel);
+          if (i > start && j) {
+            const k = first + j;
+            if (sign > 0) idx.push(k - 11, k - 10, k, k - 11, k, k - 1);
+            else idx.push(k - 10, k - 11, k - 1, k - 10, k - 1, k);
+          }
+        }
+      }
+    }
+    const geo = new T.BufferGeometry();
+    for (const [name, data, size] of [
+      ["position", xyz, 3],
+      ["normal", normals, 3],
+      ["road", road, 4],
+      ["shoulder", verge, 4],
+    ]) {
+      geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
+    }
+    geo.setIndex(idx);
+    mesh(geo, material, 1180);
+  }
+}
+
+export function barriers(ctx) {
+  const { track, spa, beam, quad, paint, shadow } = ctx;
+  const steel = new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide });
+  const net = new T.MeshBasicMaterial({
+    map: panel(768, 384, wires),
+    transparent: true,
+    side: T.DoubleSide,
+    depthWrite: false,
+  });
+  net.forceSinglePass = true;
+  const red = paint(0xad201c),
+    other = paint(spa ? 0xe3b123 : 0xe5e4df);
+  const base = paint(0x444a43),
+    cap = paint(0x9c9fa3),
+    pit = paint(0x999d9a);
+  const p = track.points;
+  const up = new T.Vector3(0, 1, 0);
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i],
+      b = p[(i + 1) % p.length],
+      s = i * track.step;
+    for (const sign of [-1, 1]) {
+      const left = sign < 0;
+      const edge = left ? a.left : a.right,
+        next = left ? b.left : b.right;
+      const q = onRoad(a, sign * edge.wall),
+        r = onRoad(b, sign * next.wall);
+      const lift = (origin, y) => origin.clone().addScaledVector(up, y);
+      const high =
+        s < 460 ||
+        s > track.length - 250 ||
+        edge.wall > 15 ||
+        (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
+      const pits = !left && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
+      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15);
+      const top = cushion ? 1.12 : pits ? 1.17 : 0.9;
+      const u = lift(q, top),
+        v = lift(r, top);
+      const centre = q.clone().lerp(r, 0.5);
+      centre.h = Math.atan2(r.x - q.x, q.z - r.z);
+      shadow(centre, 0.85, q.distanceTo(r) + 0.21, top * 0.6, 0.5);
+      // continue the face down below the cut in the coarser terrain.
+      quad(base, lift(q, -4), lift(r, -4), r, q);
+      const finish = cushion ? (Math.floor(s / 6) % 2 ? red : other) : pits ? pit : steel;
+      quad(finish, q, r, v, u, s / 5.4, 0, track.step / 5.4, 1);
+      quad(
+        cushion ? finish : cap,
+        u,
+        v,
+        onRoad(b, sign * (next.wall + 0.51), top),
+        onRoad(a, sign * (edge.wall + 0.51), top),
+      );
+      if (cushion) quad(base, q, r, lift(r, 0.115), lift(q, 0.115));
+      if (high) {
+        const foot = onRoad(a, sign * (edge.wall + 0.48), top);
+        const end = onRoad(b, sign * (next.wall + 0.48), top);
+        const height = pits ? 1.72 : 2.98;
+        quad(net, foot, end, lift(end, height), lift(foot, height), s / 6, 0, track.step / 6, 1, 410);
+        if (i % 3 === 0) {
+          beam(foot, lift(foot, height + 0.07), 0.105, 0x47505a, false, 390);
+          shadow(
+            { x: foot.x, z: foot.z, h: Math.atan2(sun.x, -sun.z) },
+            0.21,
+            height * 1.81,
+            top + height * 0.5,
+            0.63,
+          );
+          if (!pits)
+            beam(
+              lift(foot, height),
+              onRoad(a, sign * edge.wall, top + height + 0.67),
+              0.08,
+              0x404b58,
+              false,
+              270,
+            );
+        }
+      } else if (i % 2 === 0)
+        beam(
+          onRoad(a, sign * (edge.wall + 0.32), 0),
+          onRoad(a, sign * (edge.wall + 0.32), 1.12),
+          0.15,
+          0x4b5355,
+        );
+    }
+  }
+}

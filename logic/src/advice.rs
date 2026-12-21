@@ -1,4 +1,4 @@
-use crate::line::{plan, road, traction, LENGTH};
+use crate::line::traction;
 use crate::vehicle::{Car, Spec};
 
 // read-only forecast. it has no access to controls, opponent decisions or the race clock.
@@ -10,7 +10,8 @@ pub struct Panel {
 }
 
 pub fn forecast(player: Car, formula: bool) -> impl Iterator<Item = Panel> {
-    let line = plan(formula);
+    let course = player.circuit();
+    let line = course.plan(formula);
     let spec = if formula { Spec::FORMULA } else { Spec::GT };
     let first = (player.s / 4.).floor() * 4.;
     let mut speed = (player.speed * player.speed + player.lateral * player.lateral).sqrt();
@@ -20,15 +21,17 @@ pub fn forecast(player: Car, formula: bool) -> impl Iterator<Item = Panel> {
         let next = line.at(s + 4.);
         // estimate distance travelled between the two panels on the chosen line.
         let across = next.offset - here.offset;
-        let along = 4. * (1. - road(s + 2.).1 * (here.offset + next.offset) * 0.5);
+        let road = course.at(s + 2.);
+        let spec = spec.on_path(road, (here.offset + next.offset) * 0.5, speed, here.curve);
+        let along = 4. * road.scale((here.offset + next.offset) * 0.5);
         let ds = (along * along + across * across).sqrt();
-        let coast = spec.resistance(speed);
+        let coast = spec.resistance(speed) + road.uphill();
         let decel = (here.speed * here.speed - next.speed * next.speed) / (2. * ds);
         let drop = (decel - coast).max(0.);
         let difference = speed - here.speed;
         let phase = ((difference + 2.) / 2.).clamp(0., 1.);
         let correction = difference.max(0.) / 0.55;
-        let pressure = if s < 2. * LENGTH {
+        let pressure = if s < 2. * course.length() {
             spec.brake_input(speed, phase * (drop + correction))
         } else {
             0.
@@ -36,7 +39,7 @@ pub fn forecast(player: Car, formula: bool) -> impl Iterator<Item = Panel> {
         // carry the current throttle ahead until the braking zone. on a braking
         // trajectory, sample the required pressure anew as speed comes off.
         let remaining = ((s + 4. - player.s) * 0.25).clamp(0., 1.);
-        let ay = here.curve * speed * speed;
+        let ay = here.curve * speed * speed + road.cross_slope();
         let power = (player.throttle * spec.thrust(speed)).min(traction(spec, speed, ay, false));
         let accel = if difference >= 0. && decel > 0. {
             -decel

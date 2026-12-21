@@ -1,0 +1,233 @@
+// exercise the packaged game through its visible controls and published frames.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { circuits } from "../deck/track.js";
+import { advisories, panels } from "../deck/circuits/marshalling.js";
+
+const base = process.argv[2] || "http://127.0.0.1:8794/";
+const browser = await chromium.launch({ channel: "chromium", headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => {
+  if (m.type() === "error") errors.push(m.text().slice(0, 350));
+});
+page.setDefaultTimeout(20000);
+const click = (name, section = "#garage") => page.locator(section + ' [data-action="' + name + '"]').click();
+const read = () =>
+  page.evaluate(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent));
+const wait = (phase) =>
+  page.waitForFunction(
+    (name) => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).phase === name,
+    phase,
+  );
+function checkWarnings(t) {
+  const sites = panels[t.key];
+  assert.equal(sites.length, t.key === "spa" ? 21 : 16);
+  const lamps = new Float32Array(sites.length);
+  for (let i = 0; i < sites.length; i++) {
+    const s = Math.abs(sites[i]);
+    assert.ok(s < t.length && (i === 0 || s > Math.abs(sites[i - 1])));
+  }
+  const stop = (s) => Object.freeze({ s, h: t.at(s).h, speed: 0, impact: 0, finish: 0 });
+  const first = stop(t.length + 3);
+  const next = stop(Math.abs(sites[0]) + 10);
+  const race = Object.freeze({ phase: "racing", time: 70, cars: [first] });
+  advisories(t, { ...race, phase: "grid" }, lamps);
+  assert.ok(lamps.every((n) => n === 0));
+  advisories(t, race, lamps);
+  assert.equal(lamps.at(-1), 2);
+  assert.equal(lamps[0], 1);
+  // a second incident overrides the green at the next post, in either order.
+  for (const cars of [
+    [first, next],
+    [next, first],
+  ]) {
+    advisories(t, { ...race, cars }, lamps);
+    assert.equal(lamps[0], 2);
+    assert.equal(lamps[1], 1);
+  }
+  for (const change of [{ impact: 5 }, { speed: -8 }, { h: next.h + Math.PI }]) {
+    advisories(t, { ...race, cars: [{ ...next, speed: 22, ...change }] }, lamps);
+    assert.equal(lamps[0], 2);
+  }
+  advisories(
+    t,
+    {
+      ...race,
+      cars: [
+        { ...first, finish: 50 },
+        { ...next, speed: 40 },
+      ],
+    },
+    lamps,
+  );
+  assert.ok(lamps.every((n) => n === 0));
+}
+async function shot(name) {
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, name + ".jpg"), quality: 92 });
+}
+async function select(t) {
+  await page.waitForSelector('#garage [data-action="venue-' + t.key + '"][aria-pressed=true]');
+  assert.equal(await page.locator("#garage h1").getAttribute("aria-label"), t.name);
+  assert.ok((await page.textContent("#garage .eyebrow")).includes((t.length / 1000).toFixed(3)));
+  if (t.corners.length) assert.equal(new URL(page.url()).searchParams.get("track"), t.key);
+  assert.equal(await page.locator("#minimap circle").count(), 4);
+  assert.equal(
+    await page.locator("#minimap polygon").getAttribute("points"),
+    await page.locator(".inset polygon").getAttribute("points"),
+  );
+}
+async function checkLightsOut(t, formula) {
+  const id = t.key + (formula ? "-formula" : "-gt");
+  await click(formula ? "formula" : "gt");
+  await click(formula ? "race" : "trial");
+  await shot(id + "-garage");
+  await click("launch");
+  await wait("grid");
+  const start = await read();
+  assert.equal(start.circuit, t.key);
+  assert.equal(start.formula, formula);
+  assert.equal(start.cars.length, formula ? 4 : 1);
+  assert.ok(Math.abs(start.cars[0].s - t.start + (formula ? 27 : 3)) < 0.01);
+  assert.ok(!start.auto && !start.assisted);
+  await shot(id + "-grid");
+  await page.keyboard.down("w");
+  await wait("racing");
+  await page.waitForFunction(
+    () => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).time > 1.25,
+  );
+  const c = (await read()).cars[0];
+  assert.ok(c.speed > 4 && c.steer === 0, "the car should respond to throttle without steering");
+  await page.keyboard.down("a");
+  await page.waitForTimeout(225);
+  await page.keyboard.up("a");
+  await page.keyboard.up("w");
+  const moved = await read();
+  assert.ok(moved.cars[0].steer < 0 && !moved.auto);
+  assert.equal(moved.circuit, t.key);
+  await page.keyboard.press("c");
+  await shot(id + "-nose");
+  await click("pause", "#hud");
+  await page.waitForSelector("#pause");
+  assert.equal(await page.textContent("#pause .eyebrow"), t.name);
+  await click("camera", "#pause");
+  await click("restart", "#pause");
+  await wait("grid");
+  assert.deepEqual((await read()).cars, start.cars);
+  await click("pause", "#hud");
+  await click("menu", "#pause");
+  await wait("menu");
+  await select(t);
+  console.log(id, "grid, steering, camera, restart and garage passed");
+}
+
+async function finish(t, formula) {
+  const id = t.key + (formula ? "-formula" : "-gt");
+  await click("venue-" + t.key);
+  await click(formula ? "formula" : "gt");
+  await click(formula ? "race" : "trial");
+  await click("watch");
+  await wait("racing");
+  const seen = new Set();
+  // keep sampling beyond the start straight. slow corners and the second
+  // lap exercise scenery, tyre marks and traffic that a grid sample misses.
+  const sample = await page.evaluateHandle(() => {
+    const times = [];
+    const canvas = document.querySelector("#asphalt");
+    let minWidth = canvas.width,
+      request,
+      last;
+    function frame(now) {
+      if (last !== undefined) times.push(now - last);
+      last = now;
+      minWidth = Math.min(minWidth, canvas.width);
+      request = requestAnimationFrame(frame);
+    }
+    request = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(request);
+      const elapsed = times.reduce((sum, n) => sum + n, 0);
+      times.sort((a, b) => a - b);
+      return {
+        frames: times.length,
+        fps: Number(((times.length * 1000) / elapsed).toFixed(1)),
+        p95ms: Number(times[Math.floor(times.length * 0.95)].toFixed(1)),
+        p99ms: Number(times[Math.floor(times.length * 0.99)].toFixed(1)),
+        minWidth,
+      };
+    };
+  });
+  const start = Date.now();
+  for (;;) {
+    const state = await read();
+    assert.equal(state.circuit, t.key);
+    assert.equal(state.formula, formula);
+    // at lights out the clock reads zero until the first control tick.
+    assert.ok(state.auto);
+    assert.equal(state.assisted, state.time > 0);
+    const c = state.cars[0];
+    assert.equal(c.hits, 0);
+    assert.ok(Math.abs(c.offset) <= t.at(c.s).half);
+    if (state.phase === "finished") {
+      const frames = await sample.evaluate((stop) => stop());
+      await sample.dispose();
+      console.log(id, "full run at 1440 by 900", frames);
+      assert.ok(frames.frames > 0 && frames.minWidth > 0);
+      assert.equal(state.sectors.length, 6);
+      assert.ok(state.sectors.every((s) => s > 0));
+      assert.ok(Math.abs(state.time - state.sectors.reduce((sum, n) => sum + n, 0)) < 0.001);
+      await page.waitForSelector("#finish tbody tr");
+      assert.equal(await page.locator("#finish tbody tr").count(), 2);
+      assert.ok((await page.textContent("#finish .eyebrow")).includes(t.name));
+      await shot(id + "-finish");
+      console.log(id, "two laps", state.time, "s, splits", state.sectors);
+      break;
+    }
+    assert.ok(Date.now() - start < 425000);
+    const number = state.sectors.length;
+    if (!seen.has(number)) {
+      seen.add(number);
+      await shot(id + "-sector-" + number);
+    }
+    await page.waitForTimeout(380);
+  }
+  await click("menu", "#finish");
+  await page.waitForSelector("#garage");
+  assert.equal(await page.textContent("#record"), "");
+}
+try {
+  const [original, spa, ring] = circuits;
+  await page.goto(new URL("?track=unknown", base).href);
+  await select(original);
+  await page.keyboard.press("ArrowLeft");
+  await select(ring);
+  await page.keyboard.press("ArrowRight");
+  await select(original);
+  await page.keyboard.press("ArrowRight");
+  await select(spa);
+  await page.reload();
+  await select(spa);
+  for (const t of [spa, ring]) {
+    checkWarnings(t);
+    await click("venue-" + t.key);
+    await select(t);
+    for (const formula of [true, false]) await checkLightsOut(t, formula);
+  }
+  if (process.env.FULL === "1")
+    for (const t of [ring, spa]) for (const formula of [true, false]) await finish(t, formula);
+  await click("venue-aurelia");
+  await select(original);
+  await click("launch");
+  await wait("grid");
+  assert.equal((await read()).circuit, "aurelia");
+  assert.deepEqual(errors, []);
+  console.log("circuit switching and deep links passed");
+} catch (error) {
+  console.error(errors);
+  await shot("circuits-failure");
+  throw error;
+} finally {
+  await browser.close();
+}

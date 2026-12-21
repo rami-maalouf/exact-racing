@@ -2,15 +2,22 @@ import * as T from "./three.js";
 import { buildCircuit } from "./circuit.js";
 import { vehicle, loadGT } from "./cars.js";
 import { tyreTraces } from "./traces.js";
-import { track } from "./track.js";
+import { position } from "./track.js";
+import { buildGrandPrix } from "./circuits/venue.js";
 
 const clamp = T.MathUtils.clamp;
 const delta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-function position(s, offset) {
-  const p = track.at(s);
-  p.x += Math.cos(p.h) * offset;
-  p.z += Math.sin(p.h) * offset;
-  return p;
+// resolve the plane under the tyres in the direction the driver is facing.
+function slope(p, h) {
+  const a = h - p.h;
+  const grade = p.grade / Math.sqrt(1 - p.grade * p.grade);
+  return [grade * Math.cos(a) + p.bank * Math.sin(a), p.bank * Math.cos(a) - grade * Math.sin(a)];
+}
+
+function pose(root, p, h) {
+  const [pitch, bank] = slope(p, h);
+  root.position.set(p.x, p.y, p.z);
+  root.rotation.set(-Math.atan(pitch), Math.PI - h, -Math.atan(bank), "YXZ");
 }
 
 // each panel pivots independently about the edge facing the driver.
@@ -33,7 +40,7 @@ function racingLine(scene, camera) {
   const axis = new T.Object3D(),
     color = new T.Color();
   scene.add(mesh);
-  return function update(state, mode) {
+  return function update(state, mode, track) {
     mesh.visible = state.phase !== "menu" && mode !== "off" && state.phase !== "finished";
     if (!mesh.visible) return;
     const { guide, cars } = state,
@@ -47,8 +54,8 @@ function racingLine(scene, camera) {
       const [s, side, , effort] = guide[i];
       if (s < player.s + 4 || s > track.length * 2) continue;
       const [nextS, nextOffset] = guide[i + 1];
-      const p = position(s, side),
-        next = position(nextS, nextOffset);
+      const p = position(track, s, side),
+        next = position(track, nextS, nextOffset);
       if (mode === "corners" && Math.abs(p.bend) < 0.003 && effort < 0.02) continue;
       if (
         cars.some(
@@ -59,14 +66,16 @@ function racingLine(scene, camera) {
         )
       )
         continue;
-      axis.position.set(p.x, 0.052, p.z);
-      axis.rotation.set(effort * 0.94, -Math.atan2(next.x - p.x, p.z - next.z), 0, "YXZ");
+      const heading = Math.atan2(next.x - p.x, p.z - next.z);
+      const [along, across] = slope(p, heading);
+      axis.position.set(p.x, p.y + 0.057, p.z);
+      axis.rotation.set(Math.atan(along) + effort * 0.94, -heading, Math.atan(across), "YXZ");
       // shorten the marker when perspective would close the gap to its neighbour.
-      const pitch = axis.rotation.x,
+      const pitch = effort * 0.94,
         projectedSpan =
           0.88 *
           (Math.cos(pitch) +
-            ((axis.position.distanceTo(camera.position) + 4) * Math.sin(pitch)) / camera.position.y);
+            ((axis.position.distanceTo(camera.position) + 4) * Math.sin(pitch)) / camera.userData.head);
       axis.scale.z = Math.min(1, 2.8 / projectedSpan);
       axis.updateMatrix();
       const demand = Math.min(1, effort * 1.24);
@@ -79,6 +88,22 @@ function racingLine(scene, camera) {
   };
 }
 
+function disposeCircuit(scene) {
+  const resources = new Set();
+  if (scene.environment) resources.add(scene.environment);
+  scene.traverse((object) => {
+    if (object.geometry) resources.add(object.geometry);
+    if (object.isInstancedMesh) resources.add(object);
+    if (!object.material) return;
+    for (const mat of [object.material].flat()) {
+      resources.add(mat);
+      for (const value of Object.values(mat)) if (value?.isTexture) resources.add(value);
+      for (const { value } of Object.values(mat.uniforms ?? {})) if (value?.isTexture) resources.add(value);
+    }
+  });
+  resources.forEach((resource) => resource.dispose());
+}
+
 export function createView(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -86,11 +111,11 @@ export function createView(canvas) {
     alpha: false,
     powerPreference: "high-performance",
   });
-  const scene = new T.Scene(),
+  const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
-  const environment = buildCircuit(scene, track),
-    line = racingLine(scene, camera),
-    traces = tyreTraces(scene);
+  let scene, environment, selected;
+  const line = racingLine(fleetGroup, camera),
+    traces = tyreTraces(fleetGroup);
   const teams = new Map();
   let scale = 1,
     width = 0,
@@ -103,7 +128,7 @@ export function createView(canvas) {
   function fleet(formula) {
     if (!teams.has(formula)) {
       const cars = Array.from({ length: 4 }, (_, i) => vehicle(formula, i));
-      for (const car of cars) scene.add(car.root);
+      for (const car of cars) fleetGroup.add(car.root);
       teams.set(formula, cars);
     }
     return teams.get(formula);
@@ -117,7 +142,17 @@ export function createView(canvas) {
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(1, height);
   }
-  function draw(state, options, dt, now) {
+  function draw(state, options, dt, now, track) {
+    if (track !== selected) {
+      fleetGroup.removeFromParent();
+      if (scene) disposeCircuit(scene);
+      scene = new T.Scene();
+      selected = track;
+      environment = track.key === "aurelia" ? buildCircuit(scene, track) : buildGrandPrix(scene, track);
+      scene.add(fleetGroup);
+      chase = null;
+      previewTime = 0;
+    }
     if (canvas.clientWidth !== width || canvas.clientHeight !== height) resize();
     if (state.phase === "racing" && !state.paused && dt > 0 && dt < 0.2) {
       average = average * 0.96 + dt * 40;
@@ -142,21 +177,20 @@ export function createView(canvas) {
       previewTime += dt;
       const m = cars[0],
         mobile = camera.aspect < 0.96;
-      const pos = position(-41, -1.1);
-      m.root.position.set(pos.x, 0, pos.z);
-      m.root.rotation.y = Math.PI - pos.h;
+      const pos = position(track, track.start - 41, -1.1);
+      pose(m.root, pos, pos.h);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
-      const angle = 0.84 + 0.085 * Math.sin(previewTime * 0.19);
+      const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       const distance = mobile ? 8.75 : 9.25;
       camera.position.set(
         pos.x + Math.sin(angle) * distance,
-        1.02 + 0.17 * Math.sin(previewTime * 0.25),
+        pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
         pos.z - Math.cos(angle) * distance,
       );
       camera.fov = mobile
         ? T.MathUtils.radToDeg(2 * Math.atan(0.36 / camera.aspect))
         : T.MathUtils.radToDeg(2 * Math.atan(0.568 / camera.aspect));
-      camera.lookAt(pos.x, 0.62, pos.z);
+      camera.lookAt(pos.x, pos.y + 0.62, pos.z);
       camera.setViewOffset(
         width,
         height,
@@ -171,14 +205,13 @@ export function createView(canvas) {
       if (lastPhase === "menu" || state.phase === "grid") chase = null;
       camera.clearViewOffset();
       for (const [i, car] of state.cars.entries()) {
-        const p = position(car.s, car.offset);
+        const p = position(track, car.s, car.offset);
         const obj = cars[i];
-        obj.root.position.set(p.x, 0, p.z);
-        obj.root.rotation.y = Math.PI - car.h;
+        pose(obj.root, p, car.h);
         if (formula) obj.root.translateZ(-0.196);
         obj.update(car, state.paused ? 0 : dt, Math.abs(car.s - c.s));
       }
-      const { x, z } = cars[0].root.position;
+      const { x, y, z } = cars[0].root.position;
       const onBoard = options.camera === "nose",
         lookBack = options.behind;
       const speed = Math.hypot(c.speed, c.lateral);
@@ -192,35 +225,45 @@ export function createView(canvas) {
       const bump = Math.sin(c.s * 2.65) * c.kerb * Math.min(1, speed / 17);
       const bounce = shake * 0.108 * Math.sin(state.time * 85) + bump * 0.026;
       const head = onBoard ? (formula ? 0.88 : 1.1) : 3.22;
-      const dist = onBoard ? -(formula ? 0.6 : 1.05) : 7.7 + Math.min(1.2, speed * 0.018);
+      camera.userData.head = head;
+      const road = track.at(c.s);
+      const [pitch, bank] = slope(road, h);
+      // keep the car clear of the instruments and touch controls in portrait.
+      const portrait = clamp((0.98 - camera.aspect) / 0.31, 0, 1);
+      if (!onBoard && portrait > 0) {
+        camera.setViewOffset(width, height, 0, portrait * Math.max(0.07 * height, 68), width, height);
+      }
+      const dist = onBoard ? -(formula ? 0.6 : 1.05) : 7.7 + portrait * 1.1 + Math.min(1.2, speed * 0.018);
       let px = x - Math.sin(h) * dist,
         pz = z + Math.cos(h) * dist;
       // keep the chase boom on the driver's side of the catch fence in spins.
       if (!onBoard) {
-        const road = track.at(c.s),
-          side = Math.cos(road.h),
+        const side = Math.cos(road.h),
           sine = Math.sin(road.h);
         const extent = c.offset + (px - x) * side + (pz - z) * sine;
-        const correction = clamp(extent, -11.25, 11.25) - extent;
+        const behind = track.at(c.s - dist * Math.cos(h - road.h));
+        const correction = clamp(extent, -behind.left.wall + 0.65, behind.right.wall - 0.65) - extent;
         px += side * correction;
         pz += sine * correction;
       }
-      camera.position.set(px, head + bounce + clamp(c.ax * 0.003, -0.085, 0.05), pz);
+      camera.position.set(px, y - pitch * dist + head + bounce + clamp(c.ax * 0.003, -0.085, 0.05), pz);
       const ahead = onBoard ? 24 : 12;
       camera.fov = (onBoard ? 69 : 53) + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
       camera.lookAt(
         x + Math.sin(h) * ahead,
-        (onBoard ? 0.55 : 1.05) + clamp(c.ax * 0.012, -0.38, 0.2),
+        y + pitch * ahead + (onBoard ? 0.55 : 1.05) + clamp(c.ax * 0.012, -0.38, 0.2),
         z - Math.cos(h) * ahead,
       );
       camera.rotateZ(
-        clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) + shake * 0.016 * Math.sin(state.time * 49),
+        bank * (onBoard ? 0.82 : 0.33) +
+          clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) +
+          shake * 0.016 * Math.sin(state.time * 49),
       );
     }
     camera.updateProjectionMatrix();
     lastPhase = state.phase;
-    line(state, options.behind ? "off" : options.line);
-    traces(state, dt, camera);
+    line(state, options.behind ? "off" : options.line, track);
+    traces(state, dt, camera, track);
     environment?.(menu ? previewTime : state.time, camera, state);
     renderer.render(scene, camera);
   }

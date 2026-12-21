@@ -1,4 +1,4 @@
-use crate::line::{road, traction, wrap, Line, ASPHALT_EDGE, KERB_EDGE, LENGTH};
+use crate::line::{traction, wrap, Line};
 use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
 
@@ -12,17 +12,22 @@ impl Car {
         others: &[Car],
         id: usize,
     ) -> Controls {
+        let course = self.circuit();
+        let road = self.road();
+        let lap = course.length();
+        let margin = road.half - 1.5;
         if self.relative.abs() > 0.78
-            || (self.offset.abs() > 7.1 && self.speed < 12.)
+            || (self.offset.abs() > road.half - 0.4 && self.speed < 12.)
             || self.gear == 0
             || self.speed < -1.
         {
             return self.rejoin();
         }
         let v = self.speed.max(0.);
+        let spec = road.loaded(spec, v);
         let horizon = (v * 0.45).max(7.);
         let here = line.at(self.s);
-        let bend = road(self.s).1;
+        let bend = road.bend;
         let length = (1. - here.offset * bend).max(0.6);
         let slope = (line.at(self.s + 3.).offset - line.at(self.s - 3.).offset) / 6.;
         let slip = math::atan2(self.lateral, v.max(4.));
@@ -32,19 +37,26 @@ impl Car {
         // copy of the line so a turn alone does not reverse the passing side.
         let mut lane = 0_f32;
         let mut holding = 0_f32;
+        let mut traffic = 0_f32;
+        let paired = line.paired(self.s + look);
         let mut left = f32::NEG_INFINITY;
         let mut right = f32::INFINITY;
         for (i, other) in others.iter().enumerate() {
             if i == id || other.finish > 0. {
                 continue;
             }
-            let distance = (other.s - self.s + LENGTH * 0.5).rem_euclid(LENGTH) - LENGTH * 0.5;
+            let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
             if !(-15.0..42.).contains(&distance) {
                 continue;
             }
             let gap = self.offset - other.offset;
             let side = gap - 0.55 * (here.offset - line.at(other.s).offset);
             let closing = (v - other.speed).max(0.);
+            if paired.is_some() {
+                let extent = if distance < 0. { 15. } else { 34. };
+                let risk = ((extent - distance.abs()) / (extent - 7.)).clamp(0., 1.);
+                traffic = traffic.max(risk);
+            }
             // reserve room for the neighbour's body before our bumpers overlap.
             // use actual sideways travel here, including a neighbour moving away.
             if side.abs() > 0.75 && distance.abs() < 10. {
@@ -58,21 +70,23 @@ impl Car {
                 let edge = other.offset + side.signum() * clearance + travel;
                 // yield if the car ahead is squeezing us onto the kerb.
                 // never aim beyond it, even if that leaves less passing room.
-                if distance > 0.
-                    && near > 0.5
-                    && side.signum() * edge > ASPHALT_EDGE - spec.half_width
+                if distance > 0. && near > 0.5 && side.signum() * edge > road.half - spec.half_width
                 {
                     speed = speed.min(v);
                 }
-                let limit = KERB_EDGE - spec.half_width;
+                let limit = road.half + road.side(edge).kerb - spec.half_width;
                 let edge = edge.clamp(-limit, limit);
                 if side > 0. {
-                    left = left.max(-6. + near * (edge + 6.));
+                    left = left.max(-margin + near * (edge + margin));
                 } else {
-                    right = right.min(6. + near * (edge - 6.));
+                    right = right.min(margin + near * (edge - margin));
                 }
             }
-            let range = (17. + closing * 1.25).min(42.);
+            let range = if paired.is_some() && distance < 0. {
+                10.
+            } else {
+                (17. + closing * 1.25).min(42.)
+            };
             let clearance = ((0.91
                 - here.curve.abs() * here.speed * here.speed / spec.grip_at(here.speed))
                 * 3.)
@@ -100,20 +114,24 @@ impl Car {
                 speed = speed.min(other.speed + (distance - 6.4 - v * headway) * 1.12);
             }
         }
-        let width = 1. - lane.abs() * 0.45;
+        if let Some(node) = paired {
+            let pass = node.speed * pace * 0.93;
+            speed += (pass - speed).min(0.) * traffic;
+        }
+        let width = 1. - lane.abs().max(traffic) * 0.45;
         let mut offset = here.offset * width + lane * 1.95;
         let mut heading = math::atan2(slope * width, length);
         let alongside = left <= right && (left.is_finite() || right.is_finite());
         if alongside {
             // the racing line can cross an occupied lane even when the target
             // point itself is clear. constrain the approach angle as well.
-            offset = offset.clamp(left, right).clamp(-6., 6.);
+            offset = offset.clamp(left, right).clamp(-margin, margin);
             heading = heading.clamp((left - offset) / horizon, (right - offset) / horizon);
         }
         // an inside pass has a tighter radius than the solo line. allow
         // extra turning grip before reaching the bend, while there is still
         // room to brake. on a straight the additional margin falls to zero.
-        let upcoming = road(self.s + v * 0.5).1;
+        let upcoming = course.at(self.s + v * 0.5).bend;
         let load = upcoming * here.speed * here.speed / spec.grip_at(here.speed);
         let inside = (lane * load).clamp(0., 1.);
         speed *= 1. - 0.035 * lane.abs() - 0.03 * inside;
@@ -131,8 +149,11 @@ impl Car {
         // the solo line can unwind while an outside car is still beside
         // us. keep turning along our own radius until we clear its nose.
         let mut curve = line.at(self.s + look).curve;
+        if let Some(pair) = paired {
+            curve += traffic * (pair.curve - curve);
+        }
         if holding > 0. {
-            let next = road(self.s + look).1;
+            let next = course.at(self.s + look).bend;
             let lane_curve = next / (1. - offset * next).max(0.6);
             if lane * next > 0. && lane_curve.abs() > curve.abs() {
                 curve += (lane_curve - curve) * holding * lane.abs();
@@ -147,12 +168,12 @@ impl Car {
             let t = 0.35;
             let (sin, cos) = math::sin_cos(self.relative);
             let projected = self.offset + t * (sin * v + cos * self.lateral);
-            let road_ay = road(self.s + 0.5 * t * v).1 * v * v;
+            let road_ay = course.at(self.s + 0.5 * t * v).bend * v * v;
             let to_ay = |bound| road_ay + 2. * (bound - projected) / (t * t);
             lateral = lateral.clamp(to_ay(left), to_ay(right));
         }
-        let lateral = lateral.clamp(-grip * 0.98, grip * 0.98);
-        let coast = spec.resistance(v);
+        let lateral = (lateral + road.cross_slope()).clamp(-grip * 0.98, grip * 0.98);
+        let coast = spec.resistance(v) + road.uphill();
         let command = (speed - v) / 0.15 + coast + spec.scrub(v, self.ay);
         let braking = command < 0.;
         // trade cornering for braking when arriving too fast, otherwise
@@ -239,7 +260,9 @@ impl Car {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::track::AURELIA;
     use crate::{contact, line::plan};
+    const ASPHALT_EDGE: f32 = 7.5;
 
     fn tick(car: &mut Car, spec: Spec, line: &Line) {
         let inputs = car.controller(line, spec, 1., &[], 0);
@@ -413,16 +436,16 @@ mod tests {
             for _ in 0..60 * 160 {
                 tick(&mut car, spec, line);
                 assert!(car.offset.abs() < 6.5);
-                if car.s >= LENGTH {
+                if car.s >= AURELIA.length() {
                     error += (line.at(car.s).speed - car.speed).abs();
                     count += 1;
                     peak_brake = peak_brake.max(car.brake);
                 }
-                if car.s >= 2. * LENGTH {
+                if car.s >= 2. * AURELIA.length() {
                     break;
                 }
             }
-            assert!(car.s >= 2. * LENGTH);
+            assert!(car.s >= 2. * AURELIA.length());
             let mean = error / count as f32;
             println!("mean speed error over a flying lap {mean:.3} m/s");
             assert!(mean < 0.75, "guide speed error {mean:.3} m/s");

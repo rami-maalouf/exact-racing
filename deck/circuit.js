@@ -206,7 +206,7 @@ export function buildCircuit(scene, track) {
 }
 
 // atlas of seated spectators. each occupies a cutout within its own row.
-function spectators(mesh, random) {
+export function spectators(mesh, random) {
   const atlas = document.createElement("canvas");
   atlas.width = 1024;
   atlas.height = 512;
@@ -270,7 +270,6 @@ function spectators(mesh, random) {
   const pos = [],
     uv = [],
     idx = [];
-  const geometry = new T.BufferGeometry();
   return {
     seat(p, side, ahead, y, h) {
       const a = offset(p, side, ahead - 0.39),
@@ -282,17 +281,19 @@ function spectators(mesh, random) {
       uv.push(x, v, x + 0.0625, v, x + 0.0625, v + 0.25, x, v + 0.25);
       idx.push(j, j + 1, j + 2, j, j + 2, j + 3);
     },
-    finish() {
+    finish(range) {
+      const geometry = new T.BufferGeometry();
       geometry.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
       geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-      geometry.setIndex(idx);
-      mesh(geometry, new T.MeshBasicMaterial({ map, alphaTest: 0.38, side: T.DoubleSide }));
+      geometry.setIndex(idx.slice());
+      mesh(geometry, new T.MeshBasicMaterial({ map, alphaTest: 0.38, side: T.DoubleSide }),range);
+      pos.length=uv.length=idx.length=0;
     },
   };
 }
 
 // upload the signal once per countdown tick, and once more on the green.
-function startLights() {
+export function startLights() {
   const panel = document.createElement("canvas");
   panel.width = 500;
   panel.height = 100;

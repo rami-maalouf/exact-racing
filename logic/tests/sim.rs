@@ -126,6 +126,46 @@ fn rivals_lap_a_stationary_player_and_finish() {
 }
 
 #[test]
+fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
+    let mut options = start(true, true, false);
+    let mut sim = Sim::<ExactRacing>::new(start(true, true, false)).unwrap();
+    for (key, pole) in [("spa", 119.), ("spielberg", 116.7), ("unknown", 0.)] {
+        options.circuit = key.into();
+        options.restart = !options.restart;
+        sim.bind(&options.values(), None).unwrap();
+        assert_eq!(state(&sim).ticks, 0);
+        assert!((state(&sim).cars[0].s - pole).abs() < 0.001);
+        assert!(state(&sim).sectors.is_empty());
+        sim.key_down("KeyW");
+        sim.run(9_000.);
+        sim.key_up("KeyW");
+        let race = state(&sim);
+        let c = race.cars[0];
+        assert!(c.s > pole + 120.);
+        assert_eq!((c.steer, c.wheel, c.brake), (0., 0., 0.));
+        assert!(!race.assisted);
+    }
+}
+
+#[test]
+fn both_grand_prix_grids_can_pass_a_stalled_player() {
+    for key in ["spa", "spielberg"] {
+        for formula in [false, true] {
+            let mut options = start(formula, false, false);
+            options.circuit = key.into();
+            let mut sim = Sim::<ExactRacing>::new(options).unwrap();
+            sim.run(395_000.);
+            let race = state(&sim);
+            assert_eq!(race.cars[0].finish, 0.);
+            for car in &race.cars[1..] {
+                assert!(car.finish > 0., "stranded at {} on {key}", car.s);
+                assert_eq!(car.hits, 0, "contact at {key}, formula={formula}");
+            }
+        }
+    }
+}
+
+#[test]
 fn a_flat_launch_leaves_room_for_the_driver_in_both_classes() {
     for formula in [true, false] {
         let mut sim = Sim::<ExactRacing>::new(start(formula, false, false)).unwrap();

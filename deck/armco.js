@@ -1,6 +1,6 @@
 import * as T from "./three.js";
 
-function panel(width, height, paint) {
+export function panel(width, height, paint) {
   const image = document.createElement("canvas");
   image.width = width;
   image.height = height;
@@ -12,7 +12,7 @@ function panel(width, height, paint) {
   return map;
 }
 
-function zinc(c) {
+export function zinc(c) {
   // formed steel ribs, lapped seams, washer and fastener heads
   const finish = c.createLinearGradient(0, 0, 0, 48);
   [
@@ -54,7 +54,7 @@ function zinc(c) {
   c.fillRect(0, 0, 864, 144);
 }
 
-function wires(c) {
+export function wires(c) {
   c.strokeStyle = "#252f39b0";
   c.lineWidth = 1.15;
   for (let x = -384; x < 1152; x += 12) {

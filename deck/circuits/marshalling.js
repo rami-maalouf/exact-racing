@@ -1,0 +1,87 @@
+import * as T from "../three.js";
+import { anchor, local } from "./kit.js";
+
+// 2026 event maps, projected onto distance from the control line. the sign
+// indicates which side of the track the panel hangs over. negative is left.
+export const panels = {
+  spa: [
+    246, -658, -978, -1236, -1722, -2298, -2662, -2894, -3198, 3662, 4006, -4380, 4752, -4874, -5124, -5514,
+    -5786, 6246, -6552, 6890, 6998,
+  ],
+  spielberg: [
+    -326, -554, -802, 1128, -1290, -1476, 1818, -2096, -2338, 2556, 2892, 3248, -3466, -3666, -3956, 4280,
+  ],
+};
+
+// local information only. the screen before a stopped or crashing car shows
+// yellow. the next one shows clear unless there is another incident ahead.
+export function advisories(track, state, lamps) {
+  const sites = panels[track.key];
+  lamps.fill(0);
+  if (state.phase !== "racing") return;
+  for (const car of state.cars) {
+    if (car.finish) continue;
+    const stopped = state.time > 7 && Math.abs(car.speed) < 4;
+    const backwards = car.speed * Math.cos(car.h - track.at(car.s).h) < -3;
+    if (!stopped && !backwards && car.impact < 1.5) continue;
+    const at = ((car.s % track.length) + track.length) % track.length;
+    const next = sites.findIndex((s) => Math.abs(s) > at);
+    const green = next < 0 ? 0 : next;
+    const yellow = (green + sites.length - 1) % sites.length;
+    lamps[yellow] = 2;
+    if (lamps[green] === 0) lamps[green] = 1;
+  }
+}
+
+export function lightPanels(ctx) {
+  const { track, block, quad } = ctx;
+  const sites = panels[track.key],
+    lamps = new Float32Array(sites.length);
+  // share the same face across a whole circuit, including the dot matrix.
+  const display = new T.ShaderMaterial({
+    uniforms: { lamps: { value: lamps } },
+    vertexShader: `
+      varying vec2 coord;
+      varying float signal;
+      uniform float lamps[${sites.length}];
+      void main(){
+        signal=lamps[int(floor(uv.x))];
+        coord=vec2(fract(uv.x),uv.y);
+        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 coord;
+      varying float signal;
+      void main(){
+        vec2 p=coord*vec2(36.,24.);
+        float lit=1.-smoothstep(.28,.46,distance(fract(p),vec2(.5)));
+        float led=mix(.3+.7*lit,.84,smoothstep(.3,.95,length(fwidth(p))));
+        vec3 color=signal>1.5 ? vec3(1.,.76,.006) : signal>.5 ? vec3(.022,.98,.19) : vec3(.019,.025,.03);
+        gl_FragColor=vec4(color*led,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  sites.forEach((site, i) => {
+    const side = Math.sign(site),
+      p = track.at(Math.abs(site));
+    const wall = anchor(p, side * (side < 0 ? p.left.wall : p.right.wall));
+    block(wall, side * 0.61, 0, 0.12, 0.17, 4.54, 0.2, 0x56626c);
+    block(wall, -side * 0.27, 0, 4.38, 2.12, 0.12, 0.16, 0x727f85);
+    block(wall, -side * 0.57, 0, 3.16, 1.78, 1.24, 0.26, 0x1c2023);
+    block(wall, -side * 0.57, -0.16, 4.34, 1.84, 0.08, 0.42, 0x303641);
+    const corner = (x, y) => local(wall, x - side * 0.57, 3.24 + y, -0.134);
+    quad(
+      display,
+      corner(-0.81, 0),
+      corner(0.81, 0),
+      corner(0.81, 1.08),
+      corner(-0.81, 1.08),
+      i + 0.001,
+      0,
+      0.998,
+      1,
+      460,
+    );
+  });
+  return (state) => advisories(track, state, lamps);
+}

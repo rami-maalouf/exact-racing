@@ -1,0 +1,186 @@
+use crate::line::{wrap, Line};
+use crate::track::{AURELIA, CIRCUITS};
+use crate::vehicle::{Car, Spec};
+use exact_game::Vec2;
+use std::sync::OnceLock;
+
+#[derive(Clone, Copy)]
+pub struct Verge {
+    pub wall: f32,
+    pub kerb: f32,
+    pub paved: f32,
+    pub gravel: f32,
+}
+
+impl Verge {
+    const fn new([wall, kerb, paved, gravel]: [f32; 4]) -> Self {
+        Self {
+            wall,
+            kerb,
+            paved,
+            gravel,
+        }
+    }
+    fn between(self, other: Self, t: f32) -> Self {
+        Self {
+            wall: self.wall + (other.wall - self.wall) * t,
+            kerb: self.kerb + (other.kerb - self.kerb) * t,
+            paved: self.paved + (other.paved - self.paved) * t,
+            gravel: if t < 0.5 { self.gravel } else { other.gravel },
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Station {
+    pub x: f32,
+    pub z: f32,
+    pub h: f32,
+    pub bend: f32,
+    pub y: f32,
+    pub grade: f32,
+    pub sag: f32,
+    pub bank: f32,
+    pub half: f32,
+    pub left: Verge,
+    pub right: Verge,
+}
+
+pub const fn station(
+    [x, z, h, bend, y, grade, sag, bank, half]: [f32; 9],
+    left: [f32; 4],
+    right: [f32; 4],
+) -> Station {
+    Station {
+        x,
+        z,
+        h,
+        bend,
+        y,
+        grade,
+        sag,
+        bank,
+        half,
+        left: Verge::new(left),
+        right: Verge::new(right),
+    }
+}
+
+impl Station {
+    pub fn side(self, offset: f32) -> Verge {
+        if offset < 0. {
+            self.left
+        } else {
+            self.right
+        }
+    }
+    pub fn centre(self) -> Vec2 {
+        Vec2::new(self.x, self.z)
+    }
+    // station is distance along the three-dimensional centreline. grade is
+    // rise per metre travelled. bank is rise per metre to the driver's right.
+    pub fn uphill(self) -> f32 {
+        9.81 * self.grade
+    }
+    pub fn cross_slope(self) -> f32 {
+        9.81 * self.bank
+    }
+    pub fn loaded(self, mut spec: Spec, speed: f32) -> Spec {
+        let normal = (1. - self.grade * self.grade - self.bank * self.bank).sqrt();
+        spec.normal = (normal + self.sag * speed * speed / 9.81).clamp(0.08, 3.);
+        spec
+    }
+    pub fn scale(self, d: f32) -> f32 {
+        (1. - d * self.bend).max(0.2)
+    }
+}
+
+pub struct Circuit {
+    pub id: u8,
+    pub key: &'static str,
+    pub step: f32,
+    pub start: f32,
+    pub sectors: [f32; 2],
+    pub rows: &'static [Station],
+    pub paths: Option<&'static [&'static [f32]; 2]>,
+    plans: [OnceLock<Line>; 2],
+}
+
+impl Circuit {
+    pub const fn new(
+        id: u8,
+        key: &'static str,
+        step: f32,
+        start: f32,
+        sectors: [f32; 2],
+        paths: Option<&'static [&'static [f32]; 2]>,
+        rows: &'static [Station],
+    ) -> Self {
+        Self {
+            id,
+            key,
+            step,
+            start,
+            sectors,
+            paths,
+            rows,
+            plans: [const { OnceLock::new() }; 2],
+        }
+    }
+    pub fn named(key: &str) -> &'static Self {
+        CIRCUITS
+            .iter()
+            .copied()
+            .find(|c| c.key == key)
+            .unwrap_or(&AURELIA)
+    }
+    pub fn plan(&'static self, formula: bool) -> &'static Line {
+        self.plans[formula as usize].get_or_init(|| Line::plan(self, formula))
+    }
+    pub const fn length(&self) -> f32 {
+        self.rows.len() as f32 * self.step
+    }
+    pub fn split(&self, index: usize) -> f32 {
+        let lap = (index / 3) as f32;
+        lap * self.length()
+            + self
+                .sectors
+                .get(index % 3)
+                .copied()
+                .unwrap_or(self.length())
+    }
+    pub fn index(&self, s: f32) -> (usize, usize, f32) {
+        let n = self.rows.len();
+        let u = (s / self.step).rem_euclid(n as f32);
+        let i = u as usize % n;
+        (i, (i + 1) % n, u.fract())
+    }
+    pub fn at(&self, s: f32) -> Station {
+        let (i, j, t) = self.index(s);
+        let a = self.rows[i];
+        let b = self.rows[j];
+        let lerp = |a: f32, b: f32| a + (b - a) * t;
+        Station {
+            x: lerp(a.x, b.x),
+            z: lerp(a.z, b.z),
+            y: lerp(a.y, b.y),
+            h: a.h + wrap(b.h - a.h) * t,
+            bend: lerp(a.bend, b.bend),
+            grade: lerp(a.grade, b.grade),
+            sag: lerp(a.sag, b.sag),
+            bank: lerp(a.bank, b.bank),
+            half: lerp(a.half, b.half),
+            left: a.left.between(b.left, t),
+            right: a.right.between(b.right, t),
+        }
+    }
+}
+
+impl Car {
+    pub(crate) fn circuit(&self) -> &'static Circuit {
+        CIRCUITS[self.venue as usize]
+    }
+    pub(crate) fn road(&self) -> Station {
+        self.circuit().at(self.s)
+    }
+}

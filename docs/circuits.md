@@ -1,0 +1,59 @@
+# The Grand Prix circuits
+
+Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) or the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) with the [local game](../README.md) running. Both layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
+
+## Spa-Francorchamps
+
+![Formula approaching the left at Eau Rouge, with Raidillon ahead](spa.jpg)
+
+The first turn doubles back on itself. Look for the second pit complex on the descent to Eau Rouge. Load builds as you cross the bottom, then drops as you clear Raidillon. The climb continues well beyond the blind crest. The lowest point on this course is much later, near the exit of Stavelot. The corner labels follow the [circuit's guide](https://www.spa-francorchamps.be/en/news/96_the-corners-of-the-spa-francorchamps-circuit) and use [Jacky Ickx for Turn 9](https://www.total-motorsport.com/spa-francorchamps-corner-names-belgian-gp/).
+
+## Red Bull Ring
+
+![The run from Turn 1 toward Turn 3, with the steel bull to the right](spielberg.jpg)
+
+Turn right at the end of the uphill start straight. Keep going through the gentle left kink past the motorcycle chicane. The approach to Turn 3 climbs sharply. The next heavy stop, at Turn 4, is downhill, so the same pedal input buys less deceleration. The two quick right turns at the end bring you back past the pits.
+
+The [circuit's Formula 1 guide](https://www.redbullring.com/en/events-tickets/formula-1/formula-1-circuit/) gives the corner names and lists 65 m of elevation change. The smoothed centreline in this game spans 63.4 m. We kept the surveyed profile through each corner.
+
+## Dimensions and timing
+
+The 2026 FIA competition documents set the lap lengths and start offsets. Distance runs from the timing stripe, with the start line further along the lap. The first lap begins at the grid box. The second is a full lap between timing crossings. Sector lengths come directly from the 2026 FIA drawings for [Spa](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2) and [Spielberg](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2).
+
+| Course and FIA reference | Lap | Start offset | Sector ends from timing stripe | Elevation range in game |
+| --- | ---: | ---: | --- | ---: |
+| [Spa, Belgium](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_visa.pdf#page=4) | 7,004 m | 122 m | 2,254 m, 5,074 m, 7,004 m | 366.6 to 468.8 m |
+| [Spielberg, Austria](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_visa.pdf#page=4) | 4,326 m | 119.7 m | 1,215 m, 2,912 m, 4,326 m | 677.5 to 741.0 m |
+
+### How the road was measured
+
+The starting outlines were Tomislav Bacinger's [Belgium](https://github.com/bacinger/f1-circuits/blob/master/circuits/be-1925.geojson) and [Austria](https://github.com/bacinger/f1-circuits/blob/master/circuits/at-1969.geojson) lines, used under the [MIT licence](../deck/survey/geometry-license.txt). They provide the route and direction. The two edges of the racing surface were traced using the white lines in aerial imagery, with continuity checks at lane merges and smoothing through shadows and worn paint.
+
+At Spa the sources were the Service public de Wallonie [spring 2026 imagery](https://geoportail.wallonie.be/catalogue/529f7bfd-ad1c-402e-94c9-4c6c1e88d5ae.html), [2021-22 terrain](https://geoportail.wallonie.be/catalogue/a004e570-99d6-4fe5-b83d-49b774409278.html) and [surface heights](https://geoservices.wallonie.be/arcgis/rest/services/RELIEF/WALLONIE_MNS_2021_2022/MapServer). At Spielberg the sources were [basemap.at aerial imagery](https://basemap.at/) and the Land Steiermark laser surveys of [ground](https://gis.stmk.gv.at/arcgis/rest/services/OGD/ALSGelaendeinformation_1m_UTM33N/MapServer) and [surface](https://gis.stmk.gv.at/arcgis/rest/services/OGD/ALSHoeheninformation_1m_UTM33N/MapServer). See [data and artwork credits](../deck/credits.txt) for attribution and modifications.
+
+For each cross-section, the heights came from the centre and 2 m and 3.75 m to either side. The median gives the centre elevation and a fitted slope gives crossfall. The profile is smoothed around the full loop. Short gaps at underpasses use interpolation between sound road samples. The plan was scaled by about 0.15% at Spa and 0.24% at Spielberg to match official lap distances while preserving elevation. Estimates of forest cover come from the difference between the surface and ground surveys.
+
+The shipped [Spa](../deck/survey/spa.js) and [Spielberg](../deck/survey/spielberg.js) tables sample the resulting three-dimensional centreline every 2 m. They store east, south and elevation in millimetres, half-width in centimetres, and rise to the driver's right in parts per ten thousand. These are storage units. The source imagery, survey date, smoothing and choice of painted edge all limit accuracy. The nearby terrain uses a separate grid at roughly 10 m intervals.
+
+### What affects driving
+
+The renderer, tyre contacts, walls, minimap and timing use the same [track geometry](../deck/track.js). The [course model](../logic/src/course.rs) resolves gravity along and across the road and estimates normal load from speed and vertical curvature. The [left and right verge profiles](../deck/gp.js) put kerbs, pavement, grass, gravel and barriers at different distances around the lap. These are hand-fitted. The game simplifies individual kerb shapes and does not resolve suspension travel or airborne motion.
+
+Each car has its own dry trajectory. The [path solver](../tools/apex.py) varies speed and lateral position together over a complete lap, including the join across the timing stripe. It allows limited use of kerbs and penalises abrupt changes in direction and pedal demand. Only the lateral positions ship. The [runtime planner](../logic/src/line.rs) calculates target speeds using the corresponding car, road and tyre loads. This is a reference for clear conditions. It cannot predict a rival's next move.
+
+The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the locations marked on the FIA drawings, fitted to the barriers. There are 21 panels at Spa and 16 at Spielberg. A panel turns yellow before an impact or a car going the wrong way. After the opening seven seconds it also warns of cars moving slower than 4 m/s. The next panel shows green if the road ahead is clear. These warnings carry no automatic penalties.
+
+The grandstands, bridges, paddocks, marshal posts, billboards and landmarks are original approximations. Temporary event installations, sponsor positions and individual trees can differ from a given race weekend. The sprint uses the main course with closed pits. These are unofficial reconstructions, with no claim of survey certification or identical handling to a real car.
+
+### Maintaining the circuits
+
+After changing the road or verges, run `uv run tools/apex.py`, then `bun tools/track.mjs`. The [generator](../tools/track.mjs) checks both boundaries for intersections and refuses stale paths. `bun run test` checks geometry, grip over crests, lap timing, both cars in both sessions, resets and traffic passing a stationary player.
+
+For a live check, run `FULL=1 bun run test:circuits` with the game open. This exercises the garage and both classes through the finish. The following checks use the same public keyboard and controller inputs as a player, with a test driver outside the game aiming for 97% of the guide speed. The controller run hides the guide.
+
+```sh
+for track in spa spielberg; do
+  TRIAL=1 bun tools/driver.mjs "http://127.0.0.1:8794/?track=$track" || exit 1
+  PAD=1 TRIAL=1 bun tools/driver.mjs "http://127.0.0.1:8794/?track=$track" || exit 1
+done
+```

@@ -1,23 +1,12 @@
 // resolve rigid bodies in the same (east, south) plane as the renderer.
 // positive yaw rotates forward towards the driver's right.
-use crate::line::{LENGTH, road, wrap};
-use crate::track::{STEP, TRACK};
+use crate::line::wrap;
 use crate::vehicle::{Car, Spec};
 use exact_game::{Vec2, math};
-
-const WALL: f32 = 11.9;
 
 fn direction(h: f32) -> Vec2 {
     let (sin, cos) = math::sin_cos(h);
     Vec2::new(sin, -cos)
-}
-
-fn centreline(s: f32) -> Vec2 {
-    let u = (s / STEP).rem_euclid(TRACK.len() as f32);
-    let i = u as usize % TRACK.len();
-    let [x, z, ..] = TRACK[i];
-    let [nx, nz, ..] = TRACK[(i + 1) % TRACK.len()];
-    Vec2::new(x, z) + Vec2::new(nx - x, nz - z) * u.fract()
 }
 
 #[derive(Clone, Copy, Default)]
@@ -34,7 +23,7 @@ impl Body {
     fn car(c: &Car, spec: Spec) -> Self {
         let forward = direction(c.heading());
         Self {
-            centre: centreline(c.s) + direction(road(c.s).0).perp() * c.offset,
+            centre: c.road().centre() + direction(c.road().h).perp() * c.offset,
             forward,
             velocity: forward * c.speed + forward.perp() * c.lateral,
             spin: c.yaw,
@@ -54,11 +43,11 @@ impl Body {
 
     fn apply(self, c: &mut Car, shift: Vec2) {
         // separate geometry without turning the car or adding kinetic energy.
-        let (h, bend) = road(c.s);
-        let tangent = direction(h);
-        c.s += shift.dot(tangent) / (1. - c.offset * bend).max(0.6);
+        let road = c.road();
+        let tangent = direction(road.h);
+        c.s += shift.dot(tangent) / road.scale(c.offset);
         c.offset += shift.dot(tangent.perp());
-        c.relative = wrap(c.relative + wrap(h - road(c.s).0));
+        c.relative = wrap(c.relative + wrap(road.h - c.road().h));
 
         let speed = self.velocity.dot(self.forward);
         let lateral = self.velocity.dot(self.forward.perp());
@@ -148,8 +137,9 @@ fn between(a: Body, b: Body, spec: Spec) -> Option<Contact> {
 
 fn barrier(car: &Car, body: Body, spec: Spec) -> Option<Contact> {
     let side = car.offset.signum();
-    let (h, k) = road(car.s);
-    let tangent = direction(h);
+    let course = car.circuit();
+    let road = car.road();
+    let tangent = direction(road.h);
     let mut normal = Vec2::ZERO;
     let mut depth = 0.;
     let mut points = [Vec2::ZERO; 2];
@@ -164,9 +154,15 @@ fn barrier(car: &Car, body: Body, spec: Spec) -> Option<Contact> {
             // the inside of a bend can catch a door between the axles.
             let arm = body.forward * x + body.forward.perp() * y;
             let point = body.centre + arm;
-            let s = car.s + arm.dot(tangent) / (1. - k * car.offset).max(0.6);
-            let n = direction(road(s).0).perp() * side;
-            let overlap = (point - centreline(s)).dot(n) - WALL;
+            let s = car.s + arm.dot(tangent) / road.scale(car.offset);
+            let foot = course.at(s);
+            let outward = direction(foot.h).perp() * side;
+            let wall = foot.side(side).wall;
+            // a tapering guardrail has a longitudinal component to its normal.
+            let slope =
+                (course.at(s + 1.).side(side).wall - course.at(s - 1.).side(side).wall) * 0.5;
+            let n = (outward - direction(foot.h) * (slope / foot.scale(side * wall))).normalize();
+            let overlap = (point - foot.centre() - outward * wall).dot(n);
             if overlap > 0. {
                 if overlap > depth {
                     depth = overlap;
@@ -255,8 +251,9 @@ pub fn resolve(cars: &mut [Car], spec: Spec) {
                 continue;
             }
             for a in left {
-                let ds = ((a.s - b.s + LENGTH * 0.5).rem_euclid(LENGTH) - LENGTH * 0.5).abs();
-                if a.finish > 0. || ds > radius * 4. || (a.offset - b.offset).abs() > radius * 2. {
+                let lap = a.circuit().length();
+                let ds = ((a.s - b.s + lap * 0.5).rem_euclid(lap) - lap * 0.5).abs();
+                if a.finish > 0. || ds > radius * 10. || (a.offset - b.offset).abs() > radius * 2. {
                     continue;
                 }
                 let mut first = Body::car(a, spec);
@@ -281,7 +278,8 @@ pub fn resolve(cars: &mut [Car], spec: Spec) {
             }
         }
         for car in cars.iter_mut() {
-            if car.finish > 0. || car.offset.abs() + radius < WALL {
+            if car.finish > 0. || car.offset.abs() + 2. * radius < car.road().side(car.offset).wall
+            {
                 continue;
             }
             let mut body = Body::car(car, spec);
@@ -303,15 +301,58 @@ mod traffic;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::track::AURELIA;
 
     fn energy(b: Body) -> f32 {
         0.5 * (b.velocity.length_squared() / b.inv_mass + b.spin * b.spin / b.inv_inertia)
     }
 
     #[test]
+    fn a_tapering_barrier_deflects_a_car_running_parallel_to_the_track() {
+        for (track, s, side) in [
+            (&crate::track::SPA, 4555., -1.),
+            (&crate::track::SPIELBERG, 1062., 1.),
+        ] {
+            let spec = Spec::FORMULA;
+            let mut car = Car::grid(
+                s,
+                side * (track.at(s).side(side).wall - spec.half_width - 0.3),
+            );
+            car.venue = track.id;
+            car.speed = 47.;
+            let before = Body::car(&car, spec);
+            let bump = barrier(&car, before, spec).unwrap();
+            assert!(bump.normal.dot(before.forward) > 0.18);
+            resolve(std::slice::from_mut(&mut car), spec);
+            assert!(car.hits > 0 && car.speed < 46. && car.lateral * side < 0.);
+            let after = Body::car(&car, spec);
+            assert!(energy(after) < energy(before));
+            assert!(barrier(&car, after, spec).is_none());
+        }
+    }
+
+    #[test]
+    fn rear_impact_transfers_speed_across_each_grand_prix_timing_stripe() {
+        for track in [&crate::track::SPA, &crate::track::SPIELBERG] {
+            for spec in [Spec::GT, Spec::FORMULA] {
+                let s = track.length() - 2. * spec.half_length + 0.09;
+                let mut cars = [Car::grid(s, 0.), Car::grid(0., 0.)];
+                for car in &mut cars {
+                    car.venue = track.id;
+                }
+                cars[0].speed = 57.;
+                cars[1].speed = 30.;
+                resolve(&mut cars, spec);
+                assert!(cars[0].speed < 45. && cars[1].speed > 42.);
+                assert_eq!((cars[0].hits, cars[1].hits), (1, 1));
+            }
+        }
+    }
+
+    #[test]
     fn rear_contact_transfers_speed_to_the_lapped_car_across_the_stripe() {
         let spec = Spec::GT;
-        let mut cars = [Car::grid(LENGTH - 4.45, 0.), Car::grid(0., 0.)];
+        let mut cars = [Car::grid(AURELIA.length() - 4.45, 0.), Car::grid(0., 0.)];
         cars[0].speed = 42.;
         cars[1].speed = 18.;
         resolve(&mut cars, spec);
@@ -320,7 +361,7 @@ mod tests {
         assert!((trailer.speed + leader.speed - 60.).abs() < 0.05);
         assert_eq!((trailer.hits, leader.hits), (1, 1));
         assert!(trailer.impact > 10. && leader.impact > 10.);
-        assert!(leader.s + LENGTH - trailer.s >= 2. * spec.half_length - 0.005);
+        assert!(leader.s + AURELIA.length() - trailer.s >= 2. * spec.half_length - 0.005);
         resolve(&mut cars, spec);
         assert_eq!((cars[0].hits, cars[1].hits), (1, 1));
     }
@@ -329,7 +370,7 @@ mod tests {
     fn a_stopped_leader_moves_from_the_impulse_not_from_position_correction() {
         let spec = Spec::GT;
         for order in [0, 1] {
-            let mut cars = [Car::grid(LENGTH - 0.01, 0.); 2];
+            let mut cars = [Car::grid(AURELIA.length() - 0.01, 0.); 2];
             let start = cars[order].s;
             cars[1 - order].s -= 4.25;
             cars[1 - order].speed = 30.;

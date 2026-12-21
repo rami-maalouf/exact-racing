@@ -1,5 +1,4 @@
 import * as T from "./three.js";
-import { track } from "./track.js";
 
 const clamp = T.MathUtils.clamp;
 
@@ -52,12 +51,12 @@ function rubber(scene) {
       cursor = count = 0;
       mesh.visible = false;
     },
-    add(w, x, z, dx, dz, alpha) {
+    add(w, x, y, z, dx, dy, dz, alpha) {
       const k = cursor * 4;
-      positions.setXYZ(k, w.x - w.dx, 0.006, w.z - w.dz);
-      positions.setXYZ(k + 1, w.x + w.dx, 0.006, w.z + w.dz);
-      positions.setXYZ(k + 2, x - dx, 0.006, z - dz);
-      positions.setXYZ(k + 3, x + dx, 0.006, z + dz);
+      positions.setXYZ(k, w.x - w.dx, w.y - w.dy, w.z - w.dz);
+      positions.setXYZ(k + 1, w.x + w.dx, w.y + w.dy, w.z + w.dz);
+      positions.setXYZ(k + 2, x - dx, y - dy, z - dz);
+      positions.setXYZ(k + 3, x + dx, y + dy, z + dz);
       for (let i = 0; i < 4; i++) tint.setXYZW(k + i, 1, 1, 1, i < 2 ? w.alpha : alpha);
       for (const attribute of [positions, tint]) {
         attribute.addUpdateRange(k * attribute.itemSize, 4 * attribute.itemSize);
@@ -113,7 +112,7 @@ function spray(scene) {
       for (const p of pool) p.life = 0;
       mesh.visible = false;
     },
-    emit(x, z, vx, vz, kind, amount) {
+    emit(x, ground, z, vx, vz, kind, amount) {
       const p = pool[index];
       index = (index + 1) % pool.length;
       p.spark = kind === "spark";
@@ -121,6 +120,7 @@ function spray(scene) {
       p.life = p.duration;
       p.x = x;
       p.z = z;
+      p.ground = ground;
       p.y = p.spark ? 0.27 : 0.23;
       p.vx = vx + (Math.random() - 0.5) * (p.spark ? 8 : 1.4);
       p.vz = vz + (Math.random() - 0.5) * (p.spark ? 8 : 1.4);
@@ -144,7 +144,7 @@ function spray(scene) {
         }
         const t = 1 - p.life / p.duration;
         const size = p.spark ? 0.118 : 0.71 + 1.72 * t;
-        axis.position.set(p.x, p.y, p.z);
+        axis.position.set(p.x, p.ground + p.y, p.z);
         axis.scale.set(size, p.spark ? 0.048 : size * 0.84, 1);
         axis.quaternion.copy(camera.quaternion);
         axis.updateMatrix();
@@ -166,7 +166,7 @@ export function tyreTraces(scene) {
     air = spray(scene);
   const cars = [];
   let lastTime = -1;
-  return (state, dt, camera) => {
+  return (state, dt, camera, track) => {
     const reset = state.phase === "menu" || state.phase === "grid" || state.time < lastTime;
     lastTime = state.time;
     if (reset) {
@@ -209,11 +209,13 @@ export function tyreTraces(scene) {
       const near = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < 105 ** 2;
       const vx = (sn * c.speed + cs * c.lateral) * 0.13,
         vz = (-cs * c.speed + sn * c.lateral) * 0.13;
-      if (near && c.hits > history.hits && c.impact > 8 && Math.abs(c.offset) > 9) {
-        const wall = Math.sign(c.offset) * 11.73;
+      const barrier = (c.offset < 0 ? p.left : p.right).wall;
+      if (near && c.hits > history.hits && c.impact > 8 && Math.abs(c.offset) > barrier - 2.9) {
+        const wall = Math.sign(c.offset) * (barrier - 0.17);
         for (let j = 0; j < 9; j++)
           air.emit(
             p.x + wall * Math.cos(p.h) - rear * Math.sin(p.h),
+            p.y + p.bank * wall - p.grade * rear,
             p.z + wall * Math.sin(p.h) + rear * Math.cos(p.h),
             vx - Math.sign(wall) * Math.cos(p.h) * 2,
             vz - Math.sign(wall) * Math.sin(p.h) * 2,
@@ -226,19 +228,29 @@ export function tyreTraces(scene) {
         const lateral = w.side * halfTrack;
         const a = x - sn * rear + cs * lateral,
           b = z + cs * rear + sn * lateral;
-        const edge = Math.abs(c.offset - rear * Math.sin(relative) + lateral * Math.cos(relative));
-        const alpha = edge < 7.48 ? strength * 0.61 : 0;
+        const side = c.offset - rear * Math.sin(relative) + lateral * Math.cos(relative);
+        const edge = Math.abs(side);
+        const y =
+          p.y + side * p.bank - p.grade * (rear * Math.cos(relative) + lateral * Math.sin(relative)) + 0.012;
+        const dy = width * (p.bank * Math.cos(relative) - p.grade * Math.sin(relative));
+        const alpha = edge < p.half - 0.02 ? strength * 0.61 : 0;
         const distance = w.x == null ? 0 : Math.hypot(a - w.x, b - w.z);
-        if ((w.alpha || alpha) && distance < Math.min(8, 1 + dt * (speed + sideways + 5)) && distance > 0.035) {
-          marks.add(w, a, b, cs * width, sn * width, alpha);
+        if (
+          (w.alpha || alpha) &&
+          distance < Math.min(8, 1 + dt * (speed + sideways + 5)) &&
+          distance > 0.035
+        ) {
+          marks.add(w, a, y, b, cs * width, dy, sn * width, alpha);
         }
         w.x = a;
+        w.y = y;
+        w.dy = dy;
         w.z = b;
         w.dx = cs * width;
         w.dz = sn * width;
         w.alpha = alpha;
 
-        const dirt = edge > 9.4 && speed > 5;
+        const dirt = edge > (side < 0 ? p.left : p.right).paved && speed > 5;
         const rate = dirt ? Math.min(36, speed * 1.38) : alpha * 55;
         if (!near || !rate) {
           w.rate = 0;
@@ -247,7 +259,7 @@ export function tyreTraces(scene) {
         w.rate += Math.min(dt, 0.08) * rate;
         if (w.rate >= 1) {
           w.rate %= 1;
-          air.emit(a, b, vx, vz, dirt ? "dust" : "smoke", dirt ? 0.36 : alpha * 0.19);
+          air.emit(a, y, b, vx, vz, dirt ? "dust" : "smoke", dirt ? 0.36 : alpha * 0.19);
         }
       }
     }

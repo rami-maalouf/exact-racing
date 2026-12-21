@@ -1,4 +1,5 @@
-use crate::line::{road, wrap, ASPHALT_EDGE, KERB_EDGE};
+use crate::course::Station;
+use crate::line::wrap;
 use exact_game::{math, Data};
 
 const UPSHIFT: f32 = 0.97;
@@ -14,6 +15,7 @@ pub struct Spec {
     pub front: f32,
     pub peak_slip: f32,
     pub grip: f32,
+    pub normal: f32,
     pub downforce: f32,
     pub max: f32,
     pub drag: f32,
@@ -41,12 +43,29 @@ pub(crate) struct Loads {
 }
 
 impl Spec {
+    // grip available on a proposed path. weight the two contact patches
+    // by lateral transfer, so running the loaded outer tyre over the kerb
+    // costs more than clipping it with the light inside tyre.
+    pub(crate) fn on_path(self, road: Station, offset: f32, speed: f32, curve: f32) -> Self {
+        let mut spec = road.loaded(self, speed);
+        if offset.abs() + self.half_track + 0.11 > road.half {
+            let ay = curve * speed * speed + road.cross_slope();
+            let left = spec.loads(speed, 0., ay).left;
+            let grip = left * Surface::at(road, offset - self.half_track).grip()
+                + (1. - left) * Surface::at(road, offset + self.half_track).grip();
+            spec.grip *= grip;
+            spec.downforce *= grip;
+        }
+        spec
+    }
+
     // quasi-steady load transfer for an axle pair on tarmac. force units here
     // and in the chassis are newtons per kilogram.
     pub(crate) fn loads(self, v: f32, ax: f32, ay: f32) -> Loads {
         let grip = self.grip_at(v);
         let roll = self.grip * self.height / 9.81;
-        let front = ((self.front * self.grip + self.aero_front * self.downforce * v * v
+        let front = ((self.front * self.grip * self.normal
+            + self.aero_front * self.downforce * v * v
             - ax * roll / self.wheelbase)
             / grip)
             .clamp(0.16, 0.84);
@@ -79,6 +98,7 @@ impl Spec {
         lock: 0.56,
         peak_slip: 0.11,
         grip: 13.9,
+        normal: 1.,
         downforce: 0.0012,
         max: 78.,
         launch: 8.9,
@@ -105,6 +125,7 @@ impl Spec {
         lock: 0.43,
         peak_slip: 0.085,
         grip: 17.9,
+        normal: 1.,
         downforce: 0.0058,
         max: 92.,
         launch: 13.7,
@@ -119,7 +140,7 @@ impl Spec {
         low_rev_falloff: 0.75,
     };
     pub fn grip_at(self, v: f32) -> f32 {
-        self.grip + self.downforce * v * v
+        self.grip * self.normal + self.downforce * v * v
     }
     pub fn braking(self, v: f32) -> f32 {
         (self.grip_at(v) * self.brake_grip).min(self.brake)
@@ -188,6 +209,7 @@ pub struct Controls {
 
 #[derive(Clone, Copy, Default, Data)]
 pub struct Car {
+    pub(crate) venue: u8,
     pub s: f32,
     pub offset: f32,
     // vehicle frame in metres per second. positive yaw and lateral motion go right.
@@ -222,30 +244,33 @@ pub struct Car {
 struct Surface {
     kerb: f32,
     gravel: f32,
+    grass: f32,
     shoulder: f32,
 }
 impl Surface {
-    fn at(offset: f32) -> Self {
+    fn at(road: Station, offset: f32) -> Self {
         let past = |edge: f32| ((offset.abs() - edge) / 0.22 + 0.5).clamp(0., 1.);
-        // the painted strip between the kerb and the stones is still paved.
-        let gravel = past(9.4);
+        let verge = road.side(offset);
+        let outside = past(verge.paved);
+        let past_kerb = past(road.half + verge.kerb);
         Self {
-            kerb: past(ASPHALT_EDGE) - past(KERB_EDGE),
-            shoulder: past(KERB_EDGE) - gravel,
-            gravel,
+            kerb: past(road.half) - past_kerb,
+            shoulder: past_kerb - outside,
+            gravel: outside * verge.gravel,
+            grass: outside * (1. - verge.gravel),
         }
     }
     fn grip(&self) -> f32 {
-        1. - 0.16 * self.kerb - 0.1 * self.shoulder - 0.70 * self.gravel
+        1. - 0.16 * self.kerb - 0.1 * self.shoulder - 0.70 * self.gravel - 0.62 * self.grass
     }
     // an additional resistive force at each tyre, opposite its actual motion.
     fn drag(&self, vx: f32, vy: f32) -> f32 {
-        if self.kerb == 0. && self.gravel == 0. {
+        if self.kerb == 0. && self.gravel == 0. && self.grass == 0. {
             return 0.;
         }
         let squared = vx * vx + vy * vy;
         let loose = self.gravel * (1.2 + 0.0011 * squared).min(6.3);
-        0.25 * (loose + 0.6 * self.kerb) / squared.sqrt().max(2.)
+        0.25 * (loose + self.grass * 0.9 + 0.6 * self.kerb) / squared.sqrt().max(2.)
     }
 }
 
@@ -309,10 +334,12 @@ impl Car {
         }
     }
     pub fn heading(self) -> f32 {
-        wrap(road(self.s).0 + self.relative)
+        wrap(self.road().h + self.relative)
     }
     pub fn recover(&mut self) {
-        let mut fixed = Self::grid(self.s, self.offset.clamp(-5., 5.));
+        let edge = (self.road().half - 1.5).min(5.);
+        let mut fixed = Self::grid(self.s, self.offset.clamp(-edge, edge));
+        fixed.venue = self.venue;
         fixed.hits = self.hits;
         *self = fixed;
     }
@@ -431,6 +458,7 @@ impl Car {
     }
 
     fn forces(&self, spec: Spec, wheel: f32, engine: f32, brake: f32) -> Forces {
+        let road = self.road();
         let (sw, cw) = math::sin_cos(wheel);
         let (sr, cr) = math::sin_cos(self.relative);
         let loads = spec.loads(self.speed, self.transfer, self.ay);
@@ -462,7 +490,7 @@ impl Car {
                 (-spec.half_track, loads.left),
                 (spec.half_track, 1. - loads.left),
             ] {
-                let surface = Surface::at(self.offset + sr * x + cr * y);
+                let surface = Surface::at(road, self.offset + sr * x + cr * y);
                 let vx = self.speed - self.yaw * y;
                 let grip = load * share * surface.grip();
                 let (u, w) = if front {
@@ -508,6 +536,9 @@ impl Car {
     pub fn drive(&mut self, c: Controls, spec: Spec, dt: f32) {
         self.throttle = c.pedal.max(0.);
         self.brake = (-c.pedal).max(0.);
+        let road = self.road();
+        let (sr, cr) = math::sin_cos(self.relative);
+        let spec = road.loaded(spec, cr * self.speed - sr * self.lateral);
         self.gearbox(spec, c.reverse, dt);
         self.steer_toward(c.steer, spec, dt);
         self.impact = (self.impact * (1. - dt * 6.)).max(0.);
@@ -521,8 +552,13 @@ impl Car {
         self.kerb = forces.kerb;
         self.gravel = forces.gravel;
         self.rear_slip = forces.rear_slip;
-        let ax = forces.forward - rolling * v.signum();
-        let ay = forces.side;
+        // resolve gravity into the car's own axes even while sliding or
+        // reversing. static friction holds a stationary car on the grid.
+        let moving = ((v.abs() + self.lateral.abs()) * 2.).min(1.);
+        let along = moving * road.uphill();
+        let across = moving * road.cross_slope();
+        let ax = forces.forward - rolling * v.signum() - cr * along - sr * across;
+        let ay = forces.side + sr * along - cr * across;
         let old_yaw = self.yaw;
         self.yaw += spec.mass * forces.moment / spec.inertia * dt;
         let rotation = (self.yaw + old_yaw) * 0.5 * dt;
@@ -536,12 +572,10 @@ impl Car {
         self.ax += (ax - self.ax) * dt * 16.;
         self.ay += (ay - self.ay) * dt * 16.;
 
-        let (sr, cr) = math::sin_cos(self.relative);
-        let (h, bend) = road(self.s);
-        let ds = (cr * vx - sr * vy) * dt / (1. - self.offset * bend).max(0.5);
+        let ds = (cr * vx - sr * vy) * dt / road.scale(self.offset);
         self.s += ds;
         self.offset += (sr * vx + cr * vy) * dt;
-        self.relative = wrap(self.relative + rotation - wrap(road(self.s).0 - h));
+        self.relative = wrap(self.relative + rotation - wrap(self.road().h - road.h));
     }
 }
 

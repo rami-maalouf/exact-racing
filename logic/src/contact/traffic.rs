@@ -1,13 +1,14 @@
-use super::{centreline, math, road, Car, Vec2};
-use crate::line::{plan, Line};
-use crate::{Controls, ExactRacing, Game, Options, Race, COUNTDOWN};
+use super::{Car, Vec2, math};
+use crate::line::{Line, plan};
+use crate::{COUNTDOWN, Controls, ExactRacing, Game, Options, Race};
 
 // reproduce the faster keyboard driver from tools/driver.mjs without a
 // browser clock. the test driver sees no rivals and can only press keys.
 fn keys(car: Car, line: &Line) -> Controls {
     let position = |s, offset| {
-        let (sin, cos) = math::sin_cos(road(s).0);
-        centreline(s) + Vec2::new(cos, sin) * offset
+        let road = car.circuit().at(s);
+        let (sin, cos) = math::sin_cos(road.h);
+        road.centre() + Vec2::new(cos, sin) * offset
     };
     let v = car.speed.max(8.);
     let ahead = ((car.s + (v * 0.56).max(10.)) / 4.).ceil() * 4.;
@@ -114,6 +115,8 @@ fn race_with_uneven_key_timing() {
             hits += hit as u32;
             peak = peak.max(slip);
         }
-        println!("formula={formula} 512 races, {touches} with contact, {hits} with a hit, peak sideslip {peak:.2} degrees");
+        println!(
+            "formula={formula} 512 races, {touches} with contact, {hits} with a hit, peak sideslip {peak:.2} degrees"
+        );
     }
 }

@@ -138,7 +138,7 @@ After `bun run test`, run `bun run test:traffic` to repeat the [timing sweep](..
 
 Extending the same sweep to 4,096 timings per class exposed the two close passes at runs 2545 in Formula and 3830 in GT. With the revised opponents, all 8,192 races finished. Peak sideslip was 5.77° in Formula and 5.17° in GT. These are variations of one programmed driving strategy. They measure sensitivity to timing and other cars. They cannot predict how often a person will spin.
 
-For a faster solo check, `bun run test:limit` targets 97% of the guide speed on keyboard and simulated gamepad. The markers are hidden during gamepad runs. The external driver can still read the speed profile. Both classes must stay within 7.5 m of the centreline with no contact over two laps.
+For a faster solo check, `bun run test:limit` targets 97% of the guide speed on keyboard and simulated gamepad at Costa Aurelia. The markers are hidden during gamepad runs. The external driver can still read the speed profile. Both classes must stay within 7.5 m of the centreline with no contact over two laps. The [Grand Prix checks](circuits.md) use the measured width at each station.
 
 All four runs completed both laps with no contact. These are peak values at the driver's sampling times, about 116 ms apart.
 

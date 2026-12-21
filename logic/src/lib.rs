@@ -2,17 +2,26 @@ use exact_game::*;
 use std::fmt::Write;
 
 mod advice;
+#[expect(
+    clippy::excessive_precision,
+    reason = "the generated lateral offsets use a uniform precision in metres"
+)]
+mod apex;
+#[cfg(test)]
+mod circuits;
 mod contact;
+mod course;
 mod line;
 mod pilot;
 #[expect(
     clippy::excessive_precision,
-    reason = "the generated track preserves the fixed precision of the shared web geometry"
+    clippy::approx_constant,
+    reason = "the generated survey preserves web geometry, including widths of 6.28 metres"
 )]
 mod track;
 mod vehicle;
 
-use line::{plan, LENGTH};
+use course::Circuit;
 use vehicle::{Car, Controls, Spec};
 
 const COUNTDOWN: u32 = 3 * ExactRacing::HZ;
@@ -24,6 +33,7 @@ pub struct Options {
     #[restart]
     pub restart: bool,
     pub playing: bool,
+    pub circuit: String,
     pub trial: bool,
     pub formula: bool,
     #[live]
@@ -80,15 +90,21 @@ pub struct Race {
 
 impl Race {
     pub fn grid(o: &Options) -> Self {
+        let course = Circuit::named(&o.circuit);
+        let slot = |row: f32, side: f32| {
+            let s = if course.start > 0. {
+                course.start - 3. - 8. * row
+            } else {
+                -5. * row
+            };
+            let mut car = Car::grid(s, side);
+            car.venue = course.id;
+            car
+        };
         let cars = if o.trial {
-            vec![Car::grid(0., 0.)]
+            vec![slot(0., 0.)]
         } else {
-            vec![
-                Car::grid(-15., 2.),
-                Car::grid(0., -2.),
-                Car::grid(-5., 2.),
-                Car::grid(-10., -2.),
-            ]
+            vec![slot(3., 2.), slot(0., -2.), slot(1., 2.), slot(2., -2.)]
         };
         Self {
             cars,
@@ -127,7 +143,9 @@ impl Race {
         }
         self.assisted |= o.automatic;
         let spec = if o.formula { Spec::FORMULA } else { Spec::GT };
-        let line = plan(o.formula);
+        let course = self.cars[0].circuit();
+        let line = course.plan(o.formula);
+        let finish = course.length() * LAPS as f32;
         let dt = 1. / ExactRacing::HZ as f32 / 4.;
         let elapsed = self.elapsed();
         let mut controls = [Controls::default(); 4];
@@ -157,7 +175,7 @@ impl Race {
                 };
                 if i == 0 {
                     let sector = self.sectors.len() as u32 + 1;
-                    let end = sector as f32 / SECTORS as f32 * LENGTH;
+                    let end = course.split(self.sectors.len());
                     if sector <= LAPS * SECTORS && car.s >= end && car.s > old {
                         let time = crossed(end);
                         self.sectors.push(time - self.sector_start);
@@ -172,8 +190,8 @@ impl Race {
                         }
                     }
                 }
-                if car.s >= LENGTH * LAPS as f32 && car.s > old {
-                    car.finish = crossed(LENGTH * LAPS as f32);
+                if car.s >= finish && car.s > old {
+                    car.finish = crossed(finish);
                 }
             }
             contact::resolve(&mut self.cars, spec);
@@ -207,8 +225,8 @@ impl Race {
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
         let mut json = String::with_capacity(3000);
-        write!(json,r#"{{"phase":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.phase(o),o.paused,o.automatic,self.assisted,o.trial,o.formula,countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        write!(json,r#"{{"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,o.formula,countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
@@ -271,16 +289,17 @@ impl Game for ExactRacing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::track::AURELIA;
 
     #[test]
     fn finish_order_uses_crossing_time_after_the_checkered_flag() {
         let mut race = Race::grid(&Options::default());
         assert_eq!(race.position(), 4);
-        race.cars[0].s = 2. * LENGTH;
+        race.cars[0].s = 2. * AURELIA.length();
         race.cars[0].finish = 145.;
         race.cars[1].finish = 144.;
         race.cars[2].finish = 145.001;
-        race.cars[2].s = 2. * LENGTH + 0.1;
+        race.cars[2].s = 2. * AURELIA.length() + 0.1;
         assert_eq!(race.position(), 2);
     }
 

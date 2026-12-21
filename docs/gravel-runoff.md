@@ -4,7 +4,9 @@
 
 In the clip, follow the pedal bars from 36.7 to 37.7 seconds. The car crosses deep gravel at full throttle. Its speed falls by 74 km/h and the displayed gap to Cruz grows by 0.46 s. The exact contribution of surface, steering and the existing wing damage is unknown. The footage gives us a useful driving situation to reproduce. It cannot establish a real car's deceleration rate.
 
-## One second on the start straight
+## One second on Costa Aurelia's start straight
+
+The offsets below are specific to the coastal circuit. At [Spa and Spielberg](circuits.md), the car samples each wheel against the kerb, paved area and loose surface on that side of the road at its current position.
 
 Speeds in km/h. The first row comes from the video display at 0.2 s intervals. The other rows come from Exact Racing's Rust simulation. The only shared conditions are entry speed, elapsed time and the displayed pedal inputs.
 

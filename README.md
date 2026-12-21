@@ -4,7 +4,15 @@
 
 ![Formula arriving too fast for the first corner, with red markers falling away to yellow](docs/first-corner.jpg)
 
-Costa Aurelia is an original 2.402 km coastal circuit. Pick **Formula** or **Vector GT** in the [garage](docs/garage.jpg). Race three opponents from the back of the grid or run two solo laps in **Time trial**. Both sessions use a standing start and time three sectors per lap.
+Choose a circuit in the [garage](docs/garage.jpg) with the buttons at the top or the left and right arrow keys. Then pick **Formula** or **Vector GT**. Race three opponents from the back of the grid or run two solo laps in **Time trial**. Both sessions use a standing start and time three sectors per lap.
+
+| Open on this Mac | Lap | What to try |
+| --- | ---: | --- |
+| [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) | 7.004 km | Try the nose camera through the compression at Eau Rouge and the blind crest at Raidillon. |
+| [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) | 4.326 km | Brake uphill for Turn 3 and compare the downhill stop into Turn 4. |
+| [Costa Aurelia](http://127.0.0.1:8794/?track=aurelia) | 2.402 km | Practise steering under braking on the original coastal circuit. |
+
+The Grand Prix layouts use surveyed terrain, measured road edges and original scenery. See the [circuit notes](docs/circuits.md) for data sources, accuracy and the limits of the reconstruction. The sprint races use the main course, with the pits closed.
 
 ## Driving the first corner
 
@@ -25,7 +33,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Rear view | Hold Q |
 | Full line, corners, off | G |
 
-**Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each car and session type has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
+**Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
 
 ## How the driving works
 
@@ -33,15 +41,15 @@ The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It 
 
 Both classes have braking, traction and stability assistance. [Steering under braking](docs/handling.md#turning-as-speed-falls) follows the front tyres' available grip as you slow down. The outside front brake can help catch a rear slide. [Power on exit](docs/handling.md#power-on-exit) builds more gradually at low speeds, rises and falls with engine revs in each gear and backs off as the rear tyres slide. These systems work with the racing line visible or hidden.
 
-The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. Kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. A wing or bumper can reach it before the centre of the car does.
+The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. On Costa Aurelia, kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. Spa and Spielberg have separate left and right [barrier and runoff profiles](deck/gp.js) that change along the lap.
 
-The [planner](logic/src/line.rs) compares five paths constrained by the tarmac edges. It balances curvature and distance, works backwards from bends to reserve braking distance, then forwards to account for acceleration. It uses the car's axle loads and grip, reserving 9% of nominal lateral force at the corner speed ceiling and 4.5% of available braking force. The [forecast](logic/src/advice.rs) combines this speed profile with the driver's actual speed and pedal input. The display hides markers obscured by cars. It does not re-plan an overtake. The reference is a deterministic estimate for a clear lap, without a learned model or a guarantee of a global optimum.
+On Costa Aurelia the [planner](logic/src/line.rs) compares five candidate paths. At Spa and Spielberg an [offline solver](tools/apex.py) computes a dry line for each class across the entire lap. The game works backwards from bends to reserve braking distance, then forwards to account for acceleration. It uses the car's axle loads and grip, reserving 9% of nominal lateral force at the corner speed ceiling (12.5% for the GT at the Grand Prix circuits) and 4.5% of available braking force. The [forecast](logic/src/advice.rs) combines this speed profile with the driver's actual speed and pedal input. The display hides markers obscured by cars. It does not re-plan an overtake. The reference is a deterministic estimate for a clear lap, without a learned model or a guarantee of a global optimum.
 
 ### Checks and limits
 
 From 200 km/h, Formula stopped in 65.72 m on asphalt. The GT took 98.21 m on asphalt and 142.70 m on uniform gravel. On the second lap of a separate solo test, the demonstration driver's mean absolute speed difference from the guide was 0.35 m/s in Formula and 0.29 m/s in GT. Both cars are fictional. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
 
-Motion is planar. The collision hulls are rigid rectangles and the car body pitches and rolls visually. Suspension travel, wheel rotation dynamics, individual wheel impacts, rollovers, deformation, wear, fuel and tyre temperature are outside this model. The [scanned asphalt and kerbs](deck/surface.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
+Cars follow the road surface. Gradient and crossfall affect acceleration, and crests and compressions change normal load. Contacts use rigid rectangles in plan view. Suspension travel, wheel rotation dynamics, individual wheel impacts, rollovers, deformation, wear, fuel and tyre temperature are outside this model. The [coastal road](deck/surface.js), [Grand Prix roads](deck/circuits/road.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
 
 ### Reference notes
 
@@ -53,13 +61,15 @@ Useful technical background includes [planar vehicle motion](https://www.mathwor
 
 Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On this Mac, source `/Volumes/Exact/env.sh` first to select the SDK toolchain and SSD caches. On a fresh checkout run `bun install --frozen-lockfile` and `bun exact.mjs --help` before building.
 
-[Track stations](deck/track.js) are shared between scenery and physics. After changing the knots, run `bun tools/track.mjs` to regenerate the Rust table. [Three.js](deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. Rendering resolution decreases when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
+[Track stations](deck/track.js) are shared between scenery and physics. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to regenerate the Rust tables. [Three.js](deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. Rendering resolution decreases when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
 
 | Command | What it checks or runs |
 | --- | --- |
 | `bun run dev` | Build the local Three.js bundle and start Exact's web development loop |
 | `bun run build` | Check the geometry, bundle Three.js and package the web game |
 | `bun run test` | Track consistency, Rust gameplay, determinism and Contract diagnostics |
+| `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
+| `FULL=1 bun run test:circuits` | Also complete four two-lap runs across the two Grand Prix tracks and check timing, results and frame intervals |
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
 | `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
@@ -71,8 +81,8 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
 | `uv run tools/corners.py` | After `bun run test`, replay public F1 25 telemetry through the Rust car. The [GT7 check](docs/handling.md#replaying-player-telemetry) uses a separate dataset |
 
-The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The frame sample measures six seconds of animation callbacks at 1440 by 900. It cannot establish input latency or sustained performance on other hardware.
+The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The coastal test samples six seconds of animation callbacks at 1440 by 900. `FULL=1 bun run test:circuits` measures those intervals and the minimum canvas width through both laps of each Grand Prix run. These checks cannot establish input latency or sustained performance on other hardware.
 
 The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](proof.mjs) on the Linux and web development hosts. The proof includes the local Three.js bundle and verifies a rendered frame on web. Release builds are unpinned.
 
-See the [vehicle credits](deck/credits.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library.
+See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library.

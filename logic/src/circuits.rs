@@ -1,0 +1,166 @@
+use super::*;
+use crate::track::{SPA, SPIELBERG};
+
+fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
+    Options {
+        circuit: key.into(),
+        formula,
+        playing: true,
+        automatic: true,
+        trial,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn measured_laps_close_at_the_control_line() {
+    // fia 2026 competition notes, circuit map on page two.
+    for (track, lengths) in [
+        (&SPA, [2254., 2820., 1930.]),
+        (&SPIELBERG, [1215., 1697., 1414.]),
+    ] {
+        for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
+            let start = if i == 0 { 0. } else { track.split(i - 1) };
+            assert_eq!(track.split(i) - start, length);
+        }
+    }
+    for (c, distance, start, relief) in
+        [(&SPA, 7004., 122., 102.2), (&SPIELBERG, 4326., 119.7, 63.4)]
+    {
+        assert_eq!((c.length(), c.start), (distance, start));
+        let (mut low, mut high) = (f32::MAX, f32::MIN);
+        let mut measured = 0.;
+        for (i, point) in c.rows.iter().enumerate() {
+            let next = c.rows[(i + 1) % c.rows.len()];
+            let rise = point.y - next.y;
+            let step = ((point.centre() - next.centre()).length_squared() + rise * rise).sqrt();
+            assert!((step - 2.).abs() < 0.01);
+            measured += step;
+            low = low.min(point.y);
+            high = high.max(point.y);
+            assert!(point.grade.abs() < 0.16 && point.bank.abs() < 0.09);
+            for side in [-1., 1.] {
+                let verge = point.side(side);
+                assert!(
+                    verge.wall >= verge.paved && verge.paved >= point.half + verge.kerb - 0.001
+                );
+                assert!(1. - point.bend * side * verge.wall >= 0.19);
+            }
+        }
+        assert!((measured - distance).abs() < 0.5);
+        assert!((high - low - relief).abs() < 0.2);
+        assert_eq!(c.at(0.).centre(), c.at(c.length()).centre());
+        assert_eq!(c.at(-2.).centre(), c.at(distance - 2.).centre());
+        assert_eq!(c.split(2), distance);
+        assert_eq!(c.split(5), distance * 2.);
+    }
+}
+
+#[test]
+fn hills_change_coasting_and_vertical_load_without_steering_the_car() {
+    let coast = |s: f32| {
+        let mut c = Car::grid(s, 0.);
+        c.venue = SPA.id;
+        c.speed = 40.;
+        c.drive(Controls::default(), Spec::FORMULA, 1. / 240.);
+        assert_eq!(c.steer, 0.);
+        c.speed
+    };
+    assert!(coast(1170.) < coast(3040.));
+    let grip = |s: f32| SPA.at(s).loaded(Spec::FORMULA, 50.).grip_at(50.);
+    assert!(grip(1100.) > Spec::FORMULA.grip_at(50.));
+    assert!(grip(1280.) < Spec::FORMULA.grip_at(50.));
+}
+
+#[test]
+fn the_line_respects_which_tyre_is_on_a_kerb() {
+    let mut road = SPA.at(392.);
+    road.left = road.right;
+    road.bank = 0.;
+    assert!(road.right.kerb > 1.);
+    for spec in [Spec::GT, Spec::FORMULA] {
+        let (v, curve) = (18., 0.041);
+        let grip = |d| spec.on_path(road, d, v, curve).grip_at(v);
+        let offset = road.half - 0.61;
+        assert!(grip(-offset) < grip(offset) && grip(offset) < grip(0.));
+    }
+}
+
+#[test]
+fn both_cars_complete_each_session_with_six_correct_splits() {
+    for track in [&SPA, &SPIELBERG] {
+        for formula in [true, false] {
+            for trial in [true, false] {
+                let o = grand_prix(track.key, formula, trial);
+                let mut race = Race::grid(&o);
+                let start = race.cars[0];
+                assert_eq!(start.circuit().key, track.key);
+                assert!(start.s > 0. && start.s < track.start);
+                let mut peak = 0f32;
+                for _ in 0..60 * 360 {
+                    let completed = race.sectors.len();
+                    race.advance(&o, Controls::default());
+                    for (i, c) in race.cars.iter().enumerate() {
+                        if c.finish > 0. {
+                            continue;
+                        }
+                        assert!(
+                            c.offset.abs() <= c.road().half && c.relative.abs() < 0.6 && c.hits == 0,
+                            "{} formula={formula} trial={trial} car {i} at {} m, offset {}, hits {}",
+                            track.key, c.s, c.offset, c.hits
+                        );
+                    }
+                    let player = race.cars[0];
+                    peak = peak.max(player.speed);
+                    if race.sectors.len() != completed {
+                        let distance = player.s - track.split(completed);
+                        assert!((0.0..1.6).contains(&distance));
+                    }
+                    if player.finish > 0. {
+                        break;
+                    }
+                }
+                let player = race.cars[0];
+                assert!(player.finish > 0. && player.s >= 2. * track.length());
+                assert_eq!(race.sectors.len(), 6);
+                assert!(race.sectors.iter().all(|&s| s > 0.));
+                assert!((race.sectors.iter().sum::<f32>() - player.finish).abs() < 0.001);
+                assert!(peak > if formula { 80. } else { 65. });
+                assert!(race.cars.iter().all(|car| car.s > track.length() * 1.65));
+            }
+        }
+    }
+}
+
+#[test]
+fn recovery_and_restarts_do_not_mix_venues_or_paths() {
+    for track in [&SPA, &SPIELBERG] {
+        let mut o = grand_prix(track.key, true, true);
+        let mut race = Race::grid(&o);
+        o.automatic = false;
+        race.ticks = COUNTDOWN;
+        race.cars[0].s = 1380.;
+        race.cars[0].offset = 10.;
+        o.recovery = true;
+        race.advance(&o, Controls::default());
+        let c = race.cars[0];
+        assert_eq!(c.circuit().key, track.key);
+        assert!(c.offset.abs() + 1. < c.road().half);
+        assert!(race.assisted);
+        let fresh = Race::grid(&o);
+        assert_eq!(fresh.cars[0].s, track.start - 3.);
+        assert_ne!(
+            track.plan(true).at(0.).speed,
+            track.plan(false).at(0.).speed
+        );
+        for formula in [true, false] {
+            let line = track.plan(formula);
+            for (i, road) in track.rows.iter().enumerate() {
+                let station = i as f32 * track.step;
+                let node = line.at(station);
+                assert!(node.offset.abs() < road.half && node.speed > 8.);
+                assert!((line.at(station + track.length()).offset - node.offset).abs() < 0.001);
+            }
+        }
+    }
+}

@@ -3,11 +3,11 @@ import * as T from "./three.js";
 // the same afternoon light drives the road shadows, car highlights and sun path.
 export const sun = new T.Vector3(-0.68, 0.49, -0.52).normalize();
 
-export function coast(scene, { mesh, box, stone, random, texture }) {
+export function daylight(scene, texture, density = 0.00255) {
   const light = new T.DirectionalLight(0xffead0, 3.1);
   light.position.copy(sun);
   scene.add(light, new T.HemisphereLight(0xc9e2fc, 0xb1a08a, 1.34));
-  scene.fog = new T.FogExp2(0xc6d2d9, 0.00255);
+  scene.fog = new T.FogExp2(0xc6d2d9, density);
 
   const clouds = texture("clouds");
   clouds.mapping = T.EquirectangularReflectionMapping;
@@ -16,7 +16,11 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
   const sky = new T.Mesh(
     new T.SphereGeometry(1, 32, 16),
     new T.ShaderMaterial({
-      uniforms: { clouds: { value: texture("alpine") }, sun: { value: sun } },
+      uniforms: {
+        clouds: { value: texture("alpine") },
+        sun: { value: sun },
+        hills: { value: density < 0.00255 ? 1 : 0 },
+      },
       side: T.BackSide,
       depthTest: false,
       depthWrite: false,
@@ -29,13 +33,20 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
       fragmentShader: `
       varying vec3 ray;
       uniform vec3 sun;
+      uniform float hills;
       uniform sampler2D clouds;
       void main() {
         vec3 d = normalize(ray);
         float y = max(0., d.y);
         float u = .205 - atan(d.z, d.x) / 6.283185;
         float v = .533 + asin(d.y) * .375;
-        vec3 photo = texture2D(clouds, vec2(u, clamp(v*2.-1.,.018,.992))).rgb;
+        v = mix(v, .651 + asin(y) * .24, hills);
+        vec2 uv=vec2(u,clamp(v*2.-1.,.018,.992));
+        // unwrap the equirectangular seam before choosing the mip level.
+        vec2 dx=dFdx(uv),dy=dFdy(uv);
+        dx.x-=floor(dx.x+.5);
+        dy.x-=floor(dy.x+.5);
+        vec3 photo = textureGrad(clouds,uv,dx,dy).rgb;
         float warmth = pow(max(dot(d,sun),0.),5.);
         vec3 sky = mix(photo * vec3(1.05,1.,.94),vec3(.82,.81,.77),.085*exp(-y*5.));
         sky += vec3(1.,.71,.40) * (.14*warmth + .88*pow(warmth,45.));
@@ -47,7 +58,10 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   scene.add(sky);
+}
 
+export function coast(scene, { mesh, box, stone, random, texture }) {
+  daylight(scene, texture);
   const sea = new T.Mesh(
     new T.PlaneGeometry(3800, 3800),
     new T.ShaderMaterial({

@@ -3,7 +3,7 @@ import { sun } from "./coast.js";
 
 // bake the small slide and lock-up marks once. the shader moves this strip along
 // a smoothed line through each bend and fades it out on open straights.
-function rubberMap() {
+export function rubberMap() {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 2048;

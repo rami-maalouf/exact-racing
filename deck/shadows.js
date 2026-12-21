@@ -27,7 +27,7 @@ export function vehicleShadow(formula, wheels) {
 
       void main() {
         // rotate the fixed world light into the car's moving frame.
-        slope = -vec2(dot(sun,modelMatrix[0].xyz),dot(sun,modelMatrix[2].xyz))/sun.y;
+        slope = -vec2(dot(sun,modelMatrix[0].xyz),dot(sun,modelMatrix[2].xyz))/max(.12,dot(sun,modelMatrix[1].xyz));
         across = normalize(vec2(-slope.y,slope.x));
         ground = position.xz + slope*.57;
         vec4 eye = modelViewMatrix * vec4(ground.x,.069,ground.y,1.);

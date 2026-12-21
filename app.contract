@@ -4,6 +4,7 @@ shape Hud
 component ExactRacing
   state again = false
   state playing = false
+  state circuit = "aurelia"
   state trial = false
   state formula = false
   state automatic = false
@@ -12,6 +13,9 @@ component ExactRacing
   state recovery = false
   state analog = ""
   resource hud = exactSurface("world") as shape Hud
+
+  action choose(venue: string)
+    circuit = venue
 
   action start(openWheel: bool, solo: bool, demo: bool)
     formula = openWheel
@@ -57,6 +61,12 @@ component ExactRacing
     main width="100%" height="100%"
       input testId="analog" value=analog input=setAnalog display="none"
       row display="none"
+        button testId="venue-aurelia" press=choose("aurelia")
+          text "Costa Aurelia"
+        button testId="venue-spa" press=choose("spa")
+          text "Spa-Francorchamps"
+        button testId="venue-spielberg" press=choose("spielberg")
+          text "Red Bull Ring"
         button testId="start-gt" press=start(false, false, false)
           text "Race GT"
         button testId="start-formula" press=start(true, false, false)
@@ -85,5 +95,5 @@ component ExactRacing
           text "Toggle reverse"
         button testId="recover" press=recover
           text "Recover car"
-      canvas surface=world(restart=again, playing=playing, trial=trial, formula=formula, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, playing=playing, circuit=circuit, trial=trial, formula=formula, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
         text hud.frame testId="race-state" aria-hidden=true font-size=0

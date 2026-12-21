@@ -1,0 +1,78 @@
+import { circuits } from "./track.js";
+
+function outline(track, miniature = false) {
+  const { points } = track;
+  const x = points.map((p) => p.x),
+    z = points.map((p) => p.z);
+  const minX = Math.min(...x),
+    minZ = Math.min(...z);
+  const width = Math.max(...x) - minX,
+    height = Math.max(...z) - minZ;
+  const scale = Math.max(width, height) / 640,
+    pad = scale * 48;
+  const box = [minX - pad, minZ - pad, width + 2 * pad, height + 2 * pad].join(" ");
+  const path = points
+    .filter((_, i) => i % 3 === 0)
+    .map((p) => Math.round(p.x) + "," + Math.round(p.z))
+    .join(" ");
+  const tick = (s, color, size) => {
+    const p = track.at(s);
+    const a = scale * size * Math.cos(p.h),
+      b = scale * size * Math.sin(p.h);
+    return `<path d="M${p.x - a} ${p.z - b}l${2 * a} ${2 * b}" stroke="${color}" stroke-width="${scale * 19}"/>`;
+  };
+  return `<svg class="route" viewBox="${box}" aria-hidden="true">
+    <polygon points="${path}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${scale * (miniature ? 41 : 16)}" fill="none" stroke="currentColor"/>
+    ${miniature ? "" : tick(0, "#ff542a", 32)}
+  </svg>`;
+}
+
+const labels = {
+  aurelia: ["Costa Aurelia", "Costa <br>Aurelia"],
+  spa: ["Spa", "Spa<br><span>Francorchamps</span>"],
+  spielberg: ["Red Bull Ring", "Red Bull <br>Ring"],
+};
+export const selector = circuits
+  .map(
+    (track) =>
+      `<button type="button" data-action="venue-${track.key}" aria-label="${track.name}">${outline(track, true)}${labels[track.key][0]}</button>`,
+  )
+  .join("");
+
+export function showCircuit(root, track, dots) {
+  const $ = (s) => root.querySelector(s);
+  const { key, length, country, name, corners } = track;
+  root.dataset.venue = key;
+  $("#asphalt").setAttribute("aria-label", name + " circuit");
+  $("#garage h1").innerHTML = labels[key][1];
+  $("#garage h1").setAttribute("aria-label", name);
+  const distance = (length / 1000).toFixed(3) + " km";
+  $("#garage .eyebrow").innerHTML =
+    `<i></i>${corners.length ? country : "Circuit 01"} <span>/</span> ${distance}` +
+    (corners.length ? ` <span>/</span> ${corners.length} turns` : "");
+  $("#pause .eyebrow").textContent = name;
+  for (const t of circuits) {
+    const button = $('[data-action="venue-' + t.key + '"]');
+    button.setAttribute("aria-pressed", String(track === t));
+  }
+  const map = outline(track);
+  $(".inset").innerHTML = map;
+  $("#minimap").innerHTML = map + '<small id="turn"></small>';
+  const size = Math.max(...track.points.map((p) => p.x)) - Math.min(...track.points.map((p) => p.x));
+  const depth = Math.max(...track.points.map((p) => p.z)) - Math.min(...track.points.map((p) => p.z));
+  const scale = Math.max(size, depth) / 640;
+  for (const dot of dots) {
+    dot.setAttribute("r", 23 * scale);
+    dot.setAttribute("stroke-width", 6 * scale);
+  }
+  $("#minimap svg").append(...dots.toReversed());
+}
+
+export function location(track, s) {
+  if (!track.corners.length) return "";
+  const lap = ((s % track.length) + track.length) % track.length;
+  const i = track.corners.findIndex(([at]) => at >= lap - 38);
+  if (i < 0 || track.corners[i][0] - lap > 235) return "";
+  const label = track.corners[i][1];
+  return label.startsWith("Turn ") ? label : `T${i + 1}  ${label}`;
+}

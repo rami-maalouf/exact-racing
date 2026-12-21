@@ -1,5 +1,6 @@
 import { createView } from "./drive.js";
-import { track } from "./track.js";
+import { circuits, circuit } from "./track.js";
+import { selector, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
 
 const root = document.createElement("div");
@@ -15,26 +16,21 @@ const glyphs = {
 function icon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${glyphs[name]}</svg>`;
 }
-const path = track.points
-  .filter((_, i) => i % 5 === 0)
-  .map(({ x, z }) => Math.round(x) + "," + Math.round(z))
-  .join(" ");
-const map = `<svg class="route" viewBox="-50 -325 625 730" aria-hidden="true">
-  <polygon points="${path}" stroke-linejoin="round" stroke-width="20" fill="none" stroke="currentColor"/>
-  <path d="M-28 0h56" stroke="#ff5229" stroke-width="24"/></svg>`;
+let track = circuit(new URL(location.href).searchParams.get("track"));
 const controls =
   "<span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>Q</kbd> Look back</span><span><kbd>Esc</kbd> Pause</span>";
 const action = (id, label) =>
   `<button data-action="${id}" class="primary"><span>${label}</span>${icon("arrow")}</button>`;
 root.innerHTML = `
-  <canvas id="asphalt" aria-label="Costa Aurelia circuit"></canvas>
+  <canvas id="asphalt"></canvas>
   <section id="loading" role="status">Preparing circuit</section>
   <section id="garage" hidden>
     <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
+      <nav class="venues" aria-label="Circuit">${selector}</nav>
       <button class="audio round" data-action="audio" aria-label="Toggle sound"></button></header>
     <div class="setup">
-      <div class="eyebrow"><i></i> Circuit 01 <span>/</span> 2.402 km</div>
-      <h1>Costa <br>Aurelia</h1>
+      <div class="eyebrow"></div>
+      <h1 aria-live="polite"></h1>
       <div class="settings">
         <div class="switch" role="group" aria-label="Car class"><button data-action="formula">Formula</button><button data-action="gt">Vector GT</button></div>
         <div class="switch" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button></div>
@@ -44,13 +40,13 @@ root.innerHTML = `
       </div>
     </div>
     <footer><div class="keys">${controls}</div><div id="record"></div></footer>
-    <div class="inset">${map}</div>
+    <div class="inset"></div>
   </section>
   <section id="hud" hidden>
     <div id="position"><div id="place"></div><div id="lap"></div></div>
     <div class="timing"><strong id="clock"></strong><small id="split"></small></div>
     <div class="buttons"><button class="round" data-action="camera" aria-label="Switch camera">${icon("camera")}</button><button class="round" data-action="pause" aria-label="Pause">${icon("pause")}</button></div>
-    <div id="minimap">${map}</div>
+    <div id="minimap"></div>
     <div id="dash"><small id="target" hidden></small><div class="revs"><i></i></div><div class="numbers"><b id="speed">0</b><small>km/h</small><b id="gear">1</b></div>
     <div class="pedals"><i></i><i></i></div></div>
     <strong id="lights"></strong>
@@ -59,7 +55,7 @@ root.innerHTML = `
     <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
   </section>
   <section id="pause" class="overlay" hidden>
-    <div class="sheet"><div class="eyebrow">Costa Aurelia</div>
+    <div class="sheet"><div class="eyebrow"></div>
       <h2>Paused</h2>
       <div class="tuning"><button data-action="camera">Camera <b></b></button><button data-action="line">Racing line <b></b></button>
       <button data-action="audio">Sound <b></b></button>
@@ -103,7 +99,13 @@ const set = (selector, value) => {
   const node = $(selector);
   if (node.textContent !== String(value)) node.textContent = value;
 };
-const recordKey = () => "exact-racing:aurelia2:" + Number(options.formula) + ":" + Number(options.trial);
+const recordKey = () =>
+  "exact-racing:" +
+  (track.key === "aurelia" ? "aurelia2" : track.key) +
+  ":" +
+  Number(options.formula) +
+  ":" +
+  Number(options.trial);
 function record() {
   try {
     return Number(localStorage.getItem(recordKey())) || 0;
@@ -143,7 +145,7 @@ function results(s) {
       localStorage.setItem(recordKey(), String(s.time));
     } catch {}
   const type = s.formula ? "Formula" : "Vector GT";
-  set("#finish .eyebrow", type + " / Costa Aurelia");
+  set("#finish .eyebrow", type + " / " + track.name);
   set("#finish h2", s.trial ? "Trial complete" : s.place === 1 ? "Victory" : "Finished P" + s.place);
   set("#finish .final-time", time(s.time));
   const sec = s.sectors;
@@ -170,6 +172,17 @@ function send(id) {
 }
 function act(id) {
   if (!ready || !state) return;
+  if (id.startsWith("venue-") && state.phase === "menu") {
+    const next = circuit(id.slice(6));
+    if (track === next) return;
+    track = next;
+    showCircuit(root, track, dots);
+    const url = new URL(location.href);
+    url.searchParams.set("track", track.key);
+    history.replaceState(history.state, "", url);
+    choices();
+    return;
+  }
   switch (id) {
     case "formula":
     case "gt":
@@ -182,6 +195,7 @@ function act(id) {
     case "launch":
     case "watch":
       if (options.sound) engine.start();
+      test("venue-" + track.key).click();
       send(
         (id === "watch" ? "demo-" : "") +
           (options.trial ? "trial-" : "start-") +
@@ -262,6 +276,14 @@ window.addEventListener(
     if (!state || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
+    if (state.phase === "menu" && ["ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+      const index =
+        (circuits.indexOf(track) + (e.code === "ArrowRight" ? 1 : -1) + circuits.length) % circuits.length;
+      act("venue-" + circuits[index].key);
+      if (e.target.closest?.(".venues")) $('.venues [aria-pressed="true"]').focus();
+      return;
+    }
     if (e.code === "Enter" && e.target.tagName !== "BUTTON" && (!playing || state.paused)) {
       act(state.paused ? "pause" : state.phase === "menu" ? "launch" : "restart");
     } else if (playing) {
@@ -292,14 +314,16 @@ document.addEventListener("visibilitychange", () => {
 });
 const dots = ["#ff542a", "#40d5fd", "#ffdc4a", "#bf8aff"].map((color) => {
   const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  dot.setAttribute("r", 29);
   dot.setAttribute("fill", color);
   dot.setAttribute("stroke", "white");
-  dot.setAttribute("stroke-width", 8);
   return dot;
 });
-$("#minimap svg").append(...dots.toReversed());
+showCircuit(root, track, dots);
 function status(s) {
+  if (s.phase !== "menu" && s.circuit && s.circuit !== track.key) {
+    track = circuit(s.circuit);
+    showCircuit(root, track, dots);
+  }
   const phase = s.paused ? "paused" : s.phase;
   if (phase !== previousPhase) {
     // a pedal held on the grid must carry through the green light.
@@ -315,6 +339,7 @@ function status(s) {
   }
   if ($("#hud").hidden) return;
   const c = s.cars[0];
+  set("#turn", trackLocation(track, c.s));
   $("#takeover").hidden = !s.auto;
   $(".touch").hidden = s.auto;
   set("#place", s.trial ? "Solo" : "P" + s.place + " / 4");
@@ -390,7 +415,7 @@ async function boot() {
     if (state) {
       const resting = state.paused || state.phase === "finished";
       if (!resting || now - lastDraw > 120 || state !== previous) {
-        view.draw(state, options, dt, now);
+        view.draw(state, options, dt, now, track);
         engine.update(state, options.sound);
         lastDraw = now;
         previous = state;

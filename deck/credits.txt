@@ -34,3 +34,34 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Circuit data and scenery
+
+The Spa-Francorchamps and Red Bull Ring courses use adapted, reprojected
+and remeasured centre lines from Tomislav Bacinger's F1 Circuits.
+Copyright (c) 2019-2025 Tomislav Bacinger. See survey/geometry-license.txt.
+https://github.com/bacinger/f1-circuits
+
+Source: Service public de Wallonie (SPW), 2021-2022 and 2026.
+Wallonie MNT and MNS LiDAR 2021-2022, orthophotographies printemps 2026.
+https://geoportail.wallonie.be/catalogue/a004e570-99d6-4fe5-b83d-49b774409278.html
+https://geoservices.wallonie.be/arcgis/rest/services/RELIEF/WALLONIE_MNS_2021_2022/MapServer
+https://geoportail.wallonie.be/catalogue/529f7bfd-ad1c-402e-94c9-4c6c1e88d5ae.html
+
+© Land Steiermark // GIS Steiermark. ALS Geländeinformation and
+Höheninformation, UTM 33N. Orthofoto © basemap.at.
+https://gis.stmk.gv.at/arcgis/rest/services/OGD/ALSGelaendeinformation_1m_UTM33N/MapServer
+https://gis.stmk.gv.at/arcgis/rest/services/OGD/ALSHoeheninformation_1m_UTM33N/MapServer
+https://basemap.at/
+
+Geodata from SPW, GIS Steiermark and basemap.at are used under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+We measured and smoothed road edges, height, slope and crossfall, corrected
+artefacts at crossings, scaled distances, derived canopy estimates and
+resampled the terrain in circuit coordinates. The artwork and race setup
+are interpretations. No certification or endorsement is implied.
+
+Additional trees and materials, CC0 1.0
+Fir Tree 01 by Rob Tuytel and Rico Cilliers, rendered in Blender.
+https://polyhaven.com/a/fir_tree_01
+For shared sky, road materials and other trees see coast/credits.txt.

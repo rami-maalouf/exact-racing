@@ -1,24 +1,29 @@
 // a test-only input driver. check manual finishes and personal best
 // isolation, including less frequent, uneven corrections closer to the limit.
-import { track } from "../deck/track.js";
+import { circuit, circuits } from "../deck/track.js";
 import { connectGamepad } from "./gamepad.mjs";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
+const track = circuit(new URL(url).searchParams.get("track"));
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const trial = process.env.TRIAL === "1";
 const pad = process.env.PAD === "1";
 const paced = trial || pad || process.env.PACED === "1";
 const scenario = trial ? (pad ? "pad-trial" : "keys-trial") : pad ? "pad" : paced ? "paced" : "keys";
 const pace = trial ? 0.97 : paced ? 0.9 : 0.72;
-const lookAhead = pad ? 0.68 : paced ? 0.56 : 0.65;
-const intervals = paced ? [100, 124, 94, 107, 127, 85, 120, 140, 114] : [17];
+const gp = track.corners.length > 0;
+// stay close to the full racing path on the narrower circuits. in a timed
+// lap, make short corrections before the rack returns all the way to centre.
+const lookAhead = gp ? (pad ? 0.33 : trial ? 0.34 : 0.42) : pad ? 0.68 : paced ? 0.56 : 0.65;
+const intervals =
+  gp && trial ? [24, 31, 43, 32, 36, 26, 29] : paced ? [100, 124, 94, 107, 127, 85, 120, 140, 114] : [17];
 
-function targetSpeed(guide, player) {
+function targetSpeed(guide, player, horizon = paced ? 0.27 : 0.2) {
   // allow time to react to the next braking zone between corrections.
-  const aim = player.s + player.speed * (paced ? 0.27 : 0.2);
+  const aim = player.s + player.speed * horizon;
   const i = guide.findIndex(([s]) => s >= aim);
   if (i === 0) return guide[0][2];
   assert.ok(i > 0, "target outside the published guide");
@@ -44,7 +49,7 @@ async function race(car) {
   async function shot(name) {
     if (process.env.SHOTS)
       await page.screenshot({
-        path: join(process.env.SHOTS, [car, scenario, name].join("-") + ".jpg"),
+        path: join(process.env.SHOTS, [track.key, car, scenario, name].join("-") + ".jpg"),
         quality: 92,
       });
   }
@@ -58,6 +63,7 @@ async function race(car) {
     await click("launch");
     await phase("grid");
     const grid = await read();
+    assert.equal(grid.circuit, track.key);
     assert.equal(grid.formula, car === "formula");
     assert.equal(grid.cars.length, trial ? 1 : 4);
     assert.equal(grid.trial, trial);
@@ -90,13 +96,16 @@ async function race(car) {
       const player = state.cars[0];
       peakImpact = Math.max(peakImpact, player.impact);
       maxOffset = Math.max(maxOffset, Math.abs(player.offset));
-      if (player.hits > (trial ? 0 : 1) || maxOffset > (trial ? 7.5 : 8.5))
+      if (
+        player.hits > (trial ? 0 : 1) ||
+        Math.abs(player.offset) > track.at(player.s).half + (trial ? 0 : 1)
+      )
         throw Error("driver left track " + JSON.stringify(player));
 
       if (state.phase === "finished") break;
       assert.equal(state.phase, "racing");
       assert.ok(!state.paused, "race paused unexpectedly");
-      assert.ok(Date.now() - start < 300000, car + " exceeded five minutes");
+      assert.ok(Date.now() - start < Math.max(300000, track.length * 84), car + " exceeded the race timeout");
       peak = Math.max(peak, player.speed);
       if (player.speed > 8) {
         maxSlip = Math.max(maxSlip, (Math.abs(Math.atan2(player.lateral, player.speed)) * 180) / Math.PI);
@@ -116,11 +125,15 @@ async function race(car) {
       const [s, off] = state.guide.find(([s]) => s >= player.s + ahead);
       const { x, z, h } = track.at(player.s);
       const target = track.at(s);
-      const dx = target.x + Math.cos(target.h) * off * 0.6 - x - Math.cos(h) * player.offset;
-      const dz = target.z + Math.sin(target.h) * off * 0.6 - z - Math.sin(h) * player.offset;
+      const aim = off * (gp ? (pad ? 0.84 : 0.9) : 0.6);
+      const dx = target.x + Math.cos(target.h) * aim - x - Math.cos(h) * player.offset;
+      const dz = target.z + Math.sin(target.h) * aim - z - Math.sin(h) * player.offset;
       const angle = Math.atan2(dx, -dz) - player.h - Math.atan2(player.lateral, v);
-      const desired = (2 * v * Math.sin(angle)) / Math.hypot(dx, dz);
-      const speed = targetSpeed(state.guide, player) * pace;
+      const yaw = (2 * v * Math.sin(angle)) / Math.hypot(dx, dz);
+      // allow for steering travel and wait for the apex before accelerating.
+      const desired = gp ? yaw + (pad ? 0.1 : 0.25) * Math.max(-0.65, Math.min(0.65, yaw)) : yaw;
+      let speed = targetSpeed(state.guide, player) * pace;
+      if (gp) speed = Math.min(speed, targetSpeed(state.guide, player, 0) * pace + 0.6);
       if (pad) {
         // use partial steering and trigger travel, leaving the real dead zone in place.
         const clamp = (x) => Math.max(-1, Math.min(1, x));
@@ -137,8 +150,20 @@ async function race(car) {
           if (turn) await page.keyboard.down(turn);
           steering = turn;
         }
+        // a held key is full throttle. ease off when asking for even more
+        // steering near full lock, then feed power back in as the car turns.
+        const lift =
+          gp &&
+          player.speed > 25 &&
+          (turn === "d" ? player.steer > 0.78 : turn === "a" && player.steer < -0.78);
         const pedal =
-          player.speed < speed ? "w" : player.speed < speed + 1.2 ? "" : car === "gt" ? "s" : "Space";
+          player.speed < speed && !lift
+            ? "w"
+            : player.speed < speed + 1.2
+              ? ""
+              : car === "gt"
+                ? "s"
+                : "Space";
         if (pedal !== held) {
           if (held) await page.keyboard.up(held);
           if (pedal) await page.keyboard.down(pedal);
@@ -173,6 +198,7 @@ async function race(car) {
     assert.equal(await page.textContent("#finish p"), "New personal best");
     const time = await page.textContent("#finish .final-time");
     console.log({
+      circuit: track.name,
       car,
       input: pad ? "gamepad" : "keyboard",
       pace,
@@ -195,6 +221,7 @@ async function race(car) {
     assert.equal(retry.time, 0);
     assert.deepEqual(retry.sectors, []);
     assert.equal(retry.formula, grid.formula);
+    assert.equal(retry.circuit, track.key);
     assert.equal(retry.cars.length, grid.cars.length);
     assert.equal(retry.auto, false);
     // wait for the visible hud to catch up with the simulation after the restart.
@@ -210,6 +237,13 @@ async function race(car) {
     await click(trial ? "trial" : "race");
     assert.ok((await page.textContent("#record")).includes(time));
     await shot("record");
+    for (const other of circuits) {
+      if (other === track) continue;
+      await click("venue-" + other.key);
+      assert.equal(await page.textContent("#record"), "");
+    }
+    await click("venue-" + track.key);
+    assert.ok((await page.textContent("#record")).includes(time));
     await click(car === "gt" ? "formula" : "gt");
     assert.equal(await page.textContent("#record"), "");
     await click(car);
