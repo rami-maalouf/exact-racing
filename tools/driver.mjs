@@ -13,7 +13,7 @@ const pad = process.env.PAD === "1";
 const paced = trial || pad || process.env.PACED === "1";
 const scenario = trial ? (pad ? "pad-trial" : "keys-trial") : pad ? "pad" : paced ? "paced" : "keys";
 const pace = trial ? 0.97 : paced ? 0.9 : 0.72;
-const lookAhead = trial && !pad ? 0.56 : paced ? 0.68 : 0.65;
+const lookAhead = pad ? 0.68 : paced ? 0.56 : 0.65;
 const intervals = paced ? [100, 124, 94, 107, 127, 85, 120, 140, 114] : [17];
 
 function targetSpeed(guide, player) {
@@ -73,6 +73,7 @@ async function race(car) {
       trailBraking = 0,
       powerExits = 0,
       samples = 0,
+      peakImpact = 0,
       maxSlip = 0;
     if (pad) {
       await page.keyboard.press("g");
@@ -86,19 +87,20 @@ async function race(car) {
       state = await read();
       assert.equal(state.auto, false);
       assert.equal(state.assisted, false);
+      const player = state.cars[0];
+      peakImpact = Math.max(peakImpact, player.impact);
+      maxOffset = Math.max(maxOffset, Math.abs(player.offset));
+      if (player.hits > (trial ? 0 : 1) || maxOffset > (trial ? 7.5 : 8.5))
+        throw Error("driver left track " + JSON.stringify(player));
 
       if (state.phase === "finished") break;
       assert.equal(state.phase, "racing");
       assert.ok(!state.paused, "race paused unexpectedly");
       assert.ok(Date.now() - start < 300000, car + " exceeded five minutes");
-      const player = state.cars[0];
       peak = Math.max(peak, player.speed);
-      maxOffset = Math.max(maxOffset, Math.abs(player.offset));
       if (player.speed > 8) {
         maxSlip = Math.max(maxSlip, (Math.abs(Math.atan2(player.lateral, player.speed)) * 180) / Math.PI);
       }
-      if (player.hits > (trial ? 0 : 1) || maxOffset > (trial ? 7.5 : 8.5))
-        throw Error("driver left track " + JSON.stringify(player));
       if (player.brake > 0) {
         braking++;
         if (braking === 7) await shot("braking");
@@ -127,7 +129,7 @@ async function race(car) {
         await gamepad(clamp(stick), clamp((speed - player.speed) * 0.32));
       } else {
         // near the limit keep turning until the car actually reaches the requested yaw rate.
-        const unwind = trial ? 0 : player.steer * (paced ? 0.18 : 0.12);
+        const unwind = paced ? 0 : player.steer * 0.12;
         const error = desired - player.yaw - unwind;
         const turn = desired > 0.01 && error > 0 ? "d" : desired < -0.01 && error < 0 ? "a" : "";
         if (turn !== steering) {
@@ -162,6 +164,7 @@ async function race(car) {
     await page.waitForSelector("#finish");
     await shot("finish");
     assert.ok(throttle && braking, "both pedals must register");
+    if (trial) assert.equal(peakImpact, 0, "time trial made contact");
     assert.ok(maxSlip < 15, "excessive sideslip during race " + maxSlip);
     assert.equal(state.sectors.length, 6);
     assert.ok(state.sectors.every((t) => t > 0));
@@ -176,6 +179,7 @@ async function race(car) {
       time,
       place: state.place,
       hits: state.cars[0].hits,
+      peakImpactMps: peakImpact,
       peakSideslipDeg: Number(maxSlip.toFixed(2)),
       meanSampleMs: Math.round((1000 * state.time) / samples),
       peakKmh: Math.round(peak * 3.6),

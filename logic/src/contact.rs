@@ -298,6 +298,9 @@ pub fn resolve(cars: &mut [Car], spec: Spec) {
 }
 
 #[cfg(test)]
+mod traffic;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
