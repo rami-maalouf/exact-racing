@@ -1,9 +1,9 @@
 {
   "ticks": {
-    "0": "0x72983d6473432e26"
+    "0": "0x366cc6813be8f912"
   },
   "saves": {
-    "continuation": "23403c7bc1fc8eeb36e34e2a3eb8e5d7e6e45f4f5fb81cccbb8cb0ee3c3aee22"
+    "continuation": "4a8f70da0f9b6bdfe1a503bec3b51c3b0b2ac926c841e1372235a58a0fa2e602"
   },
   "hosts": [
     "linux",
@@ -17,9 +17,9 @@
   "profiles": [
     "gpu-dev"
   ],
-  "inputs": "cdd56828ffd4cbeca5661c7d68a39f5d129c695cd6f23e2982e2cbcd777a989c",
-  "sourceInputs": "cdd56828ffd4cbeca5661c7d68a39f5d129c695cd6f23e2982e2cbcd777a989c",
+  "inputs": "9c290dc51530124d3bb7c8c5b05c3fa1102c51b39c26830684eef7f1c885728c",
+  "sourceInputs": "9c290dc51530124d3bb7c8c5b05c3fa1102c51b39c26830684eef7f1c885728c",
   "game": "exact-racing",
   "generated": "bun ../../engines/exact2/game/prove.mjs /Volumes/Exact/projects/exact-racing --repin --hosts 'linux,web'",
-  "at": "0e86f0ef8aa66a854a9fbe6d2f3e1525d16ee18e"
+  "at": "e421708c982f28c2f2e09e21efe4cfe0da8efd1a"
 }
