@@ -1,5 +1,7 @@
+import * as T from "../three.js";
 import { spectators } from "../circuit.js";
 import { anchor, local } from "./kit.js";
+import { sites } from "./sites.js";
 
 const silver = 0xb5b9b9,
   white = 0xdbdcdb,
@@ -10,9 +12,9 @@ const rows = { steel: 0x767e88, blue: 0x265f9b, red: 0x952a27, black: 0x263641 }
 function roof(ctx, p, length, depth, level, type) {
   const { block, beam, shadow } = ctx;
   const top = type === "red" ? 0xb92a2d : silver;
-  const front = type === "raidillon" ? 1.8 : 3.5;
+  const front = 3.5;
   const back = -depth - 1.5;
-  const pitch = type === "red" ? 0.094 : type === "raidillon" ? -0.026 : 0.045;
+  const pitch = type === "red" ? 0.094 : 0.045;
   const drop = (s) => s * pitch + level;
   const mid = (front + back) / 2;
   block(p, mid, 0, drop(mid), front - back, 0.38, length + 0.85, top, pitch, 1160);
@@ -40,20 +42,6 @@ function roof(ctx, p, length, depth, level, type) {
   shadow({ ...local(p, mid), h: p.h }, front - back, length, level, 0.65);
 }
 
-function suite(ctx, p, length, level, depth) {
-  const { block, facade, glass, beam } = ctx;
-  block(p, -depth / 2 - 1, 0, level, depth, 0.65, length, 0x969798);
-  block(p, -depth / 2 - 1.4, 0, level + 0.62, depth - 0.85, 3.55, length - 0.3, dark);
-  facade(p, -1.68, 0, level + 0.83, length - 0.6, 3.06, glass, 0.48);
-  block(p, -depth / 2 - 0.85, 0, level + 4.01, depth + 1.6, 0.33, length + 0.5, white);
-  block(p, -0.3, 0, level + 4.32, 0.28, 0.28, length, silver);
-  for (let a = -length / 2; a <= length / 2; a += 2.75) {
-    beam(local(p, -1.6, level + 0.6, a), local(p, -1.14, level + 4, a), 0.106, silver);
-    block(p, -0.13, a, level + 4.34, 0.07, 1.06, 0.07, iron);
-  }
-  block(p, -0.13, 0, level + 5.35, 0.08, 0.08, length, iron);
-}
-
 function stand(ctx, crowd, p, length, count, style, shade = "", height = 1.7) {
   // p is the front edge of a level bank, looking into the direction of travel.
   const { block, beam, clear, shadow, random } = ctx;
@@ -62,20 +50,11 @@ function stand(ctx, crowd, p, length, count, style, shade = "", height = 1.7) {
     depth = count * tread,
     half = length / 2;
   const level = height + count * rise;
-  const top = level + (shade === "raidillon" ? 4.45 : 5.1);
+  const top = level + 5.1;
   const centre = { ...local(p, -depth * 0.5), h: p.h };
   clear(centre, depth + 5, length);
   shadow(centre, depth + 1, length, 4, 0.42);
   const darkSeat = 0x333b45;
-  if (shade === "raidillon") {
-    suite(ctx, p, length, 1.12, depth);
-    block(p, -depth / 2, 0, -12, depth, 13.28, length - 0.52, 0x55524c, 0, 1160);
-    block(p, -0.12, 0, -2, 0.73, 3.58, length, 0x25493f);
-    const title = ctx.label("SPA   FRANCORCHAMPS", "#18473b", "#f6d578", 10);
-    for (let a = -half + 11; a < half; a += 22) ctx.facade(p, 0.26, a, -1.32, 20, 2, title, 0, 1, -1);
-  } else if (height > 3.3) {
-    block(p, -depth / 2, 0, -4, depth, 4 + height - 0.7, length - 0.7, iron);
-  }
   for (let i = 0; i < count; i++) {
     const side = -(i + 0.5) * tread;
     const y = height + i * rise;
@@ -105,58 +84,83 @@ function stand(ctx, crowd, p, length, count, style, shade = "", height = 1.7) {
     block(p, -depth / 2, a, (height + level) * 0.5 - 0.84, width, 1.07, 0.29, white, incline, 930);
     beam(local(p, 0, height + 1.1, a), local(p, -depth, level + 1.1, a), 0.12, iron);
   }
-  if (shade !== "raidillon")
-    for (let a = -half + 0.8; a <= half; a += 8) {
-      for (const t of [0, 0.48, 0.94]) {
-        const y = height + count * rise * t - 1.12;
-        block(p, -0.3 - t * depth, a, -17, 0.28, y + 17, 0.24, iron, 0, 820);
-      }
-      beam(local(p, -depth, level - 0.85, a), local(p, -3, -0.55, a), 0.16, iron);
-      beam(local(p, -depth, level - 1.1, a), local(p, -depth, -0.4, a + 7), 0.13, iron);
-      if (a + 8 < half) {
-        beam(local(p, -depth * 0.94, -7, a), local(p, -depth * 0.94, 0.5, a + 8), 0.12, iron);
-        beam(local(p, -depth * 0.94, 0.5, a), local(p, -depth * 0.94, -7, a + 8), 0.12, iron);
-        beam(local(p, -0.3, -6, a), local(p, -0.3, height - 1, a + 8), 0.12, iron);
-        beam(local(p, -0.3, height - 1, a), local(p, -0.3, -6, a + 8), 0.12, iron);
-      }
+  for (let a = -half + 0.8; a <= half; a += 8) {
+    for (const t of [0, 0.48, 0.94]) {
+      const y = height + count * rise * t - 1.12;
+      block(p, -0.3 - t * depth, a, -17, 0.28, y + 17, 0.24, iron, 0, 820);
     }
+    beam(local(p, -depth, level - 0.85, a), local(p, -3, -0.55, a), 0.16, iron);
+    beam(local(p, -depth, level - 1.1, a), local(p, -depth, -0.4, a + 7), 0.13, iron);
+    if (a + 8 < half) {
+      beam(local(p, -depth * 0.94, -7, a), local(p, -depth * 0.94, 0.5, a + 8), 0.12, iron);
+      beam(local(p, -depth * 0.94, 0.5, a), local(p, -depth * 0.94, -7, a + 8), 0.12, iron);
+      beam(local(p, -0.3, -6, a), local(p, -0.3, height - 1, a + 8), 0.12, iron);
+      beam(local(p, -0.3, height - 1, a), local(p, -0.3, -6, a + 8), 0.12, iron);
+    }
+  }
   if (shade) roof(ctx, p, length, depth, top, shade);
 }
 
-// the hospitality building cantilevers over the middle of the austrian stand.
-function wing(ctx, p) {
-  const { block, beam, facade, glass, sign, clear } = ctx;
-  const width = 28.5,
-    length = 93,
-    top = 24.4;
-  clear({ ...local(p, -16), h: p.h }, 42, 94);
-  for (const a of [-26, 26]) {
-    block(p, -18, a, 0.2, 18, 15.4, 8, 0x86888b, 0, 1120);
-    beam(local(p, -21, 3, a), local(p, -6, 16, a), 4.2, iron, false, 920);
-    block(p, -12.5, a, 14.2, 24, 1.48, 7.8, dark);
+const models = new Map();
+
+export async function loadGrandstands() {
+  const loader = new T.GLTFLoader();
+  await Promise.all(
+    Object.values(sites).map(async ({ name }) => {
+      const { scene } = await loader.loadAsync(new URL("./" + name + ".glb", import.meta.url).href);
+      models.set(name, scene);
+    }),
+  );
+}
+
+function featureStand(ctx, crowd) {
+  const p = sites[ctx.track.key];
+  const { random, clear, shadow } = ctx;
+  const centre = { ...local(p, -p.width / 2, 0, p.mid), h: p.h };
+  clear(centre, p.width, p.length);
+  shadow(centre, p.width, p.length, p.roof, 0.65);
+  if (!ctx.spa) {
+    shadow({ ...local(p, -11), h: p.h }, 20, 92, 26, 0.54);
+    const title = ctx.label("SPIELBERG", "#d6d9dd", "#172f46", 5, true);
+    ctx.sign(p, -14.38, -46.077, 23.07, 8.74, 1.75, title);
+    const back = { ...p, h: p.h + Math.PI };
+    ctx.sign(back, 14.38, -46.077, 23.07, 8.74, 1.75, title);
   }
-  block(p, -11.4, 0, 15.25, width, 1.35, length, dark, 0, 1150);
-  block(p, -11.2, 0, 16.34, width + 0.71, 0.51, length + 0.11, silver, 0, 1150);
-  block(p, -12, 0, 16.8, width - 2, 6.4, length, 0x273848, 0, 1150);
-  block(p, -10.84, 0, 23.02, width + 3.28, 1.16, length + 0.44, 0xcfd2d1, 0, 1150);
-  facade(p, 3.8, 0, 16.87, length, 6.19, glass, 1.06);
-  for (const a of [-46.5, 46.5]) {
-    block(p, -12, a, 16.82, width - 1.06, 6.33, 0.24, white);
-    sign(p, -2.82, a - 0.15, 17.04, 12.8, 5.55, glass);
-    beam(local(p, -9.34, 16.8, a - 0.2), local(p, -8.39, 23.42, a - 0.2), 0.21, iron);
-  }
-  for (let i = 0; i <= 36; i++) {
-    const a = (i / 36 - 0.5) * length;
-    beam(local(p, 3.87, 16.66, a), local(p, 4.99, 23.3, a), 0.153, i % 3 ? iron : dark, false, 730);
-    if (i % 3 === 0) {
-      beam(local(p, 4.39, 19.14, a), local(p, 4.95, 22.79, a + 2.45), 0.1, silver);
-      block(p, -12, a, top - 0.2, width - 2, 0.4, 0.15, silver);
+  // the windows use a view from this building captured in the game.
+  const view = ctx.texture(ctx.track.key + "-view");
+  view.mapping = T.EquirectangularReflectionMapping;
+  const model = models.get(p.name).clone();
+  model.position.set(p.x, p.y, p.z);
+  model.rotation.y = -p.h;
+  model.traverse((obj) => {
+    const mat = obj.material;
+    if (mat?.name === "Glass") {
+      mat.envMap = view;
+      mat.envMapIntensity = 2.75;
+      mat.roughness = 0.062;
+      mat.metalness = 0.91;
     }
-  }
-  block(p, 4.55, 0, 20.15, 0.18, 0.16, length, iron);
-  block(p, 4.91, 0, 22.9, 0.24, 0.22, length, silver);
-  block(p, 3.82, 0, 16.78, 0.33, 0.23, length, white);
-  ctx.shadow({ ...local(p, -11), h: p.h }, width, length, 22, 0.61);
+    const seating = obj.userData.seating;
+    if (!seating) return;
+    // the row positions are stored on the seating mesh in blender.
+    const { centres, chairs, spacing, rows, tread, base, rise, sunlight } = seating;
+    let row = 0;
+    for (const along of centres) {
+      for (let i = 0; i < rows; i++) {
+        const x = -(i + 0.46) * tread;
+        const y = p.y + base + i * rise;
+        // one mask per row, one bit per chair, including empty seats.
+        const sun = sunlight[row++];
+        for (let j = 0; j < chairs; j++) {
+          if (random() < 0.067) continue;
+          const a = along + (j - (chairs - 1) * 0.5) * spacing;
+          crowd.seat(p, x, a, y, 1.17 + random() * 0.22, (sun >>> j) & 1);
+        }
+      }
+    }
+    crowd.finish(615);
+  });
+  ctx.structure(model, 1170);
 }
 
 export function grandstands(ctx) {
@@ -178,19 +182,14 @@ export function grandstands(ctx) {
     add(fixed(60, -261, 412.4, 122), 98, 15, "steel");
     add(fixed(147, -188, 406, 132), 93, 25, "steel", "silver", 2.7);
     add(fixed(253, -67, 394, 139), 111, 15, "blue");
-    add(fixed(480.2, 210.6, 411, 164), 127, 30, "steel", "raidillon", 6.22);
+    featureStand(ctx, crowd);
     add(left(2460, 60, 2.2), 78, 13, "steel");
     add(right(3930, 71, 5.2), 157, 17, "blue");
     add(left(4552, 63, 4), 73, 14, "steel");
     add(left(6723, 56, 1.8), 87, 16, "red", "silver");
     add(fixed(17, 94, 416, -31.6), 53, 15, "steel");
   } else {
-    for (let index = 0; index < 4; index++) {
-      const p = left(-62.5 + index * 106, 19.7, 1.05);
-      if (index === 3) p.y += 1.87;
-      add(p, 105.68, 21, "steel", "silver", 1.82);
-    }
-    wing(ctx, left(138, 19.7, 1.08));
+    featureStand(ctx, crowd);
     add(fixed(-365, 146, 694, -101), 101, 20, "steel");
     add(fixed(-555, 49, 701, -33.3), 65, 21, "blue", "silver", 1.92);
     add(fixed(-618, -49, 703, -33.3), 161, 22, "steel", "silver", 1.92);

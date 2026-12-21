@@ -254,13 +254,21 @@ export function spectators(mesh, random) {
   }
   const map = new T.CanvasTexture(atlas);
   map.colorSpace = T.SRGBColorSpace;
-  const pos = [],
+  const light = [],
+    pos = [],
     uv = [],
     idx = [];
   return {
-    seat(p, side, ahead, y, h) {
+    seat(p, side, ahead, y, h, sun) {
       const a = offset(p, side, ahead - 0.39),
         b = offset(p, side, ahead + 0.39);
+      if (sun !== undefined) {
+        const shade = sun ? 243 : 79;
+        for (let i = 0; i < 4; i++) {
+          const l = i < 2 ? Math.round(shade * 0.75) : shade;
+          light.push(l, l + 3, l + 11);
+        }
+      }
       const j = pos.length / 3;
       pos.push(a[0], y, a[1], b[0], y, b[1], b[0], y + h, b[1], a[0], y + h, a[1]);
       const x = Math.floor(random() * 16) / 16,
@@ -273,8 +281,13 @@ export function spectators(mesh, random) {
       geometry.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
       geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
       geometry.setIndex(idx.slice());
-      mesh(geometry, new T.MeshBasicMaterial({ map, alphaTest: 0.38, side: T.DoubleSide }), range);
-      pos.length = uv.length = idx.length = 0;
+      if (light.length) geometry.setAttribute("color", new T.Uint8BufferAttribute(light, 3, true));
+      mesh(
+        geometry,
+        new T.MeshBasicMaterial({ map, vertexColors: light.length > 0, alphaTest: 0.38, side: T.DoubleSide }),
+        range,
+      );
+      light.length = pos.length = uv.length = idx.length = 0;
     },
   };
 }

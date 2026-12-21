@@ -1,3 +1,4 @@
+import { gradeStand } from "./sites.js";
 import * as T from "../three.js";
 import * as belgium from "../survey/spa-hills.js";
 import * as austria from "../survey/spielberg-hills.js";
@@ -323,6 +324,7 @@ export function landscape(ctx, build) {
   const near = decode(surveys.near),
     far = decode(surveys.far);
   gradeBed(ctx.track, near);
+  gradeStand(ctx.track, near);
   hills(ctx, near, far);
   const { cols, rows, h, canopy, stride } = near;
   const xyz = new T.BufferAttribute(new Float32Array(3 * h.length), 3);

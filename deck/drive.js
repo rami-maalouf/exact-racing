@@ -4,6 +4,7 @@ import { vehicle, loadGT } from "./cars.js";
 import { ghostVehicle } from "./ghost.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
+import { loadGrandstands } from "./circuits/grandstands.js";
 import { buildGrandPrix } from "./circuits/venue.js";
 
 const clamp = T.MathUtils.clamp;
@@ -108,6 +109,29 @@ function disposeCircuit(scene, textures) {
   return materials;
 }
 
+export function trackTextures(manager) {
+  // file textures live with the renderer. the two grass samplers use
+  // different repeat settings, so they cannot share a texture object.
+  const textures = new Map();
+  const loader = new T.TextureLoader(manager);
+  function texture(name, repeat = 1) {
+    const key = name + ":" + repeat;
+    if (!textures.has(key)) {
+      const tree = name.includes("tree") || name === "firs";
+      const dir = name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
+      const src = dir + name + (tree ? ".webp" : ".jpg");
+      const tex = loader.load(new URL(src, import.meta.url).href);
+      if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.colorSpace = name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.repeat.setScalar(repeat);
+      textures.set(key, tex);
+    }
+    return textures.get(key);
+  }
+  return { texture, textures };
+}
+
 export function createView(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -118,24 +142,7 @@ export function createView(canvas) {
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   let scene, environment, selected;
-  // file textures live with the renderer. the two grass samplers use
-  // different repeat settings, so they cannot share a texture object.
-  const textures = new Map();
-  const loader = new T.TextureLoader();
-  function texture(name, repeat = 1) {
-    const key = name + ":" + repeat;
-    if (!textures.has(key)) {
-      const tree = name.includes("tree") || name === "firs";
-      const src = name === "firs" ? "./circuits/firs.webp" : "./coast/" + name + (tree ? ".webp" : ".jpg");
-      const tex = loader.load(new URL(src, import.meta.url).href);
-      if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.colorSpace = name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.repeat.setScalar(repeat);
-      textures.set(key, tex);
-    }
-    return textures.get(key);
-  }
+  const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
   const teams = new Map(),
@@ -156,7 +163,7 @@ export function createView(canvas) {
     }
     return teams.get(formula);
   }
-  const models = loadGT().then(() => fleet(false));
+  const models = Promise.all([loadGT().then(() => fleet(false)), loadGrandstands()]);
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;

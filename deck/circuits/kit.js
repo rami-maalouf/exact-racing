@@ -126,6 +126,14 @@ export function kit(scene, track, texture) {
     scene.add(obj);
     return obj;
   }
+  function structure(model, range) {
+    scene.add(model);
+    const bounds = new T.Box3().setFromObject(model).getBoundingSphere(new T.Sphere());
+    visible.push({ obj: model, x: bounds.center.x, z: bounds.center.z, r2: (range + bounds.radius) ** 2 });
+    model.traverse((o) => {
+      o.matrixAutoUpdate = false;
+    });
+  }
   const mesh = (geometry, material, cutoff) => add(new T.Mesh(geometry, material), cutoff);
   const shape = new T.BoxGeometry(),
     tube = new T.CylinderGeometry(0.5, 0.5, 1, 8);
@@ -293,6 +301,7 @@ export function kit(scene, track, texture) {
     built,
     mesh,
     solid,
+    structure,
     stone,
     block,
     beam,

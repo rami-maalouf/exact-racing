@@ -85,6 +85,45 @@ async function select(t) {
     await page.locator(".inset polygon").getAttribute("points"),
   );
 }
+async function checkStand(track) {
+  // verify the exported bays with the same loader the driver uses. a misplaced
+  // instance leaves spectators suspended in midair even when the file loads.
+  const report = await page.evaluate(async (key) => {
+    const { sites } = await import("/deck/circuits/sites.js");
+    const { GLTFLoader, Matrix4 } = await import("/deck/three.js");
+    const path = "/deck/circuits/" + sites[key].name + ".glb";
+    await new Promise(requestAnimationFrame);
+    const loaded = performance.getEntriesByType("resource").some((r) => r.name.endsWith(path));
+    const { scene } = await new GLTFLoader().loadAsync(path);
+    const seating = [];
+    let meshes = 0;
+    scene.traverse((obj) => {
+      if (obj.isMesh) meshes++;
+      const seats = obj.userData.seating;
+      if (!seats) return;
+      const matrix = new Matrix4();
+      const positions = Array.from({ length: obj.count }, (_, i) => {
+        obj.getMatrixAt(i, matrix);
+        return -matrix.elements[14];
+      });
+      seating.push({ ...seats, positions });
+    });
+    return { loaded, meshes, seating };
+  }, track.key);
+  assert.ok(report.loaded && report.meshes <= 16, "load the stand with shared geometry");
+  assert.equal(report.seating.length, track.key === "spa" ? 1 : 2);
+  for (const { rows, chairs, centres, positions, sunlight } of report.seating) {
+    assert.equal(positions.length, centres.length);
+    assert.ok(positions.every((p, i) => Math.abs(p - centres[i]) < 0.001));
+    assert.ok(chairs > 0 && chairs < 32 && rows > 0);
+    assert.equal(sunlight.length, rows * positions.length);
+    assert.ok(sunlight.every((n) => Number.isInteger(n) && n >= 0 && n < 2 ** chairs));
+    assert.ok(
+      sunlight.some((n) => n > 0 && n < 2 ** chairs - 1),
+      "partial shade across a row",
+    );
+  }
+}
 async function checkLightsOut(t, formula) {
   const id = t.key + (formula ? "-formula" : "-gt");
   await click(formula ? "formula" : "gt");
@@ -227,6 +266,7 @@ try {
     checkWarnings(t);
     await click("venue-" + t.key);
     await select(t);
+    await checkStand(t);
     for (const formula of [true, false]) await checkLightsOut(t, formula);
   }
   if (process.env.FULL === "1")

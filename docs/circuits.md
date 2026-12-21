@@ -14,7 +14,7 @@ The first turn doubles back on itself. Look for the second pit complex on the de
 
 Choose **Time trial**, then **Watch a run**. Look for the red and yellow kerb on the left at the bottom of the hill. In the Formula car the demonstration driver holds full throttle through the climb. The GT needs to slow down for the right turn. Watch the panels ahead tilt up as the braking point approaches. Taking control gives you the wheel immediately, even with the guide on.
 
-| Formula at 313 km/h | Vector GT at 256 km/h |
+| Formula at 313 km/h | Vector GT at 258 km/h |
 | --- | --- |
 | ![Flat green panels on the Formula approach to Raidillon](eau-formula.jpg) | ![Red braking panels ahead of the GT on the same approach](eau-gt.jpg) |
 
@@ -93,7 +93,23 @@ The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the
 
 The grandstands, bridges, paddocks, marshal posts, billboards and landmarks are original approximations. Temporary event installations, sponsor positions and individual trees can differ from a given race weekend. The sprint uses the main course with closed pits. These are unofficial reconstructions, with no claim of survey certification or identical handling to a real car.
 
+### Two landmarks from the road
+
+At Spa the left side of the hill falls away under the Raidillon stand. A lower glazed terrace sits between the exposed rock and the seating. The roof reaches out over the rows from the rear columns. The [steel contractor describes the 22 m cantilever](https://bouwenaanvlaanderen.be/en/general/new-grandstand-for-an-iconic-race-circuit/), and [construction photos](https://www.architectura.be/nl/projecten/tribune-spa-francorchamps-raidillon/) show the taper of the beams and the supports behind the seats.
+
+![The climb through Raidillon in the Formula car](raidillon.jpg)
+
+At Spielberg, look to the left on the grid. The two sections of the main stand step down to make room for a glazed lounge. The press room sits above it on two angled supports. We took the 92 m span from the [Wing project drawing](https://www.voestalpine.com/group/static/sites/group/.downloads/de/presse/2014-04-10-infografik-voestalpine-wing.PDF#page=1) and used the [venue photographs](https://www.redbullring.com/de/wp-content/uploads/sites/5/2024/05/Meetings-Incentives-Conventions-Events-B2B-Business-Red-Bull-Ring-Spielberg-Broschuere-240523.pdf#page=5) to shape the ends. This view uses a fixed camera beside the pit wall.
+
+![The Wing overlooking the start straight at Spielberg](wing.jpg)
+
+Both buildings are original Blender models. Their [positions](../deck/circuits/sites.js) use the same coordinate system as the road. We estimated individual seat rows, cladding, foundations and the shape of the rock. The crowds and venue lettering are added in the game.
+
 ### Maintaining the circuits
+
+Run `uv run tools/stands.py` to regenerate both buildings with Blender 5.3. Set `BLENDER` to the executable path if needed. This starts an empty background process, saves editable copies in `artifacts/stands/` and writes the game models in `deck/circuits/`. Save hand edits separately before regenerating. The [Blender script](../tools/stands.py) links repeated bays, bakes shade into the surface colours and stores one bit of sunlight per seat. The browser uses the same row dimensions and shadow pattern when it places spectators.
+
+When the scenery changes, run `bun run vendor`, then `bun tools/stand-views.mjs` and `bun run build`. The [reflection capture](../tools/stand-views.mjs) renders the view from each facade using the local game files. The glass responds to the driving camera, but the captured surroundings stay fixed. Passing cars do not appear in the reflection.
 
 After changing the road or verges, run `uv run tools/apex.py`, then `bun tools/track.mjs`. The [generator](../tools/track.mjs) checks both boundaries for intersections and refuses stale paths. `bun run test` checks geometry, grip over crests, lap timing, both cars in both sessions, resets and traffic passing a stationary player.
 
