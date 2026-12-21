@@ -10,10 +10,10 @@ Start a dry time trial and hold W. At 190 m, press D and S together, release S a
 
 | Late turn | Entry speed | Peak sideslip at `7a17f17` | Peak after the change |
 | --- | ---: | ---: | ---: |
-| Formula, keys | 227 km/h | 125.0° | 2.3° |
-| Vector GT, keys | 185 km/h | 98.6° | 4.0° |
-| Formula, simulated stick and triggers | 225 km/h | 157.0° | 1.6° |
-| Vector GT, simulated stick and triggers | 183 km/h | 98.0° | 3.0° |
+| Formula, keys | 228 to 227 km/h | 124.96° | 2.35° |
+| Vector GT, keys | 185 km/h | 98.59° | 4.03° |
+| Formula, simulated stick and triggers | 225 km/h | 156.98° | 1.55° |
+| Vector GT, simulated stick and triggers | 183 km/h | 98.03° | 3.39° |
 
 The stick run starts at 184 m and includes two stages of braking followed by two stages of acceleration. All four late attempts still ran wide into the barrier. The earlier inputs in the test kept both cars on the asphalt during the 2.2 s turn-in and release sequence on keys, simulated gamepad and touch.
 
@@ -49,13 +49,57 @@ The upper range shows the limits of this comparison. Formula accelerated about h
 
 For Vector GT, [AUTO BILD's dry tyre test](https://www.autobild.de/produkttests/sommerreifen-test-2024-semislicks-in-275-30-zr20-und-335-30-zr21-25884421.html) measured a 911 GT3 RS on Goodyear Eagle F1 SuperSport RS tyres. Its best stops took 26.79 m from 100 km/h and 98.03 m from 200 km/h. I used these as targets. The simulated GT took 26.92 m and 98.21 m. Different tyres and conditions would change both.
 
-A separate test checks that steering can still use the grip. With full steering, no pedal and a second of tarmac, peak lateral acceleration was 1.36 g and 1.46 g for GT entries at 84 and 136 km/h, and 5.00 g for Formula entering at 290 km/h. The GT reached half its initial grip in 213 to 242 ms and Formula in 192 ms. These are simulation times. [MotorTrend's Road America corner data](https://www.motortrend.com/reviews/2023-porsche-911-gt3-rs-vs-gt3-cup-race-car-comparison-test) and [Mercedes' Suzuka example](https://www.mercedesamgf1.com/news/g-force-and-formula-one-explained) give a scale for the loads. The manoeuvres and circuits differ.
+A separate test checks that steering can still use the grip. With full steering, no pedal and a second of tarmac, peak lateral acceleration was 1.37 g and 1.47 g for GT entries at 84 and 136 km/h, and 5.00 g for Formula entering at 290 km/h. The GT reached half its initial grip in 213 to 238 ms and Formula in 192 ms. These are simulation times. [MotorTrend's Road America corner data](https://www.motortrend.com/reviews/2023-porsche-911-gt3-rs-vs-gt3-cup-race-car-comparison-test) and [Mercedes' Suzuka example](https://www.mercedesamgf1.com/news/g-force-and-formula-one-explained) give a scale for the loads. The manoeuvres and circuits differ.
+
+## Replaying player telemetry
+
+The [optional replay](../tools/corners.py) puts our car on a flat, dry surface without barriers. It sets the entry speed once, then interpolates steering and pedal requests at 240 Hz. Our steering rate, speed-dependent lock, brake limits and grip still apply. The car never receives the recorded positions or later speeds. The samples contain wheel angles. They cannot tell us how a game translates stick movement to steering.
+
+### Formula
+
+[PyFy's F1 25 example sessions](https://pyfytelemetryf1.github.io/demo/) contain 20 samples per turn. I kept complete, valid flying laps without pit stops, damage, safety cars or flashbacks. Turns needed a nearly straight entry above 120 km/h, at least 40% braking, a return to at least 20% throttle and at least 30° of direction change. I excluded recorded collisions, penalties, cuts and gaps over half a second. The [CSV definitions](https://pyfytelemetryf1.github.io/demo/csv-format/) give the assist settings, times, angles and units.
+
+At first, half pedal always requested half the current grip limit. As downforce fell, the brakes released too quickly. In the Baku sample, Formula's minimum speed was a median 13.8 km/h too high even after the original spin fix. Light pressure now works against brake hardware capacity and blends toward the grip limit as pedal travel increases. Light braking also leaves more steering response at the front. The guide and opponents invert this same pressure curve. Full braking distances stayed the same.
+
+| Source | Turns | Median minimum speed difference | Median absolute minimum speed error | Median absolute turn error | Peak simulated sideslip |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baku, medium traction control and ABS | 31 | +3.49 km/h | 7.45 km/h | 5.34° | 1.55° |
+| Abu Dhabi, both off | 39 | +8.21 km/h | 8.21 km/h | 7.34° | 2.38° |
+
+Positive speed differences mean our car stayed faster. Turn error measures the difference in total change of direction from successive displacement vectors at the recorded sampling times. The requested angle exceeded our speed-dependent steering limit for a median 14.8% of each Baku turn and 22.5% in Abu Dhabi. Both samples informed the development work. These are comparisons across different cars, surfaces, gradients and setups.
+
+### Vector GT
+
+Ricardo Queiroz's [GT7 Telemetry, Porsche 962 C at Trial Mountain](https://huggingface.co/datasets/rpqueiroz/gt7-trial-mountain-962c) documents 15 laps at 60 Hz. The author's contribution is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The prototype has different performance from Vector GT, so this is a stability check only. I used the mean of the two reported front angles as a steering request in radians and the difference between throttle and brake as pedal input.
+
+The test selects six seconds from a brake application above 120 km/h, requiring a turn, a return to power, consecutive frames and paved surfaces. Across 72 non-overlapping sequences, the largest simulated sideslip was 4.19°. Steering requests exceeded our limit for a median 43.6% of each sequence. The cars would take different paths. No GT7 lap time or handling equivalence follows from this test.
+
+### Running the comparisons
+
+Run `bun run test` first to prepare the SDK workspace. The replay is excluded from the default suite because it requires external data. The first command downloads the PyFy sample CSVs, or accepts `--pyfy <directory>` for local copies. The other two commands use a pinned version of the GT7 dataset outside the repository. Neither dataset ships with the game.
+
+```sh
+uv run tools/corners.py
+hf download rpqueiroz/gt7-trial-mountain-962c --repo-type dataset --revision a2e0709efc751904552890bf8398f3090763c8da --include 'data/laps/lap_0*.parquet' --local-dir "$TMPDIR/exact-gt7"
+uv run --with pyarrow tools/corners.py --gt7 "$TMPDIR/exact-gt7/data/laps"
+```
 
 ## Repeat the checks
 
 Run `bun run test` for the simulation. With `./play` running, use `bun run test:handling` for the first turn, `bun run test:pad` for two gamepad races or `bun run test:drive` for the full browser suite. Set `SHOTS` to a directory to keep frames and first-turn telemetry. `bun tools/telemetry.mjs` downloads the historical OpenF1 sample separately. The game and tests run without this data.
 
-The [external test driver](../tools/driver.mjs) reads the track and telemetry and sends ordinary browser input. Across two laps per race, four keyboard races and two simulated gamepad races finished without contact. At 90% of the guide speed the driver adjusted its inputs about every 116 ms. It also ran with the guide hidden on gamepad. Separate [deliberate collisions](../tools/manual.mjs) changed both vehicles' speed and rotation.
+The [external test driver](../tools/driver.mjs) reads the track and telemetry and sends ordinary browser input. It runs two laps with each car, on keyboard at 72% and 90% of the guide speed and on simulated gamepad at 90% with the guide hidden. The test checks for a finish, all six sectors and peak sampled sideslip below 15° while moving faster than 8 m/s. It allows one counted hit in traffic. A light rub can change a car's velocity without meeting the [hit counter's threshold](../logic/src/contact.rs) of 1 m/s. The driver also reports the largest sampled impact so a finish with zero counted hits need not mean a clean race.
+
+In one Formula start, the outside driver turned across the player despite aiming for a clear point further down the track. In a GT run, a pursuing car clipped the player's rear corner as the two converged on a bend. The [rivals](../logic/src/pilot.rs) now check sideways travel and the physical gap between cars, leave more grip available for a tighter inside turn and yield when pushed to the edge. They can only steer, accelerate or brake. [Deliberate collisions](../tools/manual.mjs) still change both vehicles' speed and rotation. In a rear hit at 162 km/h, the Formula car slowed to 158 km/h and the other accelerated to 164 km/h.
+
+After `bun run test`, run `bun run test:traffic` to repeat the [timing sweep](../logic/src/contact/traffic.rs). It runs the simulation directly with digital inputs at the 90% speed target. Each run uses a different repeatable sequence of five to nine ticks between decisions, about 83 to 150 ms. The test driver can see the course and its own car. It cannot see the opponents. The simulation samples sideslip every tick above 8 m/s, including after impacts.
+
+| Car | Races finished | Races with any contact | Of those, races with a counted hit | Peak sideslip |
+| --- | ---: | ---: | ---: | ---: |
+| Formula | 512 of 512 | 25 | 4 | 6.14° |
+| Vector GT | 512 of 512 | 21 | 14 | 4.10° |
+
+These are variations of one programmed driving strategy. They measure sensitivity to timing and other cars. They cannot predict how often a person will spin.
 
 For a faster solo check, `bun run test:limit` targets 97% of the guide speed on keyboard and simulated gamepad. The markers are hidden during gamepad runs. The external driver can still read the speed profile. Both classes must stay within 7.5 m of the centreline with no contact over two laps.
 
@@ -63,11 +107,11 @@ All four runs completed both laps with no contact. These are peak values at the 
 
 | Input | Car | Speed | Sideslip | Distance from centreline |
 | --- | --- | ---: | ---: | ---: |
-| Keyboard | Formula | 264 km/h | 5.20° | 4.43 m |
-| Keyboard | Vector GT | 208 km/h | 3.84° | 3.65 m |
-| Simulated gamepad | Formula | 256 km/h | 1.77° | 4.33 m |
-| Simulated gamepad | Vector GT | 199 km/h | 3.15° | 3.85 m |
+| Keyboard | Formula | 264 km/h | 5.65° | 4.39 m |
+| Keyboard | Vector GT | 207 km/h | 3.75° | 3.95 m |
+| Simulated gamepad | Formula | 257 km/h | 1.69° | 4.43 m |
+| Simulated gamepad | Vector GT | 199 km/h | 3.15° | 3.89 m |
 
-The initial keyboard driver released steering early and ran onto the kerb near 775 m. In a repeat that continued through the kerb, the centre of the Formula car reached 7.83 m from the centreline. It recovered with no contact or gravel and peaked at 4.5° of sideslip over two laps. The faster keyboard test now holds the key until the car reaches the requested turning rate. This changes the timing of the test's key presses only.
+The initial keyboard driver released steering early and ran onto the kerb near 775 m. In a repeat that continued through the kerb, the centre of the Formula car reached 7.83 m from the centreline. It recovered with no contact or gravel and peaked at 4.5° of sideslip over two laps. The 90% and 97% keyboard tests now use a shorter look ahead and hold the key until the car reaches the requested turning rate. This changes the timing of the test's key presses only.
 
 These checks establish how the simulation responds to specific inputs. They cannot establish the feel of a physical controller, pedal set, force feedback wheel or another game's steering. No side-by-side human driving comparison has been made.

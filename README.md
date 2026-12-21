@@ -39,7 +39,7 @@ The [planner](logic/src/line.rs) compares five paths constrained by the tarmac e
 
 ### Checks and limits
 
-From 200 km/h, Formula stopped in 65.72 m on asphalt. The GT took 98.21 m on asphalt and 142.70 m on uniform gravel. On the second lap of a separate solo test, the demonstration driver's mean absolute speed difference from the guide was 0.46 m/s in Formula and 0.38 m/s in GT. Both cars are fictional. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads.
+From 200 km/h, Formula stopped in 65.72 m on asphalt. The GT took 98.21 m on asphalt and 142.70 m on uniform gravel. On the second lap of a separate solo test, the demonstration driver's mean absolute speed difference from the guide was 0.46 m/s in Formula and 0.37 m/s in GT. Both cars are fictional. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
 
 Motion is planar. The collision hulls are rigid rectangles and the car body pitches and rolls visually. Suspension travel, wheel rotation dynamics, individual wheel impacts, rollovers, deformation, wear, fuel and tyre temperature are outside this model. The [scanned asphalt and kerbs](deck/surface.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
 
@@ -66,8 +66,10 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run test:handling` | Ten manual turn-in tests under braking and power with keyboard, simulated gamepad and touch |
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
 | `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
+| `bun run test:traffic` | After `bun run test`, run 1,024 two-lap races in the simulation with varied timing of steering and pedal inputs |
 | `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
 | `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
+| `uv run tools/corners.py` | After `bun run test`, replay public F1 25 telemetry through the Rust car. The [GT7 check](docs/handling.md#replaying-player-telemetry) uses a separate dataset |
 
 The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The frame sample measures six seconds of animation callbacks at 1440 by 900. It cannot establish input latency or sustained performance on other hardware.
 
