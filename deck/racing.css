@@ -508,16 +508,21 @@ body {
   color: #d8dde3;
 }
 @media (pointer: coarse) {
+  #hud {
+    --pedal-bottom: max(4vh, env(safe-area-inset-bottom));
+    --pedal-height: clamp(68px, 14vh, 108px);
+    --instrument-bottom: calc(var(--pedal-bottom) + var(--pedal-height) + 16px);
+  }
   #racing .touch {
     position: absolute;
-    inset: auto 3vw max(4vh, env(safe-area-inset-bottom)) 3vw;
+    inset: auto 3vw var(--pedal-bottom);
     display: flex;
     gap: 10px;
   }
   #racing .touch button {
     transition: none;
     width: clamp(66px, 11vw, 120px);
-    height: clamp(68px, 14vh, 108px);
+    height: var(--pedal-height);
     background: #141d29ab;
     border: 1px solid #fff7;
     border-radius: 15px;
@@ -537,7 +542,7 @@ body {
   }
   #minimap,
   #dash {
-    bottom: calc(max(4vh, env(safe-area-inset-bottom)) + clamp(68px, 14vh, 108px) + 16px);
+    bottom: var(--instrument-bottom);
   }
   #racing .keys {
     display: none;
@@ -896,9 +901,20 @@ body {
   border: 1px solid #ffffff40;
   font-size: 14px;
 }
-@media (pointer: coarse) and (orientation: portrait) {
+@media (pointer: fine) {
+  #direction::before {
+    content: "V ·";
+  }
+}
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-width: 430px) {
   #racing #direction {
-    bottom: 29vh;
+    bottom: calc(var(--instrument-bottom) + 8px);
+    padding: 0 10px;
+  }
+}
+@media (pointer: coarse) and (max-width: 430px) {
+  #racing #direction {
+    left: 43%;
   }
 }
 #racing #dash #target {

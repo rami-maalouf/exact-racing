@@ -56,6 +56,29 @@ try {
   await button("launch").tap();
   await page.waitForSelector("#hud");
   await shot("grid");
+  // the gear selector and the target speed first appear together at lights out.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.waitForSelector("#target");
+  const gear = button("reverse", "#hud");
+  await gear.waitFor({ state: "visible" });
+  const rect = await gear.boundingBox();
+  assert(rect.height >= 44);
+  for (const id of ["#minimap", "#dash", "#target", ".touch"]) {
+    const other = await page.locator(id).boundingBox();
+    assert(
+      rect.x + rect.width <= other.x ||
+        other.x + other.width <= rect.x ||
+        rect.y + rect.height <= other.y ||
+        other.y + other.height <= rect.y,
+      "gear selector covers " + id,
+    );
+  }
+  await shot("stopped");
+  await gear.tap();
+  await page.waitForFunction(() => document.querySelector("#gear").textContent === "R");
+  await gear.tap();
+  await page.waitForFunction(() => document.querySelector("#gear").textContent === "1");
+  await page.setViewportSize({ width: 390, height: 844 });
   const gas = await finger("gas", 1),
     right = await finger("right", 2);
   await touch("touchStart", [gas]);
@@ -101,7 +124,9 @@ try {
   assert((await read()).cars[0].brake > 0.9);
   await touch("touchEnd");
   assert.deepEqual(errors, []);
-  console.log("touch launch, steering and pedal slides, brake priority, release, pause and rotation passed");
+  console.log(
+    "touch launch, reverse, steering and pedal slides, brake priority, release, pause and rotation passed",
+  );
 } finally {
   await browser.close();
 }

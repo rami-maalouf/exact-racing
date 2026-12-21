@@ -534,7 +534,7 @@ function status(s) {
   set("#speed", Math.round(Math.hypot(c.speed, c.lateral) * 3.6));
   set("#gear", c.gear === 0 ? "R" : c.gear);
   $("#direction").hidden = s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5;
-  set("#direction", c.gear === 0 ? "V  ·  Drive" : "V  ·  Reverse");
+  set("#direction", c.gear === 0 ? "Drive" : "Reverse");
   $(".revs i").style.transform = "scaleX(" + c.rpm / (s.formula ? 13000 : 8200) + ")";
   $(".pedals i").style.transform = "scaleX(" + c.brake + ")";
   $(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
