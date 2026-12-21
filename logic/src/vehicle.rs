@@ -231,17 +231,26 @@ struct Forces {
 
 // a shared friction circle per contact. lateral demand climbs smoothly to
 // peak slip and then falls, with more reserve at the rear for stability.
-fn tyre(vx: f32, vy: f32, longitudinal: f32, grip: f32, peak: f32, front: bool) -> (f32, f32, f32) {
+fn tyre(
+    vx: f32,
+    vy: f32,
+    longitudinal: f32,
+    grip: f32,
+    peak: f32,
+    front_sine: Option<f32>,
+) -> (f32, f32, f32) {
     let q = math::atan2(vy, vx.abs().max(3.5)) / peak;
     let demand = q.abs().min(1.);
     let slide = (q.abs() - 1.).max(0.);
-    let fade = if front { 0.32 } else { 0.12 };
+    let fade = if front_sine.is_some() { 0.32 } else { 0.12 };
     let side = -q.signum() * demand * (2. - demand) * (1. - fade * slide / (1. + slide));
     let remaining = |force: f32| (grip * grip - force * force).max(0.).sqrt();
-    if front {
-        // ease front brake pressure on turn-in, leaving grip for steering.
+    if let Some(sw) = front_sine {
+        // at large rack angles part of the brake force points out of the
+        // corner. ease pressure only where it opposes the tyre's side force.
         let limit = grip * (0.985 - 0.31 * side.abs());
-        let fx = longitudinal.clamp(-limit, limit);
+        let opposing = (sw * vx.signum() * side.signum() - 0.08).max(0.);
+        let fx = longitudinal.clamp(-limit, limit) * (1. - 1.3 * opposing * side.abs());
         // light trail braking leaves the initial steering response intact.
         // as brake demand approaches available grip, reduce lateral stiffness.
         let available = remaining(fx);
@@ -315,7 +324,29 @@ impl Car {
             5.15 - (speed / 55.).min(1.)
         };
         self.steer += (demand - self.steer).clamp(-rate * dt, rate * dt);
-        self.wheel = self.steer * spec.steer_limit(speed);
+        self.wheel = self.rack_angle(spec, spec.steer_limit(speed));
+    }
+
+    fn rack_angle(&self, spec: Spec, lock: f32) -> f32 {
+        let requested = self.steer * lock;
+        if self.speed <= 2. || lock <= spec.front_peak() || self.steer == 0. {
+            return requested;
+        }
+        // as the car rotates, the front axle rolls further into the turn.
+        // allow that angle plus peak slip, so adding lock does not push
+        // the tyres deep into a slide. never turn against the driver's input.
+        let across = self.lateral + spec.wheelbase * (1. - spec.front) * self.yaw;
+        let rolling = math::atan2(across * self.steer.signum(), self.speed).max(0.);
+        let useful = rolling + spec.front_peak();
+        if useful >= lock {
+            return requested;
+        }
+        // keep small corrections direct. spread the remaining input over
+        // the last fifth of useful travel and allow full lock at a crawl.
+        let knee = 0.8 * useful;
+        let progress = (requested.abs() - knee).max(0.) / (lock - knee);
+        let blend = ((self.speed - 2.) / 5.).min(1.);
+        requested - requested.signum() * progress * (lock - useful) * blend
     }
 
     fn drive_force(&self, spec: Spec) -> f32 {
@@ -402,7 +433,7 @@ impl Car {
                 let pressure =
                     brake * bias * (0.5 + 0.86 * (share - 0.5)) - y.signum() * correction;
                 let longitudinal = drive - pressure.max(0.) * u.signum();
-                let (fx, fy, slip) = tyre(u, w, longitudinal, grip, peak, front);
+                let (fx, fy, slip) = tyre(u, w, longitudinal, grip, peak, front.then_some(sw));
                 let (forward, side) = if front {
                     (cw * fx - sw * fy, sw * fx + cw * fy)
                 } else {

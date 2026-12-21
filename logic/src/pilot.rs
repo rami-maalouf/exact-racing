@@ -111,6 +111,13 @@ impl Car {
         let load = upcoming * here.speed * here.speed / spec.grip_at(here.speed);
         let inside = (lane * load).clamp(0., 1.);
         speed *= 1. - 0.035 * lane.abs() - 0.03 * inside;
+        // check the radius of the actual passing lane. start shedding the
+        // excess speed now if holding it would push us across the other car.
+        let required = speed * speed * upcoming.abs() / (1. - offset * upcoming).max(0.6);
+        let load = required / spec.grip_at(speed);
+        if load > 0.91 {
+            speed *= 1. - 0.5 * inside * (1. - (0.91 / load).sqrt());
+        }
         // track velocity direction, including sideslip. the preview provides
         // curvature feedforward, leaving feedback to correct the tracking error.
         let error = offset - self.offset;
@@ -266,6 +273,44 @@ mod tests {
                 }
                 assert!(cars.iter().all(|c| c.s > 200.));
             }
+        }
+    }
+
+    #[test]
+    fn an_inside_pass_holds_its_lane_through_a_tight_left_turn() {
+        let spec = Spec::FORMULA;
+        let line = plan(true);
+        for lead in [0., 0.5, 1., 1.5, 2.] {
+            let mut outside = Car::grid(690., -1.5);
+            outside.speed = 43.;
+            outside.gear = 4;
+            outside.relative = 0.05;
+            outside.yaw = -0.56;
+            outside.steer = -0.72;
+            let mut inside = Car::grid(690. + lead, -5.);
+            inside.speed = 45.5;
+            inside.gear = 4;
+            inside.relative = -0.01;
+            inside.yaw = -0.3;
+            inside.steer = -0.22;
+            let mut cars = [outside, inside];
+            for frame in 0..120 {
+                let player = Controls {
+                    steer: -0.6,
+                    pedal: if frame < 28 { -0.5 } else { 0. },
+                    reverse: false,
+                };
+                let rival = cars[1].controller(line, spec, 0.944, &cars, 1);
+                for _ in 0..4 {
+                    cars[0].drive(player, spec, 1. / 240.);
+                    cars[1].drive(rival, spec, 1. / 240.);
+                    contact::resolve(&mut cars, spec);
+                    assert!(cars
+                        .iter()
+                        .all(|c| c.impact == 0. && c.offset.abs() < ASPHALT_EDGE));
+                }
+            }
+            assert!(cars.iter().all(|c| c.s > 755.));
         }
     }
 

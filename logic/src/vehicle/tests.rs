@@ -11,11 +11,11 @@ fn hard_braking_loads_the_front_axle_and_consumes_cornering_grip() {
         let braking = spec.loads(v, -13., 0.);
         assert!(braking.front > normal.front && braking.rear < normal.rear);
         let limit = normal.front;
-        let (fx, fy, _) = tyre(v, 5., -limit, limit, spec.front_peak(), true);
-        let (_, free, _) = tyre(v, 5., 0., limit, spec.front_peak(), true);
+        let (fx, fy, _) = tyre(v, 5., -limit, limit, spec.front_peak(), Some(0.));
+        let (_, free, _) = tyre(v, 5., 0., limit, spec.front_peak(), Some(0.));
         assert!(fx < 0. && fy < 0. && fy.abs() < free.abs());
         assert!(fx * fx + fy * fy <= limit * limit + 0.0001);
-        let (_, slide, _) = tyre(v, 22., 0., limit, spec.front_peak(), true);
+        let (_, slide, _) = tyre(v, 22., 0., limit, spec.front_peak(), Some(0.));
         assert!(slide.abs() < free.abs());
     }
 }
@@ -49,7 +49,11 @@ fn partial_braking_retains_fine_control_as_downforce_falls() {
 #[test]
 fn a_light_brake_application_preserves_turn_in_until_grip_runs_out() {
     for spec in [Spec::GT, Spec::FORMULA] {
-        let side_force = |brake: f32| tyre(40., 0.9, -brake, 10., spec.front_peak(), true).1.abs();
+        let side_force = |brake: f32| {
+            tyre(40., 0.9, -brake, 10., spec.front_peak(), Some(0.))
+                .1
+                .abs()
+        };
         let coasting = side_force(0.);
         assert!(side_force(4.) > 0.96 * coasting);
         assert!(side_force(10.) < 0.8 * coasting);
@@ -165,6 +169,47 @@ fn sideslip(car: &Car) -> f32 {
     math::atan2(car.lateral, car.speed).abs().to_degrees()
 }
 
+// approach already on the brakes, as when adding steering at a hairpin.
+// measure the change in world heading, independent of the road underneath.
+fn turn_in(spec: Spec, kmh: f32, steer: f32, brake: f32) -> (f32, f32) {
+    let mut car = rolling(spec, (kmh + 35.) / 3.6, 0.);
+    while car.speed * 3.6 > kmh {
+        car.offset = 0.;
+        car.drive(input(0., -1.), spec, DT);
+    }
+    let start = car.heading();
+    for _ in 0..144 {
+        car.offset = 0.;
+        car.drive(input(steer, -brake), spec, DT);
+        assert!(car.wheel * steer >= 0. && car.wheel.abs() <= spec.lock);
+    }
+    let angle = wrap(car.heading() - start).to_degrees() * steer.signum();
+    (angle, car.speed * 3.6)
+}
+
+#[test]
+fn braking_into_a_slow_corner_keeps_the_last_quarter_of_steering_useful() {
+    for spec in [Spec::GT, Spec::FORMULA] {
+        for side in [-1., 1.] {
+            let (fast, _) = turn_in(spec, 145., side, 1.);
+            for entry in [45., 70.] {
+                let (half, _) = turn_in(spec, entry, side * 0.5, 1.);
+                let (most, _) = turn_in(spec, entry, side * 0.75, 1.);
+                let (full, speed) = turn_in(spec, entry, side, 1.);
+                let (trail, rolling) = turn_in(spec, entry, side, 0.5);
+                let (free, coast) = turn_in(spec, entry, side, 0.);
+                println!(
+                    "{} kg, {entry} km/h, {side} steering, degrees in 0.6 s: {half:.2}, {most:.2}, {full:.2}, trailing {trail:.2}, coasting {free:.2}, fast {fast:.2}",
+                    spec.mass
+                );
+                assert!(half > 0. && most > half && full > most + 0.5);
+                assert!(full > 1.4 * fast && full > 0.62 * free && full < trail && trail < free);
+                assert!(speed < entry - 20. && speed < rolling && rolling < coast);
+            }
+        }
+    }
+}
+
 // the optional comparison receives one row of timed controls per corner.
 // positions and subsequent reference speeds never enter the simulation.
 #[test]
@@ -237,7 +282,7 @@ fn replay_recorded_corners() {
 
 #[test]
 fn every_tyre_stays_inside_its_friction_circle() {
-    for front in [true, false] {
+    for front in [None, Some(0.), Some(-0.53), Some(0.53)] {
         for vx in [-10., 0., 10., 60.] {
             for vy in [-16., -2., 0., 2., 16.] {
                 for demand in [-12., -3., 0., 3., 12.] {
