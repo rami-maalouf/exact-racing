@@ -135,6 +135,12 @@ async function checkLightsOut(t, formula) {
   assert.equal(start.circuit, t.key);
   assert.equal(start.formula, formula);
   assert.equal(start.cars.length, formula ? 4 : 1);
+  // the gantries sit lower in the nose camera. the space between the clock
+  // and the top quarter of the desktop view stays clear in both cameras.
+  const countdown = await page.locator("#lights").boundingBox();
+  const clock = await page.locator("#hud .timing").boundingBox();
+  assert.ok(countdown.y > clock.y + clock.height);
+  assert.ok(countdown.y + countdown.height < page.viewportSize().height / 4);
   assert.ok(Math.abs(start.cars[0].s - t.start + (formula ? 27 : 3)) < 0.01);
   assert.ok(!start.auto && !start.assisted);
   await shot(id + "-grid");
