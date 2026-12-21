@@ -88,9 +88,13 @@ async function race(car) {
     } else await page.keyboard.down(held);
     await phase("racing");
     const start = Date.now();
+    const sampleTimes = [];
     let state;
     for (;;) {
+      const sampledAt = performance.now();
+      const lastTime = state?.time;
       state = await read();
+      if (lastTime !== undefined) sampleTimes.push((state.time - lastTime) * 1000);
       assert.equal(state.auto, false);
       assert.equal(state.assisted, false);
       const player = state.cars[0];
@@ -178,7 +182,11 @@ async function race(car) {
           await shot("lap");
         }
       }
-      await page.waitForTimeout(intervals[samples++ % intervals.length]);
+      // include the telemetry round trip and key changes in each timed
+      // correction. otherwise a busy frame extends an already long key hold.
+      const interval = intervals[samples++ % intervals.length];
+      const delay = gp && trial ? interval - (performance.now() - sampledAt) : interval;
+      if (delay > 0) await page.waitForTimeout(delay);
     }
     if (pad) {
       await gamepad(0, 0, false);
@@ -197,6 +205,7 @@ async function race(car) {
     assert.equal(await page.locator("#finish tbody tr").count(), 2);
     assert.equal(await page.textContent("#finish p"), "New personal best");
     const time = await page.textContent("#finish .final-time");
+    sampleTimes.sort((a, b) => a - b);
     console.log({
       circuit: track.name,
       car,
@@ -208,6 +217,8 @@ async function race(car) {
       peakImpactMps: peakImpact,
       peakSideslipDeg: Number(maxSlip.toFixed(2)),
       meanSampleMs: Math.round((1000 * state.time) / samples),
+      p99SampleMs: Math.round(sampleTimes[Math.floor(sampleTimes.length * 0.99)]),
+      maxSampleMs: Math.round(sampleTimes.at(-1)),
       peakKmh: Math.round(peak * 3.6),
       maxOffset,
       braking,
