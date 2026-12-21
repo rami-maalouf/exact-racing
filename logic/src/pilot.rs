@@ -87,7 +87,10 @@ impl Car {
                 };
                 lane = pass * weight;
             }
-            if distance > 0. && side.abs() < 2.65 {
+            // the line can bend away between two cars. check the physical
+            // gap as well before committing the nose alongside a rear wheel.
+            let behind = distance > spec.half_length && gap.abs() < 2. * spec.half_width + 0.9;
+            if distance > 0. && (side.abs() < 2.65 || behind) {
                 speed = speed.min(other.speed + (distance - 6.4 - v * 0.063) * 1.12);
             }
         }
@@ -101,7 +104,13 @@ impl Car {
             offset = offset.clamp(left, right).clamp(-6., 6.);
             heading = heading.clamp((left - offset) / horizon, (right - offset) / horizon);
         }
-        speed *= 1. - 0.035 * lane.abs();
+        // an inside pass has a tighter radius than the solo line. allow
+        // extra turning grip before reaching the bend, while there is still
+        // room to brake. on a straight the additional margin falls to zero.
+        let upcoming = road(self.s + v * 0.5).1;
+        let load = upcoming * here.speed * here.speed / spec.grip_at(here.speed);
+        let inside = (lane * load).clamp(0., 1.);
+        speed *= 1. - 0.035 * lane.abs() - 0.03 * inside;
         // track velocity direction, including sideslip. the preview provides
         // curvature feedforward, leaving feedback to correct the tracking error.
         let error = offset - self.offset;
@@ -288,6 +297,48 @@ mod tests {
                 }
                 assert!(cars[0].s - cars[1].s > 2. * spec.half_length);
                 assert!(cars[1].offset.abs() < ASPHALT_EDGE);
+            }
+        }
+    }
+
+    #[test]
+    fn a_gt_closing_on_the_rear_quarter_brakes_before_turn_in() {
+        let spec = Spec::GT;
+        let line = plan(false);
+        // approaching the right turn at 1,800 m with converging headings.
+        // the racing line separates the cars by more than their actual gap.
+        for distance in [6.5, 7., 7.5] {
+            let mut lead = Car::grid(1788., 2.4);
+            lead.speed = 28.;
+            lead.gear = 2;
+            lead.relative = 0.1;
+            lead.steer = 0.88;
+            lead.lateral = -0.5;
+            lead.yaw = 0.42;
+            let mut rival = Car::grid(lead.s - distance, lead.offset + 2.75);
+            rival.speed = 31.6;
+            rival.gear = 3;
+            rival.relative = -0.07;
+            rival.steer = 0.9;
+            rival.yaw = 0.5;
+            let mut cars = [lead, rival];
+            for frame in 0..54 {
+                let player = Controls {
+                    steer: if frame < 7 { 0. } else { 1. },
+                    pedal: if frame < 10 { 0. } else { 0.27 },
+                    reverse: false,
+                };
+                let following = cars[1].controller(line, spec, 0.944, &cars, 1);
+                if frame == 0 {
+                    assert!(following.pedal < 0.);
+                }
+                for _ in 0..4 {
+                    cars[0].drive(player, spec, 1. / 240.);
+                    cars[1].drive(following, spec, 1. / 240.);
+                    contact::resolve(&mut cars, spec);
+                    assert_eq!(cars[0].impact, 0.);
+                    assert!(cars[0].s - cars[1].s > 2. * spec.half_length);
+                }
             }
         }
     }
