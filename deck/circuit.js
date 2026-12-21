@@ -1,3 +1,5 @@
+import { guardrails } from "./armco.js";
+import { pavement, kerbs } from "./surface.js";
 import * as T from "./three.js";
 import { coast, sun } from "./coast.js";
 
@@ -23,31 +25,6 @@ function banner(label, background, text, ratio) {
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   return new T.MeshBasicMaterial({ map });
-}
-
-// noise at three scales keeps leaf clusters legible without geometric leaves.
-function foliageTexture() {
-  let seed = 996;
-  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const c = canvas.getContext("2d");
-  c.fillStyle = "#a19d9b";
-  c.fillRect(0, 0, 256, 256);
-  for (const spread of [24, 9, 3]) {
-    for (let i = 0; i < 58000 / (spread * spread); i++) {
-      const x = random() * 256,
-        y = random() * 256;
-      c.fillStyle = random() < 0.54 ? "#60675b88" : "#ffffde99";
-      c.beginPath();
-      c.ellipse(x, y, spread, spread * (0.3 + random() * 0.58), random() * Math.PI, 0, Math.PI * 2);
-      c.fill();
-    }
-  }
-  const texture = new T.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = T.RepeatWrapping;
-  texture.repeat.set(2, 1);
-  return texture;
 }
 
 export function buildCircuit(scene, track) {
@@ -76,28 +53,22 @@ export function buildCircuit(scene, track) {
   const batches = new Map();
   const unit = new T.BoxGeometry(1, 1, 1);
   const rock = new T.IcosahedronGeometry(0.5, 0);
-  const frond = new T.IcosahedronGeometry(0.53, 1);
-  const needle = new T.LatheGeometry(
-    [
-      [0, -0.5],
-      [0.36, -0.47],
-      [0.5, -0.28],
-      [0.46, 0.07],
-      [0.32, 0.34],
-      [0, 0.5],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-    6,
-  );
-  const trunk = new T.CylinderGeometry(0.34, 0.5, 1, 6);
+  const leaves = new T.PlaneGeometry(1, 1);
+  const brush = new T.PlaneGeometry(1, 1);
+  function canopy(name) {
+    const map = new T.TextureLoader().load(new URL("./coast/" + name + ".webp", import.meta.url).href);
+    map.colorSpace = T.SRGBColorSpace;
+    return new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide, alphaToCoverage: true });
+  }
+  const foliage = new Map([
+    [leaves, canopy("tree_small_02")],
+    [brush, canopy("island_tree_02")],
+  ]);
   const transform = new T.Object3D();
   const paint = new T.MeshLambertMaterial();
-  const foliage = new T.MeshLambertMaterial({ map: foliageTexture(), color: new T.Color(1.74, 1.69, 1.55) });
   function solid(shape, x, y, z, w, h, d, colour, heading = 0, roll = 0) {
     // keep the high-density seating and landscape patches separately cullable.
-    const index =
-      shape === unit || shape === frond || shape === needle
-        ? Math.floor((x + 70) / 185) * 10 + Math.floor((z + 375) / 180)
-        : 0;
+    const index = shape !== rock ? Math.floor((x + 70) / 185) * 10 + Math.floor((z + 375) / 180) : 0;
     const key = shape.id * 1000 + index;
     if (!batches.has(key)) batches.set(key, { shape, group: [] });
     const { group } = batches.get(key);
@@ -115,11 +86,7 @@ export function buildCircuit(scene, track) {
   }
   function finish() {
     for (const { shape, group } of batches.values()) {
-      const batch = new T.InstancedMesh(
-        shape,
-        shape === needle || shape === frond ? foliage : paint,
-        group.length,
-      );
+      const batch = new T.InstancedMesh(shape, foliage.get(shape) ?? paint, group.length);
       group.forEach(([matrix, colour], i) => {
         batch.setMatrixAt(i, matrix);
         batch.setColorAt(i, colour);
@@ -135,7 +102,7 @@ export function buildCircuit(scene, track) {
   ink.fillStyle = "#fff";
   ink.fillRect(0, 0, 2048, 2048);
   ink.setTransform(2.56, 0, 0, 2.56, 256, 1024);
-  ink.fillStyle = "#999999";
+  ink.fillStyle = "#959595";
   function shadow(p, side, ahead, w, d, y) {
     const [x, z] = offset(p, side, ahead);
     ink.save();
@@ -174,136 +141,21 @@ export function buildCircuit(scene, track) {
   const updateSea = coast(scene, { mesh, box, stone, random, texture });
   const land = mesh(
     new T.PlaneGeometry(880, 910),
-    groundMaterial({ color: 0xa4e49b, map: texture("grass_path_2_Diffuse", 55) }),
+    groundMaterial({ color: 0xbcc188, map: texture("grass_path_2_Diffuse", 55) }),
   );
   land.rotation.x = -Math.PI / 2;
   land.position.set(410, -0.074, -62);
   box(410, -2.12, -62, 880, 4, 910, 0xb0a78a);
 
-  // one strip per material. lateral offsets stay perpendicular to the racing surface.
-  const n = track.points.length;
-  function ribbon(material, bands, uvLength = 12) {
-    const positions = [],
-      uvs = [],
-      indices = [],
-      colours = [];
-    for (const band of bands) {
-      const [left, right, y, colour] = band;
-      for (let i = 0; i <= n; i++) {
-        const p = track.points[i % n];
-        const hue = new T.Color(typeof colour === "function" ? colour(p, i) : colour);
-        const k = positions.length / 3;
-        for (const [edge, u] of [
-          [left, 0],
-          [right, 1],
-        ]) {
-          const [x, z] = offset(p, edge);
-          positions.push(x, y, z);
-          uvs.push(u, (i / n) * Math.round(track.length / uvLength));
-          colours.push(hue.r, hue.g, hue.b);
-        }
-        if (i) indices.push(k - 2, k - 1, k + 1, k - 2, k + 1, k);
-      }
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    geo.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
-    geo.setAttribute("color", new T.Float32BufferAttribute(colours, 3));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    material.vertexColors = true;
-    mesh(geo, material);
-  }
-  const white = 0xf8f4e8,
-    red = 0xef3a20,
-    steel = 0x808783,
-    black = 0x15212b,
-    blue = 0x104156;
-  ribbon(groundMaterial({ map: texture("asphalt_02_Diffuse") }), [[-7.5, 7.5, 0, 0xacafb2]], 22);
-
-  const verge = [];
-  for (const side of [-1, 1]) {
-    const band = (a, b, y, c) => verge.push(side < 0 ? [-b, -a, y, c] : [a, b, y, c]);
-    band(7.03, 7.22, 0.012, white);
-    band(7.5, 8.8, -0.01, 0x80837c);
-    band(8.8, 11.6, -0.025, 0x52756a);
-    band(9.05, 9.18, -0.013, white);
-    band(11.6, 12.4, -0.033, 0x817c65);
-  }
-  ribbon(groundMaterial({}), verge);
-
-  // independently coloured kerb sections have sharp transitions at speed.
-  const kerbs = [],
-    curbColours = [];
-  for (let i = 0; i < n; i++) {
-    const p = track.points[i],
-      q = track.points[(i + 1) % n];
-    if (Math.abs(p.bend) < 0.0024 && Math.abs(track.at(i * track.step + 24).bend) < 0.006) continue;
-    for (const side of [-1, 1]) {
-      const a = offset(p, side * 7.34),
-        b = offset(p, side * 8.74),
-        c = offset(q, side * 8.74),
-        d = offset(q, side * 7.34);
-      const colour = new T.Color(i % 2 ? white : red);
-      for (const [x, z] of [a, b, c, a, c, d]) {
-        kerbs.push(x, 0.018, z);
-        curbColours.push(colour.r, colour.g, colour.b);
-      }
-    }
-  }
-  const kerb = new T.BufferGeometry();
-  kerb.setAttribute("position", new T.Float32BufferAttribute(kerbs, 3));
-  kerb.setAttribute("color", new T.Float32BufferAttribute(curbColours, 3));
-  kerb.computeVertexNormals();
-  mesh(kerb, groundMaterial({ vertexColors: true }));
-
-  // dark rubber in pairs, broader on the braking approaches.
-  const wear = [];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i <= n; i++) {
-      const p = track.points[i % n];
-      const s = i * track.step;
-      const line = 132 * p.bend - 96 * track.at(s + 45).bend + 0.35 * Math.sin(s * 0.053);
-      const width = 0.34 + Math.abs(p.bend) * 9;
-      for (const edge of [-1, 1]) {
-        const [x, z] = offset(p, line + side * 0.98 + edge * width);
-        wear.push(x, 0.003, z);
-      }
-    }
-  }
-  const rubber = new T.BufferGeometry();
-  const faces = [];
-  for (let j = 0; j < 2; j++)
-    for (let i = 0; i < n; i++) {
-      const k = j * (n + 1) * 2 + i * 2;
-      faces.push(k, k + 1, k + 3, k, k + 3, k + 2);
-    }
-  rubber.setAttribute("position", new T.Float32BufferAttribute(wear, 3));
-  rubber.setIndex(faces);
-  mesh(
-    rubber,
-    new T.MeshBasicMaterial({ color: 0x0e0f13, transparent: true, opacity: 0.14, depthWrite: false }),
-  );
-
+  const white = 0xe3dfd6,
+    red = 0xb63121,
+    steel = 0x676d6d,
+    black = 0x171f25,
+    blue = 0x22333d;
+  pavement(track, { texture, mesh, offset, shadows });
+  kerbs(track, { mesh, offset, texture, groundMaterial });
   // continuous safety rail and braking distance boards.
-  const railCount = Math.ceil(track.length / 6);
-  for (let i = 0; i < railCount; i++) {
-    const a = track.at((track.length * i) / railCount),
-      b = track.at((track.length * (i + 1)) / railCount);
-    for (const side of [-1, 1]) {
-      const [x, z] = offset(a, side * 12.2),
-        [u, v] = offset(b, side * 12.2);
-      const length = Math.hypot(u - x, v - z),
-        h = Math.atan2(u - x, z - v);
-      const centre = { x: (x + u) / 2, z: (z + v) / 2, h };
-      const rail = Math.abs(a.bend) > 0.009 && side * a.bend < 0;
-      block(centre, 0, 0, 0.42, 0.45, 1.04, length + 0.075, rail ? (i % 3 ? white : red) : steel);
-      block(centre, -side * 0.22, 0, 0.87, 0.12, 0.15, length + 0.05, white);
-      block(centre, -side * 0.225, 0, 0.29, 0.065, 0.1, length + 0.03, 0x434a4d);
-      block(centre, side * 0.26, length * 0.5, 0.54, 0.14, 1.4, 0.14, black);
-      shadow(centre, 0, 0, 0.87, length + 0.1, 0.46);
-    }
-  }
+  guardrails(track, { offset, mesh, block, shadow, steel, red, white, black });
   const boards = [50, 100, 150].map((n) => banner(String(n), "#fffbed", "#131922", 1.65));
   for (const [corner, side, count] of [
     [250, -1, 3],
@@ -317,11 +169,14 @@ export function buildCircuit(scene, track) {
   ]) {
     for (let i = 0; i < count; i++) {
       const spot = track.at(corner - (i + 1) * 50);
-      block(spot, side * 10.7, 0, 1, 0.11, 2.5, 0.16, steel);
-      const [x, z] = offset(spot, side * 10.7, -0.12);
+      // cantilever the board above the runoff, clear of fence posts.
+      block(spot, side * 12.56, 0, 1.66, 0.11, 3.4, 0.16, steel);
+      block(spot, side * 11.78, 0, 3.26, 1.66, 0.15, 0.14, steel);
+      block(spot, side * 11.1, 0, 3.26, 2.33, 1.43, 0.08, black);
+      const [x, z] = offset(spot, side * 11.1, -0.12);
       const board = mesh(new T.PlaneGeometry(2.24, 1.36), boards[i]);
       board.rotation.y = -spot.h;
-      board.position.set(x, 1.95, z);
+      board.position.set(x, 3.26, z);
     }
   }
   const kit = {
@@ -337,9 +192,8 @@ export function buildCircuit(scene, track) {
     steel,
     blue,
     black,
-    trunk,
-    needle,
-    frond,
+    leaves,
+    brush,
   };
   const updateLights = paddock(track, kit);
   landscape(track, kit);
@@ -367,22 +221,48 @@ function spectators(mesh, random) {
   for (let i = 0; i < 64; i++) {
     c.save();
     c.translate((i % 16) * 64, Math.floor(i / 16) * 128);
-    const shirt = pick(["#ffc64b", "#ad3924", "#fc6546", "#ecd7bc", "#386580", "#e5e3dd", "#29272a"]);
+    const shirt = pick([
+      "#967737",
+      "#802e22",
+      "#9c4636",
+      "#bcb9b1",
+      "#375369",
+      "#9d9fa3",
+      "#25262b",
+      "#303640",
+      "#252537",
+      "#55595c",
+    ]);
     const skin = pick(["#805642", "#cc8c5a", "#c99375", "#6f4c39"]);
     const hair = pick(["#332821", "#6d412a", "#302824", "#e2b070"]);
-    oval(31, 107, 20, 30, "#1c2635");
-    oval(14, 79, 6, 26, skin);
-    oval(49, 79, 6, 26, skin);
-    oval(31, 65, 20, 37, shirt);
-    oval(31, 53, 24, 17, shirt);
-    oval(31, 33, 7, 11, skin);
-    oval(31, 21, 12, 14, hair);
-    oval(31, 25, 10, 13, skin);
+    const fill = (path, paint) => {
+      c.fillStyle = paint;
+      c.fill(new Path2D(path));
+    };
+    c.beginPath();
+    c.rect(0, 0, 64, 128);
+    c.clip();
+    const lean = Math.sin(i * 5.1);
+    c.translate(-4 * lean, 0);
+    c.rotate(-0.05 * lean);
+    const fabric = c.createLinearGradient(7, 0, 53, 0);
+    fabric.addColorStop(0, shirt);
+    fabric.addColorStop(0.55, shirt);
+    fabric.addColorStop(1, "#1b2025");
+    fill("M10 127 L10 95 Q10 89 23 89 L47 89 Q54 89 54 99 L52 128 L38 128 L31 100 L26 128 Z", "#131c24");
+    fill("M9 62 L18 62 L13 77 L29 88 L24 94 L5 83 Z M48 60 L56 60 L59 82 L41 93 L38 86 L51 77 Z", skin);
+    fill("M4 65 L10 40 L25 35 L39 35 L54 42 L60 63 L49 66 L46 60 L49 87 L14 87 L17 59 L15 66 Z", fabric);
+    fill("M26 28 L25 36 L33 41 L39 35 L37 27 Z", skin);
+    oval(31, 19, 11, 13, hair);
+    oval(32, 23, 9, 11, skin);
+    fill("M14 49 L25 71 L39 66 L17 75 Z M29 45 L42 46 L48 60 Z M13 85 L44 78 L48 85 Z", "#13141d48");
+    fill("M23 15 L39 18 L36 21 L24 20 Z", "#47271599");
     if (i % 3) {
-      oval(31, 14, 13, 9, shirt);
-      oval(i % 2 ? 27 : 35, 20, 15, 3, shirt);
+      oval(31, 12, 12, 7, shirt);
+      oval(i % 2 ? 27 : 35, 17, 14, 2, shirt);
     }
-    if (i % 5) oval(31, 25, 10, 3, "#191b25");
+    if (i % 5) oval(31, 22, 9, 2, "#191b25");
+    if (i % 4 === 1) fill("M17 47 L44 47 L43 51 L18 51 Z", "#e2dfce77");
     c.restore();
   }
   const map = new T.CanvasTexture(atlas);
@@ -460,18 +340,18 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   const lights = startLights();
   block(start, 0, -0.35, 5.72, 4.5, 0.9, 0.33, black);
   sign(start, 0, -0.54, 5.72, 4.48, 0.89, 0, lights.material);
-  block(start, 19, 24, 0.005, 13.2, 0.035, 164, 0x44464b);
+  block(start, 19, 24, 0.005, 13.2, 0.035, 164, 0x3f4344);
   block(start, 13.4, 24, 0.037, 0.18, 0.02, 164, white);
   block(start, 22, 24, 0.043, 0.1, 0.024, 164, 0xe9ae22);
-  block(start, 32, 24, 2.8, 14, 5.8, 168, 0x5e6264);
+  block(start, 32, 24, 2.8, 14, 5.8, 168, 0x414447);
   block(start, 31.8, 24, 6, 15, 0.83, 170, white);
-  block(start, 32, 24, 8, 14, 3.6, 168, 0x274254);
+  block(start, 32, 24, 8, 14, 3.6, 168, 0x405561);
   block(start, 31.3, 24, 10.2, 16, 0.82, 171, white);
   block(start, 23.8, 24, 7.03, 2.8, 0.17, 169, steel);
   block(start, 22.45, 24, 7.96, 0.09, 0.12, 169, white);
   for (let i = 0; i < 21; i++) {
     const s = -56 + i * 8;
-    block(start, 24.93, s, 2.4, 0.27, 4.7, 7.3, 0x202636);
+    block(start, 24.93, s, 2.4, 0.27, 4.7, 7.3, 0x141922);
     block(start, 24.69, s, 4.92, 0.2, 0.57, 7.55, [red, white, blue][i % 3]);
     block(start, 24.41, s - 4, 3, 1.26, 6, 0.48, white);
     for (const k of [-4, -2, 0, 2]) {
@@ -487,7 +367,7 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   for (let i = 0; i < 10; i++) {
     const s = -48 + i * 16;
     sign(start, 23.2, s, 10, 15.8, 1.8, -Math.PI / 2, [marque, circuitName, sponsor][i % 3]);
-    sign(track.at(s), 11.78, 0, 0.43, 15.8, 0.97, -Math.PI / 2, [circuitName, sponsor, marque][i % 3]);
+    sign(track.at(s), 11.85, 0, 0.43, 15.8, 0.97, -Math.PI / 2, [circuitName, sponsor, marque][i % 3]);
   }
 
   // two staggered files of painted grid boxes and a checked timing stripe.
@@ -511,14 +391,14 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   ]) {
     const p = track.at(s);
     for (const side of [-1, 1]) {
-      block(p, side * 10, 0, 3.8, 0.7, 7.7, 1.07, black);
-      block(p, side * 10, -0.59, 3.9, 0.52, 6.6, 0.1, red);
-      block(p, side * 10, 0, 0.5, 1.4, 1.14, 1.55, white);
+      block(p, side * 12.96, 0, 3.8, 0.7, 7.7, 1.07, black);
+      block(p, side * 12.96, -0.59, 3.9, 0.52, 6.6, 0.1, red);
+      block(p, side * 12.96, 0, 0.5, 1.4, 1.14, 1.55, white);
     }
-    block(p, 0, 0, 7.47, 21, 2.7, 0.88, black);
-    block(p, 0, 0, 6.15, 20.8, 0.1, 1, white);
-    sign(p, 0, -0.46, 7.47, 20.64, 2.31, 0, material);
-    shadow(p, 0, 0, 21, 4.7, 7.5);
+    block(p, 0, 0, 7.47, 26.8, 2.7, 0.88, black);
+    block(p, 0, 0, 6.15, 26.8, 0.1, 1, white);
+    sign(p, 0, -0.46, 7.47, 26.38, 2.31, 0, material);
+    shadow(p, 0, 0, 26.8, 4.7, 7.5);
   }
 
   const audience = spectators(mesh, random);
@@ -529,10 +409,10 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
       const height = 1.38 + row * 0.66;
       part(16.6 + row, height / 2, 0, 1, height, width, steel);
       part(16.6 + row, height + 0.075, 0, 0.97, 0.15, width, row % 2 ? blue : black);
-      for (let j = 0; j < width - 1; j++) {
-        if (j % 11 === 0 || random() < 0.12) continue;
-        const z = j - width * 0.5 + 0.8 + random() * 0.3;
-        audience.seat(p, (16.6 + row) * side, z, height + 0.12, 1.18 + random() * 0.36);
+      for (let j = 0; j < width * 1.23 - 1; j++) {
+        if (j % 11 === 0 || random() < 0.055) continue;
+        const z = j / 1.23 - width * 0.5 + 0.8 + random() * 0.3;
+        audience.seat(p, (16.6 + row) * side, z, height + 0.12, 1.04 + random() * 0.24);
       }
     }
     part(21, 10.64, 0, 14, 0.26, width + 1, white, -0.125);
@@ -557,7 +437,7 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   return lights.update;
 }
 
-function landscape(track, { random, solid, box, block, ink, trunk, needle, frond, red, white, blue, steel }) {
+function landscape(track, { random, solid, box, block, ink, leaves, brush, red, white, blue, steel }) {
   // protect every part of the real circuit, including adjacent return straights.
   const borders = new Map();
   const cell = (x, z) => Math.floor(x / 20) * 1000 + Math.floor(z / 20);
@@ -568,7 +448,7 @@ function landscape(track, { random, solid, box, block, ink, trunk, needle, frond
   }
   function clear(x, z) {
     if (x < -26 || x > 563 || z < -332 || z > 387) return false;
-    if (x < 48 && z > -120 && z < 67) return false;
+    if (x < 48 && z > -120 && z < 75) return false;
     for (const [s, w] of [
       [368, 52],
       [677, 46],
@@ -588,66 +468,74 @@ function landscape(track, { random, solid, box, block, ink, trunk, needle, frond
     return true;
   }
 
+  // two intersecting cuts from a shaded high-resolution tree. keep the planes
+  // fixed in world space so the trunk never pivots with the driver's head.
   function tree(x, z) {
     if (!clear(x, z)) return;
-    const height = 7 + random() * 8;
-    const cypress = random() < 0.43;
-    solid(trunk, x, height * 0.32, z, 0.46, height * 0.64, 0.46, 0x4f4032);
-    const shadowX = x - (height * 0.68 * sun.x) / sun.y,
-      shadowZ = z - (height * 0.68 * sun.z) / sun.y;
+    const scrub = random() < 0.33;
+    const height = scrub ? 3.5 + random() * 6 : 8 + random() * 11;
+    const width = height * (scrub ? 1.21 : 0.67) * (0.91 + random() * 0.23);
+    const angle = random() * Math.PI;
+    const tint = new T.Color(0.93 + random() * 0.34, 0.98 + random() * 0.29, 0.87 + random() * 0.23);
+    for (let i = 0; i < 2; i++)
+      solid(
+        scrub ? brush : leaves,
+        x,
+        height * 0.5 - 0.16,
+        z,
+        width,
+        height,
+        1,
+        tint,
+        angle + i * Math.PI * 0.5,
+      );
+    ink.save();
+    ink.translate(x, z);
+    ink.rotate(Math.atan2(-sun.z, -sun.x));
+    const length = (height * Math.hypot(sun.x, sun.z)) / sun.y;
     ink.beginPath();
-    ink.ellipse(shadowX, shadowZ, cypress ? 7 : 5, cypress ? 1.43 : 4.7, 0.62, 0, Math.PI * 2);
+    ink.ellipse(0, 0, width * 0.24, width * 0.22, 0, 0, Math.PI * 2);
     ink.fill();
-    if (cypress) {
-      solid(needle, x, height * 0.57, z, 2.65, height, 2.66, 0x203e31, random() * 3);
-      solid(needle, x + 0.68, height * 0.45, z + 0.4, 1.77, height * 0.67, 2, 0x2d4c28, random() * 3);
-    } else {
-      for (let j = 0; j < 4; j++) {
-        const angle = j * 1.86 + height;
-        const width = height * (0.34 + random() * 0.19);
-        if (j % 2 === 0)
-          solid(
-            trunk,
-            x + Math.cos(angle),
-            height * 0.59,
-            z + Math.sin(angle),
-            0.26,
-            height * 0.39,
-            0.29,
-            0x503e2e,
-            angle,
-            -0.55,
-          );
-        solid(
-          frond,
-          x + Math.cos(angle) * 2,
-          height * (0.69 + 0.052 * j),
-          z + Math.sin(angle) * 2,
-          width,
-          0.48 * width,
-          width * 1.16,
-          [0x283e26, 0x344d27, 0x50682d, 0x61763d][j],
-          angle,
-          0.12,
-        );
-      }
+    ink.fillRect(0, -0.22, length * 0.61, 0.44);
+    ink.beginPath();
+    for (let i = 0; i <= 21; i++) {
+      const theta = (i / 21) * Math.PI * 2;
+      const r = 0.93 + 0.13 * Math.sin(i * 8.3 + x);
+      ink.lineTo(length * (0.71 + 0.32 * r * Math.cos(theta)), width * 0.48 * r * Math.sin(theta));
     }
+    ink.fill();
+    ink.restore();
   }
-  for (let i = 0; i < 620; i++) tree(-20 + random() * 576, -313 + random() * 681);
+  for (let i = 0; i < 840; i++) tree(-20 + random() * 576, -313 + random() * 681);
+  for (let x = 0; x < 560; x += 8) tree(x, -323 + random() * 14);
+  for (let z = -310; z < 219; z += 8) tree(552 + random() * 6, z);
   for (let s = 0; s < track.length; s += 12 + random() * 16) {
     const p = track.at(s);
-    if (s < 210 || (s > 1560 && s < 2100)) continue;
+    if (s < 90 || (s > 1560 && s < 2100)) continue;
     for (const side of [-1, 1]) {
       if (random() < 0.25) continue;
       tree(...offset(p, side * (21 + random() * 4)));
     }
   }
 
+  // cast the masts across the verge with the same sun vector as the trees.
+  function lampShadow(p, side) {
+    const [x, z] = offset(p, side * 13.17);
+    ink.save();
+    ink.beginPath();
+    ink.moveTo(x, z);
+    ink.lineTo(x - (10.4 * sun.x) / sun.y, z - (10.4 * sun.z) / sun.y);
+    ink.strokeStyle = "#aeaeae";
+    ink.lineWidth = 0.36;
+    ink.stroke();
+    ink.restore();
+  }
   // lean advertising pennants and isolated light masts punctuate the fast sections.
   for (let s = 0; s < track.length; s += 49) {
     const p = track.at(s);
     for (const side of [-1, 1]) {
       if (s > 1440 && s < 2080 && side === -1) continue;
+      lampShadow(p, side);
       block(p, side * 13.17, 0, 5.15, 0.16, 10.5, 0.16, steel);
       block(p, side * 12.3, 0, 10.4, 1.94, 0.12, 0.14, steel);
       block(p, side * 11.4, 0, 10.25, 0.89, 0.33, 0.86, 0x374046);

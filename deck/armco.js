@@ -1,0 +1,148 @@
+import * as T from "./three.js";
+
+function panel(width, height, paint) {
+  const image = document.createElement("canvas");
+  image.width = width;
+  image.height = height;
+  paint(image.getContext("2d"));
+  const map = new T.CanvasTexture(image);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = 4;
+  return map;
+}
+
+function zinc(c) {
+  // formed steel ribs, lapped seams, washer and fastener heads
+  const finish = c.createLinearGradient(0, 0, 0, 48);
+  [
+    "#adb4b1",
+    "#e9e9e3",
+    "#d7d9d2",
+    "#8b9190",
+    "#525b61",
+    "#3c434c",
+    "#868881",
+    "#bdbdb4",
+    "#a1a6a3",
+    "#555963",
+    "#242731",
+  ].forEach((color, i) => finish.addColorStop(i / 10, color));
+  for (let y = 0; y < 144; y += 48) {
+    c.save();
+    c.translate(0, y);
+    c.fillStyle = finish;
+    c.fillRect(0, 0, 864, 48);
+    for (let x = 0; x < 864; x += 288) {
+      for (const j of [0, 12]) {
+        c.fillStyle = "#464845";
+        c.fillRect(x + j, 20, 6, 6);
+        c.fillStyle = "#cbc7be";
+        c.fillRect(x + j + 1, 20, 4, 3);
+      }
+    }
+    c.restore();
+  }
+  c.fillStyle = "#17243588";
+  c.fillRect(832, 0, 3, 144);
+  c.fillStyle = "#e3e7e6aa";
+  c.fillRect(835, 0, 1, 144);
+  const shade = c.createLinearGradient(0, 0, 0, 144);
+  shade.addColorStop(0, "#121d2300");
+  shade.addColorStop(1, "#0d121964");
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 864, 144);
+}
+
+function wires(c) {
+  c.strokeStyle = "#252f39b0";
+  c.lineWidth = 1.15;
+  for (let x = -384; x < 1152; x += 12) {
+    c.beginPath();
+    c.moveTo(x, 0);
+    c.lineTo(x + 384, 384);
+    c.moveTo(x, 0);
+    c.lineTo(x - 384, 384);
+    c.stroke();
+  }
+  for (let y = 0; y < 384; y += 96) {
+    c.fillStyle = "#19232be6";
+    c.fillRect(0, y, 768, 2);
+  }
+}
+
+function strip(mesh, material) {
+  const pos = [],
+    uv = [],
+    idx = [];
+  return {
+    add(a, b, bottom, top) {
+      const k = pos.length / 3;
+      pos.push(a[0], bottom, a[1], b[0], bottom, b[1], b[0], top, b[1], a[0], top, a[1]);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    },
+    finish() {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      mesh(g, material);
+    },
+  };
+}
+
+export function guardrails(track, { offset, mesh, block, shadow, steel, red, white, black }) {
+  const rails = strip(mesh, new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide }));
+  const wire = new T.MeshBasicMaterial({
+    map: panel(768, 384, wires),
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+  wire.forceSinglePass = true;
+  const net = strip(mesh, wire);
+  const count = Math.ceil(track.length / 6);
+  for (let i = 0; i < count; i++) {
+    const s = (track.length * i) / count;
+    const a = track.at(s),
+      b = track.at((track.length * (i + 1)) / count);
+    for (const side of [-1, 1]) {
+      const [x, z] = offset(a, side * 12.2),
+        [u, v] = offset(b, side * 12.2);
+      const length = Math.hypot(u - x, v - z);
+      const centre = { x: (x + u) / 2, z: (z + v) / 2, h: Math.atan2(u - x, z - v) };
+      const padded = Math.abs(a.bend) > 0.012 && side * a.bend < 0;
+      block(centre, 0, 0, 0.41, 0.45, 1.02, length + 0.065, padded ? (i % 3 ? white : red) : steel);
+      if (!padded) {
+        rails.add(offset(a, side * 11.91), offset(b, side * 11.91), -0.01, 0.93);
+      } else {
+        block(centre, -side * 0.24, 0, 0.1, 0.075, 0.12, length + 0.03, black);
+      }
+      block(centre, -side * 0.23, 0, 0.94, 0.12, 0.055, length + 0.025, padded ? white : 0x969b99);
+      shadow(centre, 0, 0, 1.12, length + 0.1, 0.46);
+      // put the high mesh at the stands and on the outside of fast bends.
+      const guarded =
+        s < 145 ||
+        s > 2353 ||
+        (s > 277 && s < 480 && side < 0) ||
+        (s > 555 && s < 1080 && side > 0) ||
+        (s > 1130 && s < 1450 && side < 0) ||
+        (s > 1940 && s < 2120 && side > 0) ||
+        (s > 2160 && s < 2280 && side < 0);
+      if (guarded) {
+        net.add(offset(a, side * 12.44), offset(b, side * 12.44), 0.91, 3.94);
+        block(centre, side * 0.24, 0, 3.93, 0.066, 0.064, length + 0.05, 0x434951);
+        block(centre, side * 0.24, 0, 2.48, 0.043, 0.033, length + 0.05, 0x313537);
+        block(a, side * 12.44, 0, 2.02, 0.13, 4.1, 0.12, 0x485056);
+        block(a, side * 12.23, 0, 4.28, 0.09, 0.82, 0.09, 0x485056, 0.61 * side);
+        block(centre, side * -0.18, 0, 4.58, 0.04, 0.033, length + 0.05, 0x475051);
+      } else {
+        block(a, side * 12.46, 0, 0.51, 0.1, 1.14, 0.11, 0x51585d);
+      }
+    }
+  }
+  rails.finish();
+  net.finish();
+}

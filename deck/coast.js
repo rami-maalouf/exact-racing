@@ -4,10 +4,10 @@ import * as T from "./three.js";
 export const sun = new T.Vector3(-0.68, 0.49, -0.52).normalize();
 
 export function coast(scene, { mesh, box, stone, random, texture }) {
-  const light = new T.DirectionalLight(0xffe0b0, 2.3);
+  const light = new T.DirectionalLight(0xffead0, 3.1);
   light.position.copy(sun);
-  scene.add(light, new T.HemisphereLight(0xd4e7ff, 0xe4b790, 1.72));
-  scene.fog = new T.FogExp2(0xefe1cf, 0.00153);
+  scene.add(light, new T.HemisphereLight(0xc9e2fc, 0xb1a08a, 1.34));
+  scene.fog = new T.FogExp2(0xc6d2d9, 0.00255);
 
   const clouds = texture("clouds");
   clouds.mapping = T.EquirectangularReflectionMapping;
@@ -16,7 +16,7 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
   const sky = new T.Mesh(
     new T.SphereGeometry(1, 32, 16),
     new T.ShaderMaterial({
-      uniforms: { clouds: { value: clouds }, sun: { value: sun } },
+      uniforms: { clouds: { value: texture("alpine") }, sun: { value: sun } },
       side: T.BackSide,
       depthTest: false,
       depthWrite: false,
@@ -33,16 +33,12 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
       void main() {
         vec3 d = normalize(ray);
         float y = max(0., d.y);
-        float u = atan(d.z, d.x) / 6.283185 + .97;
-        vec3 photo = texture2D(clouds, vec2(u, .5 + atan(y * 1.72) * .35)).rgb;
-        float brightness = clamp(photo.g - .35 * photo.b, .0, .8);
-        vec3 sky = mix(vec3(.58,.77,.9),vec3(.034,.22,.51),smoothstep(.0,.68,y));
-        sky = mix(sky, vec3(1.,.96,.9),brightness);
-        float horizon = exp(-y * 9.);
-        float facing = max(0., dot(d,sun));
-        sky = mix(sky,vec3(1.,.74,.54), horizon * .88);
-        sky += vec3(.20,.085,.01) * exp(-y * 4.) * smoothstep(.25, .92, -d.x);
-        sky += vec3(1.,.62,.31) * (.26 * pow(facing,7.) + pow(facing, 240.) + 2. * pow(facing,3400.));
+        float u = .205 - atan(d.z, d.x) / 6.283185;
+        float v = .533 + asin(d.y) * .375;
+        vec3 photo = texture2D(clouds, vec2(u, clamp(v*2.-1.,.018,.992))).rgb;
+        float warmth = pow(max(dot(d,sun),0.),5.);
+        vec3 sky = mix(photo * vec3(1.05,1.,.94),vec3(.82,.81,.77),.085*exp(-y*5.));
+        sky += vec3(1.,.71,.40) * (.14*warmth + .88*pow(warmth,45.));
         gl_FragColor = vec4(sky,1.);
         #include <colorspace_fragment>
       }`,
@@ -81,7 +77,7 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
         vec3 sea = mix(vec3(.009,.15,.23),vec3(.035,.47,.54),line);
         float shine = pow(max(0., dot(reflect(-d,vec3(0.,1.,0.)),sun)),16.);
         sea += vec3(1.,.86,.61) * shine * smoothstep(.79,1.,line);
-        gl_FragColor = vec4(mix(sea,vec3(.86,.8,.72), smoothstep(110.,1450.,length(view))),1.);
+        gl_FragColor = vec4(mix(sea,vec3(.39,.482,.50), smoothstep(65.,1320.,length(view))),1.);
         #include <colorspace_fragment>
       }`,
     }),
@@ -89,56 +85,6 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(180, -2.8, 0);
   scene.add(sea);
-
-  // layered, eroded limestone ridges. leave an opening to the southwest for the bay.
-  const colour = new T.Color();
-  for (let layer = 0; layer < 3; layer++) {
-    const pos = [],
-      cols = [],
-      uv = [],
-      ids = [];
-    const rows = 13,
-      steps = 354;
-    for (let i = 0; i <= steps; i++) {
-      const angle = (i / steps) * 5.8 - 2.84;
-      const peak =
-        84 +
-        layer * 63 +
-        39 * Math.sin(angle * 4 + layer) +
-        28 * Math.cos(angle * 13 + layer * 7) +
-        12 * Math.cos(angle * 32) +
-        random() * 20;
-      for (let j = 0; j <= rows; j++) {
-        const t = j / rows;
-        const coast = Math.max(0, -angle - 1.45);
-        const distance =
-          437 + layer * 235 + t * 235 + Math.sin(17 * angle + layer) * 31 + random() * 10 + coast * 241;
-        const crest = Math.pow(Math.sin(t * Math.PI), 1.4);
-        const h = Math.max(0, peak) * crest * Math.min(1, i / 33, (steps - i) / 46) - 12;
-        pos.push(250 + Math.sin(angle) * distance, h, -Math.cos(angle) * distance);
-        uv.push(i / 11 + t * 1.17, t * 3.6 + i * 0.027);
-        colour.set(h < 52 && layer === 0 ? 0x415b44 : h < 88 ? 0x6e6a66 : 0x777b87);
-        colour.multiplyScalar(1.28 + random() * 0.91);
-        cols.push(colour.r, colour.g, colour.b);
-        const k = i * (rows + 1) + j;
-        if (i && j) ids.push(k - rows - 2, k - 1, k, k - rows - 2, k, k - rows - 1);
-      }
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    geo.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
-    geo.setIndex(ids);
-    mesh(
-      geo,
-      new T.MeshLambertMaterial({
-        map: texture("concrete_wall_004_Diffuse"),
-        vertexColors: true,
-        flatShading: true,
-        side: T.DoubleSide,
-      }),
-    );
-  }
 
   // walls use a repeating window bay so every storey gets shutters, a sill and a balcony.
   const windows = document.createElement("canvas");
@@ -169,12 +115,12 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
   for (let i = 0; i < 190; i++) {
     const east = random() < 0.5;
     const rise = 88 * random();
-    const x = east ? 566 + rise : -30 + random() * 590;
-    const z = east ? -244 + random() * 470 : -345 - rise;
-    const h = rise * 0.24 + 5 + random() * 9;
+    const x = east ? 614 + rise : -30 + random() * 590;
+    const z = east ? -244 + random() * 470 : -390 - rise;
+    const h = rise * 0.11 + 4 + random() * 9;
     const w = 7 + random() * 9,
       depth = 6 + random() * 6;
-    const paint = new T.Color([0xeeb999, 0xffeed7, 0xf1c189, 0xd3ccbb, 0xf7eccb][i % 5]);
+    const paint = new T.Color([0xc69e87, 0xd5cabc, 0xe5ccaa, 0xb6afa4, 0xe6dbc1][i % 5]);
     const corners = [
       [x - w / 2, z - depth / 2],
       [x - w / 2, z + depth / 2],
@@ -205,7 +151,7 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
 
   // a lighthouse just offshore is visible as the cars rejoin the main straight.
   const white = 0xfff0d4,
-    red = 0xe84127;
+    red = 0xa03c2d;
   for (let i = 0; i < 24; i++) {
     const a = i * 2.399;
     stone(-156 + 16 * Math.cos(a), -2.35, 192 + 13 * Math.sin(a), 22, 11, 18, 0x907e68);
