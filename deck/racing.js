@@ -17,7 +17,8 @@ import { wheel } from "./touch.js";
 const root = document.createElement("div");
 root.id = "racing";
 const glyphs = {
-  controls: '<path d="M7 5h10c2.8 0 4.2 3.4 5 10.2.5 4-2 5.4-4.3 3.2L15.2 16H8.8l-2.5 2.4C4 20.6 1.5 19.2 2 15.2 2.8 8.4 4.2 5 7 5Z"/><path d="M5 11h6m-3-3v6m7-2h2m0-3h2"/>',
+  controls:
+    '<path d="M7 5h10c2.8 0 4.2 3.4 5 10.2.5 4-2 5.4-4.3 3.2L15.2 16H8.8l-2.5 2.4C4 20.6 1.5 19.2 2 15.2 2.8 8.4 4.2 5 7 5Z"/><path d="M5 11h6m-3-3v6m7-2h2m0-3h2"/>',
   camera: '<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4z"/>',
   pause: '<path d="M8 5v14m8-14v14" stroke-width="4"/>',
   sound: '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>',
@@ -42,7 +43,7 @@ const action = (id, label) =>
 root.innerHTML = `
   <canvas id="asphalt"></canvas>
   <section id="loading" role="status">Preparing circuit</section>
-  <section id="garage" hidden>
+  <section id="garage" aria-label="Garage. Drag the car or press A and D to rotate it." hidden>
     <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
       <nav class="venues" aria-label="Circuit">${selector}</nav>
       <div class="garage-tools">
@@ -127,6 +128,7 @@ const options = {
   behind: false,
   sound: true,
   ghost: true,
+  previewAngle: 0,
 };
 try {
   options.ghost = localStorage.getItem("exact-racing:ghost") !== "off";
@@ -214,12 +216,12 @@ function updateGhost(s) {
       s.online
         ? "The race continues while this menu is open. Your car is braking."
         : s.auto
-        ? "Ghost unavailable during a demo."
-        : attempt.unavailable
-          ? "The saved recording could not be loaded."
-          : !drive
-            ? "Finish without recovery to record a ghost."
-            : (pinned ? "Selected ghost   " : "Best ghost   ") + time(drive.run.time),
+          ? "Ghost unavailable during a demo."
+          : attempt.unavailable
+            ? "The saved recording could not be loaded."
+            : !drive
+              ? "Finish without recovery to record a ghost."
+              : (pinned ? "Selected ghost   " : "Best ghost   ") + time(drive.run.time),
     );
   }
   if (!active) return;
@@ -279,9 +281,13 @@ function choices() {
 function results(s) {
   // reconnecting during the results must not replace a replay with a
   // partial recording or count a second finish for the same grid slot.
-  const stored = s.online && book.runs.find(run => run.id === online.resultId);
+  const stored = s.online && book.runs.find((run) => run.id === online.resultId);
   const best = s.online
-    ? bestRun(book.runs.filter(run => run !== stored), { ...s, length: track.length }, false)?.time
+    ? bestRun(
+        book.runs.filter((run) => run !== stored),
+        { ...s, length: track.length },
+        false,
+      )?.time
     : record();
   const improved = !s.assisted && !s.retired && (!best || s.time < best);
   if (improved && !s.online && !book.number)
@@ -326,8 +332,14 @@ function results(s) {
     set(".save-state", "Demo runs aren't saved.");
   } else if (stored) {
     finishedRun = stored;
-    set(".save-state", book.backed?.(stored) ? "Saved to your account"
-      : stored.recorded ? "Result and replay saved" : "Result saved without replay");
+    set(
+      ".save-state",
+      book.backed?.(stored)
+        ? "Saved to your account"
+        : stored.recorded
+          ? "Result and replay saved"
+          : "Result saved without replay",
+    );
   } else {
     const result = attempt.capture.finish(s, track);
     if (s.online) result.run.id = online.resultId;
@@ -446,6 +458,24 @@ root.addEventListener("click", (event) => {
   const id = event.target.closest("[data-action]")?.dataset.action;
   if (id) act(id);
 });
+// use only the empty area of the garage. a swipe that starts over a menu
+// control must never turn the car, even when it finishes over the asphalt.
+const garage = $("#garage");
+let turning;
+garage.addEventListener("pointerdown", (event) => {
+  if (!event.isPrimary || event.button !== 0 || turning) return;
+  if (event.target !== garage && !event.target.matches(".setup")) return;
+  garage.setPointerCapture(event.pointerId);
+  turning = { id: event.pointerId, x: event.clientX, angle: options.previewAngle };
+});
+garage.addEventListener("pointermove", (event) => {
+  if (turning?.id !== event.pointerId || garage.hidden) return;
+  const travel = Math.min(760, garage.clientWidth * 0.8);
+  options.previewAngle = turning.angle + ((turning.x - event.clientX) / travel) * 2 * Math.PI;
+});
+garage.addEventListener("lostpointercapture", (event) => {
+  if (turning?.id === event.pointerId) turning = undefined;
+});
 function analog([x, y]) {
   const field = test("analog");
   const value = "web:" + x.toFixed(4) + "," + y.toFixed(4);
@@ -478,6 +508,10 @@ window.addEventListener(
     }
     if (e.code === "KeyH" && (playing || state.phase === "menu")) {
       act("ghost");
+      return;
+    }
+    if (state.phase === "menu" && ["KeyA", "KeyD"].includes(e.code)) {
+      options.previewAngle += ((e.code === "KeyA" ? 1 : -1) * Math.PI) / 8;
       return;
     }
     if (state.phase === "menu" && ["ArrowLeft", "ArrowRight"].includes(e.code)) {
@@ -547,7 +581,11 @@ function status(s) {
     // a pedal held on the grid must carry through the green light.
     if (phase !== "racing" || previousPhase !== "grid") release();
     $("#loading").hidden = true;
-    $("#garage").hidden = phase !== "menu";
+    garage.hidden = phase !== "menu";
+    if (garage.hidden) {
+      turning = undefined;
+      options.previewAngle = 0;
+    }
     $("#hud").hidden = !["grid", "racing"].includes(phase);
     $("#pause").hidden = phase !== "paused";
     set("#pause h2", s.online ? "Race menu" : "Paused");
@@ -636,7 +674,8 @@ async function refreshProfile() {
   const latest = await profile();
   checkingProfile = false;
   if (!latest || state.phase !== "menu" || online.playing) return;
-  if (latest.player?.number !== identity.player?.number || latest.guest !== identity.guest) return accountChanged();
+  if (latest.player?.number !== identity.player?.number || latest.guest !== identity.guest)
+    return accountChanged();
   if (latest.player && latest.player.username !== identity.player.username) {
     Object.assign(identity.player, latest.player);
     account.draw();
@@ -644,7 +683,7 @@ async function refreshProfile() {
 }
 
 async function boot() {
-  const view = createView($("#asphalt"));
+  const view = createView($("#asphalt"), $("#garage .settings"));
   identity = await signedIn;
   function changed() {
     account?.draw();
@@ -682,12 +721,19 @@ async function boot() {
   if (identity) {
     document.addEventListener("visibilitychange", refreshProfile);
     window.addEventListener("focus", refreshProfile);
-    window.addEventListener("pageshow", event => { if (event.persisted) refreshProfile(); });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) refreshProfile();
+    });
   }
   if (["#account", "#sign-in-expired", "#account-changed"].includes(location.hash)) {
-    const message = location.hash === "#account-changed"
-      ? identity?.player ? "Your driver profile changed." : "Your session ended. Sign in or keep racing as a guest."
-      : identity?.player ? "" : "Sign-in expired. Try again.";
+    const message =
+      location.hash === "#account-changed"
+        ? identity?.player
+          ? "Your driver profile changed."
+          : "Your session ended. Sign in or keep racing as a guest."
+        : identity?.player
+          ? ""
+          : "Sign-in expired. Try again.";
     history.replaceState(null, "", location.pathname + location.search);
     account.open(message);
   }

@@ -5,7 +5,8 @@ import { sun } from "./coast.js";
 // its displaced centre follows the sun, so only a small area is shaded.
 const receiver = new T.PlaneGeometry(5.2, 7.6).rotateX(-Math.PI / 2);
 
-export function vehicleShadow(formula, wheels) {
+export function vehicleShadow(formula, { wheels, body }) {
+  const { widths } = body.userData;
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -13,9 +14,7 @@ export function vehicleShadow(formula, wheels) {
     uniforms: {
       sun: { value: sun },
       tyres: {
-        value: wheels.map(
-          ({ position: p }) => new T.Vector3(p.x, p.z, formula ? (p.z < 0 ? 0.21 : 0.17) : 0.153),
-        ),
+        value: wheels.map(({ position: p }) => new T.Vector3(p.x, p.z, widths[p.z < 0 ? 0 : 1] / 2)),
       },
     },
     vertexShader: `
@@ -30,7 +29,10 @@ export function vehicleShadow(formula, wheels) {
         slope = -vec2(dot(sun,modelMatrix[0].xyz),dot(sun,modelMatrix[2].xyz))/max(.12,dot(sun,modelMatrix[1].xyz));
         across = normalize(vec2(-slope.y,slope.x));
         ground = position.xz + slope*.57;
-        vec4 eye = modelViewMatrix * vec4(ground.x,.069,ground.y,1.);
+        // stay under the contact patch in low, close views. build up
+        // clearance on the more distant cars for crests and banking.
+        float lift = mix(.007,.069,smoothstep(6.,23.,length(modelViewMatrix[3].xyz)));
+        vec4 eye = modelViewMatrix * vec4(ground.x,lift,ground.y,1.);
         strength = 1. - smoothstep(65.,185.,-eye.z);
         gl_Position = projectionMatrix * eye;
       }

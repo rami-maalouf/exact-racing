@@ -8,7 +8,7 @@ Guests get a random name that stays in this browser. Open the driver icon to use
 
 ![Formula arriving too fast for the first corner, with red markers falling away to yellow](docs/first-corner.jpg)
 
-Choose a circuit in the [garage](docs/garage.jpg) with the buttons at the top or the left and right arrow keys. Then pick **Formula** or **Vector GT**. Race three opponents from the back of the grid or run two solo laps in **Time trial**. Both sessions use a standing start and time three sectors per lap.
+Choose a circuit in the [garage](docs/garage.jpg) with the buttons at the top or the left and right arrow keys. Then pick **Formula** or **Vector GT**. Drag the car or press **A** and **D** to [inspect the model](docs/vehicles.md) from different angles. Race three opponents from the back of the grid or run two solo laps in **Time trial**. Both sessions use a standing start and time three sectors per lap.
 
 | Open on this Mac | Lap | What to try |
 | --- | ---: | --- |
@@ -136,4 +136,4 @@ The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](p
 
 The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](deck/solo.js) runs the same Rust game from [the grid module](grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
-See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library.
+See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library. The [meshoptimizer decoder](deck/meshopt-license.txt) is bundled for offline use.

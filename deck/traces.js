@@ -166,7 +166,7 @@ export function tyreTraces(scene) {
     air = spray(scene);
   const cars = [];
   let lastTime = -1;
-  return (state, dt, camera, track) => {
+  return (state, dt, camera, track, contact) => {
     const reset = state.phase === "menu" || state.phase === "grid" || state.time < lastTime || state.cut;
     lastTime = state.time;
     if (reset) {
@@ -178,11 +178,8 @@ export function tyreTraces(scene) {
       return;
     }
     if (state.paused || state.phase !== "racing" || dt <= 0) return;
-    // the measured rear wheel centres on the two meshes differ slightly
-    // from the physics model's equivalent axle.
-    const rear = state.formula ? 1.786 : 1.469;
-    const halfTrack = state.formula ? 0.824 : 0.938;
-    const width = state.formula ? 0.197 : 0.159;
+    // use the visible tread centres and widths, including the chassis offset.
+    const { rear, halfTrack, width } = contact;
     for (let i = 0; i < state.cars.length; i++) {
       const c = state.cars[i];
       const history = (cars[i] ??= {

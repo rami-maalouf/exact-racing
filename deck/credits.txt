@@ -1,18 +1,9 @@
-Vector GT
+Formula and Vector GT
 
-Adapted from Car Concept by Eric Chadwick. Model and textures © 2024
-Darmstadt Graphics Group GmbH. Based on Unity Fan's CC0 Concept Car 004.
-https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
-Creative Commons Attribution 4.0 International (CC BY 4.0)
-https://creativecommons.org/licenses/by/4.0/
-Provided without warranties. No endorsement is implied.
+Original bodywork, wheels, lettering, shaders and animation rig for Exact
+Racing and Open City Streets. The editable geometry is built in Blender
+from tools/motors in the Exact Racing repository.
 
-For The 6ix we removed the logo textures, plate, steering emblem and wiper
-mesh, simplified the glass and paint variants, straightened the axles,
-rigged the wheels, and added custom lighting, finish and local plates.
-
-Exact Racing reuses the adapted body and wheel rig and changes its paint,
-lights and trim. The Vector GT rig code is from Open City Streets.
 MIT License
 
 Copyright (c) 2026 Rami Maalouf

@@ -116,6 +116,20 @@ body {
     linear-gradient(90deg, #090e15fa 0%, #090e15de 21%, #090d1466 41%, transparent 68%),
     linear-gradient(0deg, #05090fed, transparent 25%, transparent 84%, #070d132b);
 }
+#garage,
+#garage .setup {
+  cursor: grab;
+}
+#garage:active,
+#garage:active .setup {
+  cursor: grabbing;
+}
+#garage .setup > *,
+#garage .inset,
+#garage header,
+#garage footer {
+  cursor: default;
+}
 #garage header,
 #garage footer {
   position: absolute;

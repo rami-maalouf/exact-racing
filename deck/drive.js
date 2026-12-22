@@ -1,6 +1,6 @@
 import * as T from "./three.js";
 import { buildCircuit } from "./circuit.js";
-import { vehicle, loadGT } from "./cars.js";
+import { loadCars } from "./cars.js";
 import { ghostVehicle } from "./ghost.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
@@ -133,7 +133,7 @@ export function trackTextures(manager) {
   return { texture, textures };
 }
 
-export function createView(canvas) {
+export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -142,7 +142,7 @@ export function createView(canvas) {
   });
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
-  let scene, environment, selected;
+  let scene, environment, selected, vehicle, reflections;
   const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
@@ -164,8 +164,15 @@ export function createView(canvas) {
     }
     return teams.get(formula);
   }
-  const models = Promise.all([loadGT().then(() => fleet(false)), loadGrandstands()]);
+  const models = Promise.all([
+    loadCars().then((factory) => {
+      vehicle = factory;
+    }),
+    loadGrandstands(),
+  ]);
+  let panelEdge = 0;
   function resize() {
+    panelEdge = 0;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     const ratio = Math.min(devicePixelRatio, Math.sqrt(2550000 / Math.max(1, width * height))) * scale;
@@ -184,6 +191,7 @@ export function createView(canvas) {
       camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 3200;
       const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
       environment = build(scene, track, texture);
+      reflections = track.key === "aurelia" ? null : texture(track.key + "-view");
       scene.add(fleetGroup);
       chase = null;
       previewTime = 0;
@@ -203,6 +211,9 @@ export function createView(canvas) {
     const menu = state.phase === "menu";
     const formula = menu ? options.formula : state.formula;
     const cars = fleet(formula);
+    if (cars[0].rig.paint.envMap !== reflections) {
+      for (const car of cars) car.rig.reflect(reflections);
+    }
     for (const model of ghosts.values()) model.root.visible = false;
     for (const [open, team] of teams) {
       team.forEach(
@@ -210,11 +221,12 @@ export function createView(canvas) {
       );
     }
     if (menu) {
-      previewTime += dt;
+      if (!options.previewAngle) previewTime += dt;
       const m = cars[0],
         mobile = camera.aspect < 0.96;
       const pos = position(track, track.start - 41, -1.1);
       pose(m.root, pos, pos.h);
+      m.root.rotateY(options.previewAngle ?? 0);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       const distance = mobile ? 8.75 : 9.25;
@@ -223,14 +235,17 @@ export function createView(canvas) {
         pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
         pos.z - Math.cos(angle) * distance,
       );
-      camera.fov = mobile
-        ? T.MathUtils.radToDeg(2 * Math.atan(0.36 / camera.aspect))
-        : T.MathUtils.radToDeg(2 * Math.atan(0.568 / camera.aspect));
+      // leave clearance for a full revolution, including the longer nose
+      // of the formula car. the controls stack below it on portrait phones.
+      if (!mobile && (!panelEdge || lastPhase !== "menu")) panelEdge = settings.getBoundingClientRect().right;
+      const space = Math.max(1, width - panelEdge - 2 * clamp(0.025 * width, 14, 32));
+      const span = mobile ? 0.37 : 0.568 * Math.max(1, (0.55 * width) / space);
+      camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
       camera.lookAt(pos.x, pos.y + 0.62, pos.z);
       camera.setViewOffset(
         width,
         height,
-        mobile ? width * 0.035 : -width * 0.146,
+        mobile ? 0 : -Math.max(width * 0.146, panelEdge / 2),
         mobile ? height * 0.084 : -height * 0.025,
         width,
         height,
@@ -248,7 +263,7 @@ export function createView(canvas) {
           continue;
         }
         pose(obj.root, p, car.h);
-        if (formula) obj.root.translateZ(-0.196);
+        obj.root.translateZ(obj.offset);
         obj.update(car, state.paused ? 0 : dt, Math.abs(car.s - c.s));
       }
       const { x, y, z } = cars[c.slot ?? 0].root.position;
@@ -293,8 +308,11 @@ export function createView(canvas) {
       camera.fov = (onBoard ? 69 : 53) + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
       camera.lookAt(
         x + Math.sin(h) * ahead,
-        y + pitch * ahead + (onBoard ? 0.55 : 1.05) + clamp(c.ax * 0.012, -0.38, 0.2)
-          - (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
+        y +
+          pitch * ahead +
+          (onBoard ? 0.55 : 1.05) +
+          clamp(c.ax * 0.012, -0.38, 0.2) -
+          (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
         z - Math.cos(h) * ahead,
       );
       camera.rotateZ(
@@ -304,13 +322,13 @@ export function createView(canvas) {
       );
       if (ghost) {
         if (!ghosts.has(formula)) {
-          const model = ghostVehicle(cars[0].rig);
+          const model = ghostVehicle(cars[0].rig, formula);
           fleetGroup.add(model.root);
           ghosts.set(formula, model);
         }
         const model = ghosts.get(formula);
         pose(model.root, position(track, ghost.s, ghost.offset), ghost.h);
-        if (formula) model.root.translateZ(-0.196);
+        model.root.translateZ(cars[0].offset);
         const distance = model.root.position.distanceTo(camera.position);
         const separation = model.root.position.distanceTo(cars[0].root.position);
         // fade through an overtake, including the nose and rear-view cameras.
@@ -325,7 +343,7 @@ export function createView(canvas) {
     camera.updateProjectionMatrix();
     lastPhase = state.phase;
     line(state, options.behind ? "off" : options.line, track);
-    traces(state, dt, camera, track);
+    traces(state, dt, camera, track, cars[0].contact);
     environment?.(menu ? previewTime : state.time, camera, state);
     renderer.render(scene, camera);
     // wait for the new scene to acquire shared shaders before releasing the old materials.

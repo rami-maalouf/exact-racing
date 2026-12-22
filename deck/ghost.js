@@ -7,15 +7,21 @@ function shell(part, lights) {
   const local = part.matrixWorld.clone().invert();
   const pieces = [];
   part.traverse((mesh) => {
-    if (!mesh.isMesh || mesh.geometry.type === "PlaneGeometry") return;
+    if (
+      !mesh.isMesh ||
+      mesh.geometry.type === "PlaneGeometry" ||
+      mesh.name === "Ink" ||
+      mesh.name.startsWith("Lettering")
+    )
+      return;
     const material = mesh.material;
-    const shape = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    const shape = mesh.geometry.clone();
     for (const name of Object.keys(shape.attributes)) {
       if (name !== "position" && name !== "normal") shape.deleteAttribute(name);
     }
     if (!shape.attributes.normal) shape.computeVertexNormals();
     shape.applyMatrix4(local.clone().multiply(mesh.matrixWorld));
-    const paint = material.color.r > 0.4 && material.color.g < 0.15;
+    const paint = mesh.name === "Paint";
     const tone = material === lights ? 2 : paint ? 1 : 0.36;
     const tint = new Float32Array(shape.attributes.position.count).fill(tone);
     shape.setAttribute("tint", new T.BufferAttribute(tint, 1));
@@ -26,7 +32,7 @@ function shell(part, lights) {
 
 // only the outside skin should tint the road. a depth pass after the racing
 // line keeps overlapping bodywork, tyres and glass from stacking opacity.
-export function ghostVehicle(rig) {
+export function ghostVehicle(rig, formula) {
   const root = new T.Group();
   const uniforms = { fade: { value: 0 }, braking: { value: 0 } };
   const vertexShader = `
@@ -81,14 +87,15 @@ export function ghostVehicle(rig) {
   const wheels = rig.wheels.map((wheel) => {
     const pivot = add(shell(wheel, rig.lights));
     pivot.position.copy(wheel.position);
+    pivot.scale.copy(wheel.scale);
     return pivot;
   });
   function update(car, opacity) {
     uniforms.fade.value = opacity;
     uniforms.braking.value = car.brake;
     for (const wheel of wheels) if (wheel.position.z > 0) wheel.rotation.y = -car.wheel;
-    body.rotation.x = T.MathUtils.clamp(-car.ax * (rig.tyres ? 0.0021 : 0.00063), -0.027, 0.04);
-    body.rotation.z = T.MathUtils.clamp(-car.ay * (rig.tyres ? 0.0028 : 0.0006), -0.042, 0.042);
+    body.rotation.x = T.MathUtils.clamp(-car.ax * (formula ? 0.00063 : 0.0021), -0.027, 0.04);
+    body.rotation.z = T.MathUtils.clamp(-car.ay * (formula ? 0.0006 : 0.0028), -0.042, 0.042);
   }
   return { root, update };
 }

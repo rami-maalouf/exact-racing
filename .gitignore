@@ -3,6 +3,7 @@
 /dist.previous/
 /dist.*
 /artifacts/
+__pycache__/
 /.exact/
 /.shells/
 /app.contract.d.ts

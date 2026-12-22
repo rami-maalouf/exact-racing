@@ -40,6 +40,34 @@ try {
     await shot(String(width));
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  // check the drawn chassis rather than an input flag or the slowly
+  // drifting menu camera. a half turn should reverse its forward axis.
+  const direction = () =>
+    page.evaluate(async () => {
+      const { Scene, Vector3 } = await import("/deck/three.js");
+      const previous = Scene.prototype.onAfterRender;
+      let nose;
+      Scene.prototype.onAfterRender = function (...args) {
+        this.traverseVisible((mesh) => {
+          if (mesh.name === "Chassis") nose = mesh.getWorldDirection(new Vector3()).toArray();
+        });
+        previous.apply(this, args);
+      };
+      try {
+        for (let i = 0; i < 10 && !nose; i++) await new Promise(requestAnimationFrame);
+        return nose;
+      } finally {
+        Scene.prototype.onAfterRender = previous;
+      }
+    });
+  const forward = await direction();
+  await touch("touchStart", [{ x: 276, y: 342, id: 1 }]);
+  await touch("touchMove", [{ x: 120, y: 342, id: 1 }]);
+  await touch("touchEnd");
+  const rear = await direction();
+  assert(forward.reduce((dot, value, i) => dot + value * rear[i], 0) < -0.99);
+  assert.equal((await read()).phase, "menu");
+  await shot("rotated");
   // the text and its selected background must change on the same frame.
   const selection = (id) =>
     button(id).evaluate((el) => {
