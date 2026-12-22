@@ -104,6 +104,36 @@ try {
       buffer: Buffer.from(await Bun.file(backup).arrayBuffer()) });
     await outsider.waitForFunction(value => document.querySelector(".pit-feedback").textContent === value, expected);
   }
+  await profile(outsider, "close");
+  await signIn(outsider, "Other_" + crypto.randomUUID().slice(0, 8));
+  await outsider.fill("#handle", handle.toLowerCase());
+  await outsider.click("#account button[type=submit]");
+  await outsider.waitForFunction(() => document.querySelector("#account .pit-feedback").textContent.includes("unavailable"));
+  const other = (await driver(outsider)).player;
+  assert.notEqual(other.number, player.number);
+  assert.equal(other.username, null);
+  assert.equal(await requestStatus(outsider, player.number), 409);
+  assert.equal(await outsider.textContent("#garage [data-action=history] b"), "");
+  await shot(outsider, "taken");
+  await outsider.context().close();
+
+  // the city owns the same name and number. a rename must keep saved races.
+  const city = await first.context().newPage();
+  await city.goto(new URL("/account/", initial.signIn).href);
+  assert.equal(await city.textContent("#driver"), handle);
+  assert.equal(await city.textContent("#founder-number"), "#" + String(player.number).padStart(4, "0"));
+  const renamed = "City_" + crypto.randomUUID().slice(0, 8);
+  await city.click("#username-edit");
+  await city.fill("#username", renamed);
+  await city.click("#username-save");
+  await city.waitForFunction(name => document.querySelector("#driver").textContent === name, renamed);
+  await city.close();
+  await first.bringToFront();
+  // headless pages can all stay focused when switching tabs.
+  await first.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await first.waitForFunction(name => document.querySelector("#account .license strong").textContent === "@" + name, renamed);
+  assert.equal((await driver(first)).player.number, player.number);
+  assert.equal(await first.textContent("#garage [data-action=history] b"), "2");
   await profile(first, "logout");
   await first.waitForFunction(() => !document.querySelector("#account[open]") && !!document.querySelector("#garage:not([hidden])"));
   assert.equal((await driver(first)).guest, initial.guest);
@@ -116,6 +146,7 @@ try {
   await second.click('[data-action="online"]');
   await second.click('[data-room="host"]');
   await second.waitForSelector(".invite strong");
+  assert.match(await second.textContent(".roster .own"), new RegExp(renamed));
   const code = await second.textContent(".invite strong");
   await first.click('[data-action="online"]');
   await first.fill("#race-code", code);
@@ -126,7 +157,7 @@ try {
   await Promise.all([first.waitForSelector("#hud"), second.waitForSelector("#hud")]);
   const authTab = await second.context().newPage();
   await authTab.goto(new URL("/account/", initial.signIn).href);
-  assert.equal(await authTab.textContent("#driver"), handle);
+  assert.equal(await authTab.textContent("#driver"), renamed);
   await authTab.click("#signout");
   await authTab.waitForSelector("#address");
   assert.equal(await requestStatus(second, player.number), 401);
@@ -138,7 +169,7 @@ try {
   assert.match(await second.textContent("#account .pit-feedback"), /session ended/);
   await shot(second, "session-ended");
   assert.deepEqual(errors, []);
-  console.log("Guest isolation, file transfer, sign-in, name, import, second browser replay and both sign-outs passed");
+  console.log("Guest isolation, file transfer, sign-in, name conflict, city rename, second browser replay and both sign-outs passed");
 } finally {
   await browser.close();
 }

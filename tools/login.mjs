@@ -17,7 +17,13 @@ export async function signIn(page, handle, shot = () => {}) {
   await shot(page, "sign-in");
   const before = inbox();
   await page.fill("#address", handle + "@example.invalid");
-  await page.click("#signin button");
+  const [delivery] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/email-otp/send-verification-otp"),
+    page.click("#signin button"),
+  ]);
+  assert(delivery.ok(), delivery.status() === 429
+    ? "Local test mail quota reached. Allow the local limit to reset or start a fresh fixture with RACE_STORE."
+    : "Local test mail failed with HTTP " + delivery.status());
   await page.waitForSelector("#otp");
   let code;
   for (let i = 0; i < 40 && !code; i++) {
