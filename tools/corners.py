@@ -3,6 +3,7 @@
 import argparse
 import csv
 import io
+import json
 import math
 import subprocess
 import sys
@@ -138,11 +139,31 @@ def gt_inputs(folder):
                 continue
             if max(abs(f["angle"]) for f in window) < 0.05:
                 continue
-            samples = ["gt", frame["speed_kmh"]]
+            samples = [frame["speed_kmh"]]
             for j, f in enumerate(window):
                 samples.extend((j / 60, f["angle"], (f["throttle"] - f["brake"]) / 255))
             next_start = i + len(window)
-            yield " ".join(map(str, samples))
+            yield frame["speed_kmh"], " ".join(map(str, samples))
+
+
+def replay_gt(folder):
+    cases = list(gt_inputs(folder))
+    replay("Vector GT", [f"vector {data}" for _, data in cases])
+    # use the garage limits and drop impossible entries instead of slowing
+    # the recording or changing the timing of the steering and pedals.
+    cars = subprocess.check_output(
+        [
+            "bun",
+            "-e",
+            'import {roadCars} from "./deck/models.js"; console.log(JSON.stringify(roadCars))',
+        ],
+        cwd=ROOT,
+    )
+    for car in json.loads(cars):
+        replay(
+            car["label"],
+            [f"{car['id']} {data}" for speed, data in cases if speed <= car["top"]],
+        )
 
 
 def replay(label, commands):
@@ -205,7 +226,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     if args.gt7:
-        replay("GT7 stress test", list(gt_inputs(args.gt7)))
+        replay_gt(args.gt7)
     else:
         compare("baku", ("1", "1"), args.pyfy)
         compare("abudhabi", ("0", "0"), args.pyfy)

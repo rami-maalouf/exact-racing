@@ -169,11 +169,20 @@ At first, half pedal always requested half the current grip limit. As downforce 
 
 Positive speed differences mean our car stayed faster. Turn error measures the difference in total change of direction from successive displacement vectors at the recorded sampling times. The requested angle exceeded our speed-dependent steering limit for a median 14.8% of each Baku turn and 22.5% in Abu Dhabi. Both samples informed the development work. These are comparisons across different cars, surfaces, gradients and setups.
 
-### Vector GT
+### Road cars and Vector GT
 
 Ricardo Queiroz's [GT7 Telemetry, Porsche 962 C at Trial Mountain](https://huggingface.co/datasets/rpqueiroz/gt7-trial-mountain-962c) documents 15 laps at 60 Hz. The author's contribution is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The prototype has different performance from Vector GT, so this is a stability check only. I used the mean of the two reported front angles as a steering request in radians and the difference between throttle and brake as pedal input.
 
-The test selects six seconds from a brake application above 120 km/h, requiring a turn, a return to power, consecutive frames and paved surfaces. Across 72 non-overlapping sequences, the largest simulated sideslip was 4.19°. Steering requests exceeded the speed-dependent lock for a median 43.9% of each sequence. The cars would take different paths. No GT7 lap time or handling equivalence follows from this test.
+The test selects six seconds from a brake application above 120 km/h, requiring a turn, a return to power, consecutive frames and paved surfaces. Across 72 non-overlapping sequences, the largest simulated sideslip was 4.19°. Steering requests exceeded the speed-dependent lock for a median 43.9% of each sequence. The same controls also run on each road car. The replay skips entries above that car's top speed and leaves the recorded timing intact. The table reports the largest sideslip across the eligible runs and the median percentage of each run where the driver requested more steering than the rack could deliver at speed.
+
+| Car | Six-second runs | Peak sideslip | Steering at the limit |
+| --- | ---: | ---: | ---: |
+| 911 GT3 | 72 | 4.90° | 48.6% |
+| 911 GT3 Touring | 72 | 5.34° | 49.1% |
+| M3 Competition | 56 | 4.60° | 46.7% |
+| G 63 | 30 | 5.48° | 46.5% |
+
+The entries range from about 174 to 266 km/h. The original car is a racing prototype and the sampled corners differ between rows. The results check whether the cars stay controllable when the inputs reach the limits. They cannot establish equivalent lap times, steering feel or grip.
 
 ### Running the comparisons
 

@@ -567,11 +567,11 @@ fn replay_recorded_corners() {
     for row in std::io::stdin().lines() {
         let row = row.unwrap();
         let (class, data) = row.split_once(' ').unwrap();
-        let spec = match class {
-            "formula" => Spec::FORMULA,
-            "gt" => Spec::GT,
-            _ => panic!("unknown vehicle"),
-        };
+        let spec = Model::ALL
+            .into_iter()
+            .find(|model| model.id() == class)
+            .expect("unknown vehicle")
+            .spec();
         let mut values = data.split_whitespace().map(|s| s.parse::<f32>().unwrap());
         let mut car = rolling(spec, values.next().unwrap() / 3.6, 0.);
         if class == "formula" {
