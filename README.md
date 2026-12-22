@@ -76,6 +76,18 @@ The small numbers under lap and sector times compare the selected run with your 
 
 Guest recordings stay in this browser at this game address. Clearing site data removes them. To move earlier races from the Mac build, open **Profile** then **Move races between devices** and **Save file**. On the racing site sign in and use **Import file** in the same panel. This carries the replays as well as the results. Check the backup status before clearing browser storage.
 
+### Personal development sync
+
+Use this only with your own browser profile. The helper merges the **guest history at http://localhost:8794** with one real driver account. Races played at 127.0.0.1 or another port have separate storage. Use a separate browser profile for test laps.
+
+Build with `bun run build`. With port 8794 free, run `bun tools/personal/start.mjs USERNAME DRIVER_NUMBER` on the development host. Sign in through the game window it opens. In the browser with your local saves, open the private URL from `~/.exact-racing-private/pair.txt` on that host. Anyone with that link and access to the server can read and add races for this session. Keep it private.
+
+The first connection saves a dated `.races` backup on the host in the same private directory. Leave the paired tab and sign-in window open. Sync runs once a minute and when the tab regains focus. Refresh the game to see incoming results. Closing the tab pauses transfers. Restart the helper and pair again after signing out or when the session expires.
+
+The helper adds missing results and replays in both directions, verifies uploads, and stops on conflicting results. It never deletes races. The live catalog distinguishes only Formula and Vector GT, so other car models stay local. The standard server and release builds omit this helper.
+
+Run `bun tools/personal/check.mjs` after building to test both directions in an isolated browser with an in-memory account.
+
 ## How the driving works
 
 The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Each tyre divides the grip it has between turning and braking or accelerating. Weight transfer, downforce and the surface under that wheel affect the amount available. The car can travel sideways while its nose rotates. Steering unwinds when released, with no correction toward a path.
