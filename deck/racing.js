@@ -126,7 +126,8 @@ const guest = raceBook(circuits);
 const signedIn = profile();
 let book, account, identity, log, online, solo, picker, drivers;
 const options = {
-  model: selectedCar(new URL(location.href).searchParams.get("car")),
+  // with no car in the url, a saved driver brings their own car.
+  model: selectedCar(new URL(location.href).searchParams.get("car") ?? savedDriver()),
   get formula() { return this.model === "formula"; },
   trial: false,
   camera: "chase",
@@ -399,7 +400,11 @@ function act(id) {
     if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
     if (!["camera", "audio", "line"].includes(id)) return;
   }
-  if (state.phase === "menu" && (picker.act(id) || drivers.act(id))) return;
+  if (state.phase === "menu" && (picker.act(id) || drivers.act(id))) {
+    // a crew pick races that driver's own car.
+    if (id.startsWith("drive-") && options.crew && options.model !== options.crew) picker.act("pick-" + options.crew);
+    return;
+  }
   if (picker.loading && ["launch", "watch", "online"].includes(id)) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
     selectTrack(circuit(id.slice(6)));
