@@ -13,10 +13,11 @@ pub(crate) enum Model {
     G63,
     Pepper,
     Marlow,
+    Biscuit,
 }
 
 impl Model {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Vector,
         Self::Formula,
         Self::Gt3,
@@ -25,6 +26,7 @@ impl Model {
         Self::G63,
         Self::Pepper,
         Self::Marlow,
+        Self::Biscuit,
     ];
 
     pub fn id(self) -> &'static str {
@@ -37,6 +39,7 @@ impl Model {
             Self::G63 => "g63",
             Self::Pepper => "pepper",
             Self::Marlow => "marlow",
+            Self::Biscuit => "biscuit",
         }
     }
 
@@ -51,6 +54,7 @@ impl Model {
             "g63" => Self::G63,
             "pepper" => Self::Pepper,
             "marlow" => Self::Marlow,
+            "biscuit" => Self::Biscuit,
             _ => Self::Vector,
         }
     }
@@ -65,6 +69,7 @@ impl Model {
             Self::G63 => Spec::road(road_data::G63),
             Self::Pepper => Spec::road(road_data::PEPPER),
             Self::Marlow => Spec::road(road_data::MARLOW),
+            Self::Biscuit => Spec::road(road_data::BISCUIT),
         }
     }
 }

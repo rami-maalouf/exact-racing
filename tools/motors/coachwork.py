@@ -91,6 +91,27 @@ profiles = {
         0.467,
         0.805,
     ),
+    "biscuit": Profile(
+        [
+            (-1.55, 0.72, 0.85, 0.92),
+            (-1.35, 0.76, 0.9, 0.96),
+            (-0.95, 0.78, 0.92, 0.98),
+            (-0.5, 0.77, 0.92, 0.98),
+            (0.0, 0.76, 0.92, 0.98),
+            (0.5, 0.77, 0.92, 0.98),
+            (0.95, 0.78, 0.92, 0.98),
+            (1.25, 0.76, 0.9, 0.96),
+            (1.45, 0.72, 0.85, 0.92),
+            (1.55, 0.68, 0.8, 0.88),
+        ],
+        0.18,
+        (0.08, 0.12),
+        (-1.45, 0.8, 0.74),
+        (-1.45, 0.4, 0.72),
+        1.62,
+        0.32,
+        0.9,
+    ),
     "marlow": Profile(
         [
             (-2.05, 0.86, 0.62, 0.68),
@@ -598,15 +619,21 @@ class Shell:
 def coachwork(parts, spec, mobile):
     from coastal import coastal
     from hillclimb import hillclimb
+    from kei import kei
     from trim import details
 
     shell = Shell(spec, mobile)
     shell.panels(parts)
     shell.glasshouse(parts)
-    shell.cockpit(parts)
+    if spec.name != "biscuit":
+        # biscuit's tall glass puts the shared seats at the wrong height;
+        # kei() builds its own high bench and driver instead.
+        shell.cockpit(parts)
     if spec.name == "pepper":
         hillclimb(shell, parts)
     elif spec.name == "marlow":
         coastal(shell, parts)
+    elif spec.name == "biscuit":
+        kei(shell, parts)
     else:
         details(shell, parts)
