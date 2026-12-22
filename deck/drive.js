@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { buildCircuit } from "./circuit.js";
+import { driverSeat } from "./cockpit.js";
 import { loadCars } from "./cars.js";
 import { ghostVehicle } from "./ghost.js";
 import { tyreTraces } from "./traces.js";
@@ -146,6 +147,7 @@ export function createView(canvas, settings) {
   const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
+  let cockpit;
   const teams = new Map(),
     ghosts = new Map();
   let scale = 1,
@@ -180,8 +182,72 @@ export function createView(canvas, settings) {
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(1, height);
   }
+  function follow(player, state, options, dt, now, track) {
+    const c = state.cars[0];
+    const formula = state.formula;
+    const speed = Math.hypot(c.speed, c.lateral);
+    const shake = Math.min(1, c.impact / 14);
+    const bump = Math.sin(c.s * 2.65) * c.kerb * Math.min(1, speed / 17);
+    const bounce = shake * 0.108 * Math.sin(state.time * 85) + bump * 0.026;
+    if (options.camera === "cockpit" && !options.behind) {
+      chase = null;
+      cockpit ??= driverSeat();
+      cockpit.sit(camera, player, state, options, now, bounce, shake);
+      return player;
+    }
+    const { x, y, z } = player.root.position;
+    const onBoard = options.camera !== "chase",
+      lookBack = options.behind;
+    // the camera responds to inertia and slip, never to a planned route.
+    const slip = Math.atan2(c.lateral, Math.max(8, c.speed));
+    const facing = c.h + (onBoard ? 0 : clamp(slip, -0.9, 0.9) * 0.38);
+    const lag = state.paused ? 0 : 1 - Math.exp(-13 * dt);
+    chase = chase === null || onBoard ? facing : chase + delta(facing - chase) * lag;
+    const h = chase + (lookBack ? Math.PI : (options.pan || 0) * 1.65);
+    const head = onBoard ? (formula ? 0.88 : 1.1) : 3.22;
+    camera.userData.head = head;
+    const road = track.at(c.s);
+    const [pitch, bank] = slope(road, h);
+    // keep the car clear of the instruments and touch controls in portrait.
+    const portrait = clamp((0.98 - camera.aspect) / 0.31, 0, 1);
+    const clearControls = state.replay ? Math.min(height * 0.18, height < 560 ? 69 : 105) : 0;
+    if (!onBoard && (portrait > 0 || clearControls)) {
+      const lift = Math.max(clearControls, portrait * Math.max(0.07 * height, 68));
+      camera.setViewOffset(width, height, 0, lift, width, height);
+    }
+    const dist = onBoard ? -(formula ? 0.6 : 1.05) : 7.7 + portrait * 1.1 + Math.min(1.2, speed * 0.018);
+    let px = x - Math.sin(h) * dist,
+      pz = z + Math.cos(h) * dist;
+    // keep the chase boom on the driver's side of the catch fence in spins.
+    if (!onBoard) {
+      const side = Math.cos(road.h),
+        sine = Math.sin(road.h);
+      const extent = c.offset + (px - x) * side + (pz - z) * sine;
+      const behind = track.at(c.s - dist * Math.cos(h - road.h));
+      const correction = clamp(extent, -behind.left.wall + 0.65, behind.right.wall - 0.65) - extent;
+      px += side * correction;
+      pz += sine * correction;
+    }
+    camera.position.set(px, y - pitch * dist + head + bounce + clamp(c.ax * 0.003, -0.085, 0.05), pz);
+    const ahead = onBoard ? 24 : 12;
+    camera.fov = (onBoard ? 69 : 53) + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
+    camera.lookAt(
+      x + Math.sin(h) * ahead,
+      y +
+        pitch * ahead +
+        (onBoard ? 0.55 : 1.05) +
+        clamp(c.ax * 0.012, -0.38, 0.2) -
+        (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
+      z - Math.cos(h) * ahead,
+    );
+    camera.rotateZ(
+      bank * (onBoard ? 0.82 : 0.33) +
+        clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) +
+        shake * 0.016 * Math.sin(state.time * 49),
+    );
+  }
   function draw(state, options, dt, now, track, ghost) {
-    let previousMaterials;
+    let previousMaterials, seated;
     if (track !== selected) {
       fleetGroup.removeFromParent();
       if (scene) previousMaterials = disposeCircuit(scene, textures);
@@ -266,60 +332,7 @@ export function createView(canvas, settings) {
         obj.root.translateZ(obj.offset);
         obj.update(car, state.paused ? 0 : dt, Math.abs(car.s - c.s));
       }
-      const { x, y, z } = cars[c.slot ?? 0].root.position;
-      const onBoard = options.camera === "nose",
-        lookBack = options.behind;
-      const speed = Math.hypot(c.speed, c.lateral);
-      // the camera responds to inertia and slip, never to a planned route.
-      const slip = Math.atan2(c.lateral, Math.max(8, c.speed));
-      const facing = c.h + (onBoard ? 0 : clamp(slip, -0.9, 0.9) * 0.38);
-      const lag = state.paused ? 0 : 1 - Math.exp(-13 * dt);
-      chase = chase === null || onBoard ? facing : chase + delta(facing - chase) * lag;
-      const h = chase + (lookBack ? Math.PI : (options.pan || 0) * 1.65);
-      const shake = Math.min(1, c.impact / 14);
-      const bump = Math.sin(c.s * 2.65) * c.kerb * Math.min(1, speed / 17);
-      const bounce = shake * 0.108 * Math.sin(state.time * 85) + bump * 0.026;
-      const head = onBoard ? (formula ? 0.88 : 1.1) : 3.22;
-      camera.userData.head = head;
-      const road = track.at(c.s);
-      const [pitch, bank] = slope(road, h);
-      // keep the car clear of the instruments and touch controls in portrait.
-      const portrait = clamp((0.98 - camera.aspect) / 0.31, 0, 1);
-      const clearControls = state.replay ? Math.min(height * 0.18, height < 560 ? 69 : 105) : 0;
-      if (!onBoard && (portrait > 0 || clearControls)) {
-        const lift = Math.max(clearControls, portrait * Math.max(0.07 * height, 68));
-        camera.setViewOffset(width, height, 0, lift, width, height);
-      }
-      const dist = onBoard ? -(formula ? 0.6 : 1.05) : 7.7 + portrait * 1.1 + Math.min(1.2, speed * 0.018);
-      let px = x - Math.sin(h) * dist,
-        pz = z + Math.cos(h) * dist;
-      // keep the chase boom on the driver's side of the catch fence in spins.
-      if (!onBoard) {
-        const side = Math.cos(road.h),
-          sine = Math.sin(road.h);
-        const extent = c.offset + (px - x) * side + (pz - z) * sine;
-        const behind = track.at(c.s - dist * Math.cos(h - road.h));
-        const correction = clamp(extent, -behind.left.wall + 0.65, behind.right.wall - 0.65) - extent;
-        px += side * correction;
-        pz += sine * correction;
-      }
-      camera.position.set(px, y - pitch * dist + head + bounce + clamp(c.ax * 0.003, -0.085, 0.05), pz);
-      const ahead = onBoard ? 24 : 12;
-      camera.fov = (onBoard ? 69 : 53) + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
-      camera.lookAt(
-        x + Math.sin(h) * ahead,
-        y +
-          pitch * ahead +
-          (onBoard ? 0.55 : 1.05) +
-          clamp(c.ax * 0.012, -0.38, 0.2) -
-          (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
-        z - Math.cos(h) * ahead,
-      );
-      camera.rotateZ(
-        bank * (onBoard ? 0.82 : 0.33) +
-          clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) +
-          shake * 0.016 * Math.sin(state.time * 49),
-      );
+      seated = follow(cars[c.slot ?? 0], state, options, dt, now, track);
       if (ghost) {
         if (!ghosts.has(formula)) {
           const model = ghostVehicle(cars[0].rig, formula);
@@ -345,7 +358,8 @@ export function createView(canvas, settings) {
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
     environment?.(menu ? previewTime : state.time, camera, state);
-    renderer.render(scene, camera);
+    if (seated) cockpit.draw(renderer, scene, camera, seated, now, scale);
+    else renderer.render(scene, camera);
     // wait for the new scene to acquire shared shaders before releasing the old materials.
     previousMaterials?.forEach((material) => material.dispose());
   }

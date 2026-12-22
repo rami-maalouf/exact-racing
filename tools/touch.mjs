@@ -102,6 +102,26 @@ try {
     );
   }
   await shot("stopped");
+  const camera = button("camera", "#hud");
+  await camera.tap();
+  await camera.tap();
+  await page.waitForSelector('#hud[data-camera="cockpit"]');
+  for (const width of [844, 568, 480]) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 320 });
+    await page.waitForTimeout(130);
+    const steering = await page.locator('[data-key="right"]').boundingBox();
+    const map = await page.locator("#minimap").boundingBox();
+    const dash = await page.locator("#dash").boundingBox();
+    const brakeBox = await page.locator('[data-key="brake"]').boundingBox();
+    const reverse = await gear.boundingBox();
+    assert(steering.x + steering.width <= map.x);
+    assert(map.x + map.width <= reverse.x && reverse.x + reverse.width <= dash.x);
+    assert(dash.x + dash.width <= brakeBox.x, "keep the brake button clear");
+    await shot("cockpit-" + width);
+  }
+  await camera.tap();
+  assert.equal(await page.getAttribute("#hud", "data-camera"), "chase");
+  await page.setViewportSize({ width: 320, height: 568 });
   await gear.tap();
   await page.waitForFunction(() => document.querySelector("#gear").textContent === "R");
   await gear.tap();

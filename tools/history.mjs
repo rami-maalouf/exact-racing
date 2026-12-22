@@ -127,6 +127,8 @@ try {
   await page.waitForFunction(() => document.querySelector(".playback-clock").textContent.startsWith("3:21."));
   await log("camera");
   await shot("spa-replay");
+  await log("camera");
+  await shot("spa-replay-cockpit");
   await key("Escape");
   assert.equal((await state()).phase, "menu");
   assert.equal(await count(), 2);

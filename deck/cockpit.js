@@ -1,0 +1,248 @@
+import * as T from "./three.js";
+import { fittings, finishes, black, charcoal, steel, ivory } from "./cockpit-kit.js";
+import { sun as sunlight } from "./coast.js";
+import { steering } from "./wheel.js";
+import { rearView, glass } from "./mirrors.js";
+import { instruments } from "./instruments.js";
+
+const clamp = T.MathUtils.clamp;
+
+function tub(root, { box, tube }) {
+  // the driver's eyes can see around the centre support at distance.
+  const screen = new T.Mesh(
+    new T.CylinderGeometry(19, 21, 264, 12),
+    new T.MeshBasicMaterial({
+      color: 0x11151f,
+      transparent: true,
+      opacity: 0.21,
+      depthWrite: false,
+    }),
+  );
+  screen.rotation.x = 0.39;
+  screen.position.set(0, 797, -499);
+  root.add(screen);
+  box([0, 388, -314], [557, 164, 638], 0x17191e, 41, undefined, "carbon");
+  box([0, 573, -575], [488, 214, 156], 0x242832, 41, undefined, "carbon");
+  box([0, 612, -501], [499, 107, 116], charcoal, 24);
+  for (const i of [-1, 1]) {
+    box([i * 267, 484, -197], [94, 311, 654], charcoal, 32);
+    tube(
+      [
+        [i * 95, 438, 49],
+        [i * 108, 486, -183],
+        [i * 99, 532, -310],
+        [i * 84, 521, -476],
+      ],
+      82,
+      0x222531,
+    );
+    tube(
+      [
+        [i * 79, 522, 7],
+        [i * 84, 560, -163],
+        [i * 83, 610, -315],
+        [i * 84, 599, -441],
+      ],
+      8,
+      0xa12c13,
+    );
+    tube(
+      [
+        [i * 243, 654, 1],
+        [i * 256, 657, -245],
+        [i * 232, 689, -446],
+        [i * 191, 679, -574],
+      ],
+      43,
+      0x1b1e27,
+    );
+    tube(
+      [
+        [i * 211, 684, 1],
+        [i * 221, 688, -245],
+        [i * 200, 711, -452],
+        [i * 184, 702, -576],
+      ],
+      9,
+      0x333a40,
+      "carbon",
+    );
+    box([i * 179, 649, -510], [69, 64, 157], 0x302e33, 14, undefined, "carbon");
+  }
+}
+
+function cabin({ box, tube, knob }) {
+  // the forward cage follows the inside of the glass at the cowl,
+  // middle of the a-pillar and upper windscreen rail.
+  for (const i of [-1, 1]) {
+    tube(
+      [
+        [i * 781, 801, -915],
+        [i * 749, 914, -776],
+        [i * 692, 1016, -529],
+        [i * 636, 1096, -291],
+        [i * 585, 1142, -100],
+      ],
+      33,
+      0x1a1c21,
+    );
+    tube(
+      [
+        [i * 782, 789, -869],
+        [i * 749, 895, -764],
+        [i * 690, 1011, -496],
+        [i * 631, 1094, -263],
+      ],
+      16,
+      0x13161b,
+    );
+    tube(
+      [
+        [i * 719, 776, -886],
+        [i * 688, 894, -694],
+        [i * 619, 1015, -424],
+        [i * 567, 1100, -141],
+        [i * 566, 1102, 89],
+      ],
+      19,
+      0x555b63,
+      "satin",
+    );
+    box([i * 766, 547, -295], [147, 539, 775], 0x292931, 29);
+    tube(
+      [
+        [i * 690, 791, 88],
+        [i * 715, 786, -334],
+        [i * 711, 839, -686],
+      ],
+      2.2,
+      0xbf260a,
+    );
+  }
+  tube(
+    [
+      [-583, 1120, -134],
+      [0, 1164, -238],
+      [583, 1120, -134],
+    ],
+    33,
+    charcoal,
+  );
+  box([0, 685, -771], [1520, 286, 502], 0x191e27, 54);
+  box([0, 740, -652], [1452, 163, 257], 0x35383d, 18, undefined, "carbon");
+  box([0, 807, -520], [1448, 4, 8], 0xbb240d, 1);
+  box([-350, 835, -702], [394, 257, 209], charcoal, 30);
+  box([-350, 898, -628], [341, 154, 82], 0x333840, 19, [-0.18, 0, 0], "carbon");
+  box([-350, 898, -588], [307, 108, 37], black, 14, [-0.18, 0, 0]);
+  box([-350, 963, -626], [354, 16, 190], charcoal, 7, [-0.06, 0, 0]);
+  box([-350, 960, -530], [306, 5, 8], steel, 2, undefined, "satin");
+  for (const x of [-620, -49, 69]) {
+    box([x, 759, -519], [103, 91, 21], 0x474a50, 10, undefined, "satin");
+    box([x, 759, -506], [94, 82, 9], black, 4);
+    for (let i = -3; i <= 3; i++) box([x, 759 + i * 10, -499], [88, 3, 20], 0x2e3036, 0, [-0.17, 0, 0]);
+    box([x, 754, -484], [19, 7, 8], steel, 2, undefined, "satin");
+  }
+  for (let i = -1; i <= 1; i++) box([235 + 15 * i, 773, -515], [9, 35, 5], ivory, 0, [0, 0, -0.31]);
+  box([0, 588, -530], [295, 287, 54], charcoal, 12);
+  box([0, 676, -495], [244, 50, 28], 0x424550, 8, undefined, "carbon");
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 44;
+    knob([x, 674, -481], 14, 19, steel);
+    knob([x, 674, -470], 12, 17, i === 0 ? 0xcc1e0c : charcoal, "matte");
+  }
+}
+
+function model(materials, formula, reflection) {
+  const root = new T.Scene();
+  root.name = formula ? "Formula seat" : "GT seat";
+  const sun = new T.DirectionalLight(0xfff1de, formula ? 2.45 : 0.92);
+  root.add(sun, new T.HemisphereLight(0xd7e3fc, 0x7f7069, 1.65));
+  const dash = fittings(root, materials);
+  if (formula) tub(root, dash);
+  else cabin(dash);
+  const mirrors = glass(root, dash, reflection, formula);
+  dash.build();
+  const { wheel, turn } = steering(root, materials, formula);
+  const update = instruments(formula ? wheel : root, formula);
+  return { root, turn, update, sun, mirrors };
+}
+
+export function driverSeat() {
+  // the first visit creates one mirror target and a steering assembly for
+  // that class. a second driver, a replay or a track change reuses them.
+  const materials = finishes();
+  const reflection = rearView();
+  const seats = new Map();
+  let current;
+  const local = new T.Quaternion();
+  const view = new T.PerspectiveCamera(70, 1, 28, 2200);
+  const eye = view.position;
+  const hidden = [];
+  function sit(camera, car, state, options, now, bounce, shake) {
+    const { formula, cars } = state;
+    const c = cars[0];
+    if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.texture));
+    current = seats.get(formula);
+    const { turn, update } = current;
+    const { body } = car.rig;
+    turn(c.wheel ?? 0);
+    update(c, now);
+    eye.set(formula ? 0 : -350, formula ? 852 : 1044, formula ? 111 : 27);
+    eye.x -= clamp(c.ay * 0.48, -15, 15);
+    eye.y += bounce * 157;
+    eye.z += clamp(c.ax * 0.46, -19, 9);
+    camera.userData.head = eye.y * 0.001;
+    view.rotation.set(0, 0, 0);
+    view.rotateY(-(options.pan || 0) * 1.13);
+    view.rotateX(
+      (formula ? -0.115 : -0.127) - (options.tilt || 0) * 0.23 + clamp(c.ax * 0.00059, -0.02, 0.01),
+    );
+    view.rotateZ(clamp(c.ay * 0.00075, -0.028, 0.028) + shake * 0.012);
+    camera.position.set(-eye.x, eye.y, -eye.z).multiplyScalar(0.001);
+    body.localToWorld(camera.position);
+    body.getWorldQuaternion(camera.quaternion);
+    camera.rotateY(Math.PI);
+    local.copy(camera.quaternion).invert();
+    camera.quaternion.multiply(view.quaternion);
+
+    camera.fov = clamp(
+      T.MathUtils.radToDeg(2 * Math.atan((formula ? 1.378 : 1.21) / camera.aspect)),
+      formula ? 65 : 56,
+      formula ? 96 : 90,
+    );
+  }
+  function draw(renderer, scene, camera, player, now, scale) {
+    const { root, sun, mirrors } = current;
+    sun.position.copy(sunlight).applyQuaternion(local);
+    root.environment = scene.environment;
+    root.environmentIntensity = 0.36;
+    view.fov = camera.fov;
+    view.aspect = camera.aspect;
+    view.updateProjectionMatrix();
+    const auto = renderer.autoClear,
+      count = renderer.info.autoReset;
+    if (count) renderer.info.reset();
+    renderer.info.autoReset = false;
+    try {
+      reflection.render(renderer, scene, player, now, scale < 0.85 ? 100 : 60, view, mirrors);
+      for (const part of player.interior) {
+        if (!part.visible) continue;
+        hidden.push(part);
+        part.visible = false;
+      }
+      renderer.render(scene, camera);
+
+      // the two cameras share one eye position and lens. clearing depth
+      // keeps the outside model's solid deck from covering the driver's hands.
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(root, view);
+    } finally {
+      for (const part of hidden) part.visible = true;
+      hidden.length = 0;
+      renderer.autoClear = auto;
+      renderer.info.autoReset = count;
+    }
+  }
+  return { sit, draw };
+}

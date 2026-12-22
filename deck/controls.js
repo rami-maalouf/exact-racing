@@ -3,6 +3,10 @@ import { touchControls } from "./touch.js";
 import { controllerPanel } from "./controller-panel.js";
 import { navigation } from "./navigation.js";
 
+export function nextCamera(camera) {
+  return { chase: "nose", nose: "cockpit", cockpit: "chase" }[camera];
+}
+
 export function driverControls(root, icon, act) {
   const pad = gamepad();
   const cursor = navigation(root);

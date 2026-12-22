@@ -67,5 +67,7 @@ function vehicle(formula, index, source, tag) {
     if (formula) rig.lights.emissiveIntensity = car.brake > 0.05 ? 2.55 : 0.31;
     else rig.lights.emissiveIntensity = car.brake > 0.05 ? 3 : 0.4;
   }
-  return { root, update, rig, offset, contact };
+  // the driver's view replaces the low-detail seat, windows and driver.
+  const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
+  return { root, update, rig, offset, contact, interior };
 }

@@ -542,7 +542,7 @@ def driver(parts):
     cabin.ellipsoid((0, 0.631, 0.068), (0.285, 0.086, 0.444), BLACK)
     cabin.ellipsoid((0, 0.69, -0.131), (0.229, 0.125, 0.172), 0x303440)
     cabin.box((0, 0.738, 0.317), (0.254, 0.122, 0.077), BLACK, -0.19)
-    blade.box((0, 0.741, 0.274), (0.159, 0.089, 0.012), 0x3F5659, -0.19)
+    cabin.box((0, 0.741, 0.274), (0.159, 0.089, 0.012), 0x3F5659, -0.19)
     with parts.pair():
         cabin.tube([(0.145, 0.757, -0.14), (0.199, 0.682, 0.072), (0.144, 0.717, 0.259)], 0.057, 0x222836, 10)
         cabin.tube([(0.143, 0.776, -0.101), (0.099, 0.684, 0.027)], (0.011, 0.035), 0xAE3F10)
@@ -562,7 +562,7 @@ def driver(parts):
     )
     cabin.loft(helmet, 0xF1E5BA, power=0.78)
     for low, high, colour in [(0.802, 0.918, BLACK), (0.917, 0.94, LIME)]:
-        blade.grid(
+        cabin.grid(
             [
                 [
                     (0.159 * signed(sin(a), 0.76), y - 0.017 * cos(a), -0.093 + 0.191 * signed(cos(a), 0.79))
@@ -619,7 +619,8 @@ def driver(parts):
     with parts.pair():
         trim.tube([(x, y, z) for z, x, y in refine(rail, 4)], (0.028, 0.036), CARBON, 10)
         blade.tube([(x, y + 0.025, z) for z, x, y in refine(rail[2:], 5)], 0.005, SILVER, 6)
-    trim.loft(
+    # swap the near pillar with the helmet and wheel in the driver's view.
+    cabin.loft(
         [
             (0.397, 0.013, 0.921, 0.943),
             (0.456, 0.022, 0.786, 0.945),

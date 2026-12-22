@@ -1,3 +1,4 @@
+import { nextCamera } from "./controls.js";
 import { circuit, circuits } from "./track.js";
 import { outline } from "./venues.js";
 import { playback } from "./recording.js";
@@ -252,7 +253,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
     }
   });
   function camera() {
-    review.camera = review.camera === "chase" ? "nose" : "chase";
+    review.camera = nextCamera(review.camera);
   }
   function watch(drive) {
     const { run } = drive;

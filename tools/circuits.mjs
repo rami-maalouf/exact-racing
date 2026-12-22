@@ -124,6 +124,43 @@ async function checkStand(track) {
     );
   }
 }
+async function checkSeat(id, formula) {
+  await page.keyboard.press("c");
+  await page.waitForSelector('#hud[data-camera="cockpit"]');
+  const rendered = await page.evaluate(async () => {
+    const { Scene } = await import("/deck/three.js");
+    const previous = Scene.prototype.onAfterRender;
+    const reflections = new Set();
+    let frames = 0,
+      seat;
+    Scene.prototype.onAfterRender = function (renderer, ...args) {
+      const target = renderer.getRenderTarget();
+      if (target) {
+        frames++;
+        reflections.add(target.texture);
+      }
+      const wheel = this.getObjectByName("Steering");
+      if (wheel) {
+        const maps = this.children.map((o) => o.material?.map).filter((m) => reflections.has(m));
+        seat = { name: this.name, mirrors: maps.length, angle: wheel.rotation.z };
+      }
+      previous.call(this, renderer, ...args);
+    };
+    try {
+      for (let i = 0; i < 40 && frames < 2; i++) await new Promise(requestAnimationFrame);
+      return { ...seat, frames, targets: reflections.size };
+    } finally {
+      Scene.prototype.onAfterRender = previous;
+    }
+  });
+  assert.equal(rendered.name, formula ? "Formula seat" : "GT seat");
+  assert.ok(Number.isFinite(rendered.angle));
+  assert.equal(rendered.targets, 1, "all mirrors share a single rear view");
+  assert.ok(rendered.frames >= 2, "the rear view should update");
+  assert.equal(rendered.mirrors, formula ? 2 : 3);
+  await shot(id + "-cockpit");
+}
+
 async function checkLightsOut(t, formula) {
   const id = t.key + (formula ? "-formula" : "-gt");
   await click(formula ? "formula" : "gt");
@@ -172,10 +209,12 @@ async function checkLightsOut(t, formula) {
   assert.equal(moved.circuit, t.key);
   await page.keyboard.press("c");
   await shot(id + "-nose");
+  await checkSeat(id, formula);
   await click("pause", "#hud");
   await page.waitForSelector("#pause");
   assert.equal(await page.textContent("#pause .eyebrow"), t.name);
   await click("camera", "#pause");
+  assert.equal(await page.textContent('#pause [data-action="camera"] b'), "chase");
   await click("restart", "#pause");
   await wait("grid");
   assert.deepEqual((await read()).cars, start.cars);
@@ -193,6 +232,12 @@ async function finish(t, formula) {
   await click(formula ? "race" : "trial");
   await click("watch");
   await wait("racing");
+  if (process.env.FULL === "cockpit") {
+    if ((await page.getAttribute("#hud", "data-camera")) === "chase") await page.keyboard.press("c");
+    await page.waitForSelector('#hud:is([data-camera="nose"],[data-camera="cockpit"])');
+    if ((await page.getAttribute("#hud", "data-camera")) === "nose") await page.keyboard.press("c");
+    await page.waitForSelector('#hud[data-camera="cockpit"]');
+  }
   const seen = new Set();
   // keep sampling beyond the start straight. slow corners and the second
   // lap exercise scenery, tyre marks and traffic that a grid sample misses.
@@ -279,7 +324,7 @@ try {
     await checkStand(t);
     for (const formula of [true, false]) await checkLightsOut(t, formula);
   }
-  if (process.env.FULL === "1")
+  if (process.env.FULL === "1" || process.env.FULL === "cockpit")
     for (const t of [ring, spa]) for (const formula of [true, false]) await finish(t, formula);
   await click("venue-aurelia");
   await select(original);

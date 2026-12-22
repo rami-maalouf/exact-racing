@@ -1333,3 +1333,72 @@ body {
     margin: 6px 0 0;
   }
 }
+
+/* keep the mirrors clear and fit the instruments between the touch controls. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 620px) {
+  #hud[data-camera="cockpit"]:has(.touch:not([hidden])) {
+    --button-width: clamp(44px, 11vw, 120px);
+    --edge: calc(3vw + 2 * var(--button-width) + 21px);
+  }
+  #racing #hud[data-camera="cockpit"] .touch [data-key] {
+    width: var(--button-width);
+  }
+  #racing #hud[data-camera="cockpit"] .touch [data-wheel] {
+    width: calc(2 * var(--button-width) + 10px);
+  }
+  #hud[data-camera="cockpit"]:has(.touch:not([hidden])) #minimap {
+    bottom: calc(var(--pedal-bottom) + 12px);
+    left: max(var(--edge), 35% - 27px);
+    width: min(8vw, 54px);
+  }
+  #hud[data-camera="cockpit"] #minimap .route {
+    max-height: 54px;
+  }
+  #hud[data-camera="cockpit"] #turn {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #hud[data-camera="cockpit"]:has(.touch:not([hidden])) #dash {
+    right: max(var(--edge), 35% - 66px);
+    bottom: var(--pedal-bottom);
+    width: min(16vw, 134px);
+    padding: 5px;
+  }
+  #hud[data-camera="cockpit"] #speed {
+    font-size: 31px;
+  }
+  #hud[data-camera="cockpit"] #gear {
+    font-size: 24px;
+  }
+  #hud[data-camera="cockpit"] #direction {
+    left: 46.5%;
+    bottom: calc(var(--pedal-bottom) + 7px);
+    padding: 0 1.2vw;
+    font-size: clamp(12px, 2.1vw, 14px);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) {
+  #hud[data-camera="cockpit"] #dash .numbers {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1px 3px;
+    margin: 2px 0;
+  }
+  #hud[data-camera="cockpit"] .numbers small {
+    grid-column: 1;
+    font-size: 8px;
+    margin: 0;
+    text-align: center;
+  }
+  #hud[data-camera="cockpit"] #speed {
+    text-align: center;
+    font-size: min(5.2vw, 26px);
+  }
+  #hud[data-camera="cockpit"] #gear {
+    grid-area: 1 / 2 / 3 / 3;
+    font-size: min(4.5vw, 24px);
+  }
+  #hud[data-camera="cockpit"]:has(#direction:not([hidden])) #turn {
+    display: none;
+  }
+}

@@ -11,7 +11,7 @@ import { physics } from "./session.js";
 import { soloGame } from "./solo.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
-import { driverControls } from "./controls.js";
+import { driverControls, nextCamera } from "./controls.js";
 import { wheel } from "./touch.js";
 
 const root = document.createElement("div");
@@ -269,6 +269,7 @@ function choices() {
   }
   $(".audio").innerHTML = icon(options.sound ? "sound" : "mute");
   $(".audio").setAttribute("aria-pressed", options.sound);
+  $("#hud").dataset.camera = options.camera;
   if (!state) return;
   for (const [id, value] of Object.entries({
     camera: options.camera,
@@ -429,7 +430,7 @@ function act(id) {
       );
       break;
     case "camera":
-      options.camera = options.camera === "chase" ? "nose" : "chase";
+      options.camera = nextCamera(options.camera);
       break;
     case "audio":
       options.sound = !options.sound;

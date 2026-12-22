@@ -34,12 +34,14 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Start or resume | Enter |
 | Pause, change settings or recover the car | Escape |
 | Restart | R |
-| Chase or nose camera | C |
+| Cycle through chase, nose and cockpit views | C |
 | Rear view | Hold Q |
 | Full line, corners, off | G |
 | Show or hide your ghost | H, or the Ghost button in the garage or pause menu |
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
+
+Press **C** twice from chase view to sit in the [Formula cockpit](docs/formula-cockpit.jpg) or the [Vector GT](docs/gt-cockpit.jpg). The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 
 ## PlayStation, Xbox and touch controls
 
@@ -116,6 +118,7 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |
 | `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
 | `FULL=1 bun run test:circuits` | Also complete four two-lap runs across the two Grand Prix tracks and check timing, results and frame intervals |
+| `FULL=cockpit bun run test:circuits` | Measure the same four full runs from the driver’s seat with the live mirrors active |
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
 | `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
