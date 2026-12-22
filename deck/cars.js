@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { vehicleShadow } from "./shadows.js";
 import { carLoader, motor } from "./vector.js";
+import { brakeLights } from "./lamps.js";
 import { colours } from "./team.js";
 
 const palette = [0xff3913, 0x009cd2, 0xfac21e, 0x7938ee];
@@ -36,6 +37,7 @@ function vehicle(formula, index, source, tag) {
   const root = new T.Group();
   const rig = motor(source, tag, colours(index));
   rig.paint.color.setHex(palette[index]);
+  const brakes = brakeLights(source, rig);
   const offset = formula ? -0.196 : 0;
   const rear = rig.wheels[0].position;
   const contact = {
@@ -64,8 +66,7 @@ function vehicle(formula, index, source, tag) {
       10,
       dt,
     );
-    if (formula) rig.lights.emissiveIntensity = car.brake > 0.05 ? 2.55 : 0.31;
-    else rig.lights.emissiveIntensity = car.brake > 0.05 ? 3 : 0.4;
+    brakes(car.brake);
   }
   // the driver's view replaces the low-detail seat, windows and driver.
   const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
