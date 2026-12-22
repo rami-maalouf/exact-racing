@@ -124,7 +124,7 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
 | `bun run test:handling` | Ten first-corner runs on keys, simulated gamepad and touch, ten brake-first turns, four mid-corner brake applications and four brake-to-throttle transitions |
-| `bun run test:braking` | After `bun run test`, check 47,040 mid-corner brake applications for sudden straightening, slides and inconsistent stopping power |
+| `bun run test:braking` | After `bun run test`, check 134,400 mid-corner brake applications across all six chassis for sudden straightening, slides and inconsistent stopping power |
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
 | `bun run test:controls` | Simulate PlayStation, Xbox, gestures and motion permissions in the local game. Append the paired Worker URL to test that build |
 | `DUEL=1 bun run test:phone` | Pair two browser pages through the local racing Worker, exercise manual approval and QR, and race a guest on a simulated Xbox controller. Use `BROWSER=webkit` or `BROWSER=firefox` for the phone browser |

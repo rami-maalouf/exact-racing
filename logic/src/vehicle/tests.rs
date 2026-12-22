@@ -1,5 +1,6 @@
 use super::*;
 use crate::contact;
+use crate::models::Model;
 
 const DT: f32 = 1. / 240.;
 
@@ -17,7 +18,7 @@ fn tyre(
         stiffness,
         road: false,
     }
-    .force(vx, vy, longitudinal, grip, front)
+    .force(vx, vy, longitudinal, grip, front, 1.)
 }
 
 #[test]
@@ -215,6 +216,7 @@ fn rolling(spec: Spec, speed: f32, offset: f32) -> Car {
     car.gear = 1 + spec
         .gear_limits
         .iter()
+        .take(spec.gear_limits.len() - 1)
         .filter(|&&limit| speed > UPSHIFT * limit)
         .count() as u8;
     car
@@ -377,7 +379,12 @@ fn compare_brake_pressures(spec: Spec, kmh: f32, steer: f32, pedal: f32, lead: u
     for _ in 0..lead {
         advance(&mut entry, pedal);
     }
-    assert!(entry.yaw * steer.signum() > 0.05);
+    if spec.production() {
+        // high-speed road cars can be loaded laterally at low yaw rates.
+        assert!(entry.yaw * steer.signum() * entry.speed > 1.);
+    } else {
+        assert!(entry.yaw * steer.signum() > 0.05);
+    }
     let kmh_at = |car: &Car| math::hypot(car.speed, car.lateral) * 3.6;
     let samples = [12, 72, 144, 240, 480];
     let mut previous = [kmh_at(&entry); 5];
@@ -423,9 +430,30 @@ fn more_brake_keeps_scrubbing_speed_in_a_fast_sweeper() {
 }
 
 #[test]
+fn road_car_brakes_stay_progressive_on_loaded_tyres() {
+    for (model, kmh, steer, pedal, lead) in [
+        (Model::Gt3, 155., 0.3, 0., 144),
+        (Model::Touring, 160., 0.3, 0., 96),
+        (Model::Touring, 315., 0.8, 0., 60),
+        (Model::M3, 195., 0.45, 1., 96),
+        (Model::G63, 215., 0.3, 0., 96),
+    ] {
+        for sign in [-1., 1.] {
+            compare_brake_pressures(model.spec(), kmh, sign * steer, pedal, lead);
+        }
+    }
+}
+
+#[test]
 #[ignore = "run bun run test:braking for the full sweep"]
 fn sweep_mid_corner_braking() {
-    for (spec, max) in [(Spec::GT, 265), (Spec::FORMULA, 315)] {
+    for model in Model::ALL {
+        let spec = model.spec();
+        let max = match model {
+            Model::Vector => 265,
+            Model::Formula => 315,
+            _ => (spec.max * 3.6) as i32,
+        };
         for kmh in (55..=max).step_by(10) {
             for steer in [0.15, 0.3, 0.45, 0.6, 0.8, 1.] {
                 for lead in [60, 96, 144, 240] {
@@ -608,9 +636,16 @@ fn every_tyre_stays_inside_its_friction_circle() {
                 for demand in [-12., -3., 0., 3., 12.] {
                     for grip in [0.03, 4., 18.] {
                         for stiffness in [0.5, 1., 2.] {
-                            let (fx, fy, _) = tyre(vx, vy, demand, grip, 0.1, stiffness, front);
-                            assert!(fx * fx + fy * fy <= grip * grip + 0.0001);
-                            assert!(vy * fy <= 0. && demand * fx >= 0.);
+                            for (road, scale) in [(false, 1.), (true, 1.), (true, 0.925)] {
+                                let tyre = crate::dynamics::Tyre {
+                                    peak: 0.1,
+                                    stiffness,
+                                    road,
+                                };
+                                let (fx, fy, _) = tyre.force(vx, vy, demand, grip, front, scale);
+                                assert!(fx * fx + fy * fy <= grip * grip + 0.0001);
+                                assert!(vy * fy <= 0. && demand * fx >= 0.);
+                            }
                         }
                     }
                 }
@@ -629,7 +664,7 @@ fn small_angle_stiffness_preserves_the_limit_and_measured_slip() {
                     stiffness,
                     road,
                 }
-                .force(40., vy, 0., 10., front)
+                .force(40., vy, 0., 10., front, 1.)
             };
             for stiffness in [0.5, 1., 1.5, 2.] {
                 let mut previous = 0.;
@@ -907,7 +942,6 @@ fn uneven_grip_during_braking_does_not_turn_a_straight_stop_into_a_spin() {
 
 #[test]
 fn production_cars_meet_their_straight_line_targets() {
-    use crate::models::Model;
     let mut failures = 0;
     for (model, expected, stop) in [
         (Model::Gt3, 3.4, 29.0..34.5),
@@ -968,7 +1002,6 @@ fn production_cars_meet_their_straight_line_targets() {
 
 #[test]
 fn short_corrections_leave_room_for_the_next_input() {
-    use crate::models::Model;
     for model in Model::ALL {
         let spec = model.spec();
         for kmh in [75., 140., 200.] {

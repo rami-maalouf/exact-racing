@@ -57,6 +57,28 @@ function driveTrial(track, car, pad, fixedTicks) {
 }
 
 describe("unassisted road car trials", () => {
+  test("a firmer pedal slows the touring more while turning at spielberg", () => {
+    const game = soloGame(wasm);
+    const speed = (car) => Math.hypot(car.speed, car.lateral) * 3.6;
+    function exitSpeed(pressure) {
+      game.launch("spielberg", { model: "touring", trial: true });
+      const current = () => JSON.parse(game.frame).cars[0];
+      game.advance(3, [0, 1]);
+      for (let tick = 0; tick < 600 && speed(current()) < 160; tick++) game.advance(1 / 60, [0, 1]);
+      expect(speed(current())).toBeGreaterThanOrEqual(160);
+      // the analogue curve turns 39% of stick travel into about 30% steering.
+      game.advance(0.4, [0.39, 0]);
+      game.advance(1, [0.39, -pressure]);
+      const car = current();
+      expect(car.brake).toBe(pressure);
+      expect(car.hits).toBe(0);
+      expect(car.gravel).toBe(0);
+      expect(car.offset).toBeGreaterThan(2);
+      return speed(car);
+    }
+    expect(exitSpeed(1)).toBeLessThan(exitSpeed(0.95));
+  });
+
   for (const key of ["spa", "spielberg"]) {
     const track = circuit(key);
     for (const { id: car } of roadCars) {

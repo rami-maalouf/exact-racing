@@ -17,6 +17,12 @@ A steering tap starts gently and can be unwound quickly. At full throttle the [t
 
 The [chase camera](../deck/chase.js) uses measured yaw and drift. The visual reference is the [Sorpasso launch clip](https://x.com/aryagm01/status/2135087909267197980) around 12-14 seconds. The Porsche spans about a quarter of the frame on a straight. In a bend the view shifts toward a rear three-quarter angle. Screen shape, speed, car height and reduced motion affect the framing. The road, barriers and other cars can occlude the line. Its forecast uses tyre capacity for simultaneous braking and turning, with a short look ahead for changes in curvature.
 
+### Braking in an established bend
+
+On the Spielberg straight, the Touring could lose less speed with the brake pressed all the way than with the trigger at 95%. The front tyre model kept reducing lateral grip even when a harder squeeze could no longer increase contact force. The road cars now calculate that loss from the force at the tyre. On a saturated front tyre, the brake controller also reserves up to 7.5% of the longitudinal limit at partial pressure. The reserve falls to zero at either end of the pedal. Full-pressure stops in a straight line keep the same limit.
+
+The [Spielberg regression](../tools/grid.test.js) accelerates the Touring to 160 km/h, holds a 39% stick input for 400 ms, then keeps turning while braking for a second. A fully squeezed trigger must leave the car moving slower than at 95%. The [pressure sweep](../logic/src/vehicle/tests.rs) includes 87,360 applications across the four road cars on flat asphalt, as well as the original Formula and Vector GT checks.
+
 ### Repeating a manual lap
 
 Run `bun test tools/grid.test.js` after `bun run assets`. Each road car drives two laps at Spa and Spielberg on both digital and analogue controls. The [test driver](../tools/test-driver.mjs) reads the published guide, aims for 97% of its speed, and varies the delay between steering corrections from one to six simulation ticks. The car must finish all six sectors without a hit or recovery. At the input samples its centre must remain within the measured track width, with no contact and less than 15° of sideslip above 8 m/s.
@@ -48,7 +54,7 @@ In the first 300 ms the direction of travel changed by 8.4° in Formula and 4.8�
 
 At high speed, releasing too much front pressure to preserve rotation can make a firmer pedal slow the car less. The controller estimates how much grip remains after braking and reduces its intervention as rear slip builds. In a Formula turn at 274 km/h, increasing the pedal from 65% to 80% used to reduce the speed lost over one second from 96.8 to 93.8 km/h at `d09ded7`. The same change now raises the speed lost from 100.4 to 103.8 km/h.
 
-After `bun run test`, use `bun run test:braking` to repeat the full pressure sweep. It starts each turn at 55 to 265 km/h in the GT or 55 to 315 km/h in Formula. Six steering inputs, four turn durations and two throttle settings give 2,352 starting states on dry pavement. Each state gets 20 brake applications in five percentage point increments. At 50, 300, 600, 1,000 and 2,000 ms, a firmer pedal must leave the car no more than 0.05 km/h faster than the previous step. The 47,040 runs also check rotation and sideslip.
+After `bun run test`, use `bun run test:braking` to repeat the full pressure sweep. Entry speeds start at 55 km/h in 10 km/h steps, up to 265 km/h in the Vector GT, 315 km/h in Formula and both Porsches, 245 km/h in the M3 and 215 km/h in the G 63. Six steering inputs, four turn durations and two throttle settings give 6,720 starting states on dry pavement. Each state gets 20 brake applications in five percentage point increments. At 50, 300, 600, 1,000 and 2,000 ms, a firmer pedal must leave the car no more than 0.05 km/h faster than the previous step. The 134,400 runs also check rotation and sideslip.
 
 The [simulation tests](../logic/src/vehicle/tests.rs) cover 480 combinations of car, speed, steering, throttle and brake pressure. They check both the nose and the direction of motion. A separate 100 ms brake tap compares holding and releasing the wheel. The test order follows the idea of [braking during an established turn](https://preview.sist.si/sist-preview/14964/718615d711fe4b12a3f53b26afcc9c3b/ISO-7975-1985.pdf#page=3). The game holds driver input constant while the steering rack can still move with speed. The [inside rear brake example in section 9.2.4](https://www.euromotor.org/pluginfile.php/1477/mod_resource/content/0/pdf_script/lecture3.pdf#page=103) informed the choice of wheel. The force limits and response times are game tuning.
 
@@ -193,10 +199,10 @@ After `bun run test`, run `bun run test:traffic` to repeat the [timing sweep](..
 | --- | ---: | ---: | ---: | ---: |
 | Formula | 512 of 512 | 26 | 9 | 8.53° |
 | Vector GT | 512 of 512 | 4 | 2 | 5.05° |
-| 911 GT3 | 512 of 512 | 1 | 0 | 5.11° |
-| 911 GT3 Touring | 512 of 512 | 2 | 0 | 4.90° |
+| 911 GT3 | 512 of 512 | 1 | 0 | 5.12° |
+| 911 GT3 Touring | 512 of 512 | 2 | 0 | 4.84° |
 | M3 Competition | 512 of 512 | 0 | 0 | 4.89° |
-| G 63 | 512 of 512 | 10 | 4 | 5.23° |
+| G 63 | 512 of 512 | 14 | 8 | 5.47° |
 
 In Formula run 94 a rival tried to pass on the inside as the driver braked and turned left. The [opponent controller](../logic/src/pilot.rs) now estimates closing speed 200 ms ahead and leaves more space while cornering behind a slowing car. This change only affects computer drivers. The contact solver still handles a collision if the cars meet.
 
