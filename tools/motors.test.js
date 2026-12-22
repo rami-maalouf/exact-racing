@@ -183,7 +183,7 @@ test("both sets of front wishbones and rods enter the painted Formula nose", asy
 test("new road events default to the GT3 while older ghosts retain their chassis", () => {
   expect(selectedCar(null)).toBe("gt3");
   for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("gt3");
-  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63", "pepper"].entries()) {
+  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63", "pepper", "marlow"].entries()) {
     expect(vehicle(id).index).toBe(i);
     if (id !== "vector") expect(selectedCar(id)).toBe(id);
     expect(vehicleId({ model: id, formula: id === "formula" })).toBe(id);
@@ -192,7 +192,7 @@ test("new road events default to the GT3 while older ghosts retain their chassis
   expect(vehicleId({ formula: true })).toBe("formula");
 });
 
-test("the five road cars fit their contact geometry and share four compressed shells", async () => {
+test("the six road cars fit their contact geometry and share five compressed shells", async () => {
   const bodies = new Map();
   const ghosts = new Map();
   const light = circuitLight();
@@ -237,8 +237,8 @@ test("the five road cars fit their contact geometry and share four compressed sh
     expect(ghost.root.children).toHaveLength(5);
     expect(ghosts.get(car.id)).toBeGreaterThan(10000);
   }
-  expect(bodies.size).toBe(4);
-  expect(total).toBeLessThan(2_700_000);
+  expect(bodies.size).toBe(5);
+  expect(total).toBeLessThan(3_400_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
 });
 

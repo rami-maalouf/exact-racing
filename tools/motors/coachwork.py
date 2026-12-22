@@ -91,6 +91,27 @@ profiles = {
         0.467,
         0.805,
     ),
+    "marlow": Profile(
+        [
+            (-2.05, 0.86, 0.62, 0.68),
+            (-1.85, 0.9, 0.66, 0.72),
+            (-1.32, 0.93, 0.7, 0.76),
+            (-0.7, 0.91, 0.72, 0.78),
+            (0.0, 0.9, 0.72, 0.78),
+            (0.7, 0.91, 0.71, 0.77),
+            (1.32, 0.93, 0.68, 0.73),
+            (1.65, 0.9, 0.62, 0.67),
+            (1.9, 0.86, 0.55, 0.6),
+            (2.05, 0.8, 0.5, 0.55),
+        ],
+        0.14,
+        (0.1, 0.14),
+        (-1.7, 0.9, 0.72),
+        (-1.2, 0.3, 0.55),
+        0.95,
+        0.36,
+        0.85,
+    ),
     "pepper": Profile(
         [
             (-1.79, 0.84, 0.9, 0.955),
@@ -575,6 +596,7 @@ class Shell:
 
 
 def coachwork(parts, spec, mobile):
+    from coastal import coastal
     from hillclimb import hillclimb
     from trim import details
 
@@ -584,5 +606,7 @@ def coachwork(parts, spec, mobile):
     shell.cockpit(parts)
     if spec.name == "pepper":
         hillclimb(shell, parts)
+    elif spec.name == "marlow":
+        coastal(shell, parts)
     else:
         details(shell, parts)
