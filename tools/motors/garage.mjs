@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dir, "../..");
 const city = resolve(process.env.CITY_GAME || join(root, "../toronto-drive"));
-for (const asset of new Set(roadCars.map((car) => car.asset))) {
+for (const asset of new Set(roadCars.filter((car) => car.city).map((car) => car.asset))) {
   const name = asset + ".glb";
   const input = await Bun.file(join(city, "deck", name)).bytes();
   assert.equal(new TextDecoder().decode(input.subarray(0, 4)), "glTF");

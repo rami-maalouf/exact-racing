@@ -91,6 +91,27 @@ profiles = {
         0.467,
         0.805,
     ),
+    "pepper": Profile(
+        [
+            (-1.79, 0.84, 0.9, 0.955),
+            (-1.62, 0.89, 0.925, 0.965),
+            (-1.18, 0.915, 0.93, 0.965),
+            (-0.7, 0.885, 0.9, 0.95),
+            (0.0, 0.87, 0.875, 0.93),
+            (0.7, 0.885, 0.87, 0.93),
+            (1.18, 0.915, 0.865, 0.905),
+            (1.5, 0.9, 0.815, 0.85),
+            (1.73, 0.87, 0.75, 0.785),
+            (1.85, 0.8, 0.7, 0.735),
+        ],
+        0.165,
+        (0.09, 0.13),
+        (-1.7, 0.98, 0.79),
+        (-1.36, 0.3, 0.63),
+        1.4,
+        0.372,
+        0.8,
+    ),
 }
 
 
@@ -554,10 +575,14 @@ class Shell:
 
 
 def coachwork(parts, spec, mobile):
+    from hillclimb import hillclimb
     from trim import details
 
     shell = Shell(spec, mobile)
     shell.panels(parts)
     shell.glasshouse(parts)
     shell.cockpit(parts)
-    details(shell, parts)
+    if spec.name == "pepper":
+        hillclimb(shell, parts)
+    else:
+        details(shell, parts)

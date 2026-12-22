@@ -53,7 +53,7 @@ if (out !== root) {
   const power = new Map(
     samples.map((row) => [row.split(" ")[0], JSON.parse(row.slice(row.indexOf(" ") + 1))]),
   );
-  const table = entries.map(({ id, city, numbers }) => {
+  const table = entries.filter((entry) => entry.city).map(({ id, city, numbers }) => {
     const {
       mass,
       inertia,

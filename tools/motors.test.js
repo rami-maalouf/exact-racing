@@ -183,7 +183,7 @@ test("both sets of front wishbones and rods enter the painted Formula nose", asy
 test("new road events default to the GT3 while older ghosts retain their chassis", () => {
   expect(selectedCar(null)).toBe("gt3");
   for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("gt3");
-  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63"].entries()) {
+  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63", "pepper"].entries()) {
     expect(vehicle(id).index).toBe(i);
     if (id !== "vector") expect(selectedCar(id)).toBe(id);
     expect(vehicleId({ model: id, formula: id === "formula" })).toBe(id);
@@ -192,7 +192,7 @@ test("new road events default to the GT3 while older ghosts retain their chassis
   expect(vehicleId({ formula: true })).toBe("formula");
 });
 
-test("the four road cars fit their contact geometry and share three compressed shells", async () => {
+test("the five road cars fit their contact geometry and share four compressed shells", async () => {
   const bodies = new Map();
   const ghosts = new Map();
   const light = circuitLight();
@@ -237,8 +237,8 @@ test("the four road cars fit their contact geometry and share three compressed s
     expect(ghost.root.children).toHaveLength(5);
     expect(ghosts.get(car.id)).toBeGreaterThan(10000);
   }
-  expect(bodies.size).toBe(3);
-  expect(total).toBeLessThan(2_000_000);
+  expect(bodies.size).toBe(4);
+  expect(total).toBeLessThan(2_700_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
 });
 
@@ -259,7 +259,7 @@ test("the shadow surface follows the bank under both axles at La Source", () => 
 });
 
 test("the chase lens matches city and circuit and keeps a fixed view with reduced motion", () => {
-  for (const { id, city } of roadCars) {
+  for (const { id, city } of roadCars.filter((car) => car.city)) {
     for (const aspect of [9 / 19, 4 / 3, 16 / 9, 21 / 9]) {
       const slow = chaseLens(id, 0, aspect);
       const fast = chaseLens(id, 75, aspect);

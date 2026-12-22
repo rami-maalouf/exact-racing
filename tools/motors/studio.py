@@ -102,7 +102,7 @@ def save(spec, traffic, directory, graphics):
     floor.data.materials.append(finish)
     floor.hide_set(True)
 
-    height = {"formula": 0.55, "vector": 0.63, "avenue": 0.72, "highland": 0.82}[spec.name]
+    height = {"formula": 0.55, "vector": 0.63, "avenue": 0.72, "highland": 0.82, "pepper": 0.7}[spec.name]
     aim = (0, -0.12 if spec.name == "formula" else 0, height)
     for name, at, power in [("Rim light", (-3.7, 2.3, 4.2), 710), ("Key light", (4.6, -2.1, 5.1), 480)]:
         light = bpy.data.lights.new(name, type="AREA")
