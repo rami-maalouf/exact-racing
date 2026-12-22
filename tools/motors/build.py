@@ -246,7 +246,7 @@ def build():
     for key, spec in models.items():
         if args.only and args.only != key:
             continue
-        if not args.out and key not in ("formula", "vector", "pepper", "marlow", "biscuit"):
+        if not args.out and key not in ("formula", "vector", "pepper", "marlow", "biscuit", "nightjar"):
             continue
         dest = args.out or ROOT / "deck"
         export(spec, dest, None if args.draft else directory, False, args.draft, compress, graphics)

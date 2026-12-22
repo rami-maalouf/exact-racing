@@ -112,6 +112,28 @@ profiles = {
         0.32,
         0.9,
     ),
+    "nightjar": Profile(
+        [
+            (-2.25, 0.86, 0.58, 0.64),
+            (-2.05, 0.94, 0.66, 0.72),
+            (-1.6, 0.99, 0.72, 0.78),
+            (-1.1, 1.0, 0.74, 0.8),
+            (-0.5, 0.99, 0.73, 0.79),
+            (0.1, 0.97, 0.71, 0.77),
+            (0.7, 0.96, 0.69, 0.75),
+            (1.2, 0.95, 0.65, 0.71),
+            (1.7, 0.93, 0.58, 0.64),
+            (2.05, 0.9, 0.5, 0.56),
+            (2.25, 0.86, 0.44, 0.5),
+        ],
+        0.12,
+        (0.1, 0.16),
+        (-1.35, 0.75, 0.6),
+        (-1.05, 0.3, 0.52),
+        1.12,
+        0.37,
+        1.0,
+    ),
     "marlow": Profile(
         [
             (-2.05, 0.86, 0.62, 0.68),
@@ -620,6 +642,7 @@ def coachwork(parts, spec, mobile):
     from coastal import coastal
     from hillclimb import hillclimb
     from kei import kei
+    from night import night
     from trim import details
 
     shell = Shell(spec, mobile)
@@ -635,5 +658,7 @@ def coachwork(parts, spec, mobile):
         coastal(shell, parts)
     elif spec.name == "biscuit":
         kei(shell, parts)
+    elif spec.name == "nightjar":
+        night(shell, parts)
     else:
         details(shell, parts)

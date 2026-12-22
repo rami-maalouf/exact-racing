@@ -54,7 +54,7 @@ export function garage(lighting) {
   return { prepare, build };
 }
 
-const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb, pepper: 0x2f7d3a, marlow: 0x1a5a66, biscuit: 0xd9991a };
+const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb, pepper: 0x2f7d3a, marlow: 0x1a5a66, biscuit: 0xd9991a, nightjar: 0x241d52 };
 function createCar(id, index, source, plate, lighting) {
   const formula = id === "formula";
   const root = new T.Group();
