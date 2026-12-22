@@ -1,0 +1,62 @@
+use super::{field, track, Controls, Options, Race};
+use std::cell::RefCell;
+
+#[derive(Default)]
+struct Solo {
+    options: Options,
+    race: Race,
+    frame: String,
+}
+
+thread_local! {
+    static SOLO: RefCell<Solo> = RefCell::new(Solo::default());
+}
+
+#[no_mangle]
+pub extern "C" fn solo_grid(venue: usize, formula: bool, trial: bool, playing: bool) {
+    let options = Options {
+        circuit: track::CIRCUITS[venue].key.to_owned(),
+        formula,
+        trial,
+        playing,
+        ..Options::default()
+    };
+    SOLO.with_borrow_mut(|s| {
+        s.race = Race::grid(&options);
+        s.options = options;
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn solo_step(
+    ticks: u32,
+    steer: f32,
+    pedal: f32,
+    reverse: bool,
+    automatic: bool,
+    paused: bool,
+    recovery: bool,
+) -> usize {
+    SOLO.with_borrow_mut(|s| {
+        let options = &mut s.options;
+        options.reverse = reverse;
+        options.automatic = automatic;
+        options.paused = paused;
+        options.recovery = recovery;
+        let input = Controls {
+            steer: field::steering(steer),
+            pedal,
+            reverse: reverse && !automatic,
+        };
+        for _ in 0..ticks {
+            s.race.advance(options, input);
+        }
+        s.frame = s.race.publish(options);
+        s.frame.len()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn solo_frame() -> *const u8 {
+    SOLO.with_borrow(|s| s.frame.as_ptr())
+}

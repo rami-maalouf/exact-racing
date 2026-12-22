@@ -90,6 +90,7 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run release` | Build the game and shared multiplayer physics with production settings |
 | `bun run test:accounts` | Check guest saves, email sign-in, reserved usernames, replay transfer and revocation on the paired local Workers |
 | `bun run test:rooms` | Check quick matching, joining by code, touch, delayed packets, reconnect and retirement on the paired local Workers |
+| `bun run test:webgl` | Disable WebGPU, drive both car classes and verify that results, ghosts and replays still work with WebGL 2 |
 | `MEMBER=1 bun run test:multiplayer` | Drive a full private race with a signed-in driver and a guest, then verify the rematch and replays. Omit `MEMBER=1` to race two guests |
 | `bun run build` | Check the geometry, bundle Three.js and package the web game |
 | `bun run test` | Track consistency, ghost timing and playback, Rust gameplay, determinism and Contract diagnostics |
@@ -110,6 +111,8 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 
 The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The coastal test samples six seconds of animation callbacks at 1440 by 900. `FULL=1 bun run test:circuits` measures those intervals and the minimum canvas width through both laps of each Grand Prix run. These checks cannot establish input latency or sustained performance on other hardware.
 
-The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](proof.mjs) on the Linux and web development hosts. The proof includes the local Three.js bundle and verifies a rendered frame on web. Release builds are unpinned.
+The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](proof.mjs) on Linux and web in development and release builds. The proof includes the local Three.js bundle and the racing physics and verifies a rendered frame on web.
+
+The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](deck/solo.js) runs the same Rust game from [the grid module](grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
 See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library.

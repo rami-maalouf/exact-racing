@@ -9,7 +9,7 @@ url=http://127.0.0.1:8794/
 site=target/web-dist
 if [[ ! -d node_modules/three ]]; then bun install --frozen-lockfile; fi
 if [[ ! -f "$site/index.html" || ! -f "$site/deck/racing.js" ]] ||
-    [[ -n "$(find deck logic/src grid/lib.rs grid/Cargo.toml grid/Cargo.lock app.contract app.json tools/vendor.js tools/grid.mjs bun.lock -type f -newer "$site/index.html" -print -quit)" ]]; then
+    [[ -n "$(find deck logic/src grid/*.rs grid/Cargo.toml grid/Cargo.lock app.contract app.json tools/vendor.js tools/grid.mjs bun.lock -type f -newer "$site/index.html" -print -quit)" ]]; then
   bun run build
 fi
 ready() {

@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { signIn } from "./login.mjs";
-import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { chromium, firefox, webkit } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 
 const url = process.argv[2] || "http://127.0.0.1:8795/";
 const local = (address) => /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(address);
 assert(local(url));
-const browser = await chromium.launch({ channel: "chromium", headless: true });
+const engine = { chromium, firefox, webkit }[process.env.RACING_BROWSER || "chromium"];
+const browser = await engine.launch({ channel: engine === chromium ? "chromium" : undefined, headless: true });
 const handle = "Pilot_" + crypto.randomUUID().slice(0, 8);
 const errors = [];
 const shot = async (page, name) => {
@@ -35,7 +36,7 @@ try {
     const { circuit } = await import("/deck/track.js");
     const track = circuit("aurelia");
     const capture = recorder();
-    const state = JSON.parse(document.querySelector('[data-testid="race-state"]').textContent);
+    const state = (await import("/deck/racing.js")).telemetry();
     Object.assign(state, { formula: true, place: 3, time: 0, sectors: Array(6).fill(65), trial: false });
     for (let i = 0; i <= 7800; i++) {
       state.time = i / 20;

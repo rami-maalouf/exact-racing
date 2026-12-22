@@ -7,6 +7,8 @@ import { raceBook, bestRun, recordKey, savedTime } from "./runs.js";
 import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
+import { physics } from "./session.js";
+import { soloGame } from "./solo.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
 
@@ -111,7 +113,7 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let book, account, identity, log, online;
+let book, account, identity, log, online, solo;
 const options = {
   formula: new URL(location.href).searchParams.get("car") !== "gt",
   trial: false,
@@ -340,6 +342,11 @@ function results(s) {
   }
 }
 function send(id) {
+  if (solo) {
+    solo.action(id);
+    document.activeElement?.blur();
+    return;
+  }
   test(id).click();
   test("world").focus({ preventScroll: true });
 }
@@ -386,6 +393,11 @@ function act(id) {
     case "launch":
     case "watch":
       if (options.sound) engine.start();
+      if (solo) {
+        solo.launch(track.key, options, id === "watch");
+        document.activeElement?.blur();
+        break;
+      }
       test("venue-" + track.key).click();
       send(
         (id === "watch" ? "demo-" : "") +
@@ -426,7 +438,7 @@ root.addEventListener("click", (event) => {
 function analog() {
   const keys = new Set(held.values());
   if (keys.has("brake")) keys.delete("gas");
-  if (!online?.playing) {
+  if (!online?.playing && !solo) {
     const field = test("analog");
     field.value = [
       Number(keys.has("right")) - Number(keys.has("left")),
@@ -439,6 +451,7 @@ function analog() {
 }
 function release() {
   online?.release();
+  solo?.input.release();
   options.behind = false;
   if (held.size) {
     held.clear();
@@ -498,6 +511,7 @@ window.addEventListener(
         )
       )
         act("auto");
+      if (!online.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
       if (e.code === "KeyQ") options.behind = true;
       const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse" }[e.code];
       if (id) {
@@ -510,6 +524,7 @@ window.addEventListener(
 );
 window.addEventListener("keyup", (e) => {
   online?.key(e.code, false);
+  solo?.input.key(e.code, false);
   if (e.code === "KeyQ") options.behind = false;
 });
 window.addEventListener("blur", release);
@@ -611,7 +626,7 @@ function status(s) {
 let raw;
 function syncState() {
   if (online?.playing) return;
-  const incoming = test("race-state")?.textContent;
+  const incoming = solo?.frame ?? test("race-state")?.textContent;
   if (incoming && incoming !== raw) {
     previous = state;
     state = JSON.parse(incoming);
@@ -691,6 +706,15 @@ async function boot() {
   ready = true;
   if (location.hash === "#multiplayer" || location.hash.startsWith("#join-"))
     online.open(track, options.formula, location.hash.slice(6).toUpperCase());
+  let fallback;
+  async function startSolo() {
+    try {
+      solo = soloGame(await physics());
+      document.querySelector("#exact-root")?.setAttribute("inert", "");
+    } catch {
+      set("#loading", "Unable to load the simulation. Check your connection and reload.");
+    }
+  }
   let last = 0,
     started = performance.now(),
     lastDraw = 0;
@@ -704,7 +728,11 @@ async function boot() {
         state = next;
         status(state);
       }
-    } else syncState();
+    } else {
+      if (solo && state?.phase !== "finished") solo.advance(dt, held);
+      syncState();
+      if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
+    }
     const replay = log.frame(dt);
     if (replay) {
       view.draw(replay.state, replay.options, replay.dt, now, replay.track);
@@ -718,7 +746,7 @@ async function boot() {
         lastDraw = now;
         previous = state;
       }
-    } else if (now - started > 12000) {
+    } else if (!fallback && now - started > 12000) {
       set("#loading", "Waiting for the simulation. Reload to retry.");
     }
     requestAnimationFrame(tick);

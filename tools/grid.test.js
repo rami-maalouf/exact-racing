@@ -4,10 +4,70 @@ import { pack, unpack } from "../deck/archive.js";
 import { restore, backup } from "../deck/sync.js";
 import { raceBook } from "../deck/runs.js";
 import { controls, session } from "../deck/session.js";
+import { soloGame } from "../deck/solo.js";
 import { playback } from "../deck/recording.js";
 import { circuit } from "../deck/track.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
+
+describe("webgl without a webgpu world", () => {
+  test("solo and network cars respond identically to the same pedals", () => {
+    const solo = soloGame(wasm);
+    const read = () => JSON.parse(solo.frame);
+    const held = new Map();
+    expect(read().phase).toBe("menu");
+    for (const formula of [false, true]) {
+      const room = grid(wasm, "aurelia", formula, 2);
+      solo.launch("aurelia", { formula, trial: true });
+      solo.input.key("KeyW", true);
+      room.control(0, 1, 0, 1, false);
+      solo.advance(6, held);
+      room.step(360);
+      expect(read().time).toBe(3);
+      expect(read().cars[0].speed).toBeCloseTo(room.state(0).cars[0].speed, 3);
+      solo.action("pause");
+      solo.advance(1, held);
+      expect(read().time).toBe(3);
+      solo.action("pause");
+      held.set(1, "brake");
+      solo.advance(0.5, held);
+      room.control(0, 2, 0, -1, false);
+      room.step(30);
+      expect(read().cars[0].speed).toBeCloseTo(room.state(0).cars[0].speed, 3);
+      expect(read().assisted).toBe(false);
+      solo.action("recover");
+      solo.advance(0.1, held);
+      expect(read().assisted).toBe(true);
+      held.clear();
+      solo.action("restart");
+      expect(read().phase).toBe("grid");
+      expect(read().assisted).toBe(false);
+      solo.action("menu");
+    }
+  });
+
+  for (const venue of courses) {
+    test(venue + " supports a full field, demo, takeover and two timed laps", () => {
+      const solo = soloGame(wasm);
+      const held = new Map();
+      const read = () => JSON.parse(solo.frame);
+      for (const formula of [false, true]) {
+        solo.launch(venue, { formula, trial: false }, true);
+        expect(read().cars).toHaveLength(4);
+        solo.advance(4, held);
+        solo.action("auto");
+        expect(read().auto).toBe(false);
+        expect(read().assisted).toBe(true);
+        solo.launch(venue, { formula, trial: true }, true);
+        solo.advance(460, held);
+        expect(read().circuit).toBe(venue);
+        expect(read().phase).toBe("finished");
+        expect(read().sectors).toHaveLength(6);
+        expect(read().best).toBeGreaterThan(0);
+      }
+    });
+  }
+});
 
 test("touch, keys and a gamepad steer independently of the guide", () => {
   const buttons = Array.from({ length: 8 }, () => ({ value: 0 }));

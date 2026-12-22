@@ -1,16 +1,12 @@
 import { circuit } from "./track.js";
 import { ranking } from "./grid.js";
-import { controls, session } from "./session.js";
+import { driverInput, physics, session } from "./session.js";
 import { onlineSite } from "./account.js";
 import { time } from "./timing.js";
 
 export const colors = ["#ff542a", "#40d5fd", "#ffdc4a", "#bf8aff"];
 const valid = /^[A-HJ-NP-Z2-9]{7}$/;
 const vehicle = formula => formula ? "Formula" : "Vector GT";
-const bindings = {
-  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
-  ArrowDown: "brake", KeyS: "brake", Space: "brake", ArrowUp: "gas", KeyW: "gas",
-};
 
 function table(node, slots) {
   const rows = Array.from({ length: slots }, () => {
@@ -85,7 +81,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   const rematch = root.querySelector('#finish [data-action="restart"]');
   const connection = root.querySelector("#connection");
   const local = !document.querySelector('meta[name="race-services"]');
-  const keys = new Set();
+  const input = driverInput();
   let track, formula, socket, wasm, room, race, order, pending, paused, reconnectBy, retry;
   let pingAt = 0, lastPacket = 0, lastTable = 0;
 
@@ -156,7 +152,7 @@ export function multiplayer(root, identity, icon, callbacks) {
     reconnectBy = 0;
     connection.hidden = true;
     root.classList.remove("in-race");
-    keys.clear();
+    input.release();
     route();
   }
 
@@ -201,7 +197,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       order = null;
       paused = false;
       lastTable = pingAt = 0;
-      keys.clear();
+      input.release();
       race = session(wasm, room, send);
       callbacks.start(room);
     }
@@ -272,11 +268,7 @@ export function multiplayer(root, identity, icon, callbacks) {
     available(false);
     notice("Preparing the grid…");
     try {
-      if (!wasm) {
-        const res = await fetch(new URL("./grid.wasm", import.meta.url), { signal: AbortSignal.timeout(10000) });
-        if (!res.ok) throw Error("Physics unavailable");
-        wasm = await WebAssembly.compile(await res.arrayBuffer());
-      }
+      wasm = await physics();
       if (dialog.open && !socket) await connect(path);
     } catch {
       if (dialog.open) fail("Couldn’t load the circuit. Check your connection and try again.");
@@ -330,10 +322,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   };
 
   function key(code, down) {
-    if (!race || !bindings[code]) return false;
-    if (down && !paused) keys.add(code);
-    else keys.delete(code);
-    return true;
+    return !!race && input.key(code, down && !paused);
   }
 
   function render(now, held) {
@@ -346,10 +335,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       connection.hidden = false;
       if (now - lastPacket > 4500) socket?.close();
     } else if (!reconnectBy) connection.hidden = true;
-    const pressed = new Set(held.values());
-    for (const code of keys) pressed.add(bindings[code]);
-    const pad = Array.from(navigator.getGamepads?.() || []).find(pad => pad?.mapping === "standard");
-    const [steer, pedal] = paused ? [0, -1] : controls(pressed, pad);
+    const [steer, pedal] = paused ? [0, -1] : input.read(held);
     const state = race.render(now, steer, pedal);
     if (state) state.paused = paused && state.phase !== "finished";
     return state;
@@ -360,8 +346,8 @@ export function multiplayer(root, identity, icon, callbacks) {
     get playing() { return !!race; },
     get capture() { return race?.capture; },
     get resultId() { return "race-" + room.raceId + "-" + room.slot; },
-    release() { keys.clear(); },
-    pause() { paused = !paused; keys.clear(); },
+    release: input.release,
+    pause() { paused = !paused; input.release(); },
     reverse() { race?.reverse(); },
   };
 }

@@ -2,27 +2,10 @@
 // controls are the only part of this interface reachable by a remote driver.
 use std::cell::RefCell;
 
-#[path = "../logic/src/advice.rs"]
-mod advice;
-#[path = "../logic/src/apex.rs"]
-mod apex;
-#[path = "../logic/src/contact.rs"]
-mod contact;
-#[path = "../logic/src/course.rs"]
-#[allow(dead_code)]
-mod course;
-#[path = "../logic/src/field.rs"]
-mod field;
-#[path = "../logic/src/line.rs"]
-#[allow(dead_code)]
-mod line;
-#[path = "../logic/src/track.rs"]
-mod track;
-#[path = "../logic/src/vehicle.rs"]
-#[allow(dead_code)]
-mod vehicle;
-
-use vehicle::{Car, Controls, Spec};
+// reuse the entire game, including the solo opponents and telemetry, on
+// browsers where webgl can draw the track but webgpu cannot host a world.
+include!("../logic/src/lib.rs");
+mod solo;
 
 const DRIVERS: usize = 4;
 const WIDTH: usize = 35;

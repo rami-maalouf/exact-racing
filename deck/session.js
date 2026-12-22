@@ -3,6 +3,45 @@ import { recorder } from "./recording.js";
 
 const tickMs = 1000 / hz;
 const clamp = value => Math.max(-1, Math.min(1, value));
+const bindings = {
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowDown: "brake", KeyS: "brake", Space: "brake", ArrowUp: "gas", KeyW: "gas",
+};
+
+let compiled;
+export function physics() {
+  if (!compiled) {
+    compiled = fetch(new URL("./grid.wasm", import.meta.url), { signal: AbortSignal.timeout(10000) })
+      .then(async response => {
+        if (!response.ok) throw Error("Physics unavailable");
+        return WebAssembly.compile(await response.arrayBuffer());
+      })
+      .catch(error => {
+        compiled = undefined;
+        throw error;
+      });
+  }
+  return compiled;
+}
+
+export function driverInput() {
+  const keys = new Set();
+  return {
+    key(code, down) {
+      if (!bindings[code]) return false;
+      if (down) keys.add(code);
+      else keys.delete(code);
+      return true;
+    },
+    release() { keys.clear(); },
+    read(held) {
+      const pressed = new Set(held.values());
+      for (const code of keys) pressed.add(bindings[code]);
+      const pad = Array.from(navigator.getGamepads?.() || []).find(pad => pad?.mapping === "standard");
+      return controls(pressed, pad);
+    },
+  };
+}
 
 export function controls(keys, pad) {
   const [x, y] = pad?.axes ?? [0, 0];

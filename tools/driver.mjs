@@ -14,6 +14,7 @@ const pad = process.env.PAD === "1";
 const paced = trial || pad || process.env.PACED === "1";
 const scenario = trial ? (pad ? "pad-trial" : "keys-trial") : pad ? "pad" : paced ? "paced" : "keys";
 const compare = process.env.HISTORY === "1";
+const webglOnly = process.env.WEBGL_ONLY === "1";
 const gp = track.corners.length > 0;
 // stay close to the full racing path on the narrower circuits. in a timed
 // lap, make short corrections before the rack returns all the way to centre.
@@ -41,11 +42,14 @@ async function race(context, car, reference) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const click = (id, section = "garage") => page.locator(`#${section} [data-action="${id}"]`).click();
-  const read = () =>
-    page.evaluate(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent));
+  const garage = async () => {
+    await page.waitForSelector("#garage", { timeout: 35000 });
+    await page.evaluate(async () => { window.readRace = (await import("/deck/racing.js")).telemetry; });
+  };
+  const read = () => page.evaluate(() => window.readRace());
   const phase = (name) =>
     page.waitForFunction(
-      (name) => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).phase === name,
+      (name) => window.readRace()?.phase === name,
       name,
       { timeout: 15000 },
     );
@@ -59,10 +63,17 @@ async function race(context, car, reference) {
         quality: 92,
       });
   }
+  // keep sampling the pedals while the browser encodes and saves a frame.
+  const snapshots = [];
+  function drivingShot(name) {
+    snapshots.push(shot(name).catch(error => errors.push(error.message)));
+  }
 
   try {
+    if (webglOnly) await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined }));
     await page.goto(url);
-    await page.waitForSelector("#garage", { timeout: 35000 });
+    await garage();
+    if (webglOnly) assert.equal(await page.locator("[data-gpu-refusal]").count(), 1);
     await click(car);
     await click(trial ? "trial" : "race");
     assert.equal(await page.textContent("#record"), reference ? "Personal best   " + reference.time : "");
@@ -107,7 +118,11 @@ async function race(context, car, reference) {
       const sampledAt = performance.now();
       const lastTime = state?.time;
       state = await read();
-      if (lastTime !== undefined) sampleTimes.push((state.time - lastTime) * 1000);
+      if (lastTime !== undefined) {
+        const ms = (state.time - lastTime) * 1000;
+        sampleTimes.push(ms);
+        if (ms > 400) console.log(car, "input sample delayed", Math.round(ms), "ms at", state.time);
+      }
       assert.equal(state.auto, false);
       assert.equal(state.assisted, false);
       const player = state.cars[0];
@@ -129,7 +144,7 @@ async function race(context, car, reference) {
       }
       if (player.brake > 0) {
         braking++;
-        if (braking === 7) await shot("braking");
+        if (braking === 7) drivingShot("braking");
       }
       if (player.throttle > 0) throttle++;
       if (Math.abs(player.steer) > 0.2) {
@@ -196,7 +211,7 @@ async function race(context, car, reference) {
             assert.equal(await page.textContent("#gap small"), quicker ? "Ahead" : "Behind");
             assert.equal(state.cars.length, grid.cars.length);
           }
-          await shot("lap");
+          drivingShot("lap");
         }
       }
       // include the telemetry round trip and key changes in each timed
@@ -212,6 +227,7 @@ async function race(context, car, reference) {
     if (held) await page.keyboard.up(held);
     if (steering) await page.keyboard.up(steering);
     await page.waitForSelector("#finish");
+    await Promise.all(snapshots);
     await shot("finish");
     assert.ok(throttle && braking, "both pedals must register");
     if (trial) assert.equal(peakImpact, 0, "time trial made contact");
@@ -293,7 +309,7 @@ async function race(context, car, reference) {
     await page.waitForSelector("#garage");
     assert.ok((await page.textContent("#record")).includes(best));
     await page.reload();
-    await page.waitForSelector("#garage");
+    await garage();
     await click(car);
     await click(trial ? "trial" : "race");
     assert.ok((await page.textContent("#record")).includes(best));
