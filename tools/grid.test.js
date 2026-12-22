@@ -3,7 +3,7 @@ import { acknowledged, courses, grid, ranking } from "../deck/grid.js";
 import { pack, unpack } from "../deck/archive.js";
 import { restore, backup } from "../deck/sync.js";
 import { raceBook } from "../deck/runs.js";
-import { controls, session } from "../deck/session.js";
+import { driverInput, session } from "../deck/session.js";
 import { soloGame } from "../deck/solo.js";
 import { playback } from "../deck/recording.js";
 import { circuit } from "../deck/track.js";
@@ -14,7 +14,7 @@ describe("webgl without a webgpu world", () => {
   test("solo and network cars respond identically to the same pedals", () => {
     const solo = soloGame(wasm);
     const read = () => JSON.parse(solo.frame);
-    const held = new Map();
+    const held = [0, 0];
     expect(read().phase).toBe("menu");
     for (const formula of [false, true]) {
       const room = grid(wasm, "aurelia", formula, 2);
@@ -29,7 +29,7 @@ describe("webgl without a webgpu world", () => {
       solo.advance(1, held);
       expect(read().time).toBe(3);
       solo.action("pause");
-      held.set(1, "brake");
+      held[1] = -1;
       solo.advance(0.5, held);
       room.control(0, 2, 0, -1, false);
       room.step(30);
@@ -38,7 +38,7 @@ describe("webgl without a webgpu world", () => {
       solo.action("recover");
       solo.advance(0.1, held);
       expect(read().assisted).toBe(true);
-      held.clear();
+      held[1] = 0;
       solo.action("restart");
       expect(read().phase).toBe("grid");
       expect(read().assisted).toBe(false);
@@ -49,7 +49,7 @@ describe("webgl without a webgpu world", () => {
   for (const venue of courses) {
     test(venue + " supports a full field, demo, takeover and two timed laps", () => {
       const solo = soloGame(wasm);
-      const held = new Map();
+      const held = [0, 0];
       const read = () => JSON.parse(solo.frame);
       for (const formula of [false, true]) {
         solo.launch(venue, { formula, trial: false }, true);
@@ -69,15 +69,22 @@ describe("webgl without a webgpu world", () => {
   }
 });
 
-test("touch, keys and a gamepad steer independently of the guide", () => {
-  const buttons = Array.from({ length: 8 }, () => ({ value: 0 }));
-  buttons[7].value = 0.8;
-  const pad = { axes: [-0.14, 0], buttons };
-  expect(controls(new Set(), pad)).toEqual([0, 0.8]);
-  pad.axes[0] = 1;
-  expect(controls(new Set(), pad)).toEqual([1, 0.8]);
-  expect(controls(new Set(["left", "brake", "gas"]), pad)).toEqual([-1, -1]);
-  expect(controls(new Set(["gas", "right"]))).toEqual([1, 1]);
+test("keyboard controls override only the corresponding analogue input", () => {
+  const driver = driverInput();
+  const axes = [0.3, 0.8];
+  expect(driver.read(axes)).toEqual(axes);
+  driver.key("KeyA", true);
+  expect(driver.read(axes)).toEqual([-1, 0.8]);
+  driver.key("KeyW", true);
+  driver.key("Space", true);
+  expect(driver.read(axes)).toEqual([-1, -1]);
+  driver.release();
+  driver.key("KeyW", true);
+  driver.key("KeyD", true);
+  expect(driver.read(axes)).toEqual([1, 1]);
+  expect(driver.read([0.3, -0.52])).toEqual([1, -0.52]);
+  driver.release();
+  expect(driver.read([0, 0])).toEqual([0, 0]);
 });
 
 test("prediction responds before acknowledgment and never awards an unconfirmed finish", () => {

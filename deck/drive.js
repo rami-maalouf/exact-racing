@@ -260,7 +260,7 @@ export function createView(canvas) {
       const facing = c.h + (onBoard ? 0 : clamp(slip, -0.9, 0.9) * 0.38);
       const lag = state.paused ? 0 : 1 - Math.exp(-13 * dt);
       chase = chase === null || onBoard ? facing : chase + delta(facing - chase) * lag;
-      const h = chase + (lookBack ? Math.PI : 0);
+      const h = chase + (lookBack ? Math.PI : (options.pan || 0) * 1.65);
       const shake = Math.min(1, c.impact / 14);
       const bump = Math.sin(c.s * 2.65) * c.kerb * Math.min(1, speed / 17);
       const bounce = shake * 0.108 * Math.sin(state.time * 85) + bump * 0.026;
@@ -293,7 +293,8 @@ export function createView(canvas) {
       camera.fov = (onBoard ? 69 : 53) + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
       camera.lookAt(
         x + Math.sin(h) * ahead,
-        y + pitch * ahead + (onBoard ? 0.55 : 1.05) + clamp(c.ax * 0.012, -0.38, 0.2),
+        y + pitch * ahead + (onBoard ? 0.55 : 1.05) + clamp(c.ax * 0.012, -0.38, 0.2)
+          - (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
         z - Math.cos(h) * ahead,
       );
       camera.rotateZ(

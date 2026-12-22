@@ -176,7 +176,6 @@
 #racing.in-race #finish [data-action="history"] { display: none; }
 #racing.in-race .sheet .other { grid-template-columns: 1fr; }
 #racing.in-race #pause .tuning { grid-template-columns: 1fr 1fr; }
-#racing.in-race #pause .tuning [data-action="audio"] { grid-column: 1 / -1; }
 #racing.in-race #pause .ghost-info { margin: 24px 0; line-height: 1.5; }
 #racing.in-race #finish .primary:disabled { background: #283542; color: #b7c3d3; cursor: default; }
 #racing.in-race #finish .primary:disabled svg { display: none; }
@@ -258,8 +257,6 @@
   #multiplayer .lobby p { margin: 10px 0; }
   .pit p { font-size: 14px; }
   #multiplayer .pit-feedback:not(:empty) { margin: 8px 0 0; }
-  #racing.in-race #pause .tuning { grid-template-columns: repeat(3, 1fr); }
-  #racing.in-race #pause .tuning [data-action="audio"] { grid-column: auto; }
 }
 @media (max-height: 560px) and (480px <= width <= 720px) {
   #racing .pit { padding-inline: 14px; }

@@ -56,17 +56,26 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> Controls {
             .unwrap_or(0.)
             .clamp(-1., 1.)
     };
-    let (x, y) = frame.split_once(',').unwrap_or(("", ""));
+    // the browser selects one active pad and merges it with touch and phone
+    // controls. never mix a second, unfiltered copy of the host pad into it.
+    let browser = frame.strip_prefix("web:");
+    let (x, y) = browser.unwrap_or(frame).split_once(',').unwrap_or(("", ""));
     let stronger = |a: f32, b: f32| if a.abs() > b.abs() { a } else { b };
-    let wheel = stronger(read(x), input.stick("steer").x);
+    let (wheel, mut pedal) = if browser.is_some() {
+        (read(x), read(y))
+    } else {
+        (
+            stronger(read(x), input.stick("steer").x),
+            stronger(read(y), input.stick("pedals").y),
+        )
+    };
     let mut steer = field::steering(wheel);
-    let mut pedal = stronger(read(y), input.stick("pedals").y);
     if input.held("left") || input.held("right") {
         steer = (input.held("right") as i8 - input.held("left") as i8) as f32;
     }
     if input.held("brake") {
         pedal = -1.
-    } else if input.held("gas") {
+    } else if pedal >= 0. && input.held("gas") {
         pedal = 1.
     }
     Controls {

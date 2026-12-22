@@ -32,6 +32,15 @@ const marker = '<meta name="race-services" content="1">';
 assert(html.includes(marker), "missing network services");
 assert(html.replace(marker, "") === await local("index.html").text(), "unexpected changes to the document");
 
+const controller = await get("/controller/", { Accept: "text/html" });
+assert.match(controller.headers.get("content-type"), /^text\/html/);
+assert.match(controller.headers.get("cache-control"), /no-cache/);
+assert.match(controller.headers.get("cache-control"), /no-transform/);
+assert.match(controller.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+assert.equal(controller.headers.get("referrer-policy"), "no-referrer");
+assert(!controller.headers.has("set-cookie"));
+assert(await controller.text() === await local("deck/phone.html").text(), "unexpected changes to the phone controller");
+
 const assets = files.filter(({ name }) => !name.startsWith(".") && name !== "index.html");
 const queue = assets.values();
 async function verify() {
@@ -43,7 +52,7 @@ async function verify() {
   }
 }
 await Promise.all(Array.from({ length: 4 }, verify));
-console.log("Verified the document, version and", assets.length, "release assets.");
+console.log("Verified the game, phone controller, version and", assets.length, "release assets.");
 
 const profile = await get("/api/driver");
 assert.match(profile.headers.get("cache-control"), /no-store/);

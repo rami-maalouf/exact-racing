@@ -1,0 +1,135 @@
+import { gamepad } from "./gamepad.js";
+import { touchControls } from "./touch.js";
+import { controllerPanel } from "./controller-panel.js";
+import { navigation } from "./navigation.js";
+
+export function driverControls(root, icon, act) {
+  const pad = gamepad();
+  const cursor = navigation(root);
+  const toast = root.querySelector("#control-message");
+  let timer, panel, phone, phoneStamp = 0, lastSend = -Infinity, lastMode, previousMode;
+  let keyRear = false, lastPad, activeTouch, cameraX = 0, cameraY = 0;
+  let initial = "buttons";
+  try {
+    if (localStorage.getItem("exact-racing:steering") === "wheel") initial = "wheel";
+  } catch {}
+  function notify(text) {
+    clearTimeout(timer);
+    toast.textContent = text;
+    toast.hidden = false;
+    timer = setTimeout(() => { toast.hidden = true; }, 2600);
+  }
+  const touch = touchControls(root.querySelector("#hud"), {
+    initial, road: root.querySelector("#asphalt"),
+    notice(text) {
+      if (panel.open) panel.mode(touch.mode, text);
+      else notify(text);
+    },
+    update(input, mode) {
+      if (activeTouch === mode) return;
+      activeTouch = mode;
+      panel.mode(mode);
+      if (mode !== "tilt") try { localStorage.setItem("exact-racing:steering", mode); } catch {}
+    },
+  });
+  activeTouch = initial;
+
+  function mode() {
+    if (document.hidden || !document.hasFocus()) return "off";
+    if (root.querySelector("dialog[open]") || root.querySelector("#hud").hidden) return "menu";
+    return "drive";
+  }
+  function action(id, remote = false) {
+    const context = mode();
+    if (context === "off") return;
+    if (id === "controls" && !remote) {
+      if (panel.open || !root.querySelector("dialog[open]")) act("controls");
+    } else if (context === "menu") cursor.act(id, remote);
+    else if (["camera", "line", "reverse", "pause", "auto"].includes(id)) act(id);
+  }
+
+  panel = controllerPanel(root, icon, touch, notify, msg => {
+    if (!msg) {
+      phone = null;
+      phoneStamp = 0;
+      cursor.clear();
+      lastSend = -Infinity;
+      return;
+    }
+    // the phone echoes the last game timestamp. reject late traffic even if
+    // the network releases a queue of old pedal samples all at once.
+    const now = performance.now();
+    if (msg.stamp > now || now - msg.stamp > 650 || msg.stamp < phoneStamp) return;
+    const context = mode();
+    if (context === "off" || context !== msg.mode || panel.open) return;
+    phoneStamp = msg.stamp;
+    phone = { ...msg, received: now };
+    if (msg.action) action(msg.action, true);
+  });
+
+  function release() {
+    keyRear = false;
+    phone = null;
+    touch.release();
+    cursor.clear();
+    cameraX = cameraY = 0;
+  }
+
+  function sendState(now, state, context, track) {
+    if (lastMode === context && now - lastSend < (context === "drive" ? 80 : 160)) return;
+    let menu;
+    if (context === "menu") menu = cursor.label();
+    const mode = context === "drive" || menu ? context : "off";
+    lastMode = context;
+    lastSend = now;
+    const car = state.cars[0];
+    panel.send({
+      type: "state", mode, menu, stamp: Math.floor(now), track: track.name,
+      circuit: track.key,
+      positions: mode === "drive" ? state.cars.map(c => c.finish < 0 ? null : Math.round(c.s)) : undefined,
+      speed: Math.round(Math.hypot(car.speed, car.lateral) * 3.6), gear: car.gear,
+      revs: Math.round(100 * car.rpm / (state.formula ? 13000 : 8200)),
+      lap: state.lap, place: state.trial ? null : state.place,
+      auto: state.auto, online: !!state.online, paused: !!state.paused, lights: state.countdown,
+    });
+  }
+
+  function sample(now, dt, state, options, track) {
+    const context = mode();
+    const device = pad.sample(context);
+    panel.padInfo(device);
+    if (device.name !== lastPad || context !== previousMode) {
+      cursor.clear();
+      if (device.name && context === "menu" && !panel.connected) cursor.focus(false);
+      previousMode = context;
+      lastPad = device.name;
+    }
+    if (context === "menu" && device.name) cursor.refresh();
+    if (device.action) action(device.action);
+    if (panel.connected && state) sendState(now, state, context, track);
+    if (phone && (now - phone.received > 350 || now - phone.stamp > 650)) phone = null;
+    const driving = context === "drive" && state && !state.paused;
+    pad.feedback(now, driving ? state.cars[0] : null, panel.rumble && !state?.auto);
+    const hand = touch.input;
+    const dx = hand.lookX || phone?.lookX || device.lookX || 0;
+    const dy = hand.lookY || phone?.lookY || device.lookY || 0;
+    const blend = 1 - Math.exp(-dt * 16);
+    cameraX = driving ? cameraX + (dx - cameraX) * blend : 0;
+    cameraY = driving ? cameraY + (dy - cameraY) * blend : 0;
+    options.pan = cameraX;
+    options.tilt = cameraY;
+    options.behind = !!(driving && (keyRear || hand.rear || phone?.rear || device.rear));
+    if (!driving || state.auto) return [0, 0];
+    const x = hand.x || phone?.x || device.x || 0;
+    const brake = Math.min(0, hand.y, phone?.y || 0, device.y || 0);
+    const y = brake || hand.y || phone?.y || device.y || 0;
+    return [x, y];
+  }
+
+  return {
+    sample, release,
+    toggle() { panel.toggle(); },
+    rear(value) { keyRear = value; },
+    get open() { return panel.open; },
+  };
+}

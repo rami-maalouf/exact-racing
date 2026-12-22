@@ -2,7 +2,6 @@ import { acknowledged, grid, hz } from "./grid.js";
 import { recorder } from "./recording.js";
 
 const tickMs = 1000 / hz;
-const clamp = value => Math.max(-1, Math.min(1, value));
 const bindings = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowDown: "brake", KeyS: "brake", Space: "brake", ArrowUp: "gas", KeyW: "gas",
@@ -34,24 +33,15 @@ export function driverInput() {
       return true;
     },
     release() { keys.clear(); },
-    read(held) {
-      const pressed = new Set(held.values());
-      for (const code of keys) pressed.add(bindings[code]);
-      const pad = Array.from(navigator.getGamepads?.() || []).find(pad => pad?.mapping === "standard");
-      return controls(pressed, pad);
+    read([x, y]) {
+      const down = name => {
+        for (const code of keys) if (bindings[code] === name) return true;
+        return false;
+      };
+      const left = down("left"), right = down("right");
+      return [left || right ? +right - +left : x, down("brake") ? -1 : y >= 0 && down("gas") ? 1 : y];
     },
   };
-}
-
-export function controls(keys, pad) {
-  const [x, y] = pad?.axes ?? [0, 0];
-  const radius = Math.hypot(x, y);
-  const stick = radius <= 0.15 ? 0 : x / radius * Math.min(1, (radius - 0.15) / 0.85);
-  const trigger = i => pad?.buttons[i]?.value || 0;
-  const steer = keys.has("left") || keys.has("right")
-    ? Number(keys.has("right")) - Number(keys.has("left")) : stick;
-  const pedal = keys.has("brake") ? -1 : keys.has("gas") ? 1 : trigger(7) - trigger(6);
-  return [clamp(steer), clamp(pedal)];
 }
 
 // the room owns the clock, contact, sector crossings and results. replay only

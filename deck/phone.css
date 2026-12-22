@@ -1,0 +1,311 @@
+@font-face {
+  font-family: Archivo;
+  src: url("./archivo.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Anton;
+  src: url("./anton.woff2");
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --orange: #ff572b;
+  --ink: #090e16;
+  --text: #faf8f1;
+  --muted: #a9bacf;
+  --sky: #83ecff;
+  --edge: #ffffff30;
+  --panel: #17212f;
+  background: var(--ink);
+  color: var(--text);
+  font: 600 16px/1.3 Archivo, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; overscroll-behavior: none; }
+button, input {
+  appearance: none;
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font: inherit;
+  min-height: 46px;
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+  padding: 0 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled):active, button.on {
+  color: var(--ink);
+  background: var(--text);
+}
+button:disabled { opacity: 0.44; }
+button:focus-visible, input:focus { outline: 2px solid var(--sky); outline-offset: 2px; }
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--orange);
+  border: none;
+  width: 100%;
+  font-weight: 800;
+  font-size: 18px;
+  min-height: 56px;
+  color: var(--ink);
+  padding: 0 18px;
+  border-radius: 2px;
+}
+.primary span:last-child { font-size: 25px; font-weight: 500; }
+.eyebrow {
+  font-size: 12px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: #ff855e;
+}
+#pair {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: max(env(safe-area-inset-top), 24px) max(env(safe-area-inset-right), 6vw)
+    max(env(safe-area-inset-bottom), 24px) max(env(safe-area-inset-left), 6vw);
+  background: radial-gradient(ellipse at 90% -30%, #27394d, transparent 70%);
+}
+.card { width: min(100%, 390px); }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  font-style: italic;
+  margin-bottom: clamp(22px, 6dvh, 55px);
+}
+.brand span { font-weight: 500; }
+.brand i {
+  display: block;
+  width: 28px;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, var(--orange) 0 7px, transparent 7px 10px);
+  transform: skewX(-21deg);
+  margin-right: 7px;
+}
+h1 {
+  font: 400 clamp(40px, 11vw, 58px)/1.06 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+  margin: 13px 0 18px 2px;
+}
+#help { font-weight: 500; color: #cad4de; line-height: 1.5; margin-bottom: 24px; }
+label { font-size: 14px; }
+input {
+  display: block;
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: 0.21em;
+  text-align: center;
+  border-radius: 2px;
+  min-height: 66px;
+  margin: 8px 0 16px;
+  width: 100%;
+}
+#pair a { display: block; color: var(--muted); text-align: center; font-size: 14px; padding: 20px 0; }
+#cancel { width: 100%; }
+#deck {
+  --gap: clamp(8px, 1.8vmin, 18px);
+  --pad: clamp(14px, 3.8vmin, 40px);
+  padding: max(env(safe-area-inset-top), var(--pad)) max(env(safe-area-inset-right), var(--pad))
+    max(env(safe-area-inset-bottom), var(--pad)) max(env(safe-area-inset-left), var(--pad));
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--gap);
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  overflow: hidden;
+}
+#deck button { touch-action: none; }
+header, #modes, #actions, .pedals, .tools { display: flex; align-items: stretch; gap: var(--gap); }
+header { align-items: center; justify-content: space-between; }
+header button { min-height: 42px; font-size: 14px; }
+#disconnect { background: none; font-size: 13px; color: var(--muted); }
+#modes { gap: 0; padding: 3px; background: #141f2e; border-radius: 10px; }
+#modes button { min-height: 38px; background: none; border: none; color: #ccd6e4; }
+#modes [aria-pressed=true] { background: var(--text); color: var(--ink); border-radius: 7px; }
+#session { display: grid; text-align: center; gap: 2px; }
+#track { font-size: clamp(13px, 3.6vmin, 20px); font-weight: 750; }
+#info { color: var(--sky); font-size: 13px; }
+#waiting { margin: auto; text-align: center; font-size: 18px; }
+#menu, #drive {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: var(--gap);
+  min-height: 0;
+  min-width: 0;
+}
+#menu { grid-template-columns: 48% minmax(0, 1fr); }
+#arrows {
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  width: min(100%, 64dvh, 316px);
+  aspect-ratio: 1;
+  background: radial-gradient(circle at center, #374354 0 7%, #151f2b 7% 15%, transparent 15%);
+}
+#arrows button { font-size: clamp(24px, 7vmin, 40px); min-height: 40px; }
+[data-command="up"] { grid-area: 1 / 2; }
+[data-command="left"] { grid-area: 2 / 1; }
+[data-command="right"] { grid-area: 2 / 3; }
+[data-command="down"] { grid-area: 3 / 2; }
+#choose { width: min(95%, 360px); display: grid; gap: 12px; }
+#choose button { min-height: 58px; }
+#choose .primary { border-radius: 10px; min-height: 68px; }
+#drive {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "wheel gauge pedals" "actions actions actions";
+}
+#wheel, #gauge {
+  width: min(100%, 57dvh);
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+#wheel { grid-area: wheel; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+#deck [data-wheel] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: none;
+  border: none;
+  gap: 6px;
+  color: #e1e7f0;
+}
+[data-wheel] svg { width: 100%; min-width: 0; min-height: 0; height: 100%; pointer-events: none; }
+[data-wheel] span, #gauge small { font-size: 13px; color: var(--muted); }
+#drive[data-steering=tilt] [data-wheel], #drive[data-steering=tilt] [data-wheel] span { color: var(--sky); }
+#gauge { position: relative; grid-area: gauge; font-size: min(2.6vw, 5.8dvh); }
+#gauge > * { position: absolute; pointer-events: none; }
+#gauge > svg { top: 0; width: 98%; stroke: #283344; stroke-width: 8; fill: none; }
+#map { inset: 0 0 13%; display: none; }
+#map svg { width: 100%; height: 100%; }
+#gauge.mapping #map { display: block; }
+#gauge.mapping > :is(svg, b, strong, span) { display: none; }
+#gauge.mapping small { color: var(--text); }
+#rpm { stroke: var(--sky); stroke-dasharray: 100; stroke-dashoffset: 100; }
+#rpm.high { stroke: var(--orange); }
+#gear { font: 400 1.35em/1 Anton, Impact, sans-serif; color: var(--sky); top: 14%; }
+#speed { font: 400 3.1em/1 Anton, Impact, sans-serif; top: 32%; transform: skewX(-5deg); }
+#gauge span { top: 67%; font-size: 0.7em; font-weight: 750; text-transform: uppercase; }
+#gauge small { bottom: 0; }
+.pedals { grid-area: pedals; min-width: 0; width: 100%; height: min(93%, 360px); }
+.pedals button {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 16px 4px;
+  border-radius: 18px;
+  font-size: clamp(15px, 4.6vmin, 24px);
+  font-weight: 750;
+  color: #bceeff;
+  background: #192d3d;
+  border-color: #497082;
+}
+.pedals [data-key=brake] { color: #ffac91; background: #352121; border-color: #965142; }
+.pedals button.on { background: #9debff; color: var(--ink); }
+.pedals [data-key=brake].on { background: #ff835e; color: var(--ink); }
+.pedals i {
+  margin: auto;
+  width: 55%;
+  height: 46%;
+  opacity: 0.56;
+  background: repeating-linear-gradient(0deg, currentColor 0 4px, transparent 4px 13px);
+  pointer-events: none;
+}
+#actions { grid-area: actions; width: 100%; }
+#actions button {
+  flex: 1;
+  padding: 0 6px;
+  font-size: clamp(13px, 3.8vmin, 17px);
+  min-height: clamp(44px, 12dvh, 72px);
+}
+#notice, #takeover {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  padding: 12px 18px;
+  z-index: 3;
+}
+#notice {
+  background: #142537;
+  border: 1px solid #56768e;
+  color: white;
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  pointer-events: none;
+  font-size: 14px;
+}
+#takeover { width: 180px; bottom: 30%; }
+@media (max-aspect-ratio: 1/1) {
+  header { position: relative; padding-bottom: 50px; }
+  #session { position: absolute; top: 56px; width: 100%; padding: 0; }
+  #menu { grid-template-columns: 1fr; grid-template-rows: 1fr auto; padding-bottom: 4vh; }
+  #arrows { width: min(76vw, 41dvh, 312px); }
+  #drive {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 0.9fr) minmax(0, 1fr) auto;
+    grid-template-areas: "gauge gauge" "wheel pedals" "actions actions";
+  }
+  #wheel { width: min(100%, 27dvh); height: min(44vw, 27dvh); }
+  #gauge { width: min(100%, 27dvh); height: min(100%, 27dvh); font-size: 2.7dvh; }
+  #actions button { padding: 0 2px; min-height: 56px; font-size: clamp(11px, 3.2vw, 16px); }
+  .pedals button { padding-block: 10px; }
+}
+@media (max-height: 460px) and (min-aspect-ratio: 1/1) {
+  #pair { display: block; padding-block: 16px; }
+  .card {
+    display: grid;
+    align-items: center;
+    width: min(100%, 750px);
+    margin: auto;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+  }
+  .brand { margin: 0 0 18px; }
+  .card > :not(#connect, #cancel) { grid-column: 1; }
+  #connect, #cancel { grid-column: 2; grid-row: 1 / 5; }
+  #pair a { text-align: left; padding: 5px 0; }
+  h1 { font-size: clamp(29px, 5.5vw, 42px); margin-bottom: 5px; }
+  #help { margin: 9px 0; font-size: 14px; }
+  input { min-height: 54px; margin: 5px 0 10px; }
+}
+@media (max-width: 349px) {
+  #deck { --gap: 5px; }
+  #modes button, .tools button { padding: 0 9px; }
+}

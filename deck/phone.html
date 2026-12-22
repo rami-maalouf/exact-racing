@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090e16">
+  <meta name="race-services" content="1">
+  <meta name="robots" content="noindex">
+  <title>Phone controller · Exact Racing</title>
+  <link rel="stylesheet" href="/deck/phone.css">
+  <script type="module" src="/deck/phone.js"></script>
+</head>
+<body>
+  <main id="pair">
+    <div class="card">
+      <div class="brand"><i></i>EXACT <span>RACING</span></div>
+      <div class="eyebrow">Phone controller</div>
+      <h1 id="title">Pair your phone</h1>
+      <p id="help" role="status">Open Controls (K) in the game and choose Phone. Enter the six digits shown there.</p>
+      <form id="connect">
+        <label for="code">Pairing code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" pattern="[0-9]{6}" placeholder="000 000" required>
+        <button type="submit" class="primary">Connect <span>→</span></button>
+      </form>
+      <button id="cancel" hidden>Cancel</button>
+      <a href="/">Race on this phone</a>
+    </div>
+  </main>
+  <main id="deck" hidden>
+    <header>
+      <div id="modes" role="group" aria-label="Steering mode">
+        <button id="wheel-mode" aria-pressed="true">Touch</button>
+        <button id="tilt-mode" aria-pressed="false">Tilt</button>
+      </div>
+      <div id="session"><span id="track"></span><span id="info"></span></div>
+      <div class="tools"><button id="map-mode" aria-pressed="false" hidden>Map</button>
+      <button id="disconnect">Disconnect</button></div>
+    </header>
+    <div id="menu" hidden>
+      <div id="arrows">
+        <button data-command="up" aria-label="Up">↑</button>
+        <button data-command="left" aria-label="Left">←</button>
+        <button data-command="right" aria-label="Right">→</button>
+        <button data-command="down" aria-label="Down">↓</button>
+      </div>
+      <div id="choose">
+        <div class="eyebrow">Race menu</div>
+        <button data-command="select" class="primary"><span id="selection"></span><span>→</span></button>
+        <button data-command="back">Back</button>
+      </div>
+    </div>
+    <div id="waiting" role="status" hidden>Bring the game to the front to continue.</div>
+    <div id="drive" hidden>
+      <div id="wheel"></div>
+      <div id="gauge" data-look aria-label="Drag to look around">
+        <svg viewBox="0 0 200 158" aria-hidden="true">
+          <path pathLength="100" d="M29 146a85 85 0 1 1 142 0"/>
+          <path id="rpm" pathLength="100" d="M29 146a85 85 0 1 1 142 0"/>
+        </svg>
+        <b id="gear"></b><strong id="speed">0</strong><span>km/h</span><small>Drag to look</small>
+        <div id="map"></div>
+      </div>
+      <div class="pedals">
+        <button data-key="brake"><i></i>Brake</button>
+        <button data-key="gas"><i></i>Gas</button>
+      </div>
+      <div id="actions">
+        <button data-key="rear">Rear view</button>
+        <button data-command="camera">Camera</button>
+        <button data-command="reverse">Reverse</button>
+        <button data-command="line">Line</button>
+        <button data-command="pause">Pause</button>
+      </div>
+      <button id="takeover" class="primary" data-command="auto" hidden>Take control</button>
+    </div>
+    <div id="notice" role="status" hidden></div>
+  </main>
+</body>
+</html>

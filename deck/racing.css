@@ -1,5 +1,6 @@
 @import "./history.css";
 @import "./online.css";
+@import "./controls.css";
 
 @font-face {
   font-family: Archivo;
@@ -1222,11 +1223,6 @@ body {
 }
 #racing #finish .other {
   font-size: clamp(13px, 3.6vw, 15px);
-}
-@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
-  .tuning [data-action="recover"] {
-    grid-column: span 2;
-  }
 }
 @media (max-width: 1180px) {
   .garage-tools button span span {

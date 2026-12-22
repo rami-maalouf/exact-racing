@@ -27,7 +27,8 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Action | Input |
 | --- | --- |
 | Accelerate, brake, steer | W, S, A, D or arrow keys. Space also brakes |
-| Controller | Left stick and analogue triggers |
+| Open Controls | K or the gamepad icon in the garage or pause menu |
+| Controller | Left stick to steer, right stick to look, analogue triggers for the pedals |
 | Touch | Steer with one thumb and slide the other between gas and brake. Brake takes priority |
 | Select reverse or drive | Stop, press V or tap the direction button, then use the accelerator |
 | Start or resume | Enter |
@@ -39,6 +40,23 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Show or hide your ghost | H, or the Ghost button in the garage or pause menu |
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
+
+## PlayStation, Xbox and touch controls
+
+Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback from kerbs and impacts on or off.
+
+| Action | PlayStation | Xbox |
+| --- | --- | --- |
+| Steer / look around | Left / right stick | Left / right stick |
+| Gas / brake | R2 / L2 | RT / LT |
+| Rear view / switch camera | Hold L1 / tap R1 | Hold LB / tap RB |
+| Change guide / reverse at a stop | Square / Triangle | X / Y |
+| Pause or resume | Options | Menu |
+| Navigate / select / back | D-pad / Cross / Circle | D-pad / A / B |
+
+**Race on your phone.** In **Controls > Touch**, choose Buttons, Wheel or Tilt. Hold the phone steady as you grant motion access. Tap the wheel to recenter, or drag it to return to touch steering. You can also drag on the left side of the road to steer or on the right to look around. Use your other thumb for the pedals.
+
+**Use your phone as a controller.** On the race screen open **Controls > Phone** and scan the QR code. Alternatively, open [the controller](https://race.opencitystreets.com/controller/) on your phone, enter the six digits and confirm that the numbers match on both screens. Keep the game in front and the controller open. Use the phone to choose a session and drive with touch or tilt. Tap **Map** to follow the field. Pairing works for guests. Disconnect from either screen and request a new code to switch phones.
 
 ## Racing with friends
 
@@ -104,13 +122,15 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run test:handling` | Ten first-corner runs on keys, simulated gamepad and touch, ten brake-first turns, four mid-corner brake applications and four brake-to-throttle transitions |
 | `bun run test:braking` | After `bun run test`, check 47,040 mid-corner brake applications for sudden straightening, slides and inconsistent stopping power |
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
+| `bun run test:controls` | Simulate PlayStation, Xbox, gestures and motion permissions in the local game. Append the paired Worker URL to test that build |
+| `DUEL=1 bun run test:phone` | Pair two browser pages through the local racing Worker, exercise manual approval and QR, and race a guest on a simulated Xbox controller. Use `BROWSER=webkit` or `BROWSER=firefox` for the phone browser |
 | `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
 | `bun run test:traffic` | After `bun run test`, run 1,024 two-lap races in the simulation with varied timing of steering and pedal inputs |
 | `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
 | `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
 | `uv run tools/corners.py` | After `bun run test`, replay public F1 25 telemetry through the Rust car. The [GT7 check](docs/handling.md#replaying-player-telemetry) uses a separate dataset |
 
-The browser checks use the SDK's Playwright Chromium installation. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The coastal test samples six seconds of animation callbacks at 1440 by 900. `FULL=1 bun run test:circuits` measures those intervals and the minimum canvas width through both laps of each Grand Prix run. These checks cannot establish input latency or sustained performance on other hardware.
+The browser checks use the SDK's Playwright Chromium installation by default. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The coastal test samples six seconds of animation callbacks at 1440 by 900. `FULL=1 bun run test:circuits` measures those intervals and the minimum canvas width through both laps of each Grand Prix run. Physical pairing, vibration, motion sensor quality, input latency and sustained performance need checks on the target hardware.
 
 The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](proof.mjs) on Linux and web in development and release builds. The proof includes the local Three.js bundle and the racing physics and verifies a rendered frame on web.
 

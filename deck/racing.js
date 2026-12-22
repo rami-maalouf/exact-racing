@@ -11,10 +11,13 @@ import { physics } from "./session.js";
 import { soloGame } from "./solo.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
+import { driverControls } from "./controls.js";
+import { wheel } from "./touch.js";
 
 const root = document.createElement("div");
 root.id = "racing";
 const glyphs = {
+  controls: '<path d="M7 5h10c2.8 0 4.2 3.4 5 10.2.5 4-2 5.4-4.3 3.2L15.2 16H8.8l-2.5 2.4C4 20.6 1.5 19.2 2 15.2 2.8 8.4 4.2 5 7 5Z"/><path d="M5 11h6m-3-3v6m7-2h2m0-3h2"/>',
   camera: '<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4z"/>',
   pause: '<path d="M8 5v14m8-14v14" stroke-width="4"/>',
   sound: '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>',
@@ -43,6 +46,7 @@ root.innerHTML = `
     <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
       <nav class="venues" aria-label="Circuit">${selector}</nav>
       <div class="garage-tools">
+        <button data-action="controls" aria-label="Controls (K)" title="Controls (K)">${icon("controls")}<span>Controls</span></button>
         <button data-action="account">${icon("driver")}<span>Sign in</span></button>
         <button data-action="history" aria-label="Race history">${icon("history")} <span><span>Race </span>history</span><b></b></button>
         <button class="audio round" data-action="audio" aria-label="Toggle sound"></button>
@@ -78,16 +82,17 @@ root.innerHTML = `
     <div class="pedals"><i></i><i></i></div></div>
     <button id="direction" data-action="reverse" hidden></button>
     <button id="takeover" data-action="auto" hidden>Take control</button>
-    <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
+    <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
   </section>
   <div id="connection" role="status" hidden></div>
+  <div id="control-message" role="status" hidden></div>
   <section id="pause" class="overlay" hidden>
     <div class="sheet"><div class="eyebrow"></div>
       <h2>Paused</h2>
       <div class="tuning"><button data-action="camera">Camera <b></b></button><button data-action="line">Racing line <b></b></button>
       <button data-action="audio">Sound <b></b></button>
       <button data-action="ghost">Ghost <b></b></button>
-      <button data-action="recover">Recover car</button></div>
+      <button data-action="recover">Recover car</button><button data-action="controls">Controls ${icon("controls")}</button></div>
       <div class="ghost-info"></div>
       <div class="keys">${controls}<span><kbd>H</kbd> Ghost</span></div>
       ${action("pause", "Resume")}
@@ -127,7 +132,7 @@ try {
   options.ghost = localStorage.getItem("exact-racing:ghost") !== "off";
 } catch {}
 const engine = powerUnit();
-const held = new Map();
+const inputs = driverControls(root, icon, act);
 let attempt, pinned, ghostCar, finishedRun;
 let state,
   ready = false,
@@ -352,6 +357,12 @@ function send(id) {
 }
 function act(id) {
   if (!ready || !state) return;
+  if (id === "controls") {
+    if (!inputs.open && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
+    inputs.toggle();
+    return;
+  }
+  if (id === "auto" && !state.auto) return;
   if (online.playing) {
     if (id === "menu") return online.leave();
     if (id === "restart") return online.ready();
@@ -435,53 +446,30 @@ root.addEventListener("click", (event) => {
   const id = event.target.closest("[data-action]")?.dataset.action;
   if (id) act(id);
 });
-function analog() {
-  const keys = new Set(held.values());
-  if (keys.has("brake")) keys.delete("gas");
-  if (!online?.playing && !solo) {
-    const field = test("analog");
-    field.value = [
-      Number(keys.has("right")) - Number(keys.has("left")),
-      Number(keys.has("gas")) - Number(keys.has("brake")),
-    ].join(",");
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  for (const element of root.querySelectorAll("[data-key]"))
-    element.classList.toggle("on", keys.has(element.dataset.key));
+function analog([x, y]) {
+  const field = test("analog");
+  const value = "web:" + x.toFixed(4) + "," + y.toFixed(4);
+  if (!field || field.value === value) return;
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 function release() {
   online?.release();
   solo?.input.release();
+  inputs.release();
   options.behind = false;
-  if (held.size) {
-    held.clear();
-    analog();
-  }
+  if (!online?.playing && !solo && state?.phase !== "menu") analog([0, 0]);
 }
-root.addEventListener("pointerdown", (e) => {
-  if (!e.target.dataset.key) return;
-  e.preventDefault();
-  e.target.setPointerCapture(e.pointerId);
-  held.set(e.pointerId, e.target.dataset.key);
-  analog();
-});
-// pointer capture keeps the original target even after a thumb slides
-// from gas to brake. read the button under each finger until it lifts.
-root.addEventListener("pointermove", (e) => {
-  if (!held.has(e.pointerId)) return;
-  const key = document.elementFromPoint(e.clientX, e.clientY)?.dataset.key;
-  if (key === held.get(e.pointerId)) return;
-  held.set(e.pointerId, key);
-  analog();
-});
-root.addEventListener("lostpointercapture", (e) => {
-  if (held.delete(e.pointerId)) analog();
-});
 window.addEventListener(
   "keydown",
   (e) => {
-    if (!state || root.querySelector("dialog[open]") || e.repeat || e.altKey || e.ctrlKey || e.metaKey)
+    if (!state || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.code === "KeyK" && (inputs.open || !root.querySelector("dialog[open]"))) {
+      e.preventDefault();
+      act("controls");
       return;
+    }
+    if (root.querySelector("dialog[open]")) return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
     if (playing && !state.paused && online.key(e.code, true)) {
@@ -512,7 +500,7 @@ window.addEventListener(
       )
         act("auto");
       if (!online.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
-      if (e.code === "KeyQ") options.behind = true;
+      if (e.code === "KeyQ") inputs.rear(true);
       const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse" }[e.code];
       if (id) {
         e.preventDefault();
@@ -525,7 +513,7 @@ window.addEventListener(
 window.addEventListener("keyup", (e) => {
   online?.key(e.code, false);
   solo?.input.key(e.code, false);
-  if (e.code === "KeyQ") options.behind = false;
+  if (e.code === "KeyQ") inputs.rear(false);
 });
 window.addEventListener("blur", release);
 document.addEventListener("visibilitychange", () => {
@@ -721,6 +709,7 @@ async function boot() {
   function tick(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    const held = inputs.sample(now, dt, state, options, track);
     if (online.playing) {
       const next = online.render(now, held);
       if (next && next !== state) {
@@ -730,6 +719,7 @@ async function boot() {
       }
     } else {
       if (solo && state?.phase !== "finished") solo.advance(dt, held);
+      if (!solo && state && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
       syncState();
       if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
     }
