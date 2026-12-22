@@ -161,16 +161,27 @@ try {
   assert.equal(await page.textContent("#gap strong"), "Finish to record");
   await exitRace();
 
-  for (const [width, height] of [
+  for (const [width, height, logoVisible = true] of [
     [390, 844],
     [320, 568],
     [844, 390],
-    [568, 320],
+    [571, 320],
+    [570, 320, false],
+    [568, 320, false],
   ]) {
     await page.setViewportSize({ width, height });
-    const wordmark = await page.locator(".wordmark").boundingBox();
+    // the compact landscape header trades the wordmark for space around the circuit buttons.
+    const logo = await page.locator(".wordmark").boundingBox();
+    const venues = await page.locator(".venues").boundingBox();
     const toolbar = await page.locator(".garage-tools").boundingBox();
-    assert.ok(wordmark.x + wordmark.width < toolbar.x, "history overlaps the logo");
+    assert.ok(venues && toolbar, "circuit and history controls must be visible");
+    if (logoVisible) assert.ok(logo && logo.x + logo.width < toolbar.x, "history overlaps the logo");
+    else assert.equal(logo, null);
+    assert.ok(
+      venues.x + venues.width <= toolbar.x || toolbar.y + toolbar.height <= venues.y,
+      "history overlaps the circuit buttons at " + width,
+    );
+    assert.ok(toolbar.x + toolbar.width <= width && toolbar.y >= 0, "garage controls outside the screen");
     await click("history");
     assert.equal(await count(), 5, "replays, retries and exits must not save new results");
     await page.tap('[data-run="1"]');
