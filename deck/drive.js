@@ -6,6 +6,7 @@ import { chaseArm, chaseLens } from "./chase.js";
 import { garage } from "./cars.js";
 import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
+import { lineup } from "./crew.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
 import { loadGrandstands } from "./circuits/grandstands.js";
@@ -318,6 +319,9 @@ export function createView(canvas, settings) {
     const menu = state.phase === "menu";
     const id = vehicleId(menu ? options : state);
     const cars = fleet(id);
+    // online grids and saved replays keep their team colours.
+    const drivers = menu || (!state.online && !state.replay) ? lineup(options.crew) : [];
+    cars.forEach((car, i) => car.wear(drivers[menu ? i : (state.cars.findIndex((c, j) => (c.slot ?? j) === i))]));
     if (cars[0].rig.paint.envMap !== reflections) {
       for (const car of cars) car.rig.reflect(reflections);
     }

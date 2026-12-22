@@ -60,6 +60,10 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 
 **Use your phone as a controller.** On the race screen open **Controls > Phone** and scan the QR code. Alternatively, open [the controller](https://race.opencitystreets.com/controller/) on your phone, enter the six digits and confirm that the numbers match on both screens. Keep the game in front and the controller open. Use the phone to choose a session and drive with touch or tilt. Tap **Map** to follow the field. Pairing works for guests. Disconnect from either screen and request a new code to switch phones.
 
+## Drivers
+
+Pick **Driver** on the race screen to drive as Pepper, Marlow, Biscuit or Nightjar. Each has its own paint, badge and roof gear on every car, and the other three line up against you. The [code draws them](deck/crew.js), so there are no extra downloads. They don't change the physics or your records. **Team colours** brings back the original grid, and multiplayer and saved replays always use it. Run `bun run test:crew` with the game on port 8794, or pass another address to `tools/crew.mjs`.
+
 ## Racing with friends
 
 The host selects one model for the whole grid. Quick race matches the circuit and model. Only connected drivers take seats. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.

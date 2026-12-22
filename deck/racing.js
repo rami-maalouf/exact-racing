@@ -1,5 +1,6 @@
 import { vehicle, vehicleId, selectedCar } from "./models.js";
 import { carChoices, carPicker } from "./garage.js";
+import { crewPicker, crewOrder, lineup, member, savedDriver } from "./crew.js";
 import { createView } from "./drive.js";
 import { circuits, circuit } from "./track.js";
 import { selector, showCircuit, location as trackLocation } from "./venues.js";
@@ -59,6 +60,7 @@ root.innerHTML = `
       <h1 aria-live="polite"></h1>
       <div class="settings">
         ${carChoices}
+        <button class="driver-choice" data-action="drivers" aria-haspopup="dialog"><span>Driver</span><b></b></button>
         <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
         <div class="details"></div>
         ${action("launch", "Start race")}
@@ -74,6 +76,7 @@ root.innerHTML = `
   <section id="hud" hidden>
     <div id="position"><div id="place"></div><div id="lap"></div></div>
     <div id="order" aria-label="Running order"></div>
+    <div id="crew-order" aria-label="Running order" hidden></div>
     <div id="gap" hidden><span>Ghost</span><strong></strong><small></small></div>
     <div class="timing">
       <strong id="clock"></strong><small id="split"></small>
@@ -121,7 +124,7 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let book, account, identity, log, online, solo, picker;
+let book, account, identity, log, online, solo, picker, drivers;
 const options = {
   model: selectedCar(new URL(location.href).searchParams.get("car")),
   get formula() { return this.model === "formula"; },
@@ -132,6 +135,7 @@ const options = {
   sound: true,
   ghost: true,
   previewAngle: 0,
+  crew: savedDriver(),
 };
 try {
   options.ghost = localStorage.getItem("exact-racing:ghost") !== "off";
@@ -250,6 +254,7 @@ function updateGhost(s) {
 }
 function choices() {
   picker?.refresh();
+  drivers?.refresh();
   for (const [id, active] of Object.entries({
     formula: options.formula,
     gt: !options.formula,
@@ -258,8 +263,10 @@ function choices() {
   })) {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
-  const mode = options.trial ? "Solo" : "4 drivers";
-  set(".details", mode + "   /   2 laps   /   Manual steering");
+  const rivals = lineup(options.crew).slice(1).map((d) => d.name).join(", ");
+  // the three names take a line of their own.
+  const field = options.trial ? "Solo   /   " : rivals ? "vs " + rivals + "\n" : "4 drivers   /   ";
+  set(".details", field + "2 laps   /   Manual steering");
   set(".primary span", options.trial ? "Start time trial" : "Start race");
   const best = record();
   set("#record", best ? "Personal best   " + time(best) : "");
@@ -300,7 +307,8 @@ function results(s) {
       localStorage.setItem(recordKey(track.key, options), String(s.time));
     } catch {}
   const type = vehicle(vehicleId(s)).label;
-  set("#finish .eyebrow", type + " / " + track.name);
+  const own = !s.online && member(options.crew);
+  set("#finish .eyebrow", (own ? own.name + " / " : "") + type + " / " + track.name);
   finishedRun = undefined;
   $("#finish .primary").disabled = false;
   if (s.retired) {
@@ -391,7 +399,7 @@ function act(id) {
     if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
     if (!["camera", "audio", "line"].includes(id)) return;
   }
-  if (state.phase === "menu" && picker.act(id)) return;
+  if (state.phase === "menu" && (picker.act(id) || drivers.act(id))) return;
   if (picker.loading && ["launch", "watch", "online"].includes(id)) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
     selectTrack(circuit(id.slice(6)));
@@ -567,6 +575,7 @@ const dots = colors.map((color) => {
   return dot;
 });
 showCircuit(root, track, dots);
+const drawOrder = crewOrder($("#crew-order"));
 function status(s) {
   if (s.phase !== "menu" && s.circuit && s.circuit !== track.key) {
     track = circuit(s.circuit);
@@ -635,6 +644,8 @@ function status(s) {
     set("#target", "Target  " + Math.round(point[2] * 3.6) + " km/h");
     $("#target").classList.toggle("over", c.speed > point[2] + 1);
   }
+  const field = s.online ? [] : lineup(options.crew);
+  drawOrder(field, s.cars);
   set("#speed", Math.round(Math.hypot(c.speed, c.lateral) * 3.6));
   set("#gear", c.gear === 0 ? "R" : c.gear);
   $("#direction").hidden = s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5;
@@ -647,7 +658,7 @@ function status(s) {
     const car = s.cars[i];
     dot.style.display = car && !(car.finish < 0) ? "" : "none";
     if (!car) return;
-    dot.setAttribute("fill", colors[car.slot ?? i]);
+    dot.setAttribute("fill", field[i]?.dot ?? colors[car.slot ?? i]);
     const p = track.at(car.s);
     dot.setAttribute("cx", p.x);
     dot.setAttribute("cy", p.z);
@@ -692,6 +703,7 @@ async function boot() {
   const view = createView($("#asphalt"), $("#garage .settings"));
   const initial = view.prepare(options.model);
   picker = carPicker(root, options, view.prepare, choices);
+  drivers = crewPicker(root, options, choices);
   identity = await signedIn;
   function changed() {
     account?.draw();

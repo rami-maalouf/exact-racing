@@ -4,6 +4,7 @@ import { carLoader, motor } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
 import { colours } from "./team.js";
+import { wardrobe } from "./crew.js";
 
 const palette = [0xff3913, 0x009cd2, 0xfac21e, 0x7938ee];
 
@@ -65,6 +66,7 @@ function createCar(id, index, source, plate, lighting) {
   if (rig.wing) rig.wing.visible = id !== "touring";
   rig.paint.color.setHex(index === 0 && finishes[id] ? finishes[id] : palette[index]);
   const brakes = brakeLights(source, rig);
+  const wear = wardrobe(id, rig.body, rig.paint);
   const offset = formula ? -0.196 : 0;
   const rear = rig.wheels[0].position;
   const spec = vehicle(id);
@@ -103,7 +105,8 @@ function createCar(id, index, source, plate, lighting) {
   }
   // the driver's view replaces the low-detail seat, windows and driver.
   const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
-  return { root, update, rig, offset, contact, interior };
+  const dress = (driver) => wear(driver ?? null, lighting.coat);
+  return { root, update, rig, offset, contact, interior, wear: dress };
 }
 
 // +x is the left upright. a positive steering input turns right.

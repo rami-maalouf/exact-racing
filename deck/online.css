@@ -147,19 +147,19 @@
 #multiplayer .invite button { color: #8be8fa; }
 #multiplayer [data-room="leave"] { width: 100%; margin-top: 4px; color: #c2cbd8; }
 #multiplayer .lobby p { margin: 16px 0; }
-.roster > div, #order > div {
+.roster > div, #order > div, #crew-order > div {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 11px 6px;
   border-bottom: 1px solid #ffffff1a;
 }
-.roster b, #order b {
+.roster b, #order b, #crew-order b {
   color: var(--team);
   border-left: 4px solid;
   padding-left: 10px;
 }
-.roster strong, #order strong {
+.roster strong, #order strong, #crew-order strong {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -181,7 +181,7 @@
 #racing.in-race #finish .primary:disabled svg { display: none; }
 #racing.in-race #finish .sheet { padding-block: clamp(19px, 3vh, 36px); }
 #racing.in-race #finish h2 { font-size: clamp(32px, 5vh, 56px); }
-#order {
+#order, #crew-order {
   position: absolute;
   left: 3vw;
   top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 54px);
@@ -190,8 +190,8 @@
   font-size: 14px;
   background: #070d18cc;
 }
-#order > div { padding: 6px 10px 6px 0; }
-#order .own, #classification .own { background: #ffffff1a; }
+#order > div, #crew-order > div { padding: 6px 10px 6px 0; }
+#order .own, #crew-order .own, #classification .own { background: #ffffff1a; }
 #connection {
   position: absolute;
   z-index: 2;
@@ -204,19 +204,19 @@
   pointer-events: none;
 }
 @media (max-width: 780px), (max-height: 540px) {
-  #order {
+  #order, #crew-order {
     min-width: 0;
     width: min(35vw, 160px);
     font-size: 11px;
     top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 65px);
   }
   #order small { display: none; }
-  #order > div { padding: 3px 6px 3px 0; gap: 5px; }
-  #order b { padding-left: 5px; border-left-width: 3px; }
-  #order .own { color: #9cecff; }
+  #order > div, #crew-order > div { padding: 3px 6px 3px 0; gap: 5px; }
+  #order b, #crew-order b { padding-left: 5px; border-left-width: 3px; }
+  #order .own, #crew-order .own { color: #9cecff; }
 }
 @media (max-height: 430px) {
-  #order { top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 42px); }
+  #order, #crew-order { top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 42px); }
 }
 @media (max-width: 400px) {
   .roster { font-size: 14px; }
@@ -276,3 +276,4 @@
   #multiplayer .lobby p { margin-block: 5px; }
   #multiplayer .roster > div { padding-block: 8px; }
 }
+#crew-order > div[hidden], #crew-order[hidden] { display: none; }
