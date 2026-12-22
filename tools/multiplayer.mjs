@@ -48,6 +48,15 @@ async function race(page, index) {
     const track = circuit(telemetry().circuit);
     const gp = !!track.corners.length;
     const clamp = n => Math.max(-1, Math.min(1, n));
+    // interpolate the four-metre panels and keep checking the limit under
+    // the car. a panel beyond the apex can already be asking for throttle.
+    function target(guide, at) {
+      const index = guide.findIndex(row => row[0] >= at);
+      if (index <= 0) return guide.at(index)[2];
+      const [s, , speed] = guide[index - 1];
+      const [end, , limit] = guide[index];
+      return speed + (limit - speed) * (at - s) / (end - s);
+    }
     let fast = 0, out = 0, ticks = 0, brakes = 0;
     const start = performance.now();
     while (true) {
@@ -62,7 +71,7 @@ async function race(page, index) {
       if (s.time >= i * 3) {
         const c = s.cars[0];
         const v = Math.max(c.speed, 8);
-        const look = c.s + Math.max(10, v * (gp ? 0.35 : 0.68));
+        const look = c.s + Math.max(10, v * (gp ? 0.33 : 0.68));
         const [at, offset] = s.guide.find(p => p[0] >= look) ?? s.guide.at(-1);
         const t = track.at(at);
         const here = track.at(c.s);
@@ -73,7 +82,9 @@ async function race(page, index) {
         const yaw = 2 * v * Math.sin(angle) / Math.hypot(dx, dz);
         const desired = gp ? yaw + 0.1 * Math.max(-0.65, Math.min(0.65, yaw)) : yaw;
         const demand = desired + 0.25 * (desired - c.yaw);
-        const speed = (s.guide.find(p => p[0] >= c.s + v * 0.29) ?? s.guide.at(-1))[2] * (i ? 0.79 : 0.86);
+        const pace = i ? 0.79 : 0.86;
+        const approach = target(s.guide, c.s + v * (gp ? 0.36 : 0.29)) * pace;
+        const speed = Math.min(approach, target(s.guide, c.s) * pace + 0.6);
         const stick = demand * (s.formula ? 1.1 : 1.5) + 0.16 * Math.sign(demand);
         window.samplePad([clamp(stick), clamp((speed - c.speed) * 0.32)]);
         ticks++;
@@ -81,7 +92,7 @@ async function race(page, index) {
         out = Math.max(out, Math.abs(c.offset) - here.half);
         if (c.brake > 0.1) brakes++;
       }
-      await new Promise(resolve => setTimeout(resolve, 51));
+      await new Promise(resolve => setTimeout(resolve, gp ? 28 : 51));
     }
   }, index);
   await page.waitForSelector("#finish");
