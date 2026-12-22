@@ -62,9 +62,15 @@ async function test(car) {
         new Promise((resolve, reject) => {
           const rows = [];
           const timeout = setTimeout(() => reject(Error("manoeuvre timed out")), 35000);
-          let entry;
+          let entry, brakeInput;
+          const read = () => JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
+          function onKey(event) {
+            if (event.code === "KeyS") brakeInput ??= read().time;
+          }
+          window.addEventListener("keydown", onKey, true);
           function sample() {
-            const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
+            const s = read();
+            if (navigator.getGamepads()[0]?.buttons[6].pressed) brakeInput ??= s.time;
             if (!s.trial || s.auto || s.assisted) return reject(Error("manual trial interrupted"));
             const previous = rows.at(-1);
             if (s.phase === "racing" && s.time !== previous?.time) {
@@ -77,15 +83,16 @@ async function test(car) {
             }
             if (!entry || s.time < entry.time + 0.62) return requestAnimationFrame(sample);
             clearTimeout(timeout);
-            resolve({ rows, entry });
+            window.removeEventListener("keydown", onKey, true);
+            resolve({ rows, entry, brakeInput });
           }
           sample();
         }),
       mode,
     );
-    const [{ rows, entry }] = await Promise.all([recording, drive(kmh, mode, stick)]);
+    const [result] = await Promise.all([recording, drive(kmh, mode, stick)]);
     if (process.env.SHOTS) {
-      await Bun.write(join(process.env.SHOTS, label + ".json"), JSON.stringify(rows));
+      await Bun.write(join(process.env.SHOTS, label + ".json"), JSON.stringify(result.rows));
       await page.screenshot({ path: join(process.env.SHOTS, label + ".jpg"), quality: 90 });
     }
     if (stick) await pad(0, 0);
@@ -95,14 +102,27 @@ async function test(car) {
       await page.keyboard.up("s");
     }
     await page.keyboard.press("r");
-    return { rows, entry };
+    return result;
   }
 
   async function measure(kmh, mode = "brake", stick = false) {
     const label = [car, mode + (stick ? "-stick" : ""), kmh].join("-");
-    let rows, entry;
+    let rows, entry, brakeInput;
     for (let take = 1; ; take++) {
-      ({ rows, entry } = await record(kmh, mode, stick, label));
+      ({ rows, entry, brakeInput } = await record(kmh, mode, stick, label));
+      // measure input arrival independently of the vehicle response. a delayed
+      // test runner can miss the braking point and drive into the first wall.
+      if (mode !== "corner") {
+        const target = rows.find(c => c.speed * 3.6 >= Math.max(105, kmh + 23));
+        assert.ok(target && Number.isFinite(brakeInput), label + " missing brake input");
+        const delay = brakeInput - target.time;
+        if (delay > 0.2) {
+          const why = label + " test input arrived " + delay.toFixed(2) + " s late";
+          assert.ok(take < 3, why);
+          console.log(why + ", driving again");
+          continue;
+        }
+      }
       if (mode !== "pickup") break;
       // a browser frame can span several simulation ticks. missing the
       // brake release would include braking in the first 50 ms of power.
