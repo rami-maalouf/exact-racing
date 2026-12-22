@@ -15,11 +15,12 @@
     "fresh-game"
   ],
   "profiles": [
-    "gpu-dev"
+    "gpu-dev",
+    "release"
   ],
-  "inputs": "7187541cfee0d882fd0cc7991fb4444f133c16230d198523d78a6cebeacf4ac2",
-  "sourceInputs": "7187541cfee0d882fd0cc7991fb4444f133c16230d198523d78a6cebeacf4ac2",
+  "inputs": "640ba6dcaf43d4a0a224025cea3583c09aa204dad26e8182a9f0c271954f3d0a",
+  "sourceInputs": "640ba6dcaf43d4a0a224025cea3583c09aa204dad26e8182a9f0c271954f3d0a",
   "game": "exact-racing",
-  "generated": "bun ../../engines/exact2/game/prove.mjs /Volumes/Exact/projects/exact-racing --repin --hosts 'linux,web'",
-  "at": "2fce2d312c0cabbfd28fc16da1e3f85948975e1b"
+  "generated": "bun ../../engines/exact2/game/prove.mjs /Volumes/Exact/projects/exact-racing --repin --release --hosts 'linux,web'",
+  "at": "81099e2be57fdcf53b6f202c838140bdfcd9b165"
 }
