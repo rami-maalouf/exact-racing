@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test";
 import * as T from "../deck/three.js";
 import { carLoader, motor } from "../deck/vector.js";
-import { placeCars } from "../deck/drive.js";
-import { circuits } from "../deck/track.js";
+import { placeCars, roadContact } from "../deck/drive.js";
+import { circuits, position } from "../deck/track.js";
+import { circuitLight } from "../deck/car-light.js";
 import { ghostVehicle } from "../deck/ghost.js";
+import { roadCars, selectedCar, vehicle, vehicleId } from "../deck/models.js";
+import { chaseArm, chaseLens } from "../deck/chase.js";
 
 const loader = carLoader();
 const dye = {
@@ -175,4 +178,118 @@ test("both sets of front wishbones and rods enter the painted Formula nose", asy
   }
   // four arms, one pushrod and a steering link on each side.
   for (const n of counts) expect(n).toBeGreaterThanOrEqual(6 * 8);
+});
+
+test("new road events default to the GT3 while older ghosts retain their chassis", () => {
+  expect(selectedCar(null)).toBe("gt3");
+  for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("gt3");
+  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63"].entries()) {
+    expect(vehicle(id).index).toBe(i);
+    if (id !== "vector") expect(selectedCar(id)).toBe(id);
+    expect(vehicleId({ model: id, formula: id === "formula" })).toBe(id);
+  }
+  expect(vehicleId({ formula: false })).toBe("vector");
+  expect(vehicleId({ formula: true })).toBe("formula");
+});
+
+test("the four road cars fit their contact geometry and share three compressed shells", async () => {
+  const bodies = new Map();
+  const ghosts = new Map();
+  const light = circuitLight();
+  let total = 0;
+  for (const car of roadCars) {
+    if (!bodies.has(car.asset)) {
+      const file = glb(car.asset);
+      total += file.size;
+      const { scene, parser } = await loader.parseAsync(await file.arrayBuffer(), "");
+      expect(parser.json.extensionsRequired).toContain("EXT_meshopt_compression");
+      let faces = 0;
+      scene.traverse((node) => {
+        if (!node.isMesh) return;
+        faces += node.geometry.index.count / 3;
+        expect(node.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
+        expect(node.material.map).toBeNull();
+      });
+      expect(faces).toBeLessThan(55000);
+      bodies.set(car.asset, scene);
+    }
+    const source = bodies.get(car.asset);
+    const rig = motor(source);
+    const { wheels, body, radius } = rig;
+    body.traverse(light.coat);
+    const glass = body.getObjectByName("Glass").material;
+    expect(glass.depthWrite).toBe(true);
+    const rival = motor(source);
+    rival.body.traverse(light.coat);
+    // a second rig shares the glass and must not expose the line through the first.
+    expect(glass.depthWrite).toBe(true);
+    expect(body.getObjectByName("Paint").geometry).toBe(source.getObjectByName("Paint").geometry);
+    expect(wheels[2].position.z - wheels[0].position.z).toBeCloseTo(car.axle, 4);
+    for (const wheel of wheels) expect(wheel.position.y).toBeCloseTo(radius, 4);
+    const [rear, front] = body.userData.track;
+    expect((rear + front) / 2).toBeCloseTo(car.halfTrack, 2);
+    const size = new T.Box3().setFromObject(body, true).getSize(new T.Vector3());
+    expect(Math.abs(size.z / 2 - car.halfLength)).toBeLessThan(0.04);
+    if (rig.wing) rig.wing.visible = car.id !== "touring";
+    const ghost = ghostVehicle(rig, false);
+    const skin = ghost.root.children[0].children[1];
+    ghosts.set(car.id, skin.geometry.index.count);
+    expect(ghost.root.children).toHaveLength(5);
+    expect(ghosts.get(car.id)).toBeGreaterThan(10000);
+  }
+  expect(bodies.size).toBe(3);
+  expect(total).toBeLessThan(2_000_000);
+  expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
+});
+
+test("the shadow surface follows the bank under both axles at La Source", () => {
+  const track = circuits.find((t) => t.key === "spa");
+  const offset = 6.37;
+  for (const s of [375, 386, 390, 395]) {
+    const p = roadContact(track, s, offset);
+    const grade = p.grade / Math.sqrt(1 - p.grade ** 2);
+    for (const step of [-4, -2, 2, 4]) {
+      const q = position(track, s + step, offset);
+      const along = (q.x - p.x) * Math.sin(p.h) - (q.z - p.z) * Math.cos(p.h);
+      const across = (q.x - p.x) * Math.cos(p.h) + (q.z - p.z) * Math.sin(p.h);
+      const height = p.y + across * p.bank + along * (grade + along * p.curve);
+      expect(Math.abs(q.y - height)).toBeLessThan(0.004);
+    }
+  }
+});
+
+test("the chase lens matches city and circuit and keeps a fixed view with reduced motion", () => {
+  for (const { id, city } of roadCars) {
+    for (const aspect of [9 / 19, 4 / 3, 16 / 9, 21 / 9]) {
+      const slow = chaseLens(id, 0, aspect);
+      const fast = chaseLens(id, 75, aspect);
+      expect(slow).toEqual(chaseLens(city, 0, aspect));
+      expect(slow).toEqual(chaseLens(id, 75, aspect, true));
+      expect(fast).toEqual(chaseLens(city, 75, aspect));
+      expect(fast.fov - slow.fov).toBeCloseTo(6, 4);
+      expect(fast.reach - slow.reach).toBeLessThan(0.3);
+    }
+  }
+});
+
+test("chase rotation is continuous across north and settles at the same angle across frame rates", () => {
+  for (const hz of [30, 60, 120]) {
+    const arm = chaseArm();
+    let heading = 3;
+    let pan = 3;
+    for (let i = 0; i < 2 * hz; i++) {
+      heading += 0.5 / hz;
+      const wrapped = Math.atan2(Math.sin(heading), Math.cos(heading));
+      const next = arm.follow(wrapped, 24, 1 / hz, false, 0.5);
+      const step = Math.atan2(Math.sin(next.pan - pan), Math.cos(next.pan - pan));
+      expect(Math.abs(step)).toBeLessThan(1.6 / hz);
+      pan = next.pan;
+    }
+    expect(pan - (heading - 2 * Math.PI)).toBeCloseTo(0.22, 1);
+    const paused = arm.follow(heading - 2 * Math.PI, 24, 0, false, 0.5);
+    expect(paused.pan).toBeCloseTo(pan, 5);
+    arm.reset();
+    expect(arm.follow(1, 24, 1 / hz, true, 0.5)).toEqual({ pan: 1, lead: 0 });
+    expect(arm.follow(-1, 0, 1 / hz, false, 0)).toEqual({ pan: -1, lead: 0 });
+  }
 });

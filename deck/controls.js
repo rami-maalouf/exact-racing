@@ -1,3 +1,4 @@
+import { vehicle, vehicleId } from "./models.js";
 import { gamepad } from "./gamepad.js";
 import { touchControls } from "./touch.js";
 import { controllerPanel } from "./controller-panel.js";
@@ -92,7 +93,7 @@ export function driverControls(root, icon, act) {
       circuit: track.key,
       positions: mode === "drive" ? state.cars.map(c => c.finish < 0 ? null : Math.round(c.s)) : undefined,
       speed: Math.round(Math.hypot(car.speed, car.lateral) * 3.6), gear: car.gear,
-      revs: Math.round(100 * car.rpm / (state.formula ? 13000 : 8200)),
+      revs: Math.round(100 * car.rpm / vehicle(vehicleId(state)).rpm),
       lap: state.lap, place: state.trial ? null : state.place,
       auto: state.auto, online: !!state.online, paused: !!state.paused, lights: state.countdown,
     });

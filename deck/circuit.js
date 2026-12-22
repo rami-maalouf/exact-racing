@@ -100,6 +100,7 @@ export function buildCircuit(scene, track, texture) {
   }
   const shadows = new T.CanvasTexture(shade);
   shadows.flipY = false;
+  scene.userData.projection = { shade: shadows, atlas: new T.Vector4(-100, -400, 1 / 800, 1 / 800) };
   function groundMaterial(opts) {
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, ...opts });
     mat.onBeforeCompile = (shader) => {

@@ -1,7 +1,10 @@
 import * as T from "./three.js";
+import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
 import { driverSeat } from "./cockpit.js";
-import { loadCars } from "./cars.js";
+import { chaseArm, chaseLens } from "./chase.js";
+import { garage } from "./cars.js";
+import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
@@ -23,6 +26,31 @@ function pose(root, p, h) {
   root.rotation.set(-Math.atan(pitch), Math.PI - h, -Math.atan(bank), "YXZ");
 }
 
+// a lane on the inside of a banked bend has a different grade and
+// curvature from the centreline. fit the road beneath the wheelbase in
+// the local tangent frame so the shadow follows the crest or compression.
+export function roadContact(track, s, offset) {
+  const p = position(track, s, offset);
+  if (track.key === "aurelia") return p;
+  const sn = Math.sin(p.h), cs = Math.cos(p.h);
+  const sample = (distance) => {
+    const other = position(track, s + distance, offset);
+    const dx = other.x - p.x, dz = other.z - p.z;
+    const along = dx * sn - dz * cs;
+    const rise = other.y - p.y - p.bank * (dx * cs + dz * sn);
+    return { along, slope: rise / along };
+  };
+  const span = 2.5 / clamp(1 - offset * p.bend, 0.55, 1.5);
+  const front = sample(span), rear = sample(-span);
+  if (front.along > 1 && rear.along < -1) {
+    const curve = (front.slope - rear.slope) / (front.along - rear.along);
+    const tangent = front.slope - curve * front.along;
+    p.grade = tangent / Math.hypot(1, tangent);
+    p.curve = clamp(curve, -0.016, 0.016);
+  }
+  return p;
+}
+
 // race progress can differ by a lap when two cars are side by side.
 // the local driver is always first in the state, even from a later grid slot.
 export function placeCars(fleet, state, dt, track) {
@@ -31,9 +59,10 @@ export function placeCars(fleet, state, dt, track) {
     const model = fleet[car.slot ?? i];
     model.root.visible = (car.finish ?? 0) >= 0;
     if (!model.root.visible) continue;
-    pose(model.root, position(track, car.s, car.offset), car.h);
+    const road = roadContact(track, car.s, car.offset);
+    pose(model.root, road, car.h);
     model.root.translateZ(model.offset);
-    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position));
+    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road);
   }
   return player;
 }
@@ -54,6 +83,8 @@ function racingLine(scene, camera) {
   });
   mat.forceSinglePass = true;
   const mesh = new T.InstancedMesh(tile, mat, 48);
+  // draw after the glass so the guide cannot appear on the windscreen.
+  mesh.renderOrder = 2;
   mesh.frustumCulled = false;
   const axis = new T.Object3D(),
     color = new T.Color();
@@ -111,6 +142,7 @@ function disposeCircuit(scene, textures) {
   const resources = new Set();
   const materials = new Set();
   if (scene.environment) resources.add(scene.environment);
+  resources.add(scene.userData.projection.shade);
   scene.traverse((object) => {
     if (object.geometry) resources.add(object.geometry);
     if (object.isInstancedMesh) resources.add(object);
@@ -158,7 +190,9 @@ export function createView(canvas, settings) {
   });
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
-  let scene, environment, selected, vehicle, reflections;
+  let scene, environment, selected, reflections;
+  const lighting = circuitLight();
+  const { build: buildCar, prepare } = garage(lighting);
   const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
@@ -170,23 +204,20 @@ export function createView(canvas, settings) {
     height = 0,
     average = 16.7,
     lastAdjust = 0;
-  let chase = null,
-    lastPhase,
+  const chase = chaseArm();
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let lastPhase,
+    lastTime = 0,
     previewTime = 0;
-  function fleet(formula) {
-    if (!teams.has(formula)) {
-      const cars = Array.from({ length: 4 }, (_, i) => vehicle(formula, i));
+  function fleet(id) {
+    if (!teams.has(id)) {
+      const cars = Array.from({ length: 4 }, (_, i) => buildCar(id, i));
       for (const car of cars) fleetGroup.add(car.root);
-      teams.set(formula, cars);
+      teams.set(id, cars);
     }
-    return teams.get(formula);
+    return teams.get(id);
   }
-  const models = Promise.all([
-    loadCars().then((factory) => {
-      vehicle = factory;
-    }),
-    loadGrandstands(),
-  ]);
+  const models = loadGrandstands();
   let panelEdge = 0;
   function resize() {
     panelEdge = 0;
@@ -203,9 +234,9 @@ export function createView(canvas, settings) {
     const speed = Math.hypot(c.speed, c.lateral);
     const shake = Math.min(1, c.impact / 14);
     const bump = Math.sin(c.s * 2.65) * c.kerb * Math.min(1, speed / 17);
-    const bounce = shake * 0.108 * Math.sin(state.time * 85) + bump * 0.026;
+    const bounce = reduce.matches ? 0 : shake * 0.083 * Math.sin(state.time * 85) + bump * 0.012;
     if (options.camera === "cockpit" && !options.behind) {
-      chase = null;
+      chase.reset();
       cockpit ??= driverSeat();
       cockpit.sit(camera, player, state, options, now, bounce, shake);
       return player;
@@ -214,23 +245,21 @@ export function createView(canvas, settings) {
     const onBoard = options.camera !== "chase",
       lookBack = options.behind;
     // the camera responds to inertia and slip, never to a planned route.
-    const slip = Math.atan2(c.lateral, Math.max(8, c.speed));
-    const facing = c.h + (onBoard ? 0 : clamp(slip, -0.9, 0.9) * 0.38);
-    const lag = state.paused ? 0 : 1 - Math.exp(-13 * dt);
-    chase = chase === null || onBoard ? facing : chase + delta(facing - chase) * lag;
-    const h = chase + (lookBack ? Math.PI : (options.pan || 0) * 1.65);
-    const head = onBoard ? (formula ? 0.88 : 1.1) : 3.22;
+    const slip = Math.atan2(c.lateral, Math.max(8, Math.abs(c.speed)));
+    const lens = chaseLens(vehicleId(state), speed, camera.aspect, reduce.matches);
+    const arm = chase.follow(c.h, speed, state.paused ? 0 : dt, reduce.matches, c.yaw, slip);
+    const h = lookBack ? c.h + Math.PI : (onBoard ? c.h : arm.pan) + (options.pan || 0) * 1.65;
+    const aim = h + (onBoard || lookBack ? 0 : arm.lead);
+    const head = onBoard ? (formula ? 0.88 : state.model === "g63" ? 1.61 : state.model === "m3" ? 1.19 : 1.1) : lens.eye;
     camera.userData.head = head;
     const road = track.at(c.s);
     const [pitch, bank] = slope(road, h);
-    // keep the car clear of the instruments and touch controls in portrait.
-    const portrait = clamp((0.98 - camera.aspect) / 0.31, 0, 1);
-    const clearControls = state.replay ? Math.min(height * 0.18, height < 560 ? 69 : 105) : 0;
-    if (!onBoard && (portrait > 0 || clearControls)) {
-      const lift = Math.max(clearControls, portrait * Math.max(0.07 * height, 68));
+    // the transport controls sit over the bottom of the replay.
+    if (!onBoard && state.replay) {
+      const lift = Math.min(height * 0.18, height < 560 ? 69 : 105);
       camera.setViewOffset(width, height, 0, lift, width, height);
     }
-    const dist = onBoard ? -(formula ? 0.6 : 1.05) : 7.7 + portrait * 1.1 + Math.min(1.2, speed * 0.018);
+    const dist = onBoard ? -(formula ? 0.6 : 1.05) : lens.reach;
     let px = x - Math.sin(h) * dist,
       pz = z + Math.cos(h) * dist;
     // keep the chase boom on the driver's side of the catch fence in spins.
@@ -245,20 +274,20 @@ export function createView(canvas, settings) {
     }
     camera.position.set(px, y - pitch * dist + head + bounce + clamp(c.ax * 0.003, -0.085, 0.05), pz);
     const ahead = onBoard ? 24 : 12;
-    camera.fov = (onBoard ? 69 : 53) + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
+    camera.fov = onBoard ? 69 + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24 : lens.fov;
     camera.lookAt(
-      x + Math.sin(h) * ahead,
+      x + Math.sin(aim) * ahead,
       y +
         pitch * ahead +
-        (onBoard ? 0.55 : 1.05) +
-        clamp(c.ax * 0.012, -0.38, 0.2) -
+        (onBoard ? 0.55 : head + Math.tan(lens.pitch) * (dist + ahead)) +
+        clamp(c.ax * 0.008, -0.2, 0.085) -
         (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
-      z - Math.cos(h) * ahead,
+      z - Math.cos(aim) * ahead,
     );
     camera.rotateZ(
       bank * (onBoard ? 0.82 : 0.33) +
         clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) +
-        shake * 0.016 * Math.sin(state.time * 49),
+        (reduce.matches ? 0 : shake * 0.016 * Math.sin(state.time * 49)),
     );
   }
   function draw(state, options, dt, now, track, ghost) {
@@ -272,9 +301,10 @@ export function createView(canvas, settings) {
       camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 3200;
       const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
       environment = build(scene, track, texture);
+      lighting.bind(scene.userData.projection);
       reflections = track.key === "aurelia" ? null : texture(track.key + "-view");
       scene.add(fleetGroup);
-      chase = null;
+      chase.reset();
       previewTime = 0;
     }
     if (canvas.clientWidth !== width || canvas.clientHeight !== height) resize();
@@ -290,15 +320,15 @@ export function createView(canvas, settings) {
       }
     }
     const menu = state.phase === "menu";
-    const formula = menu ? options.formula : state.formula;
-    const cars = fleet(formula);
+    const id = vehicleId(menu ? options : state);
+    const cars = fleet(id);
     if (cars[0].rig.paint.envMap !== reflections) {
       for (const car of cars) car.rig.reflect(reflections);
     }
     for (const model of ghosts.values()) model.root.visible = false;
-    for (const [open, team] of teams) {
+    for (const [name, team] of teams) {
       team.forEach(
-        ({ root }, i) => (root.visible = open === formula && (menu ? i === 0 : i < state.cars.length)),
+        ({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)),
       );
     }
     if (menu) {
@@ -331,20 +361,20 @@ export function createView(canvas, settings) {
         width,
         height,
       );
-      chase = null;
+      chase.reset();
     } else {
-      if (lastPhase === "menu" || state.phase === "grid" || state.cut) chase = null;
+      if (state.phase === "grid" || state.time < lastTime || state.cut) chase.reset();
       camera.clearViewOffset();
       const player = placeCars(cars, state, dt, track);
       seated = follow(player, state, options, dt, now, track);
       if (ghost) {
-        if (!ghosts.has(formula)) {
-          const model = ghostVehicle(player.rig, formula);
+        if (!ghosts.has(id)) {
+          const model = ghostVehicle(player.rig, state.formula);
           fleetGroup.add(model.root);
-          ghosts.set(formula, model);
+          ghosts.set(id, model);
         }
-        const model = ghosts.get(formula);
-        pose(model.root, position(track, ghost.s, ghost.offset), ghost.h);
+        const model = ghosts.get(id);
+        pose(model.root, roadContact(track, ghost.s, ghost.offset), ghost.h);
         model.root.translateZ(player.offset);
         const distance = model.root.position.distanceTo(camera.position);
         const separation = model.root.position.distanceTo(player.root.position);
@@ -359,6 +389,7 @@ export function createView(canvas, settings) {
     }
     camera.updateProjectionMatrix();
     lastPhase = state.phase;
+    lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
     environment?.(menu ? previewTime : state.time, camera, state);
@@ -367,5 +398,5 @@ export function createView(canvas, settings) {
     // wait for the new scene to acquire shared shaders before releasing the old materials.
     previousMaterials?.forEach((material) => material.dispose());
   }
-  return { draw, models };
+  return { draw, models, prepare };
 }

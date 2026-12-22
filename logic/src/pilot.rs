@@ -1,4 +1,4 @@
-use crate::line::{traction, wrap, Line};
+use crate::line::{Line, traction, wrap};
 use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
 
@@ -60,12 +60,21 @@ impl Car {
             // reserve room for the neighbour's body before our bumpers overlap.
             // use actual sideways travel here, including a neighbour moving away.
             if side.abs() > 0.75 && distance.abs() < 10. {
-                let overlap = 2. * spec.half_length + 0.8;
+                // when braking with a faster car close behind, open the gap
+                // before its nose reaches the outside corner of the bumper.
+                let closing_from_rear = if distance < 0. && spec.production() {
+                    let turning = (self.ay.abs() / spec.grip_at(v)).min(1.);
+                    let room = (1. - turning * 2.).max(0.);
+                    ((other.speed - v) * 0.5).clamp(0., 2.4) * room
+                } else {
+                    0.
+                };
+                let overlap = 2. * spec.half_length + 0.8 + closing_from_rear;
                 let near = ((10. - distance.abs()) / (10. - overlap)).min(1.);
                 // hold the arc once level. a car still behind must yield.
                 holding = holding.max(near * (1. - distance / spec.half_length).clamp(0., 1.));
-                let clearance = 2. * spec.half_width + 1.;
                 let (sin, cos) = math::sin_cos(other.relative);
+                let clearance = 2. * spec.half_width + 1.;
                 let travel = 0.2 * (sin * other.speed + cos * other.lateral).clamp(-6., 6.);
                 let edge = other.offset + side.signum() * clearance + travel;
                 // yield if the car ahead is squeezing us onto the kerb.
@@ -120,7 +129,18 @@ impl Car {
                 // leave time to scrub off 1.5 m/s of closing speed even
                 // when the car has little downforce to help it brake.
                 let headway = (1.5 / spec.braking(v)).max(0.063) + 0.06 * approach;
-                speed = speed.min(other.speed + (distance - 6.4 - v * headway) * 1.12);
+                // reserve room for the nose of a long car and the distance
+                // lost while matching a braking driver's speed. a car that
+                // has already drawn alongside can continue its pass.
+                let gain = (closing - 0.2 * other.ax).max(0.);
+                let follow = if behind && spec.production() {
+                    (2. * spec.half_length - 4.4).max(0.)
+                        + 0.22 * gain
+                        + gain * gain / (2. * spec.braking(v))
+                } else {
+                    0.
+                };
+                speed = speed.min(other.speed + (distance - 6.4 - v * headway - follow) * 1.12);
             }
         }
         if let Some(node) = paired {
@@ -216,6 +236,7 @@ impl Car {
             steer: (wheel / spec.steer_limit(v)).clamp(-1., 1.),
             pedal: pedal.clamp(-1., 1.),
             reverse: false,
+            servo: true,
         }
     }
 
@@ -262,6 +283,7 @@ impl Car {
             },
             pedal,
             reverse,
+            servo: true,
         }
     }
 }
@@ -301,15 +323,17 @@ mod tests {
                         steer: if frame > 10 { 0.2 } else { 0. },
                         pedal: if cars[0].s > 180. { -0.2 } else { 0.7 },
                         reverse: false,
+                        servo: false,
                     };
                     let outside = cars[1].controller(line, spec, 0.944, &cars, 1);
                     for _ in 0..4 {
                         cars[0].drive(inside, spec, 1. / 240.);
                         cars[1].drive(outside, spec, 1. / 240.);
                         contact::resolve(&mut cars, spec);
-                        assert!(cars
-                            .iter()
-                            .all(|c| c.impact == 0. && c.offset.abs() < ASPHALT_EDGE));
+                        assert!(
+                            cars.iter()
+                                .all(|c| c.impact == 0. && c.offset.abs() < ASPHALT_EDGE)
+                        );
                         if (cars[0].s - cars[1].s).abs() < 2. * spec.half_length {
                             assert!(cars[0].offset - cars[1].offset > 2. * spec.half_width + 0.2);
                         }
@@ -346,15 +370,17 @@ mod tests {
                     steer: -0.6,
                     pedal: if frame < 28 { -0.5 } else { 0. },
                     reverse: false,
+                    servo: false,
                 };
                 let rival = cars[1].controller(line, spec, 0.944, &cars, 1);
                 for _ in 0..4 {
                     cars[0].drive(player, spec, 1. / 240.);
                     cars[1].drive(rival, spec, 1. / 240.);
                     contact::resolve(&mut cars, spec);
-                    assert!(cars
-                        .iter()
-                        .all(|c| c.impact == 0. && c.offset.abs() < ASPHALT_EDGE));
+                    assert!(
+                        cars.iter()
+                            .all(|c| c.impact == 0. && c.offset.abs() < ASPHALT_EDGE)
+                    );
                 }
             }
             assert!(cars.iter().all(|c| c.s > 755.));
@@ -419,6 +445,7 @@ mod tests {
                     steer: if frame < 7 { 0. } else { 1. },
                     pedal: if frame < 10 { 0. } else { 0.27 },
                     reverse: false,
+                    servo: false,
                 };
                 let following = cars[1].controller(line, spec, 0.944, &cars, 1);
                 if frame == 0 {

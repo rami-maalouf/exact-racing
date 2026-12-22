@@ -1,3 +1,4 @@
+import { vehicle, vehicleId } from "./models.js";
 import { circuit } from "./track.js";
 import { ranking } from "./grid.js";
 import { driverInput, physics, session } from "./session.js";
@@ -6,7 +7,6 @@ import { time } from "./timing.js";
 
 export const colors = ["#ff542a", "#40d5fd", "#ffdc4a", "#bf8aff"];
 const valid = /^[A-HJ-NP-Z2-9]{7}$/;
-const vehicle = formula => formula ? "Formula" : "Vector GT";
 
 function table(node, slots) {
   const rows = Array.from({ length: slots }, () => {
@@ -82,7 +82,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   const connection = root.querySelector("#connection");
   const local = !document.querySelector('meta[name="race-services"]');
   const input = driverInput();
-  let track, formula, socket, wasm, room, race, order, pending, paused, reconnectBy, retry;
+  let track, model, socket, wasm, room, race, order, pending, paused, reconnectBy, retry;
   let pingAt = 0, lastPacket = 0, lastTable = 0;
 
   function route(hash = "") {
@@ -94,7 +94,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   }
 
   function choose(message = "") {
-    $(".eyebrow").textContent = track.name + " / " + vehicle(formula);
+    $(".eyebrow").textContent = track.name + " / " + vehicle(model).label;
     $("h2").textContent = "Multiplayer";
     $(".join").hidden = false;
     $(".lobby").hidden = true;
@@ -115,7 +115,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   function drawLobby() {
     $(".join").hidden = true;
     $(".lobby").hidden = false;
-    $(".eyebrow").textContent = circuit(room.circuit).name + " / " + vehicle(room.formula);
+    $(".eyebrow").textContent = circuit(room.circuit).name + " / " + vehicle(vehicleId(room)).label;
     $("h2").textContent = room.quick ? "Quick race" : "Private room";
     $(".invite strong").textContent = room.code;
     lobby(room);
@@ -255,12 +255,27 @@ export function multiplayer(root, identity, icon, callbacks) {
       lost();
     }, race ? 3500 : 10000);
     ws.onclose = event => { if (ws === socket) lost(event.code); };
-    ws.onmessage = event => { if (ws === socket) received(event); };
+    // an invite may load a different car. hold the first snapshot behind
+    // the room announcement so a returning driver also gets the right chassis.
+    let prepared;
+    ws.onmessage = event => {
+      if (ws !== socket) return;
+      if (!prepared) {
+        const info = JSON.parse(event.data);
+        prepared = callbacks.prepare(vehicleId(info));
+        prepared.catch(() => {
+          if (ws === socket) fail("Couldn’t load the room’s car. Check your connection and try again.");
+        });
+      }
+      prepared.then(() => {
+        if (ws === socket) received(event);
+      }, () => {});
+    };
   }
 
   async function join(path) {
     if (!identity) {
-      if (local) location.assign(onlineSite + "?track=" + track.key + "&car=" + (formula ? "formula" : "gt") + "#multiplayer");
+      if (local) location.assign(onlineSite + "?track=" + track.key + "&car=" + model + "#multiplayer");
       else location.reload();
       return;
     }
@@ -282,9 +297,9 @@ export function multiplayer(root, identity, icon, callbacks) {
     }
   }
 
-  function open(course, isFormula, invite) {
+  function open(course, car, invite) {
     track = course;
-    formula = isFormula;
+    model = car;
     choose();
     if (invite && valid.test(invite)) {
       $("#race-code").value = invite;
@@ -309,7 +324,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       disconnect();
       choose();
     }
-    if (id === "host" || id === "quick") join(id + "/" + track.key + (formula ? "/formula" : "/gt"));
+    if (id === "host" || id === "quick") join(id + "/" + track.key + "/" + model);
     if (id === "ready") ready();
     if (id === "copy") {
       try {

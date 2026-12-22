@@ -1,0 +1,132 @@
+// the garage, race history, shared grid and offline line solver use these ids.
+// vector and formula keep their original indices for existing races.
+const gt3 = {
+  id: "gt3",
+  label: "Porsche 911 GT3",
+  short: "911 GT3",
+  asset: "porsche-911-gt3",
+  city: "track",
+  mass: 1435,
+  inertia: 2010,
+  axle: 2.457,
+  halfWidth: 0.926,
+  halfLength: 2.287,
+  halfTrack: 0.789,
+  front: 0.398,
+  frontDrive: 0,
+  height: 0.454,
+  lock: 0.566,
+  slip: 0.111,
+  grip: 12.75,
+  aero: 0.00049,
+  balance: 0.37,
+  top: 318,
+  brake: 13.12,
+  drag: 0.000298,
+  power: 224.8,
+  rotating: 0.124,
+  launch: 9.98,
+  rpm: 9000,
+  shift: 0.077,
+  cut: 0.32,
+  falloff: 1.01,
+  gears: [21.05, 33.17, 45.9, 58.91, 71.12, 82.24, 94.0],
+};
+
+export const roadCars = [
+  gt3,
+  {
+    ...gt3,
+    id: "touring",
+    label: "Porsche 911 GT3 Touring",
+    short: "911 Touring",
+    city: "gt",
+    aero: 0.00021,
+    balance: 0.39,
+    drag: 0.000289,
+    grip: 12.4,
+    launch: 10.15,
+  },
+  {
+    id: "m3",
+    label: "BMW M3 Competition",
+    short: "BMW M3",
+    asset: "bmw-m3",
+    city: "sedan",
+    mass: 1730,
+    inertia: 2810,
+    axle: 2.857,
+    halfWidth: 0.952,
+    halfLength: 2.397,
+    halfTrack: 0.806,
+    front: 0.501,
+    frontDrive: 0,
+    height: 0.524,
+    lock: 0.555,
+    slip: 0.12,
+    grip: 12.54,
+    aero: 0.000058,
+    balance: 0.45,
+    top: 250,
+    brake: 11.96,
+    drag: 0.000274,
+    power: 191.5,
+    rotating: 0.17,
+    launch: 9.8,
+    rpm: 7200,
+    shift: 0.114,
+    cut: 0.51,
+    falloff: 0.61,
+    gears: [15.98, 25.0, 37.22, 46.97, 60.97, 79.77, 96.95, 124.6],
+  },
+  {
+    id: "g63",
+    label: "Mercedes-AMG G 63",
+    short: "AMG G 63",
+    asset: "amg-g63",
+    city: "trail",
+    mass: 2485,
+    inertia: 4340,
+    axle: 2.89,
+    halfWidth: 0.992,
+    halfLength: 2.44,
+    halfTrack: 0.827,
+    front: 0.54,
+    frontDrive: 0.4,
+    height: 0.814,
+    lock: 0.56,
+    slip: 0.146,
+    grip: 9.41,
+    aero: 0,
+    balance: 0.5,
+    top: 220,
+    brake: 9.55,
+    drag: 0.00038,
+    power: 149,
+    rotating: 0.12,
+    launch: 7.64,
+    rpm: 6500,
+    shift: 0.165,
+    cut: 0.61,
+    falloff: 0.52,
+    gears: [12.36, 20.38, 29.04, 40.21, 55.06, 67.5, 77.98, 94.08, 112.25],
+  },
+];
+export const vehicles = [
+  { id: "vector", label: "Vector GT", short: "Vector GT", asset: "vector-gt", rpm: 8200 },
+  { id: "formula", label: "Formula", short: "Formula", asset: "formula", rpm: 13000 },
+  ...roadCars,
+];
+
+const catalog = new Map(vehicles.map((car, i) => [car.id, { ...car, index: i }]));
+export const vehicleId = (run) => run.model || (run.formula ? "formula" : "vector");
+export function vehicle(id) {
+  const car = catalog.get(id);
+  if (!car) throw Error("Unknown car");
+  return car;
+}
+
+export function selectedCar(value) {
+  const car = catalog.get(value);
+  return car && car.id !== "vector" ? car.id : "gt3";
+}

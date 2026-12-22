@@ -9,6 +9,7 @@ function shell(part, lights) {
   part.traverse((mesh) => {
     if (
       !mesh.isMesh ||
+      (mesh.name === "gt-wing" && !mesh.visible) ||
       mesh.geometry.type === "PlaneGeometry" ||
       mesh.name === "Ink" ||
       mesh.name.startsWith("Lettering")

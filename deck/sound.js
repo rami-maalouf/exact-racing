@@ -74,7 +74,7 @@ export function powerUnit() {
         param.exponentialRampToValueAtTime(0.001, t + 4 * release);
       }
     }
-    tone.frequency.setTargetAtTime((c.rpm / 60) * (state.formula ? 1.5 : 1), t, 0.022);
+    tone.frequency.setTargetAtTime((c.rpm / 60) * (state.formula ? 1.5 : state.model === "g63" ? 2 : 1), t, 0.022);
     motor.gain.setTargetAtTime(0.14 + 0.22 * c.throttle, t, 0.035);
     air.gain.setTargetAtTime(speed * 0.004, t, 0.1);
     filter.frequency.setTargetAtTime(560 + c.rpm * 0.108 + 500 * c.throttle, t, 0.035);

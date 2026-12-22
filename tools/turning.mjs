@@ -183,7 +183,11 @@ async function test(car) {
   }
 
   try {
-    await page.goto(url);
+    // a road car needs more than 200 m to reach 168 km/h. leave room for
+    // the entire braking test before the first turn on the grid straight.
+    const straight = new URL(url);
+    straight.searchParams.set("track", "spielberg");
+    await page.goto(straight.href);
     for (const action of [car, "trial", "launch"]) {
       await page.locator('#garage [data-action="' + action + '"]').click();
     }

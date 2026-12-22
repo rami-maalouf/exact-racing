@@ -74,10 +74,12 @@ try {
       const style = getComputedStyle(el);
       return [el.getAttribute("aria-pressed"), style.color, style.backgroundColor];
     });
-  const selected = await selection("formula");
+  const selected = await selection("gt");
+  assert.equal(await button("gt").textContent(), "911 GT3");
   assert.equal(selected[0], "true");
-  for (const id of ["gt", "trial", "formula", "race"]) {
+  for (const id of ["formula", "trial", "gt", "race", "formula"]) {
     await button(id).tap();
+    await page.waitForSelector(".vehicle-choice:not([aria-busy=true])");
     assert.deepEqual(await selection(id), selected);
     if (id === "trial") await shot("trial");
   }

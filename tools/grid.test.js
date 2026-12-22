@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { vehicles } from "../deck/models.js";
 import { acknowledged, courses, grid, ranking } from "../deck/grid.js";
 import { pack, unpack } from "../deck/archive.js";
 import { restore, backup } from "../deck/sync.js";
@@ -16,9 +17,11 @@ describe("webgl without a webgpu world", () => {
     const read = () => JSON.parse(solo.frame);
     const held = [0, 0];
     expect(read().phase).toBe("menu");
-    for (const formula of [false, true]) {
-      const room = grid(wasm, "aurelia", formula, 2);
-      solo.launch("aurelia", { formula, trial: true });
+    for (const { id: model } of vehicles) {
+      const formula = model === "formula";
+      const room = grid(wasm, "aurelia", formula, 2, model);
+      solo.launch("aurelia", { formula, model, trial: true });
+      expect(read().model).toBe(model);
       solo.input.key("KeyW", true);
       room.control(0, 1, 0, 1, false);
       solo.advance(6, held);

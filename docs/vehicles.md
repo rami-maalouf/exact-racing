@@ -2,24 +2,27 @@
 
 Drag across the car in the garage to rotate it. The **A** and **D** keys turn it in 22.5° steps. Once a session starts, those keys steer again. In Open City Streets, press **V** while stopped, select a model and drag the scene to look around it.
 
-![Vector GT at Spa, rendered by the game](vector-gt.jpg)
+## Road cars
 
-The [Formula car](garage.jpg) has a multi-element front wing, a floor with a cutaway under each sidepod, exposed suspension, a halo and a helmeted driver. Its rear slicks are wider than the fronts. The [nose view at 216 km/h](formula-nose.jpg) shows the front wishbones entering the bodywork. The GT has a front splitter, ventilated bonnet, raised rear wing, rear diffuser and visible discs and callipers. The wing is a separate part, so the same rig can also carry a street body.
+![The 911 GT3 at La Source in chase view](gt3-spa.jpg)
 
-Both designs are fictional. The [FIA's open-wheel illustrations](https://www.fia.com/news/new-era-competition-fia-showcases-future-focused-formula-1-regulations-2026-and-beyond) and [Porsche's photos of track aero](https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html) were visual references for the airflow openings, wings and cooling details. The geometry, team graphics and rigs are original. Changing an exterior does not change the [physics or collision hull](../README.md#checks-and-limits).
+Use the [arrow next to the car name](road-cars.jpg) to switch between [911 GT3](http://127.0.0.1:8794/?track=spa&car=gt3), [911 GT3 Touring](http://127.0.0.1:8794/?track=spa&car=touring), [M3 Competition](http://127.0.0.1:8794/?track=spielberg&car=m3) and [G 63](http://127.0.0.1:8794/?track=spielberg&car=g63). Both games use the same original exterior geometry. The models approximate real cars from measurements and photographs. The dashboard is shared. The two Porsches share a shell, but the Touring hides the wing in the garage, on track, in the shadow and in the ghost.
+
+The [selection](../deck/models.js) determines the chassis, track width, wheelbase, drive layout, gearbox and [performance](handling.md#road-cars). The [Formula car](garage.jpg) remains available. A saved [Vector GT](vector-gt.jpg) result still uses its original chassis and model. Both of those designs are fictional.
 
 ## What a player loads
 
-Each row gives the GLB size in bytes before HTTP compression and the triangle count with all parts included. The sedan and crossover each carry a separate traffic mesh in the same file. The renderer uses that mesh for background vehicles, so it never draws the detailed cabin and the traffic copy on top of one another.
+The [loader](../deck/cars.js) fetches a model when selected. The three new files total 1,977,436 bytes before HTTP compression. Starting a Porsche trial needs one of them. All drivers on the grid share a single decoded model. The table counts every triangle in each GLB, including hidden parts.
 
-| Model | Full bytes | Triangles | Lightweight bytes | Triangles |
-| --- | ---: | ---: | ---: | ---: |
-| Formula | 506,340 | 34,693 | | |
-| Vector GT | 720,560 | 52,100 | 451,332 | 28,664 |
-| Avenue S | 652,356 | 46,728 | 397,632 | 24,380 |
-| Highland | 669,992 | 47,528 | 412,388 | 25,108 |
+| Model | Bytes | Triangles | Wheelbase |
+| --- | ---: | ---: | ---: |
+| Porsche 911 GT3 and Touring | 715,724 | 52,888 | 2.457 m |
+| BMW M3 Competition | 684,292 | 48,702 | 2.857 m |
+| Mercedes-AMG G 63 | 577,420 | 36,554 | 2.890 m |
+| Formula | 506,340 | 34,693 | 3.420 m |
+| Vector GT | 720,560 | 52,100 | 2.720 m |
 
-Exact Racing loads only the full Formula and Vector GT models on both desktop and touch devices, totalling 1,226,900 bytes before HTTP compression. The other files belong to the original street car collection and are optional exports. Open City Streets now builds its own production models using the shared wheel and material tools. These figures exclude JavaScript, tracks, city data and audio. The [meshoptimizer decoder](../deck/meshopt-license.txt) comes with the local Three.js bundle.
+These figures exclude JavaScript, tracks, city data and audio. The [meshoptimizer decoder](../deck/meshopt-license.txt) comes with the local Three.js bundle. The [garage check](../tools/garage.mjs) tests lazy loading, retries and the camera views in a running build.
 
 ## From the driver's seat
 
@@ -31,13 +34,31 @@ The [mirrors](../deck/mirrors.js) crop one 512 × 128 rear view. It skips the pl
 
 ## What moves
 
-The [vehicle definitions](../tools/motors/cars.py) specify metres. In the exported scene, +Y points up, +Z toward the nose and +X to the driver's left. The `Chassis` node carries the axle positions, half tracks, tyre widths, rolling radius and rear plate mount. All axle pairs are rear first. The upright steers with the front wheel. A nested hub spins the rim, disc and tyre, leaving the brake calliper fixed to the upright.
+The [original vehicle definitions](../tools/motors/cars.py) specify metres. In the exported scene, +Y points up, +Z toward the nose and +X to the driver's left. The `Chassis` node carries the axle positions, half tracks, tyre widths, rolling radius and rear plate mount. All axle pairs are rear first. The upright steers with the front wheel. A nested hub spins the rim, disc and tyre, leaving the brake calliper fixed to the upright.
 
 The [shared loader](../deck/vector.js) reuses geometry across cars. Only driver-specific state such as paint, brake lights and the number plate needs separate materials. Distance is measured between the two cars in the scene, so a driver lapping you keeps the same detail as a driver racing for position. An opponent over 52 m away uses one wheel mesh and drops the cockpit, driver and race lettering. Full detail returns inside 44 m so following someone near the cutoff does not switch detail every frame.
 
 Short-range occlusion is baked into vertex colours. The [team graphics](../deck/team.js) reuse one body atlas per starting slot and a pair of sidewall textures for the grid. The two tread patterns are generated locally with mipmaps. The rear LEDs [cast a soft red glow](../deck/lamps.js) when braking. The renderer projects the LED triangles onto a small shared texture once for each model. It draws the glow only for nearby cars while braking. Body pitch, roll and visual wheel spin follow the simulation. Tyre marks and shadows use the wheel mounts.
 
-## Building and checking the cars
+## Sharing the cars with Open City Streets
+
+The city project owns the three source meshes in `scene/production/`. Exact Racing owns [model data](../deck/models.js), the [tyre model](../logic/src/dynamics.rs), the [transmission](../logic/src/road.rs) and the [chase camera](../deck/chase.js). Both games include copies so either project can build on its own. Set `CITY_GAME` if the city checkout is outside `../toronto-drive`.
+
+After changing an exterior, run `bun tools/motors/garage.mjs` here to bring the exported meshes into the circuit game. After changing specifications or physics, use the following commands from the racing project. The city command compiles [a small Rust sampler](../tools/motors/pull.rs) for the wheel force tables used to plan city routes.
+
+```sh
+bun tools/motors/specs.mjs
+bun tools/motors/specs.mjs --city
+uv run tools/apex.py
+bun tools/track.mjs
+bun tools/motors/garage.mjs --check
+bun tools/motors/specs.mjs --city --check
+bun run test
+```
+
+Refresh the five regional city builds after updating the shared files. The city edition launchers accept `--refresh --build-only`.
+
+## Building Formula and Vector GT
 
 Use Blender 5.3 with its glTF exporter and Meshopt support. Set `BLENDER` to the executable if it is outside the search path. Run the commands from the repository root. The optional `--livery` step uses the Exact checkout's Playwright Chromium to pack the racing decals into the editable Blender copies. The export itself runs in a separate Blender process with offline mode and factory settings.
 

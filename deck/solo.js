@@ -1,3 +1,4 @@
+import { vehicleId, vehicle } from "./models.js";
 import { courses, hz } from "./grid.js";
 import { driverInput } from "./session.js";
 
@@ -7,7 +8,7 @@ export function soloGame(module) {
   const sim = new WebAssembly.Instance(module).exports;
   const decode = new TextDecoder();
   const input = driverInput();
-  let venue, formula, trial, playing, automatic;
+  let venue, modelIndex, trial, playing, automatic;
   let paused, reverse, recovery, elapsed, frame;
 
   function publish(ticks = 0, steer = 0, pedal = 0) {
@@ -20,14 +21,14 @@ export function soloGame(module) {
     elapsed = 0;
     paused = reverse = recovery = false;
     playing = active;
-    sim.solo_grid(venue, formula, trial, playing);
+    sim.solo_grid(venue, modelIndex, trial, playing);
     publish();
   }
 
   function launch(circuit, options, demo = false) {
     venue = courses.indexOf(circuit);
     if (venue < 0) throw Error("Unknown circuit");
-    formula = options.formula;
+    modelIndex = vehicle(vehicleId(options)).index;
     trial = options.trial;
     automatic = demo;
     reset(true);
@@ -60,7 +61,7 @@ export function soloGame(module) {
   }
 
   venue = 0;
-  formula = false;
+  modelIndex = 0;
   action("menu");
   return { launch, action, advance, input, get frame() { return frame; } };
 }

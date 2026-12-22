@@ -1,3 +1,5 @@
+import { vehicle, vehicleId } from "./models.js";
+
 // shared by the room and browser. only the room accepts controls over the
 // network. all clients receive the same compact, resumable physics snapshot.
 export const courses = ["aurelia", "spa", "spielberg"];
@@ -23,11 +25,12 @@ export function acknowledged(frame, slot) {
   return frame[base(slot) + 28];
 }
 
-export function grid(module, circuit, formula, count) {
+export function grid(module, circuit, formula, count, model = vehicleId({ formula })) {
+  if ((model === "formula") !== formula) throw Error("Invalid class");
   const venue = courses.indexOf(circuit);
   if (venue < 0 || !Number.isInteger(count) || count < 2 || count > 4) throw Error("Invalid grid");
   const sim = new WebAssembly.Instance(module).exports;
-  const ptr = sim.grid(venue, formula, count);
+  const ptr = sim.grid(venue, vehicle(model).index, count);
   const words = base(count);
   const frame = () => new Float32Array(sim.memory.buffer, ptr, words);
 
@@ -72,7 +75,7 @@ export function grid(module, circuit, formula, count) {
       last = at;
     }
     return {
-      online: true, slot, formula, circuit, cars, sectors, paused: false, trial: false, auto: false, assisted: false,
+      online: true, slot, formula, model, circuit, cars, sectors, paused: false, trial: false, auto: false, assisted: false,
       phase: finish > 0 ? "finished" : tick < 0 ? "grid" : "racing",
       countdown: Math.max(0, Math.ceil(-tick / hz)),
       time: finish > 0 ? finish : Math.max(0, tick / hz),

@@ -1,5 +1,26 @@
 # Steering, braking and power in Exact Racing
 
+## Road cars
+
+The two Porsches use the seven-speed PDK gearbox. The BMW uses the rear-drive Competition specification and eight gears. The nine-speed G 63 sends 40% of drive to the front axle. [Porsche's technical sheet](https://newsroom.porsche.com/dam/jcr%3A15fa49de-7fc3-4770-a09d-1b8bf451ddbd/PAG-992-911GT3-PDK-EN.pdf) gives the gearing and dimensions. [The Touring](https://newsroom.porsche.com/en/2021/products/porsche-911-gt3-touring-package-premiere-24794.html) has the same powertrain option. Removing its wing reduces high-speed load and changes the line and braking estimate.
+
+These are simulated results on level, dry asphalt. Run the [vehicle tests](../logic/src/vehicle/tests.rs) with output enabled to repeat them. The linked acceleration figures set targets for a standing launch. Rolling resistance, rotating inertia, grip, shift times and the brake model are estimates. The stopping distances are game measurements.
+
+| Car | Published 0-100 km/h | Simulated 0-100 km/h | Simulated 0-200 km/h | Simulated 100-0 km/h |
+| --- | ---: | ---: | ---: | ---: |
+| [Porsche 911 GT3](https://newsroom.porsche.com/dam/jcr%3Ac6103be6-b5dd-47bf-a63c-60b90049721c/Ficha%2520911%2520GT3%2520992%2520-%2520cambio%2520PDK.pdf#page=4) | 3.4 s | 3.42 s | 10.47 s | 30.15 m |
+| 911 GT3 Touring | 3.4 s | 3.43 s | 10.45 s | 31.24 m |
+| [BMW M3 Competition](https://www.press.bmwgroup.com/ireland/article/attachment/T0317552EN/461150#page=2) | 3.9 s | 4.00 s | 12.43 s | 31.48 m |
+| [Mercedes-AMG G 63](https://media.mercedes-benz.com/en/article/037b6d2e-9ce5-4029-aa98-9f7698bd6de1) | 4.5 s | 4.52 s | 17.66 s | 40.92 m |
+
+A steering tap starts gently and can be unwound quickly. At full throttle the [tyre solver](../logic/src/dynamics.rs) splits drive between the axle contacts, limiting torque at launch when one tyre unloads. As wheel speeds diverge in a turn, the more heavily loaded tyre can take more torque. No steering command is generated from track position. To check, leave the steering centred after starting a G 63 time trial at Spielberg. The car should run up the straight and continue straight through the braking zone unless you intervene.
+
+The [chase camera](../deck/chase.js) uses measured yaw and drift. The visual reference is the [Sorpasso launch clip](https://x.com/aryagm01/status/2135087909267197980) around 12-14 seconds. The Porsche spans about a quarter of the frame on a straight. In a bend the view shifts toward a rear three-quarter angle. Screen shape, speed, car height and reduced motion affect the framing. The road, barriers and other cars can occlude the line. Its forecast uses tyre capacity for simultaneous braking and turning, with a short look ahead for changes in curvature.
+
+## Original Formula and Vector GT tests
+
+The following measurements describe the original two chassis. The current garage uses the 911 GT3 as its default road car. Older Vector GT results still play with their own model and stay separate from Porsche times. The browser turning test now uses the longer straight at Spielberg to reach the same entry speed.
+
 ## Braking mid-corner
 
 In a Costa Aurelia time trial, hold W to 125 km/h, add D for 0.4 seconds, then tap S while keeping D down. The car should slow and keep turning right. Let go of D and the wheel should unwind. The [browser test](../tools/turning.mjs) holds S longer to catch a sudden loss of rotation. It also turns left on a partially deflected gamepad stick, coasts and applies the brake trigger.
@@ -162,12 +183,16 @@ After `bun run test`, run `bun run test:traffic` to repeat the [timing sweep](..
 
 | Car | Races finished | Races with any contact | Of those, races with a counted hit | Peak sideslip |
 | --- | ---: | ---: | ---: | ---: |
-| Formula | 512 of 512 | 22 | 5 | 6.22° |
-| Vector GT | 512 of 512 | 7 | 3 | 5.73° |
+| Formula | 512 of 512 | 26 | 9 | 8.53° |
+| Vector GT | 512 of 512 | 4 | 2 | 5.05° |
+| 911 GT3 | 512 of 512 | 1 | 0 | 5.11° |
+| 911 GT3 Touring | 512 of 512 | 2 | 0 | 4.90° |
+| M3 Competition | 512 of 512 | 0 | 0 | 4.89° |
+| G 63 | 512 of 512 | 10 | 4 | 5.23° |
 
 In Formula run 94 a rival tried to pass on the inside as the driver braked and turned left. The [opponent controller](../logic/src/pilot.rs) now estimates closing speed 200 ms ahead and leaves more space while cornering behind a slowing car. This change only affects computer drivers. The contact solver still handles a collision if the cars meet.
 
-All 8,192 races finished in an extended sweep of 4,096 timings per class. Peak sideslip was 6.22° in Formula and 10.75° in GT. These are variations of one programmed driving strategy. They measure sensitivity to timing and other cars. They cannot predict how often a person will spin.
+All 3,072 races in this sweep used variations of one programmed driving strategy. They measure sensitivity to timing and other cars. They cannot predict how often a person will spin.
 
 For a faster solo check, `bun run test:limit` targets 97% of the guide speed on keyboard and simulated gamepad at Costa Aurelia. The markers are hidden during gamepad runs. The external driver can still read the speed profile. Both classes must stay within 7.5 m of the centreline with no contact over two laps. The [Grand Prix checks](circuits.md) use the measured width at each station.
 

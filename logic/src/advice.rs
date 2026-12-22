@@ -1,5 +1,8 @@
 use crate::line::traction;
-use crate::vehicle::{Car, Spec};
+use crate::models::Model;
+use crate::vehicle::Car;
+#[cfg(test)]
+use crate::vehicle::Spec;
 
 // read-only forecast. it has no access to controls, opponent decisions or the race clock.
 pub struct Panel {
@@ -9,10 +12,11 @@ pub struct Panel {
     pub pressure: f32,
 }
 
-pub fn forecast(player: Car, formula: bool) -> impl Iterator<Item = Panel> {
+pub(crate) fn forecast(player: Car, model: impl Into<Model>) -> impl Iterator<Item = Panel> {
     let course = player.circuit();
-    let line = course.plan(formula);
-    let spec = if formula { Spec::FORMULA } else { Spec::GT };
+    let model = model.into();
+    let line = course.plan(model);
+    let spec = model.spec();
     let first = (player.s / 4.).floor() * 4.;
     let mut speed = (player.speed * player.speed + player.lateral * player.lateral).sqrt();
     (0..48).map(move |i| {

@@ -285,8 +285,8 @@ export function asphalt(ctx) {
   const material = surface(ctx);
   const n = track.points.length,
     get = (i) => track.points[(i + n) % n];
-  // the two classes leave one shared rubbered-in path between their apexes.
-  const { formula, gt } = paths[track.key];
+  // rubber on the surface reflects repeated passes by the whole field.
+  const lines = Object.values(paths[track.key]).filter(Array.isArray);
   for (let start = 0; start < n; start += 176) {
     const xyz = [],
       normals = [],
@@ -297,7 +297,7 @@ export function asphalt(ctx) {
     for (let i = start; i <= Math.min(start + 176, n); i++) {
       const p = get(i);
       const s = i * track.step;
-      const line = (formula[i % n] + gt[i % n]) / 2;
+      const line = lines.reduce((sum, path) => sum + path[i % n], 0) / lines.length;
       const a = Math.cos(p.h),
         b = Math.sin(p.h);
       const normal = [-p.grade * b - p.bank * a, 1, p.grade * a - p.bank * b];

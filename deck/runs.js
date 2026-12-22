@@ -1,3 +1,5 @@
+import { vehicleId, vehicles } from "./models.js";
+
 // keep the lightweight classification separate from the much larger drives.
 // a single transaction commits both, so a result never points at a partial file.
 function openDatabase(number) {
@@ -31,11 +33,13 @@ function transaction(db, write, perform) {
 }
 
 export const sameEvent = (a, b) =>
-  a.circuit === b.circuit && a.formula === b.formula && a.trial === b.trial && !!a.online === !!b.online;
+  a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
 
-export function recordKey(circuit, { formula, trial }) {
+export function recordKey(circuit, event) {
+  const model = vehicleId(event);
+  const id = model === "formula" ? 1 : model === "vector" ? 0 : model;
   const layout = circuit === "aurelia" ? "aurelia2" : circuit;
-  return "exact-racing:" + layout + ":" + Number(formula) + ":" + Number(trial);
+  return "exact-racing:" + layout + ":" + id + ":" + Number(event.trial);
 }
 
 export function savedTime(circuit, options) {
@@ -51,9 +55,9 @@ export function savedTime(circuit, options) {
 function oldRecords(circuits, runs) {
   const records = [];
   for (const track of circuits) {
-    for (const formula of [true, false]) {
+    for (const { id: model } of vehicles) {
       for (const trial of [true, false]) {
-        const event = { circuit: track.key, formula, trial, length: track.length };
+        const event = { circuit: track.key, formula: model === "formula", model, trial, length: track.length };
         const time = savedTime(track.key, event);
         if (!time || runs.some((run) => sameEvent(run, event) && run.time === time)) continue;
         const id = recordKey(track.key, event) + ":" + time;

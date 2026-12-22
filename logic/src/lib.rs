@@ -11,9 +11,13 @@ mod apex;
 mod circuits;
 mod contact;
 mod course;
+mod dynamics;
 mod field;
 mod line;
+mod models;
 mod pilot;
+mod road;
+mod road_data;
 #[expect(
     clippy::excessive_precision,
     clippy::approx_constant,
@@ -23,7 +27,8 @@ mod track;
 mod vehicle;
 
 use course::Circuit;
-use vehicle::{Car, Controls, Spec};
+use models::Model;
+use vehicle::{Car, Controls};
 
 const COUNTDOWN: u32 = 3 * ExactRacing::HZ;
 use field::{LAPS, SECTORS};
@@ -36,6 +41,7 @@ pub struct Options {
     pub circuit: String,
     pub trial: bool,
     pub formula: bool,
+    pub vehicle: String,
     #[live]
     pub automatic: bool,
     #[live]
@@ -82,6 +88,7 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> Controls {
         steer,
         pedal,
         reverse,
+        servo: false,
     }
 }
 
@@ -142,9 +149,10 @@ impl Race {
             self.recovery = o.recovery;
         }
         self.assisted |= o.automatic;
-        let spec = if o.formula { Spec::FORMULA } else { Spec::GT };
+        let model = Model::choice(o.formula, &o.vehicle);
+        let spec = model.spec();
         let course = self.cars[0].circuit();
-        let line = course.plan(o.formula);
+        let line = course.plan(model);
         let elapsed = self.elapsed();
         let mut controls = [Controls::default(); 4];
         for (i, c) in self.cars.iter().enumerate() {
@@ -193,6 +201,7 @@ impl Race {
 
     fn publish(&self, o: &Options) -> String {
         let player = self.cars[0];
+        let model = Model::choice(o.formula, &o.vehicle);
         let position = self.position();
         let elapsed = if player.finish > 0. {
             player.finish
@@ -204,8 +213,8 @@ impl Race {
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
         let mut json = String::with_capacity(3000);
-        write!(json,r#"{{"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,o.formula,countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        write!(json,r#"{{"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
@@ -214,7 +223,7 @@ impl Race {
                 c.s,c.offset,c.heading(),c.speed,c.steer,c.brake,c.throttle,c.rpm,c.gear,c.finish,c.hits,c.lateral,c.yaw,c.wheel,c.impact,c.slip,c.ax,c.ay,c.kerb,c.gravel,c.rear_slip).unwrap();
         }
         json.push_str("],\"guide\":[");
-        for (i, panel) in advice::forecast(player, o.formula).enumerate() {
+        for (i, panel) in advice::forecast(player, model).enumerate() {
             if i > 0 {
                 json.push(',');
             }

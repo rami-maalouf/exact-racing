@@ -51,7 +51,7 @@ export function instruments(parent, formula) {
   let last = -Infinity,
     lastSpeed,
     lastGear;
-  return (c, now) => {
+  return (c, now, redline) => {
     const kmh = Math.round(Math.hypot(c.speed, c.lateral) * 3.6);
     const rpm = Math.round(c.rpm);
     const gear = c.gear === 0 ? "R" : c.gear;
@@ -59,7 +59,7 @@ export function instruments(parent, formula) {
     last = now;
     lastSpeed = kmh;
     lastGear = gear;
-    const ratio = rpm / (formula ? 13000 : 8200);
+    const ratio = rpm / redline;
     rect(0, 0, width, height, "#06101a");
     lights(ratio);
     if (formula) {

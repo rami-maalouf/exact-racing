@@ -1,4 +1,5 @@
-use crate::line::{wrap, Line};
+use crate::line::{Line, wrap};
+use crate::models::Model;
 use crate::track::{AURELIA, CIRCUITS};
 use crate::vehicle::{Car, Spec};
 use exact_game::Vec2;
@@ -75,11 +76,7 @@ pub const fn station(
 
 impl Station {
     pub fn side(self, offset: f32) -> Verge {
-        if offset < 0. {
-            self.left
-        } else {
-            self.right
-        }
+        if offset < 0. { self.left } else { self.right }
     }
     pub fn centre(self) -> Vec2 {
         Vec2::new(self.x, self.z)
@@ -109,8 +106,8 @@ pub struct Circuit {
     pub start: f32,
     pub sectors: [f32; 2],
     pub rows: &'static [Station],
-    pub paths: Option<&'static [&'static [f32]; 2]>,
-    plans: [OnceLock<Line>; 2],
+    pub paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
+    plans: [OnceLock<Line>; Model::ALL.len()],
 }
 
 impl Circuit {
@@ -120,7 +117,7 @@ impl Circuit {
         step: f32,
         start: f32,
         sectors: [f32; 2],
-        paths: Option<&'static [&'static [f32]; 2]>,
+        paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
         rows: &'static [Station],
     ) -> Self {
         Self {
@@ -131,7 +128,7 @@ impl Circuit {
             sectors,
             paths,
             rows,
-            plans: [const { OnceLock::new() }; 2],
+            plans: [const { OnceLock::new() }; Model::ALL.len()],
         }
     }
     pub fn named(key: &str) -> &'static Self {
@@ -141,8 +138,9 @@ impl Circuit {
             .find(|c| c.key == key)
             .unwrap_or(&AURELIA)
     }
-    pub fn plan(&'static self, formula: bool) -> &'static Line {
-        self.plans[formula as usize].get_or_init(|| Line::plan(self, formula))
+    pub(crate) fn plan(&'static self, model: impl Into<Model>) -> &'static Line {
+        let model = model.into();
+        self.plans[model as usize].get_or_init(|| Line::plan(self, model))
     }
     pub const fn length(&self) -> f32 {
         self.rows.len() as f32 * self.step

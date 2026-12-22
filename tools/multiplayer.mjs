@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { selectedCar } from "../deck/models.js";
 import { connectGamepad } from "./gamepad.mjs";
 import { signIn } from "./login.mjs";
 
@@ -148,9 +149,11 @@ try {
   assert.deepEqual(grid.map(s => s.slot), [0, 1]);
   assert.equal(grid[0].circuit, grid[1].circuit);
   assert.equal(grid[0].formula, grid[1].formula);
-  assert.equal(grid[1].formula, base.searchParams.get("car") !== "gt");
+  const model = selectedCar(base.searchParams.get("car"));
+  assert.deepEqual(grid.map(s => s.model), [model, model]);
+  assert.equal(grid[1].formula, model === "formula");
   assert.equal(grid[0].cars[0].s, grid[1].cars[1].s);
-  console.log("on grid", grid[0].circuit, grid[0].formula ? "formula" : "gt");
+  console.log("on grid", grid[0].circuit, grid[0].model);
   await shot(b, "grid");
   const finishes = pages.map(race);
   await a.waitForFunction(() => +document.querySelector("#speed").textContent > 100);

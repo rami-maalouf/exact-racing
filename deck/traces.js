@@ -198,7 +198,7 @@ export function tyreTraces(scene) {
       const relative = c.h - p.h;
       const speed = Math.abs(c.speed);
       // only the rear contacts can leave the pair of marks behind the car.
-      const sideways = Math.abs(c.lateral - c.yaw * (state.formula ? 1.556 : 1.306));
+      const sideways = Math.abs(c.lateral - c.yaw * rear);
       const slip = c.rearSlip;
       const sliding = slip > 1.1 && sideways > 2.3 && speed > 5 && dt < 0.16;
       history.slide = sliding ? history.slide + dt : 0;

@@ -11,6 +11,7 @@ import { banks } from "./banks.js";
 
 export function buildGrandPrix(scene, track, texture) {
   const ctx = kit(scene, track, texture);
+  scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens, flags;
   daylight(scene, ctx.texture, ctx.spa ? 0.00104 : 0.00094);
   landscape(ctx, (ground, trees) => {

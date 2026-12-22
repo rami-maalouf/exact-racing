@@ -43,7 +43,11 @@ fn automatic_driver_races_both_classes_and_records_six_splits() {
                 .filter(|c| c.finish > 0. && c.finish < player.finish)
                 .count();
             assert_eq!(race.position(), ahead + 1);
-            assert!(race.position() <= 2);
+            assert!(
+                race.position() <= 2,
+                "formula={formula}, times={:?}",
+                race.cars.iter().map(|c| c.finish).collect::<Vec<_>>()
+            );
             previous = player.finish;
             let ticks = race.ticks;
             drop(race);

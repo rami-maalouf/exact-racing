@@ -5,11 +5,12 @@
   "scripts": {
     "vendor": "bun build tools/vendor.js --minify --outfile deck/three.js && cp node_modules/three/LICENSE deck/three-license.txt",
     "grid": "bun tools/grid.mjs",
-    "assets": "bun tools/track.mjs --check && bun run vendor && bun run grid",
+    "assets": "bun tools/motors/specs.mjs --check && bun tools/track.mjs --check && bun run vendor && bun run grid",
     "build": "bun run assets && bun exact.mjs web-build",
     "release": "bun run assets && EXACT_UPDATE_TRUST=production bun exact.mjs web-build --json",
     "dev": "bun run assets && bun exact.mjs web",
     "test": "bun run assets && bun test tools/motors.test.js tools/recording.test.js tools/grid.test.js tools/controls.test.js && bun exact.mjs test-rust && bun exact.mjs contract build app.contract --json",
+    "test:garage": "bun tools/garage.mjs",
     "test:history": "bun tools/history.mjs && HISTORY=1 TRIAL=1 PAD=1 bun tools/driver.mjs",
     "test:accounts": "bun tools/account.mjs",
     "test:rooms": "bun tools/rooms.mjs",

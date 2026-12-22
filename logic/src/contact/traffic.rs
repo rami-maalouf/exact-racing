@@ -1,5 +1,6 @@
 use super::{Car, Vec2, math};
-use crate::line::{Line, plan};
+use crate::line::Line;
+use crate::models::Model;
 use crate::{COUNTDOWN, Controls, ExactRacing, Game, Options, Race};
 
 // reproduce the faster keyboard driver from tools/driver.mjs without a
@@ -37,17 +38,19 @@ fn keys(car: Car, line: &Line) -> Controls {
         steer,
         pedal,
         reverse: false,
+        servo: false,
     }
 }
 
-fn drive(formula: bool, run: u32) -> (bool, bool, f32) {
+fn drive(model: Model, run: u32) -> (bool, bool, f32) {
     let options = Options {
         playing: true,
-        formula,
+        formula: model == Model::Formula,
+        vehicle: model.id().to_owned(),
         ..Default::default()
     };
-    let line = plan(formula);
     let mut race = Race::grid(&options);
+    let line = race.cars[0].circuit().plan(model);
     race.ticks = COUNTDOWN;
     let mut seed = run * 104729_u32 + 6;
     let mut update = 1;
@@ -70,7 +73,7 @@ fn drive(formula: bool, run: u32) -> (bool, bool, f32) {
         touched |= car.impact > 0.;
         assert!(
             car.offset.abs() < 8.5,
-            "off track at {} m, formula={formula} run={run}",
+            "off track at {} m, model={model:?} run={run}",
             car.s
         );
         if car.speed * car.speed + car.lateral * car.lateral > 64. {
@@ -78,7 +81,7 @@ fn drive(formula: bool, run: u32) -> (bool, bool, f32) {
             peak = peak.max(slip);
             assert!(
                 slip < 15.,
-                "{slip:.1} degree slide at {} m, formula={formula} run={run} contact={touched}",
+                "{slip:.1} degree slide at {} m, model={model:?} run={run} contact={touched}",
                 car.s
             );
         }
@@ -88,7 +91,7 @@ fn drive(formula: bool, run: u32) -> (bool, bool, f32) {
     }
     assert!(
         race.cars[0].finish > 0. && !race.assisted,
-        "formula={formula} run={run}"
+        "model={model:?} run={run}"
     );
     (touched, race.cars[0].hits > 0, peak)
 }
@@ -97,27 +100,37 @@ fn drive(formula: bool, run: u32) -> (bool, bool, f32) {
 fn keep_room_during_an_inside_pass_and_when_closing_under_brakes() {
     // run 94 brakes into a left turn with an inside rival closing at 7 m/s.
     // the other sequences previously pushed the driver into a wall or a spin.
-    for (formula, run) in [(true, 94), (true, 2545), (false, 3830)] {
-        let (touched, _, _) = drive(formula, run);
-        assert!(!touched, "formula={formula} run={run}");
+    for (model, run) in [
+        (Model::Formula, 94),
+        (Model::Formula, 2545),
+        (Model::Vector, 3830),
+        (Model::M3, 426),
+        (Model::G63, 7),
+    ] {
+        let (touched, _, _) = drive(model, run);
+        assert!(!touched, "model={model:?} run={run}");
     }
 }
 
 #[test]
-#[ignore = "1,024 two-lap races, run with bun run test:traffic"]
+#[ignore = "3,072 two-lap races, run with bun run test:traffic"]
 fn race_with_uneven_key_timing() {
-    for formula in [true, false] {
-        let mut touches = 0;
-        let mut hits = 0;
-        let mut peak = 0_f32;
-        for run in 0..512 {
-            let (touched, hit, slip) = drive(formula, run);
-            touches += touched as u32;
-            hits += hit as u32;
-            peak = peak.max(slip);
+    std::thread::scope(|scope| {
+        for model in Model::ALL {
+            scope.spawn(move || {
+                let mut touches = 0;
+                let mut hits = 0;
+                let mut peak = 0_f32;
+                for run in 0..512 {
+                    let (touched, hit, slip) = drive(model, run);
+                    touches += touched as u32;
+                    hits += hit as u32;
+                    peak = peak.max(slip);
+                }
+                println!(
+                    "model={model:?} 512 races, {touches} with contact, {hits} with a hit, peak sideslip {peak:.2} degrees"
+                );
+            });
         }
-        println!(
-            "formula={formula} 512 races, {touches} with contact, {hits} with a hit, peak sideslip {peak:.2} degrees"
-        );
-    }
+    });
 }

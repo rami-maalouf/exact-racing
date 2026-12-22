@@ -1,3 +1,10 @@
+Production cars
+
+The Porsche 911 GT3 and Touring, BMW M3 and Mercedes-AMG G 63 use original
+models from scene/production in Open City Streets. They share the wheel,
+material and mesh compression tools in this repository. They are independent
+interpretations. No certification or endorsement is implied.
+
 Formula and Vector GT
 
 Original bodywork, wheels, lettering, shaders and animation rig for Exact

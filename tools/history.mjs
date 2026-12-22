@@ -50,8 +50,10 @@ try {
       ["spa", false, true, 325, false],
       ["spa", false, true, 302, false],
       ["spielberg", true, true, 160, true],
+      ["spa", false, true, 312, false, "gt3"],
+      ["spa", false, true, 315, false, "gt3"],
     ];
-    for (const [index, [name, formula, trial, total, assisted]] of fixtures.entries()) {
+    for (const [index, [name, formula, trial, total, assisted, model]] of fixtures.entries()) {
       const track = circuit(name);
       const capture = recorder();
       const start = track.start ? track.start - 3 : -15;
@@ -67,6 +69,7 @@ try {
         sample = {
           ...origin,
           circuit: name,
+          model,
           formula,
           trial,
           assisted,
@@ -85,11 +88,15 @@ try {
   });
   await page.reload();
   await garage();
-  assert.ok((await page.textContent("#record")).includes("1:59.000"), "existing personal best");
+  assert.equal(await page.textContent("#record"), "", "a formula time must never count for a gt3");
+  await click("formula");
+  await page.waitForFunction(() => document.querySelector("#record").textContent.includes("1:59.000"));
+  await click("gt");
+  await page.waitForFunction(() => document.querySelector("#record").textContent === "");
   await click("history");
-  assert.equal(await count(), 5);
+  assert.equal(await count(), 7);
   await shot("all");
-  await page.locator('[data-run="4"]').click();
+  await page.locator('[data-run="6"]').click();
   assert.equal(await page.textContent(".run-total strong"), "1:59.000");
   assert.equal(await page.locator(".run-panel table, .run-actions").count(), 0);
   assert.match(await page.textContent(".run-note"), /only your total time/);
@@ -136,6 +143,7 @@ try {
   await page.waitForSelector("#hud");
   const grid = await state();
   assert.equal(grid.circuit, "spa");
+  assert.equal(grid.model, "vector");
   assert.deepEqual([grid.formula, grid.trial, grid.auto, grid.cars.length], [false, true, false, 1]);
   assert.equal(
     await page.textContent("#gap strong"),
@@ -148,7 +156,8 @@ try {
   assert.ok(await page.isVisible("#gap"));
   await exitRace();
   await click("launch");
-  await page.waitForFunction(() => document.querySelector("#gap strong").textContent === "5:02.000");
+  await page.waitForFunction(() => document.querySelector("#gap strong").textContent === "5:12.000");
+  assert.equal((await state()).model, "gt3", "a faster legacy gt ghost must stay with the original car");
   await click("pause", "hud");
   await click("ghost", "pause");
   await click("menu", "pause");
@@ -157,6 +166,7 @@ try {
   await garage();
   assert.equal(await page.getAttribute("#garage [data-action=ghost]", "aria-pressed"), "false");
   await click("ghost");
+  await click("formula");
   await click("trial");
   await click("launch");
   await page.waitForSelector("#hud");
@@ -185,7 +195,7 @@ try {
     );
     assert.ok(toolbar.x + toolbar.width <= width && toolbar.y >= 0, "garage controls outside the screen");
     await click("history");
-    assert.equal(await count(), 5, "replays, retries and exits must not save new results");
+    assert.equal(await count(), 7, "replays, retries and exits must not save new results");
     await page.tap('[data-run="1"]');
     const actions = await page.locator(".run-actions").boundingBox();
     assert.ok(

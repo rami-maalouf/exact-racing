@@ -1,4 +1,5 @@
 use crate::course::{Circuit, Station};
+use crate::models::Model;
 #[cfg(test)]
 use crate::track::AURELIA;
 use crate::vehicle::{Loads, Spec};
@@ -44,15 +45,22 @@ impl Line {
         }
     }
 
-    pub fn plan(course: &'static Circuit, formula: bool) -> Self {
-        let spec = if formula { Spec::FORMULA } else { Spec::GT };
+    pub(crate) fn plan(course: &'static Circuit, model: Model) -> Self {
+        let spec = model.spec();
         if let Some(paths) = course.paths {
-            let offsets = paths[formula as usize];
+            let offsets = paths[model as usize];
             // running two abreast leaves less track for each car. plan a
             // second speed profile so braking starts before a contested apex.
             assert_eq!(offsets.len(), course.rows.len());
             // the gt needs steering reserve on the long loaded turns.
-            let fraction = if formula { 0.91 } else { 0.875 };
+            let fraction = match model {
+                Model::Formula => 0.91,
+                Model::Vector => 0.875,
+                _ => {
+                    let roll = spec.grip * spec.height / (2. * 9.81 * spec.half_track);
+                    0.89 - 0.32 * roll * roll
+                }
+            };
             let mut line = Self::profile(course, spec, offsets.to_vec(), fraction).0;
             line.traffic = Self::profile(
                 course,
@@ -138,7 +146,16 @@ impl Line {
                     };
                     let ds = segments[if braking { i } else { j }];
                     let v = nodes[j].speed;
-                    let limit = budget(spec, course.rows[j], nodes[j], braking);
+                    // the rack is already turning towards the next few metres as
+                    // brake pressure comes off. reserve grip for that direction.
+                    let mut node = nodes[j];
+                    if braking && spec.production() {
+                        let k = (j + (v * 0.17 / course.step).round() as usize) % n;
+                        if nodes[k].curve.abs() > node.curve.abs() {
+                            node.curve = nodes[k].curve;
+                        }
+                    }
+                    let limit = budget(spec, course.rows[j], node, braking);
                     nodes[i].speed = nodes[i].speed.min((v * v + 2. * ds * limit).max(0.).sqrt());
                 }
             }
@@ -174,12 +191,14 @@ pub(crate) fn traction(spec: Spec, v: f32, ay: f32, braking: bool) -> f32 {
         } = spec.loads(v, ax, ay);
         let fy = ay * spec.front;
         let ry = ay - fy;
-        let fx = if braking { force * bias } else { 0. };
+        let fx = force * if braking { bias } else { spec.front_drive };
+        let rear_drive = drive * (1. - spec.front_drive);
         let rear_limit = (rear * rear - ry * ry).max(0.).sqrt();
         let available = if braking {
             rear_limit
         } else {
-            (rear_limit * left).min(0.5 * drive) + (rear_limit * (1. - left)).min(0.5 * drive)
+            (rear_limit * left).min(0.5 * rear_drive)
+                + (rear_limit * (1. - left)).min(0.5 * rear_drive)
         };
         if fx * fx + fy * fy <= front * front && force - fx <= available {
             lo = force;
@@ -201,7 +220,7 @@ fn budget(spec: Spec, road: Station, node: Node, braking: bool) -> f32 {
     let available = traction(spec, v, ay, braking);
     let coast = spec.resistance(v) + road.uphill();
     if braking {
-        coast + available * 0.955
+        coast + available * if spec.production() { 0.925 } else { 0.955 }
     } else {
         (available - coast - spec.scrub(v, ay)).max(0.)
     }

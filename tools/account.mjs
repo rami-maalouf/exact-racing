@@ -37,7 +37,7 @@ try {
     const track = circuit("aurelia");
     const capture = recorder();
     const state = (await import("/deck/racing.js")).telemetry();
-    Object.assign(state, { formula: true, place: 3, time: 0, sectors: Array(6).fill(65), trial: false });
+    Object.assign(state, { formula: false, model: "m3", place: 3, time: 0, sectors: Array(6).fill(65), trial: false });
     for (let i = 0; i <= 7800; i++) {
       state.time = i / 20;
       state.phase = i === 7800 ? "finished" : i ? "racing" : "grid";
@@ -89,6 +89,9 @@ try {
   await second.click('[data-run="0"]');
   await second.click('[data-log="review"]');
   await second.waitForSelector("#replay");
+  assert.match(await second.textContent("#replay-name"), /BMW M3 Competition/);
+  assert.ok(await second.evaluate(() => performance.getEntriesByType("resource")
+    .some((entry) => entry.name.endsWith("/deck/bmw-m3.glb"))));
   await second.keyboard.press("ArrowRight");
   await second.waitForTimeout(300);
   await shot(second, "mobile-replay");

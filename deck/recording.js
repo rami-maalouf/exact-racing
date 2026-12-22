@@ -78,6 +78,7 @@ export function recorder() {
       date,
       circuit,
       formula,
+      ...(state.model ? { model: state.model } : {}),
       trial,
       time,
       place,

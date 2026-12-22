@@ -183,6 +183,7 @@ async function checkLightsOut(t, formula) {
   const start = await read();
   assert.equal(start.circuit, t.key);
   assert.equal(start.formula, formula);
+  assert.equal(start.model, formula ? "formula" : "gt3");
   assert.equal(start.cars.length, formula ? 4 : 1);
   // the world can publish the grid one frame before the hud paints it.
   await page.locator("#lights").waitFor({ state: "visible" });
@@ -201,13 +202,14 @@ async function checkLightsOut(t, formula) {
   await page.waitForFunction(
     (braking) =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
-    t.key === "spa" ? 290 : 365,
+    // allow the road car 205 m to reach 162 km/h from its standing start.
+    t.key === "spa" ? (formula ? 290 : 324) : 365,
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
   assert.ok(
     c.speed > 45 && c.steer === 0 && c.wheel === 0,
-    "the car should accelerate with the rack straight",
+    "straight launch at " + c.s + " m, speed " + c.speed + ", steer " + c.steer + ", rack " + c.wheel,
   );
   assert.ok(Math.abs(c.offset - start.cars[0].offset) < 1.25, "the car drifted out of its starting lane");
   assert.equal(c.hits, 0);

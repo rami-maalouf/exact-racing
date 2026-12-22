@@ -1,3 +1,5 @@
+import { vehicle, vehicleId, selectedCar } from "./models.js";
+import { carChoices, carPicker } from "./garage.js";
 import { createView } from "./drive.js";
 import { circuits, circuit } from "./track.js";
 import { selector, showCircuit, location as trackLocation } from "./venues.js";
@@ -56,7 +58,7 @@ root.innerHTML = `
       <div class="eyebrow"></div>
       <h1 aria-live="polite"></h1>
       <div class="settings">
-        <div class="switch" role="group" aria-label="Car class"><button data-action="formula">Formula</button><button data-action="gt">Vector GT</button></div>
+        ${carChoices}
         <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
         <div class="details"></div>
         ${action("launch", "Start race")}
@@ -119,9 +121,10 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let book, account, identity, log, online, solo;
+let book, account, identity, log, online, solo, picker;
 const options = {
-  formula: new URL(location.href).searchParams.get("car") !== "gt",
+  model: selectedCar(new URL(location.href).searchParams.get("car")),
+  get formula() { return this.model === "formula"; },
   trial: false,
   camera: "chase",
   line: "full",
@@ -169,7 +172,7 @@ function setGhost(enabled) {
 function challenge(drive) {
   pinned = drive;
   setGhost(true);
-  options.formula = drive.run.formula;
+  options.model = vehicleId(drive.run);
   options.trial = drive.run.trial;
   selectTrack(circuit(drive.run.circuit));
   act("launch");
@@ -246,6 +249,7 @@ function updateGhost(s) {
   set("#gap small", delta.label);
 }
 function choices() {
+  picker?.refresh();
   for (const [id, active] of Object.entries({
     formula: options.formula,
     gt: !options.formula,
@@ -295,7 +299,7 @@ function results(s) {
     try {
       localStorage.setItem(recordKey(track.key, options), String(s.time));
     } catch {}
-  const type = s.formula ? "Formula" : "Vector GT";
+  const type = vehicle(vehicleId(s)).label;
   set("#finish .eyebrow", type + " / " + track.name);
   finishedRun = undefined;
   $("#finish .primary").disabled = false;
@@ -387,6 +391,8 @@ function act(id) {
     if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
     if (!["camera", "audio", "line"].includes(id)) return;
   }
+  if (state.phase === "menu" && picker.act(id)) return;
+  if (picker.loading && ["launch", "watch", "online"].includes(id)) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
     selectTrack(circuit(id.slice(6)));
     choices();
@@ -394,21 +400,18 @@ function act(id) {
   }
   switch (id) {
     case "online":
-      online.open(track, options.formula);
+      online.open(track, options.model);
       return;
     case "account":
       account.open();
       return;
     case "history":
+      picker.cancel();
       log.open(state.phase === "finished" ? finishedRun : undefined);
       return;
     case "ghost":
       setGhost(!options.ghost);
       updateGhost(state);
-      break;
-    case "formula":
-    case "gt":
-      options.formula = id === "formula";
       break;
     case "trial":
     case "race":
@@ -422,6 +425,9 @@ function act(id) {
         document.activeElement?.blur();
         break;
       }
+      const model = test("selected-car");
+      model.value = options.model;
+      model.dispatchEvent(new Event("input", { bubbles: true }));
       test("venue-" + track.key).click();
       send(
         (id === "watch" ? "demo-" : "") +
@@ -568,6 +574,7 @@ function status(s) {
   }
   const phase = s.paused ? "paused" : s.phase;
   if (s.phase === "menu") {
+    if (options.model === "vector") options.model = selectedCar(new URL(location.href).searchParams.get("car"));
     attempt = pinned = finishedRun = undefined;
   } else if (s.online) {
     if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
@@ -608,9 +615,7 @@ function status(s) {
   set(
     "#split",
     k === 0
-      ? s.formula
-        ? "Formula"
-        : "Vector GT"
+      ? vehicle(vehicleId(s)).short
       : k === 3
         ? "Lap 1   " + time(s.last)
         : "S" + (((k - 1) % 3) + 1) + "   " + s.sectors[k - 1].toFixed(3),
@@ -634,7 +639,7 @@ function status(s) {
   set("#gear", c.gear === 0 ? "R" : c.gear);
   $("#direction").hidden = s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5;
   set("#direction", c.gear === 0 ? "Drive" : "Reverse");
-  $(".revs i").style.transform = "scaleX(" + c.rpm / (s.formula ? 13000 : 8200) + ")";
+  $(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
   $(".pedals i").style.transform = "scaleX(" + c.brake + ")";
   $(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
   set("#lights", s.countdown || (s.time < 0.85 ? "Go" : ""));
@@ -685,6 +690,8 @@ async function refreshProfile() {
 
 async function boot() {
   const view = createView($("#asphalt"), $("#garage .settings"));
+  const initial = view.prepare(options.model);
+  picker = carPicker(root, options, view.prepare, choices);
   identity = await signedIn;
   function changed() {
     account?.draw();
@@ -692,17 +699,18 @@ async function boot() {
     if (finishedRun && book.backed?.(finishedRun)) set(".save-state", "Saved to your account");
   }
   book = identity?.player ? driverBook(circuits, identity.player.number, changed) : guest;
-  await Promise.all([view.models, book.ready, guest.ready]);
+  await Promise.all([initial, view.models, book.ready, guest.ready]);
   account = accountPanel(root, icon, identity, book, guest, changed);
   online = multiplayer(root, identity, icon, {
     accountChanged,
     audio() {
       if (options.sound) engine.start();
     },
+    prepare: view.prepare,
     start(room) {
       release();
       selectTrack(circuit(room.circuit));
-      options.formula = room.formula;
+      options.model = vehicleId(room);
       options.trial = false;
       pinned = attempt = finishedRun = previousPhase = undefined;
     },
@@ -714,7 +722,7 @@ async function boot() {
   });
   log = raceHistory(root, book, icon, challenge, () => {
     if (options.sound) engine.start();
-  });
+  }, view.prepare);
   if (book.number) {
     book.sync();
     window.addEventListener("online", () => book.sync());
@@ -740,7 +748,7 @@ async function boot() {
   }
   ready = true;
   if (location.hash === "#multiplayer" || location.hash.startsWith("#join-"))
-    online.open(track, options.formula, location.hash.slice(6).toUpperCase());
+    online.open(track, options.model, location.hash.slice(6).toUpperCase());
   let fallback;
   async function startSolo() {
     try {

@@ -13,7 +13,7 @@ const SIZE: usize = 2 + DRIVERS * WIDTH;
 const SPLITS: usize = (field::LAPS * field::SECTORS) as usize;
 
 struct Grid {
-    formula: bool,
+    model: Model,
     count: usize,
     tick: i32,
     cars: [Car; DRIVERS],
@@ -26,10 +26,10 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(venue: usize, formula: bool, count: usize) -> Self {
+    fn new(venue: usize, model: Model, count: usize) -> Self {
         let track = track::CIRCUITS[venue];
         Self {
-            formula,
+            model,
             count,
             tick: -3 * field::HZ as i32,
             cars: std::array::from_fn(|i| {
@@ -49,11 +49,7 @@ impl Grid {
         if self.tick <= 0 {
             return;
         }
-        let spec = if self.formula {
-            Spec::FORMULA
-        } else {
-            Spec::GT
-        };
+        let spec = self.model.spec();
         field::advance(
             &mut self.cars[..self.count],
             &self.input,
@@ -144,6 +140,7 @@ impl Grid {
                 steer: row[25],
                 pedal: row[26],
                 reverse: row[27] == 1.,
+                servo: false,
             };
             self.sequence[i] = row[28] as u32;
             self.stamps[i].copy_from_slice(&row[29..]);
@@ -153,13 +150,13 @@ impl Grid {
 }
 
 thread_local! {
-    static RACE: RefCell<Grid> = RefCell::new(Grid::new(0, false, 2));
+    static RACE: RefCell<Grid> = RefCell::new(Grid::new(0, Model::Vector, 2));
 }
 
 #[no_mangle]
-pub extern "C" fn grid(venue: usize, formula: bool, count: usize) -> *const f32 {
+pub extern "C" fn grid(venue: usize, model: usize, count: usize) -> *const f32 {
     RACE.with_borrow_mut(|race| {
-        *race = Grid::new(venue, formula, count);
+        *race = Grid::new(venue, Model::ALL[model], count);
         race.wire.as_ptr()
     })
 }
@@ -172,6 +169,7 @@ pub extern "C" fn control(i: usize, sequence: u32, wheel: f32, pedal: f32, rever
             steer: field::steering(wheel),
             pedal,
             reverse,
+            servo: false,
         };
     })
 }
@@ -204,7 +202,7 @@ pub extern "C" fn restore() {
 #[no_mangle]
 pub extern "C" fn guide(driver: usize) -> *const f32 {
     RACE.with_borrow_mut(|race| {
-        for (i, p) in advice::forecast(race.cars[driver], race.formula).enumerate() {
+        for (i, p) in advice::forecast(race.cars[driver], race.model).enumerate() {
             race.guide[i * 4..i * 4 + 4].copy_from_slice(&[
                 p.s.round(),
                 p.offset,

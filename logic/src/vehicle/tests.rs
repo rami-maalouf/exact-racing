@@ -3,6 +3,23 @@ use crate::contact;
 
 const DT: f32 = 1. / 240.;
 
+fn tyre(
+    vx: f32,
+    vy: f32,
+    longitudinal: f32,
+    grip: f32,
+    peak: f32,
+    stiffness: f32,
+    front: Option<f32>,
+) -> (f32, f32, f32) {
+    crate::dynamics::Tyre {
+        peak,
+        stiffness,
+        road: false,
+    }
+    .force(vx, vy, longitudinal, grip, front)
+}
+
 #[test]
 fn lowered_kerbs_keep_painted_grip_but_reduce_rumble_and_drag() {
     use crate::track::{SPA, SPIELBERG};
@@ -208,6 +225,7 @@ fn input(steer: f32, pedal: f32) -> Controls {
         steer,
         pedal,
         reverse: false,
+        servo: false,
     }
 }
 
@@ -604,21 +622,30 @@ fn every_tyre_stays_inside_its_friction_circle() {
 #[test]
 fn small_angle_stiffness_preserves_the_limit_and_measured_slip() {
     for front in [Some(0.), None] {
-        let side = |vy, stiffness| tyre(40., vy, 0., 10., 0.1, stiffness, front);
-        for stiffness in [0.5, 1., 1.5, 2.] {
-            let mut previous = 0.;
-            for index in 0..=500 {
-                let vy = index as f32 * 0.01;
-                let (_, force, slip) = side(vy, stiffness);
-                let (_, baseline, reference) = side(vy, 1.);
-                assert_eq!(slip, reference);
-                if slip >= 0.125 {
-                    assert_eq!(force, baseline);
+        for road in [false, true] {
+            let side = |vy, stiffness| {
+                crate::dynamics::Tyre {
+                    peak: 0.1,
+                    stiffness,
+                    road,
                 }
-                if slip <= 1. {
-                    assert!(force <= previous);
+                .force(40., vy, 0., 10., front)
+            };
+            for stiffness in [0.5, 1., 1.5, 2.] {
+                let mut previous = 0.;
+                for index in 0..=500 {
+                    let vy = index as f32 * 0.01;
+                    let (_, force, slip) = side(vy, stiffness);
+                    let (_, baseline, reference) = side(vy, 1.);
+                    assert_eq!(slip, reference);
+                    if slip >= 0.125 {
+                        assert_eq!(force, baseline);
+                    }
+                    if slip <= 1. {
+                        assert!(force <= previous);
+                    }
+                    previous = force;
                 }
-                previous = force;
             }
         }
     }
@@ -756,7 +783,11 @@ fn braking_and_power_on_exit_do_not_spin_the_car_before_contact() {
                         let pedal = if tick < brake { -1. } else { 1. };
                         car.drive(input(steer, pedal), spec, DT);
                         worst = worst.max(sideslip(&car));
-                        assert!(worst < 15., "{} kg at {station} m, {brake} brake and {hold} steering steps, slip {worst}", spec.mass);
+                        assert!(
+                            worst < 15.,
+                            "{} kg at {station} m, {brake} brake and {hold} steering steps, slip {worst}",
+                            spec.mass
+                        );
                         contact::resolve(std::slice::from_mut(&mut car), spec);
                         if car.hits > 0 {
                             break;
@@ -869,6 +900,89 @@ fn uneven_grip_during_braking_does_not_turn_a_straight_stop_into_a_spin() {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+#[test]
+fn production_cars_meet_their_straight_line_targets() {
+    use crate::models::Model;
+    let mut failures = 0;
+    for (model, expected, stop) in [
+        (Model::Gt3, 3.4, 29.0..34.5),
+        (Model::Touring, 3.4, 29.0..35.0),
+        (Model::M3, 3.9, 31.0..37.5),
+        (Model::G63, 4.5, 38.0..45.0),
+    ] {
+        let spec = model.spec();
+        let mut car = Car::grid(0., 0.);
+        let mut launch = 0.;
+        let mut double = 0.;
+        let mut intermediate = 0.;
+        let mut shifts = 0;
+        for i in 1..=240 * 95 {
+            car.s = 0.;
+            car.relative = 0.;
+            let before = car.gear;
+            car.drive(input(0., 1.), spec, DT);
+            if car.gear != before {
+                assert_eq!(car.gear, before + 1);
+                shifts += 1;
+            }
+            if launch == 0. && car.speed >= 100. / 3.6 {
+                launch = i as f32 * DT;
+            }
+            if intermediate == 0. && car.speed >= 160. / 3.6 {
+                intermediate = i as f32 * DT;
+            }
+            if double == 0. && car.speed >= 200. / 3.6 {
+                double = i as f32 * DT;
+            }
+        }
+        let distance = stopping_distance(spec, 100., 0.);
+        println!(
+            "{model:?} 0-100 {launch:.2} s, 0-160 {intermediate:.2} s, 0-200 {double:.2} s, 100-0 {distance:.2} m, max {:.1} km/h in gear {}",
+            car.speed * 3.6,
+            car.gear
+        );
+        let upper = match model {
+            Model::Gt3 | Model::Touring => {
+                (double - 10.8).abs() < 0.5 && (intermediate - 7.).abs() < 0.3
+            }
+            Model::M3 => (double - 12.5).abs() < 0.5,
+            _ => double > launch && double < 22.,
+        };
+        if !(stop.contains(&distance)
+            && (expected - launch).abs() <= 0.15
+            && upper
+            && car.speed <= spec.max
+            && car.speed > spec.max - 1.5
+            && shifts >= 4)
+        {
+            failures += 1;
+        }
+    }
+    assert_eq!(failures, 0);
+}
+
+#[test]
+fn short_corrections_leave_room_for_the_next_input() {
+    use crate::models::Model;
+    for model in Model::ALL {
+        let spec = model.spec();
+        for kmh in [75., 140., 200.] {
+            for sign in [-1., 1.] {
+                let mut car = rolling(spec, kmh / 3.6, 0.);
+                let begin = car.heading();
+                for tick in 0..168 {
+                    let demand = if tick < 24 { sign } else { 0. };
+                    car.drive(input(demand, 0.), spec, DT);
+                }
+                let change = (car.heading() - begin).to_degrees() * sign;
+                println!("{model:?} {kmh} km/h, 100 ms tap, {change:.2} degrees");
+                assert!((0.1..3.0).contains(&change));
+                assert!(car.steer == 0. && car.yaw.abs() < 0.035);
             }
         }
     }

@@ -1,4 +1,4 @@
-use super::{field, track, Controls, Options, Race};
+use super::{Controls, Model, Options, Race, field, track};
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -13,10 +13,12 @@ thread_local! {
 }
 
 #[no_mangle]
-pub extern "C" fn solo_grid(venue: usize, formula: bool, trial: bool, playing: bool) {
+pub extern "C" fn solo_grid(venue: usize, index: usize, trial: bool, playing: bool) {
+    let model = Model::ALL[index];
     let options = Options {
         circuit: track::CIRCUITS[venue].key.to_owned(),
-        formula,
+        formula: model == Model::Formula,
+        vehicle: model.id().to_owned(),
         trial,
         playing,
         ..Options::default()
@@ -47,6 +49,7 @@ pub extern "C" fn solo_step(
             steer: field::steering(steer),
             pedal,
             reverse: reverse && !automatic,
+            servo: false,
         };
         for _ in 0..ticks {
             s.race.advance(options, input);

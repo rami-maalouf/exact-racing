@@ -1,5 +1,6 @@
 use super::*;
 use crate::track::{SPA, SPIELBERG};
+use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
     Options {
@@ -76,15 +77,19 @@ fn hills_change_coasting_and_vertical_load_without_steering_the_car() {
 
 #[test]
 fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
-    for (track, braking) in [(&SPA, 300.), (&SPIELBERG, 380.)] {
-        for formula in [false, true] {
+    use crate::models::Model;
+    let mut worst = 0.0_f32;
+    for (track, braking) in [(&SPA, 325.), (&SPIELBERG, 380.)] {
+        for model in Model::ALL {
             for trial in [false, true] {
-                let mut o = grand_prix(track.key, formula, trial);
+                let mut o = grand_prix(track.key, model == Model::Formula, trial);
+                o.vehicle = model.id().into();
                 o.automatic = false;
                 let mut race = Race::grid(&o);
                 race.ticks = COUNTDOWN;
                 let lane = race.cars[0].offset;
-                for _ in 0..60 * 12 {
+                let mut drift = 0.0_f32;
+                for _ in 0..60 * 14 {
                     race.advance(
                         &o,
                         Controls {
@@ -94,21 +99,18 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
                     );
                     let c = race.cars[0];
                     assert_eq!((c.steer, c.wheel, c.impact), (0., 0., 0.));
-                    assert!(
-                        (c.offset - lane).abs() < 1.25,
-                        "{} at {:.1} m, formula={formula} trial={trial} drift {:.2} m",
-                        track.key,
-                        c.s,
-                        c.offset - lane
-                    );
+                    drift = drift.max((c.offset - lane).abs());
                     if c.s >= braking {
                         break;
                     }
                 }
                 assert!(race.cars[0].s >= braking && !race.assisted);
+                println!("{} {model:?} trial={trial} {drift:.3} m", track.key);
+                worst = worst.max(drift);
             }
         }
     }
+    assert!(worst < 1.25, "maximum lane drift {worst:.3} m");
 }
 
 #[test]
@@ -144,9 +146,14 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
                             continue;
                         }
                         assert!(
-                            c.offset.abs() <= c.road().half && c.relative.abs() < 0.6 && c.hits == 0,
+                            c.offset.abs() <= c.road().half
+                                && c.relative.abs() < 0.6
+                                && c.hits == 0,
                             "{} formula={formula} trial={trial} car {i} at {} m, offset {}, hits {}",
-                            track.key, c.s, c.offset, c.hits
+                            track.key,
+                            c.s,
+                            c.offset,
+                            c.hits
                         );
                     }
                     let player = race.cars[0];
@@ -202,4 +209,55 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
             }
         }
     }
+}
+
+#[test]
+fn production_grids_can_finish_without_cutting_corners_or_contact() {
+    let mut failures = 0;
+    for track in crate::track::CIRCUITS {
+        for model in [Model::Gt3, Model::Touring, Model::M3, Model::G63] {
+            for trial in [true, false] {
+                let mut o = grand_prix(track.key, false, trial);
+                o.vehicle = model.id().into();
+                let mut race = Race::grid(&o);
+                let mut max_speed = 0f32;
+                let mut worst = 0f32;
+                let mut outside = 0f32;
+                for _ in 0..60 * 480 {
+                    race.advance(&o, Controls::default());
+                    max_speed = max_speed.max(race.cars[0].speed);
+                    for c in &race.cars {
+                        let margin = c.road().half - c.offset.abs();
+                        if margin < worst {
+                            worst = margin;
+                            outside = c.s;
+                        }
+                    }
+                    if race.cars[0].finish > 0. {
+                        break;
+                    }
+                }
+                let hits: u32 = race.cars.iter().map(|c| c.hits).sum();
+                let time = race.cars[0].finish;
+                let ok = hits == 0
+                    && worst == 0.
+                    && race.sectors.len() == 6
+                    && time > 0.
+                    && (race.sectors.iter().sum::<f32>() - time).abs() < 0.001;
+                println!(
+                    "{} {} trial={trial} {time:.2} s {:.1} km/h, outside {:.2} m at {:.1} m, hits {hits} {}",
+                    track.key,
+                    model.id(),
+                    max_speed * 3.6,
+                    -worst,
+                    outside,
+                    if ok { "ok" } else { "failed" }
+                );
+                if !ok {
+                    failures += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(failures, 0);
 }

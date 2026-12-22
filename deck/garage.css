@@ -1,0 +1,84 @@
+#garage .vehicle-choice {
+  grid-template-columns: 34% 1fr 44px;
+}
+#garage [data-action="models"] {
+  border-left: 1px solid #ffffff42;
+}
+#garage [data-action="gt"][aria-pressed="true"] + button {
+  color: #10151b;
+  background: var(--cream);
+  border-color: #0002;
+}
+#garage .vehicle-choice [data-action="models"]:hover {
+  color: #10151b;
+  background: var(--accent);
+}
+#garage .vehicle-choice[aria-busy="true"] {
+  cursor: progress;
+}
+#garage .settings button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+#road-cars {
+  width: min(390px, 94vw);
+  max-height: 96dvh;
+  color: var(--cream);
+  background: #0e131bf7;
+  padding: 12px 18px 18px;
+  border: 1px solid #ffffff36;
+  touch-action: pan-y;
+}
+#road-cars::backdrop {
+  background: #05090f99;
+}
+#road-cars header,
+#racing #road-cars button[aria-pressed] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#road-cars h2 {
+  margin: 0;
+  font:
+    400 clamp(22px, 4.2vh, 33px)/1.15 Anton,
+    sans-serif;
+  text-transform: uppercase;
+}
+#road-cars header button {
+  width: 44px;
+}
+#racing #road-cars button[aria-pressed] {
+  width: 100%;
+  border-top: 1px solid #ffffff25;
+  padding: clamp(6px, 1.7vh, 14px) 13px;
+  text-align: left;
+  gap: 8px;
+  font-size: clamp(14px, 4.4vw, 17px);
+}
+#road-cars button[aria-pressed="true"] {
+  color: #10151b;
+  background: var(--cream);
+  box-shadow: inset 4px 0 var(--accent);
+}
+#road-cars small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.76;
+  margin-top: 4px;
+}
+#road-cars b {
+  text-align: right;
+}
+#road-cars p {
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+@media (max-height: 410px) {
+  #road-cars {
+    padding: 2px 10px 8px;
+  }
+  #road-cars small {
+    margin-top: 1px;
+  }
+}

@@ -1,3 +1,5 @@
+import { vehicle } from "./models.js";
+
 // a length-prefixed summary followed by the original float32 recording.
 // align the start of the recording so loading a replay needs no second copy.
 export const maxRunBytes = 8 * 1024 * 1024;
@@ -16,6 +18,11 @@ export function summary(input) {
     !positive(time) || !positive(length)
   ) throw Error("Invalid result");
   const base = { id, circuit, formula, trial, time, length, assisted, recorded };
+  if (input.model !== undefined) {
+    const { id } = vehicle(input.model);
+    if (formula !== (id === "formula")) throw Error("Invalid class");
+    base.model = id;
+  }
   if (input.legacy === true && !recorded && !assisted && !online) {
     return { ...base, legacy: true, date: null };
   }

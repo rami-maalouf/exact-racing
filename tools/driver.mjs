@@ -41,7 +41,13 @@ async function race(context, car, reference) {
   const gamepad = pad && (await connectGamepad(page));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const click = (id, section = "garage") => page.locator(`#${section} [data-action="${id}"]`).click();
+  const click = async (id, section = "garage") => {
+    const button = page.locator(`#${section} [data-action="${id}"]`);
+    await button.click();
+    if (id === "formula" || id === "gt") {
+      await page.waitForSelector(`.vehicle-choice:not([aria-busy="true"]) [data-action="${id}"][aria-pressed="true"]`);
+    }
+  };
   const garage = async () => {
     await page.waitForSelector("#garage", { timeout: 35000 });
     await page.evaluate(async () => { window.readRace = (await import("/deck/racing.js")).telemetry; });
@@ -82,6 +88,7 @@ async function race(context, car, reference) {
     const grid = await read();
     assert.equal(grid.circuit, track.key);
     assert.equal(grid.formula, car === "formula");
+    assert.equal(grid.model, car === "formula" ? "formula" : "gt3");
     assert.equal(grid.cars.length, trial ? 1 : 4);
     assert.equal(grid.trial, trial);
     assert.equal(grid.auto, false);
@@ -297,6 +304,7 @@ async function race(context, car, reference) {
     assert.equal(retry.time, 0);
     assert.deepEqual(retry.sectors, []);
     assert.equal(retry.formula, grid.formula);
+    assert.equal(retry.model, grid.model);
     assert.equal(retry.circuit, track.key);
     assert.equal(retry.cars.length, grid.cars.length);
     assert.equal(retry.auto, false);

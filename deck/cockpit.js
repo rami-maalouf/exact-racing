@@ -1,3 +1,4 @@
+import { vehicle, vehicleId } from "./models.js";
 import * as T from "./three.js";
 import { fittings, finishes, black, charcoal, steel, ivory } from "./cockpit-kit.js";
 import { sun as sunlight } from "./coast.js";
@@ -185,13 +186,17 @@ export function driverSeat() {
     current = seats.get(formula);
     const { turn, update } = current;
     const { body } = car.rig;
+    const id = vehicleId(state);
     turn(c.wheel ?? 0);
-    update(c, now);
+    update(c, now, vehicle(id).rpm);
     eye.set(formula ? 0 : -350, formula ? 852 : 1044, formula ? 111 : 27);
     eye.x -= clamp(c.ay * 0.48, -15, 15);
     eye.y += bounce * 157;
     eye.z += clamp(c.ax * 0.46, -19, 9);
-    camera.userData.head = eye.y * 0.001;
+    // the detailed interior has its own fixed coordinates. translate its eye
+    // into the seating position inside each exterior for the road view.
+    const raise = id === "g63" ? 0.57 : id === "m3" ? 0.116 : 0;
+    camera.userData.head = eye.y * 0.001 + raise;
     view.rotation.set(0, 0, 0);
     view.rotateY(-(options.pan || 0) * 1.13);
     view.rotateX(
@@ -199,6 +204,7 @@ export function driverSeat() {
     );
     view.rotateZ(clamp(c.ay * 0.00075, -0.028, 0.028) + shake * 0.012);
     camera.position.set(-eye.x, eye.y, -eye.z).multiplyScalar(0.001);
+    camera.position.y += raise;
     body.localToWorld(camera.position);
     body.getWorldQuaternion(camera.quaternion);
     camera.rotateY(Math.PI);

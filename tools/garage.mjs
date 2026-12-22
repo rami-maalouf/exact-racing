@@ -1,0 +1,164 @@
+// exercise the production garage, network error recovery, camera modes and real grid.
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { roadCars, vehicle } from "../deck/models.js";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+
+const base = process.argv[2] || "http://127.0.0.1:8794/";
+const browser = await chromium.launch({ channel: "chromium", headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 810 } });
+const requests = [];
+const errors = [];
+const click = (id, area = "#garage") => page.locator(area + ' [data-action="' + id + '"]').click();
+const picker = page.locator("#road-cars");
+page.setDefaultTimeout(20000);
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => {
+  if (m.type() === "error" && /THREE|shader|WebGL/i.test(m.text())) errors.push(m.text().slice(0, 280));
+});
+const shot = async (name) => {
+  if (!process.env.SHOTS) return;
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  await page.screenshot({ path: join(process.env.SHOTS, name + ".jpg"), quality: 94 });
+};
+async function selected(id) {
+  await page.waitForFunction((id) => {
+    const choice = document.querySelector("#garage .vehicle-choice");
+    return (
+      !document.querySelector("#road-cars").open &&
+      new URL(location.href).searchParams.get("car") === id &&
+      choice.getAttribute("aria-busy") !== "true"
+    );
+  }, id);
+  assert.equal(
+    await page
+      .locator('#garage [aria-label="Car"] [aria-pressed="true"]')
+      .innerText()
+      .then((s) => s.toLowerCase()),
+    vehicle(id).short.toLowerCase(),
+  );
+}
+
+try {
+  let fail = true;
+  await page.route("**/*.glb", async (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").pop();
+    requests.push(name);
+    if (name === "bmw-m3.glb" && fail) {
+      fail = false;
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await page.goto(new URL("?track=spa", base).href);
+  await page.waitForSelector("#garage");
+  assert.deepEqual(
+    requests.filter((name) =>
+      ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb"].includes(name),
+    ),
+    ["porsche-911-gt3.glb"],
+  );
+  // inspect the actual world render before the dashboard pass. the solid
+  // exterior must not sit in front of the driver's windscreen.
+  await page.evaluate(async () => {
+    const T = await import("/deck/three.js");
+    const before = T.Scene.prototype.onBeforeRender;
+    const ray = new T.Raycaster();
+    T.Scene.prototype.onBeforeRender = function (renderer, scene, camera, ...rest) {
+      const car = this.getObjectByName("Chassis");
+      if (
+        car &&
+        camera.isPerspectiveCamera &&
+        !renderer.getRenderTarget() &&
+        document.querySelector("#hud")?.dataset.camera === "cockpit"
+      ) {
+        const blocked = [];
+        for (const x of [-0.28, 0, 0.28]) {
+          ray.setFromCamera(new T.Vector2(x, 0), camera);
+          const hits = ray.intersectObject(car, true).filter((h) => h.object.visible && h.distance < 3);
+          if (hits.length) blocked.push(hits[0].object.name);
+        }
+        window.windshield = blocked;
+      }
+      return before.call(this, renderer, scene, camera, ...rest);
+    };
+  });
+  await click("gt");
+  assert.ok(!(await picker.isVisible()));
+  await click("models");
+  await picker.waitFor();
+  await shot("picker");
+  for (const car of roadCars)
+    assert.ok((await picker.innerText()).toLowerCase().includes(car.label.toLowerCase()));
+  await click("pick-m3", "#road-cars");
+  await picker.getByText(/couldn’t load/i).waitFor();
+  await shot("retry");
+  await click("pick-m3", "#road-cars");
+  await selected("m3");
+  assert.equal(requests.filter((s) => s === "bmw-m3.glb").length, 2);
+  await click("models");
+  await page.keyboard.press("Escape");
+  await picker.waitFor({ state: "hidden" });
+  for (const model of ["m3", "touring", "g63", "gt3", "formula"]) {
+    if (model === "formula") await click(model);
+    else if (model !== "m3") {
+      await click("models");
+      await click("pick-" + model, "#road-cars");
+    }
+    await selected(model);
+    await shot(model + "-menu");
+    await click("trial");
+    await click("launch");
+    await page.waitForSelector("#hud");
+    const state = await page.evaluate(() =>
+      JSON.parse(document.querySelector("[data-testid=race-state]").textContent),
+    );
+    assert.equal(state.model, model);
+    assert.equal(state.formula, model === "formula");
+    assert.ok(state.trial && !state.auto && !state.assisted);
+    assert.equal(state.cars.length, 1);
+    await page.evaluate(() => {
+      window.windshield = null;
+    });
+    for (const mode of ["chase", "nose", "cockpit", "chase"]) {
+      const active = await page.getAttribute("#hud", "data-camera");
+      if (active !== mode) await click("camera", "#hud");
+      await page.waitForSelector('#hud[data-camera="' + mode + '"]');
+      await shot(model + "-" + mode);
+      if (mode === "cockpit" && model !== "formula") {
+        const view = await page.waitForFunction(() => window.windshield);
+        assert.deepEqual(await view.jsonValue(), [], model + " blocked windshield");
+      }
+    }
+    await click("pause", "#hud");
+    await click("menu", "#pause");
+    await page.waitForSelector("#garage");
+    console.log(model, "grid and cameras ok");
+  }
+  assert.equal(requests.filter((name) => name === "porsche-911-gt3.glb").length, 1);
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [320, 580],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await click("models");
+    await picker.waitFor();
+    await shot("picker-" + width);
+    const box = await picker.boundingBox();
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1);
+    assert.ok(await picker.evaluate((d) => d.scrollWidth <= d.clientWidth));
+    await click("pick-g63", "#road-cars");
+    await selected("g63");
+    await shot("garage-" + width);
+  }
+  assert.deepEqual(errors, []);
+} catch (e) {
+  await shot("failure");
+  console.log(errors, requests);
+  throw e;
+} finally {
+  await browser.close();
+}

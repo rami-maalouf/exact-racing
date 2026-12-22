@@ -1,3 +1,4 @@
+import { vehicleId, vehicle as modelInfo, vehicles } from "./models.js";
 import { nextCamera } from "./controls.js";
 import { circuit, circuits } from "./track.js";
 import { outline } from "./venues.js";
@@ -5,7 +6,7 @@ import { playback } from "./recording.js";
 import { sameEvent } from "./runs.js";
 import { lapTable, lapTime, time } from "./timing.js";
 
-const car = (run) => (run.formula ? "Formula" : "Vector GT");
+const car = (run) => modelInfo(vehicleId(run)).label;
 const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
 const session = (run) => mode(run) + (run.trial || run.legacy ? "" : " · P" + run.place);
 const date = new Intl.DateTimeFormat(undefined, {
@@ -48,7 +49,7 @@ function download(runs) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function raceHistory(root, book, icon, challenge, startAudio) {
+export function raceHistory(root, book, icon, challenge, startAudio, prepare) {
   const dialog = document.createElement("dialog");
   dialog.id = "history";
   dialog.setAttribute("aria-labelledby", "history-title");
@@ -64,7 +65,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
       </div>
       <div class="filters">
         <select aria-label="Circuit"><option value="">All circuits</option>${circuits.map((t) => `<option value="${t.key}">${t.name}</option>`).join("")}</select>
-        <select aria-label="Car"><option value="">All cars</option><option>Formula</option><option>Vector GT</option></select>
+        <select aria-label="Car"><option value="">All cars</option>${vehicles.map(({ label }) => `<option>${label}</option>`).join("")}</select>
         <select aria-label="Session"><option value="">All sessions</option><option>Race</option><option>Time trial</option><option>Multiplayer</option></select>
       </div>
       <div class="log-body">
@@ -175,7 +176,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
       return;
     }
     const best = new Map();
-    const key = (run) => [run.circuit, run.formula, mode(run)].join(":");
+    const key = (run) => [run.circuit, vehicleId(run), mode(run)].join(":");
     for (const run of filtered) {
       if (!run.assisted && !(best.get(key(run))?.time <= run.time)) best.set(key(run), run);
     }
@@ -300,7 +301,8 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
         loading = run;
         startAudio();
         try {
-          const drive = playback(run, await book.read(run));
+          const [frames] = await Promise.all([book.read(run), prepare(vehicleId(run))]);
+          const drive = playback(run, frames);
           if (loading !== run || run !== selected || !dialog.open) return;
           if (button.dataset.log === "review") watch(drive);
           else {
@@ -350,7 +352,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
     $(".readout b").textContent =
       Math.round(3.6 * Math.hypot(c.speed, c.lateral)) + " km/h   ·   " + (c.gear || "R");
     return {
-      state: { phase: "racing", time: elapsed, formula: run.formula, paused, cars, cut, replay: true },
+      state: { phase: "racing", time: elapsed, formula: run.formula, model: vehicleId(run), paused, cars, cut, replay: true },
       options: { line: "off", camera },
       track: circuit(run.circuit),
       dt: dt * speed,
