@@ -39,7 +39,9 @@ export function testDriver(track, { car, pace, pad, paced }) {
       const gain = formula ? 1.1 : gp ? Math.max(1.2, v / 20) : 1.5;
       return [clamp(demand * gain + 0.16 * Math.sign(demand)), clamp((speed - player.speed) * 0.32)];
     }
-    const unwind = paced ? 0 : player.steer * 0.12;
+    // the tall g 63 keeps turning while it rolls back upright. release its
+    // key a little before the car reaches the wanted rate, as a person does.
+    const unwind = player.steer * (!paced ? 0.12 : car === "g63" ? 0.09 : 0);
     const error = desired - player.yaw - unwind;
     const turn = desired > 0.01 && error > 0 ? 1 : desired < -0.01 && error < 0 ? -1 : 0;
     // a held key is full throttle. lift when asking for even more steering

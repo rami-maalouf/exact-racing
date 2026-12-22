@@ -1,10 +1,14 @@
+import { readChassis, words as chassis } from "./chassis.js";
 import { vehicle, vehicleId } from "./models.js";
 
 // shared by the room and browser. only the room accepts controls over the
 // network. all clients receive the same compact, resumable physics snapshot.
 export const courses = ["aurelia", "spa", "spielberg"];
 export const hz = 60;
-const width = 35;
+// a different car model makes older times and predictions incomparable.
+export const physics = 2;
+const detail = 35;
+export const width = detail + chassis.length;
 const base = (slot) => 2 + width * slot;
 const channels = [
   "s", "offset", "speed", "lateral", "yaw", "relative", "steer", "wheel", "throttle", "brake",
@@ -62,6 +66,7 @@ export function grid(module, circuit, formula, count, model = vehicleId({ formul
       const start = base(i);
       const car = { slot: i, h: data[start + 24] };
       for (let j = 0; j < channels.length; j++) car[channels[j]] = data[start + j];
+      readChassis(car, data, start + detail);
       if (i === slot) cars.unshift(car);
       else cars.push(car);
     }
@@ -75,7 +80,7 @@ export function grid(module, circuit, formula, count, model = vehicleId({ formul
       last = at;
     }
     return {
-      online: true, slot, formula, model, circuit, cars, sectors, paused: false, trial: false, auto: false, assisted: false,
+      online: true, physics, aids: "standard", manual: false, slot, formula, model, circuit, cars, sectors, paused: false, trial: false, auto: false, assisted: false,
       phase: finish > 0 ? "finished" : tick < 0 ? "grid" : "racing",
       countdown: Math.max(0, Math.ceil(-tick / hz)),
       time: finish > 0 ? finish : Math.max(0, tick / hz),

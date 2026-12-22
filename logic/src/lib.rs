@@ -7,10 +7,15 @@ mod advice;
     reason = "the generated lateral offsets use a uniform precision in metres"
 )]
 mod apex;
+mod chassis;
 #[cfg(test)]
 mod circuits;
 mod contact;
 mod course;
+#[allow(
+    dead_code,
+    reason = "the city game vendors this module and still uses its single-track forces"
+)]
 mod dynamics;
 mod field;
 mod line;
@@ -26,11 +31,14 @@ mod road_data;
 mod track;
 mod vehicle;
 
+use chassis::Aids;
 use course::Circuit;
 use models::Model;
 use vehicle::{Car, Controls};
 
 const COUNTDOWN: u32 = 3 * ExactRacing::HZ;
+// recordings and personal bests from a different car model do not compare.
+const PHYSICS: u32 = 2;
 use field::{LAPS, SECTORS};
 
 #[derive(Default, Args)]
@@ -54,7 +62,9 @@ pub struct Options {
     pub analog: String,
 }
 
-fn manual(input: &Input, frame: &str, reverse: bool) -> Controls {
+// the last value counts the driver's gear changes, up minus down. a count
+// survives any number of skipped or repeated frames between ticks.
+fn manual(input: &Input, frame: &str, reverse: bool) -> (Controls, i32) {
     let read = |s: &str| {
         s.parse::<f32>()
             .ok()
@@ -65,7 +75,12 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> Controls {
     // the browser selects one active pad and merges it with touch and phone
     // controls. never mix a second, unfiltered copy of the host pad into it.
     let browser = frame.strip_prefix("web:");
-    let (x, y) = browser.unwrap_or(frame).split_once(',').unwrap_or(("", ""));
+    let mut fields = browser.unwrap_or(frame).split(',');
+    let mut next = || fields.next().unwrap_or("");
+    let (x, y) = (next(), next());
+    let aids = Aids::level(next().parse().unwrap_or(0));
+    let own_gears = next() == "1";
+    let lever = next().parse().unwrap_or(0);
     let stronger = |a: f32, b: f32| if a.abs() > b.abs() { a } else { b };
     let (wheel, mut pedal) = if browser.is_some() {
         (read(x), read(y))
@@ -84,12 +99,15 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> Controls {
     } else if pedal >= 0. && input.held("gas") {
         pedal = 1.
     }
-    Controls {
+    let controls = Controls {
         steer,
         pedal,
         reverse,
-        servo: false,
-    }
+        aids,
+        manual: own_gears,
+        ..Controls::default()
+    };
+    (controls, lever)
 }
 
 #[derive(Resource, Default)]
@@ -102,12 +120,17 @@ pub struct Race {
     pub best: f32,
     sector_start: f32,
     recovery: bool,
+    aids: Aids,
+    manual: bool,
+    lever: Option<i32>,
+    shifts: i32,
 }
 
 impl Race {
     pub fn grid(o: &Options) -> Self {
         let course = Circuit::named(&o.circuit);
-        let slot = |row, side| field::grid_car(course, row, side);
+        let spec = Model::choice(o.formula, &o.vehicle).spec();
+        let slot = |row, side| field::grid_car(course, spec, row, side);
         let cars = if o.trial {
             vec![slot(0, 0.)]
         } else {
@@ -134,11 +157,24 @@ impl Race {
         }
     }
 
-    pub fn advance(&mut self, o: &Options, manual: Controls) {
+    // queue what the driver asked for since the last tick. the first reading
+    // of a race only sets the reference.
+    fn lever(&mut self, count: i32) {
+        let change = count.wrapping_sub(self.lever.unwrap_or(count));
+        self.lever = Some(count);
+        self.shifts = if self.ticks < COUNTDOWN {
+            0
+        } else {
+            self.shifts.saturating_add(change).clamp(-3, 3)
+        };
+    }
+
+    pub fn advance(&mut self, o: &Options, mut manual: Controls) {
         if o.paused || !o.playing || self.cars[0].finish > 0. {
             return;
         }
         self.ticks += 1;
+        (self.aids, self.manual) = (manual.aids, manual.manual);
         if self.ticks <= COUNTDOWN {
             self.recovery = o.recovery;
             return;
@@ -149,6 +185,10 @@ impl Race {
             self.recovery = o.recovery;
         }
         self.assisted |= o.automatic;
+        if manual.manual && self.cars[0].shifting == 0. {
+            manual.shift = self.shifts.signum() as i8;
+            self.shifts -= self.shifts.signum();
+        }
         let model = Model::choice(o.formula, &o.vehicle);
         let spec = model.spec();
         let course = self.cars[0].circuit();
@@ -212,15 +252,21 @@ impl Race {
             .saturating_sub(self.ticks)
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
-        let mut json = String::with_capacity(3000);
-        write!(json,r#"{{"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        let mut json = String::with_capacity(5000);
+        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
             }
-            write!(json,r#"{{"s":{:.4},"offset":{:.4},"h":{:.6},"speed":{:.3},"steer":{:.3},"brake":{:.3},"throttle":{:.3},"rpm":{:.0},"gear":{},"finish":{:.4},"hits":{},"lateral":{:.3},"yaw":{:.4},"wheel":{:.4},"impact":{:.3},"slip":{:.3},"ax":{:.2},"ay":{:.2},"kerb":{:.2},"gravel":{:.2},"rearSlip":{:.3}}}"#,
+            write!(json,r#"{{"s":{:.4},"offset":{:.4},"h":{:.6},"speed":{:.3},"steer":{:.3},"brake":{:.3},"throttle":{:.3},"rpm":{:.0},"gear":{},"finish":{:.4},"hits":{},"lateral":{:.3},"yaw":{:.4},"wheel":{:.4},"impact":{:.3},"slip":{:.3},"ax":{:.2},"ay":{:.2},"kerb":{:.2},"gravel":{:.2},"rearSlip":{:.3},"chassis":["#,
                 c.s,c.offset,c.heading(),c.speed,c.steer,c.brake,c.throttle,c.rpm,c.gear,c.finish,c.hits,c.lateral,c.yaw,c.wheel,c.impact,c.slip,c.ax,c.ay,c.kerb,c.gravel,c.rear_slip).unwrap();
+            let mut chassis = c.chassis;
+            for (j, value) in chassis.words().into_iter().enumerate() {
+                let comma = if j > 0 { "," } else { "" };
+                write!(json, "{comma}{value:.3}").unwrap();
+            }
+            json.push_str("]}");
         }
         json.push_str("],\"guide\":[");
         for (i, panel) in advice::forecast(player, model).enumerate() {
@@ -266,7 +312,9 @@ impl Game for ExactRacing {
             if !o.playing || race.cars[0].finish > 0. {
                 return;
             }
-            race.advance(o, manual(input, &o.analog, o.reverse && !o.automatic));
+            let (controls, lever) = manual(input, &o.analog, o.reverse && !o.automatic);
+            race.lever(lever);
+            race.advance(o, controls);
             (race.publish(o), race.phase(o))
         };
         w.publish("frame", frame);
@@ -323,7 +371,7 @@ mod tests {
                     steer: -1.,
                     ..controls
                 };
-                for _ in 0..15 {
+                for _ in 0..20 {
                     r.advance(&o, left);
                 }
                 assert_eq!(r.cars[0].steer, -1.);

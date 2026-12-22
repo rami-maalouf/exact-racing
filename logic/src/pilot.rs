@@ -24,7 +24,11 @@ impl Car {
             return self.rejoin();
         }
         let v = self.speed.max(0.);
-        let spec = road.loaded(spec, v);
+        let mut spec = road.loaded(spec, v);
+        // dirty air takes grip that the solo line counts on.
+        let clean = spec.grip_at(v);
+        spec.downforce *= 1. - self.chassis.wash;
+        let dirty = (spec.grip_at(v) / clean).sqrt();
         let horizon = (v * 0.45).max(7.);
         let here = line.at(self.s);
         let bend = road.bend;
@@ -32,12 +36,19 @@ impl Car {
         let slope = (line.at(self.s + 3.).offset - line.at(self.s - 3.).offset) / 6.;
         let slip = math::atan2(self.lateral, v.max(4.));
         let look = (v * 0.15).max(1.) / length;
-        let mut speed = line.at(self.s + look).speed * pace;
+        let mut speed = line.at(self.s + look).speed * pace * dirty;
+        // the solo plan never expects a tow. stay flat out in one while the
+        // road is straight and the next braking zone is still some way off.
+        let turning = here.curve.abs() * v * v / spec.grip_at(v);
+        let straight = (1. - 2.5 * turning).clamp(0., 1.);
+        let building = (line.at(self.s + 1.3 * v).speed - here.speed).clamp(0., 1.);
+        speed += 28. * self.chassis.tow * straight * building;
         // leave room for a car beside us. compare displacement from a narrower
         // copy of the line so a turn alone does not reverse the passing side.
         let mut lane = 0_f32;
         let mut holding = 0_f32;
         let mut traffic = 0_f32;
+        let mut blocked = 0_f32;
         let paired = line.paired(self.s + look);
         let mut left = f32::NEG_INFINITY;
         let mut right = f32::INFINITY;
@@ -59,7 +70,13 @@ impl Car {
             }
             // reserve room for the neighbour's body before our bumpers overlap.
             // use actual sideways travel here, including a neighbour moving away.
-            if side.abs() > 0.75 && distance.abs() < 10. {
+            // a car arriving quickly from behind needs that room sooner.
+            let notice = if distance < 0. {
+                10. + (5. * (other.speed - v - 0.7)).clamp(0., 6.)
+            } else {
+                10.
+            };
+            if side.abs() > 0.75 && distance.abs() < notice {
                 // when braking with a faster car close behind, open the gap
                 // before its nose reaches the outside corner of the bumper.
                 let closing_from_rear = if distance < 0. && spec.production() {
@@ -70,11 +87,11 @@ impl Car {
                     0.
                 };
                 let overlap = 2. * spec.half_length + 0.8 + closing_from_rear;
-                let near = ((10. - distance.abs()) / (10. - overlap)).min(1.);
+                let near = ((notice - distance.abs()) / (notice - overlap)).min(1.);
                 // hold the arc once level. a car still behind must yield.
                 holding = holding.max(near * (1. - distance / spec.half_length).clamp(0., 1.));
                 let (sin, cos) = math::sin_cos(other.relative);
-                let clearance = 2. * spec.half_width + 1.;
+                let clearance = 2. * spec.half_width + 1.6;
                 let travel = 0.2 * (sin * other.speed + cos * other.lateral).clamp(-6., 6.);
                 let edge = other.offset + side.signum() * clearance + travel;
                 // yield if the car ahead is squeezing us onto the kerb.
@@ -91,7 +108,7 @@ impl Car {
                     right = right.min(margin + near * (edge - margin));
                 }
             }
-            let range = if paired.is_some() && distance < 0. {
+            let range = if distance < 0. {
                 10.
             } else {
                 (17. + closing * 1.25).min(42.)
@@ -128,19 +145,23 @@ impl Car {
             if distance > 0. && (side.abs() < 2.65 || behind) {
                 // leave time to scrub off 1.5 m/s of closing speed even
                 // when the car has little downforce to help it brake.
-                let headway = (1.5 / spec.braking(v)).max(0.063) + 0.06 * approach;
+                let headway = (1.5 / spec.braking(v)).max(0.075) + 0.09 * approach;
                 // reserve room for the nose of a long car and the distance
                 // lost while matching a braking driver's speed. a car that
                 // has already drawn alongside can continue its pass.
                 let gain = (closing - 0.2 * other.ax).max(0.);
-                let follow = if behind && spec.production() {
+                let follow = if behind && spec.max < 90. {
                     (2. * spec.half_length - 4.4).max(0.)
                         + 0.22 * gain
                         + gain * gain / (2. * spec.braking(v))
                 } else {
                     0.
                 };
-                speed = speed.min(other.speed + (distance - 6.4 - v * headway - follow) * 1.12);
+                let safe = other.speed + (distance - 6.4 - v * headway - follow) * 1.12;
+                speed = speed.min(safe);
+                if behind {
+                    blocked = blocked.max(v - safe);
+                }
             }
         }
         if let Some(node) = paired {
@@ -173,7 +194,10 @@ impl Car {
         }
         // track velocity direction, including sideslip. the preview provides
         // curvature feedforward, leaving feedback to correct the tracking error.
-        let error = offset - self.offset;
+        // close a large gap at a shallow angle. a sudden swerve would need more
+        // grip to straighten up again than the corner leaves.
+        let reach = if alongside { 0.2 } else { 0.06 };
+        let error = (offset - self.offset).clamp(-reach * horizon, reach * horizon);
         let angle = wrap(heading - self.relative - slip);
         // the solo line can unwind while an outside car is still beside
         // us. keep turning along our own radius until we clear its nose.
@@ -204,10 +228,14 @@ impl Car {
         let lateral = (lateral + road.cross_slope()).clamp(-grip * 0.98, grip * 0.98);
         let coast = spec.resistance(v) + road.uphill();
         let command = (speed - v) / 0.15 + coast + spec.scrub(v, self.ay);
-        let braking = command < 0.;
+        // lifting already slows the car through the engine. brake only for
+        // the rest, and hold a little throttle when that is too much.
+        let engine = spec.coast(v);
+        let braking = command < -engine;
         // trade cornering for braking when arriving too fast, otherwise
         // saturating the tyres laterally leaves no force to shed speed.
-        let overspeed = (v - here.speed * pace).max(0.);
+        // the same applies when closing on the car ahead.
+        let overspeed = (v - here.speed * pace).max(blocked).max(0.);
         let share = (0.90 - 0.07 * overspeed).max(0.70);
         let required = (lateral.abs() * (v / 7.).min(1.))
             .max(self.ay.abs())
@@ -219,7 +247,15 @@ impl Car {
             (force, -spec.brake_input(v, -force))
         } else {
             let force = command.min(spec.thrust(v) * pace * pace);
-            (force, force / spec.thrust(v))
+            // wait on the throttle while the front tyres are washing wide.
+            let [a, b, ..] = self.chassis.angle;
+            let wash = ((0.5 * (a + b).abs() - 0.6) * 2.5).clamp(0., 1.);
+            let force = if force > 0. {
+                force * (1. - 0.8 * wash)
+            } else {
+                force
+            };
+            (force, (force + engine) / (spec.thrust(v) + engine))
         };
         let steering_load = if braking && overspeed > 1. {
             lateral.clamp(-share * grip, share * grip)
@@ -237,6 +273,7 @@ impl Car {
             pedal: pedal.clamp(-1., 1.),
             reverse: false,
             servo: true,
+            ..Controls::default()
         }
     }
 
@@ -284,6 +321,7 @@ impl Car {
             pedal,
             reverse,
             servo: true,
+            ..Controls::default()
         }
     }
 }
@@ -324,6 +362,7 @@ mod tests {
                         pedal: if cars[0].s > 180. { -0.2 } else { 0.7 },
                         reverse: false,
                         servo: false,
+                        ..Controls::default()
                     };
                     let outside = cars[1].controller(line, spec, 0.944, &cars, 1);
                     for _ in 0..4 {
@@ -371,6 +410,7 @@ mod tests {
                     pedal: if frame < 28 { -0.5 } else { 0. },
                     reverse: false,
                     servo: false,
+                    ..Controls::default()
                 };
                 let rival = cars[1].controller(line, spec, 0.944, &cars, 1);
                 for _ in 0..4 {
@@ -446,6 +486,7 @@ mod tests {
                     pedal: if frame < 10 { 0. } else { 0.27 },
                     reverse: false,
                     servo: false,
+                    ..Controls::default()
                 };
                 let following = cars[1].controller(line, spec, 0.944, &cars, 1);
                 if frame == 0 {

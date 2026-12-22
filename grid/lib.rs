@@ -8,7 +8,10 @@ include!("../logic/src/lib.rs");
 mod solo;
 
 const DRIVERS: usize = 4;
-const WIDTH: usize = 35;
+// the chassis comes last, so every earlier position stays where the room
+// and older recordings of this layout expect it.
+const CHASSIS: usize = 29 + SPLITS;
+const WIDTH: usize = CHASSIS + chassis::Chassis::WORDS;
 const SIZE: usize = 2 + DRIVERS * WIDTH;
 const SPLITS: usize = (field::LAPS * field::SECTORS) as usize;
 
@@ -33,7 +36,7 @@ impl Grid {
             count,
             tick: -3 * field::HZ as i32,
             cars: std::array::from_fn(|i| {
-                field::grid_car(track, i, if i % 2 == 0 { -2. } else { 2. })
+                field::grid_car(track, model.spec(), i, if i % 2 == 0 { -2. } else { 2. })
             }),
             input: [Controls::default(); DRIVERS],
             sequence: [0; DRIVERS],
@@ -100,7 +103,11 @@ impl Grid {
                 input.reverse as u8 as f32,
                 self.sequence[i] as f32,
             ]);
-            self.wire[base + 29..base + WIDTH].copy_from_slice(&self.stamps[i]);
+            self.wire[base + 29..base + CHASSIS].copy_from_slice(&self.stamps[i]);
+            let mut chassis = c.chassis;
+            for (word, value) in self.wire[base + CHASSIS..].iter_mut().zip(chassis.words()) {
+                *word = *value;
+            }
         }
     }
 
@@ -109,6 +116,10 @@ impl Grid {
         for i in 0..self.count {
             let a = 2 + i * WIDTH;
             let row = &self.wire[a..a + WIDTH];
+            let mut chassis = chassis::Chassis::default();
+            for (value, word) in chassis.words().into_iter().zip(&row[CHASSIS..]) {
+                *value = *word;
+            }
             self.cars[i] = Car {
                 venue: self.cars[i].venue,
                 s: row[0],
@@ -135,15 +146,16 @@ impl Grid {
                 shifting: row[21],
                 drive_request: row[22],
                 transfer: row[23],
+                chassis,
             };
             self.input[i] = Controls {
                 steer: row[25],
                 pedal: row[26],
                 reverse: row[27] == 1.,
-                servo: false,
+                ..Controls::default()
             };
             self.sequence[i] = row[28] as u32;
-            self.stamps[i].copy_from_slice(&row[29..]);
+            self.stamps[i].copy_from_slice(&row[29..CHASSIS]);
             self.split[i] = self.stamps[i].iter().take_while(|v| **v > 0.).count();
         }
     }
@@ -169,7 +181,7 @@ pub extern "C" fn control(i: usize, sequence: u32, wheel: f32, pedal: f32, rever
             steer: field::steering(wheel),
             pedal,
             reverse,
-            servo: false,
+            ..Controls::default()
         };
     })
 }

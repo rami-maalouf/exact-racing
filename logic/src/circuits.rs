@@ -88,6 +88,9 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
                 let mut race = Race::grid(&o);
                 race.ticks = COUNTDOWN;
                 let lane = race.cars[0].offset;
+                // with rivals ahead, stop before the slipstream carries a
+                // driver who never steers into the back of one.
+                let braking = if trial { braking } else { 280. };
                 let mut drift = 0.0_f32;
                 for _ in 0..60 * 14 {
                     race.advance(
@@ -149,11 +152,12 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
                             c.offset.abs() <= c.road().half
                                 && c.relative.abs() < 0.6
                                 && c.hits == 0,
-                            "{} formula={formula} trial={trial} car {i} at {} m, offset {}, hits {}",
+                            "{} formula={formula} trial={trial} car {i} at {} m, offset {}, hits {}, half {}",
                             track.key,
                             c.s,
                             c.offset,
-                            c.hits
+                            c.hits,
+                            c.road().half
                         );
                     }
                     let player = race.cars[0];

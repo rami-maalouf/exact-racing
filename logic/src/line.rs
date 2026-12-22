@@ -55,7 +55,7 @@ impl Line {
             // the gt needs steering reserve on the long loaded turns.
             let fraction = match model {
                 Model::Formula => 0.91,
-                Model::Vector => 0.875,
+                Model::Vector => 0.84,
                 _ => {
                     let roll = spec.grip * spec.height / (2. * 9.81 * spec.half_track);
                     0.89 - 0.32 * roll * roll
@@ -220,7 +220,7 @@ fn budget(spec: Spec, road: Station, node: Node, braking: bool) -> f32 {
     let available = traction(spec, v, ay, braking);
     let coast = spec.resistance(v) + road.uphill();
     if braking {
-        coast + available * if spec.production() { 0.925 } else { 0.955 }
+        coast + available * if spec.max < 90. { 0.925 } else { 0.955 }
     } else {
         (available - coast - spec.scrub(v, ay)).max(0.)
     }

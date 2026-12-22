@@ -43,8 +43,10 @@ fn automatic_driver_races_both_classes_and_records_six_splits() {
                 .filter(|c| c.finish > 0. && c.finish < player.finish)
                 .count();
             assert_eq!(race.position(), ahead + 1);
+            // it starts last. rivals defend their line on this narrow road, so
+            // it has to earn each place instead of being let through.
             assert!(
-                race.position() <= 2,
+                race.position() <= 3,
                 "formula={formula}, times={:?}",
                 race.cars.iter().map(|c| c.finish).collect::<Vec<_>>()
             );

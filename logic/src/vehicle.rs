@@ -1,6 +1,7 @@
+use crate::chassis::{Aids, Body, Chassis, Demand};
 use crate::course::Station;
-use crate::dynamics::{Forces, Motion, Surface};
 pub(crate) use crate::dynamics::{Loads, Spec};
+use crate::dynamics::{Motion, Surface};
 use crate::line::wrap;
 use exact_game::{Data, math};
 
@@ -99,6 +100,12 @@ impl Spec {
         let top = self.gear_limits[index.min(self.gear_limits.len() - 1)];
         self.engine(v, top, 1.).1
     }
+    pub(crate) fn coast(self, v: f32) -> f32 {
+        let index = self
+            .gear_limits
+            .partition_point(|&top| v.abs() > UPSHIFT * top);
+        self.overrun(v, self.gear_limits[index.min(self.gear_limits.len() - 1)])
+    }
     // invert the rising side of the lateral force curve for the planner.
     pub(crate) fn slip_fraction(self, v: f32, ay: f32) -> f32 {
         let load = (ay.abs() / self.grip_at(v)).min(1.);
@@ -115,6 +122,11 @@ pub struct Controls {
     pub pedal: f32,
     pub reverse: bool,
     pub servo: bool,
+    pub aids: Aids,
+    // with a manual gearbox, one step up or down. repeated requests are
+    // ignored until the current shift completes.
+    pub manual: bool,
+    pub shift: i8,
 }
 
 #[derive(Clone, Copy, Default, Data)]
@@ -147,6 +159,7 @@ pub struct Car {
     // pitch transfer follows contact forces. aerodynamic drag also affects
     // measured acceleration but acts through the centre of mass here.
     pub(crate) transfer: f32,
+    pub chassis: Chassis,
 }
 
 impl Surface {
@@ -176,8 +189,13 @@ impl Car {
             offset,
             rpm: 1300.,
             gear: 1,
+            chassis: Chassis::warm(None),
             ..Self::default()
         }
+    }
+    // blankets and pads suit the compound this car runs.
+    pub(crate) fn prepare(&mut self, spec: Spec) {
+        self.chassis = Chassis::warm(Some(spec));
     }
     pub fn heading(self) -> f32 {
         wrap(self.road().h + self.relative)
@@ -187,18 +205,39 @@ impl Car {
         let mut fixed = Self::grid(self.s, self.offset.clamp(-edge, edge));
         fixed.venue = self.venue;
         fixed.hits = self.hits;
+        // recovery straightens the car. it does not fit fresh tyres.
+        fixed.chassis.surface = self.chassis.surface;
+        fixed.chassis.core = self.chassis.core;
+        fixed.chassis.disc = self.chassis.disc;
+        fixed.chassis.wear = self.chassis.wear;
         *self = fixed;
     }
 
-    fn gearbox(&mut self, spec: Spec, reverse: bool, dt: f32) {
+    fn top(&self, spec: Spec) -> f32 {
+        if self.gear == 0 {
+            12.
+        } else {
+            spec.gear_limits[self.gear as usize - 1]
+        }
+    }
+
+    fn gearbox(&mut self, spec: Spec, c: Controls, dt: f32) {
         self.shifting = (self.shifting - dt).max(0.);
         let previous = self.gear;
         if self.speed.abs() < 1.5 {
-            self.gear = if reverse { 0 } else { 1 };
+            self.gear = if c.reverse { 0 } else { 1 };
         }
         if self.gear > 0 && self.shifting == 0. {
             let i = self.gear as usize - 1;
-            if let Some(vehicle) = spec.road_car {
+            if c.manual {
+                // refuse a downshift that would throw the engine past its limit.
+                let lower = i > 0 && self.speed < spec.gear_limits[i - 1] * 1.02;
+                if c.shift > 0 && i + 1 < spec.gear_limits.len() {
+                    self.gear += 1;
+                } else if c.shift < 0 && lower {
+                    self.gear -= 1;
+                }
+            } else if let Some(vehicle) = spec.road_car {
                 self.gear =
                     (vehicle.gears_at(i, self.speed, self.throttle, self.brake > 0.) + 1) as u8;
             } else if self.speed > spec.gear_limits[i] * UPSHIFT && i + 1 < spec.gear_limits.len() {
@@ -213,19 +252,20 @@ impl Car {
                 self.drive_request = 0.;
             }
         }
-        let top = if self.gear == 0 {
-            12.
-        } else {
-            spec.gear_limits[self.gear as usize - 1]
-        };
-        // ease the pickup most at low speed. trim drive as the rear tyres
-        // reach peak slip, before they lose side grip. lifting and braking
-        // release drive immediately, even partway through a shift.
+        // ease the pickup most at low speed. lifting and braking release
+        // drive immediately, even partway through a shift.
         let low = (1. - self.speed.abs() / spec.gear_limits[1]).max(0.);
         let rise = 0.04 + 0.11 * low;
-        let traction = (1. - 2. * (self.rear_slip - 0.85).max(0.)).max(0.);
-        let (rpm, pull) = spec.engine(self.speed, top, self.throttle);
-        self.drive_request = (traction * pull).min(self.drive_request + spec.launch * dt / rise);
+        let top = self.top(spec);
+        let turning = self.chassis.driven(spec);
+        let (rpm, pull) = spec.engine(turning, top, self.throttle);
+        // the limiter cuts fuel just past the red line.
+        let limiter = ((1.03 - turning.abs() / top) * 40.).clamp(0., 1.);
+        // the map is also quoted at road speed, so return what ordinary tyre
+        // slip takes out of it. a spinning wheel still wastes its power.
+        let creep = (turning.abs() / self.speed.abs().max(5.)).clamp(1., 1.03);
+        self.drive_request =
+            (limiter * creep * pull).min(self.drive_request + spec.launch * dt / rise);
         self.rpm += (rpm - self.rpm) * dt * 22.;
     }
 
@@ -246,14 +286,43 @@ impl Car {
     fn steer_toward(&mut self, input: Controls, spec: Spec, dt: f32) {
         let demand = input.steer;
         let speed = (self.speed * self.speed + self.lateral * self.lateral).sqrt();
-        // the pilot commands a continuous rack position. manual controls
-        // build steering progressively from centre for fine corrections.
-        let rate = if input.servo && self.steer * demand >= 0. && demand.abs() >= self.steer.abs() {
-            5.15 - (speed / 55.).min(1.)
+        let error = demand - self.steer;
+        if input.servo {
+            // the pilot commands a continuous rack position.
+            let rate = if self.steer * demand >= 0. && demand.abs() >= self.steer.abs() {
+                5.15 - (speed / 55.).min(1.)
+            } else {
+                crate::road::steering_rate(self.steer, demand, speed)
+            };
+            self.steer += error.clamp(-rate * dt, rate * dt);
+            self.chassis.rack = 0.;
         } else {
-            crate::road::steering_rate(self.steer, demand, speed)
-        };
-        self.steer += (demand - self.steer).clamp(-rate * dt, rate * dt);
+            // hands have mass too. gather speed, then slow down before the
+            // requested angle, so a key press becomes one smooth movement.
+            let rate = crate::road::steering_rate(self.steer, demand, speed);
+            let gather = if demand.abs() < self.steer.abs() {
+                260.
+            } else {
+                140.
+            };
+            let wanted = error.signum() * rate.min((2. * 0.8 * gather * error.abs()).sqrt());
+            let change = wanted - self.chassis.rack;
+            // letting go or changing direction is quicker than winding on.
+            let effort = if wanted * self.chassis.rack < 0. {
+                4.
+            } else {
+                1.
+            };
+            let limit = effort * gather * dt;
+            self.chassis.rack += change.clamp(-limit, limit);
+            let step = self.chassis.rack * dt;
+            if error.abs() < 0.003 || (step * error > 0. && step.abs() >= error.abs()) {
+                self.steer = demand;
+                self.chassis.rack = 0.;
+            } else {
+                self.steer = (self.steer + step).clamp(-1., 1.);
+            }
+        }
         self.wheel = self.motion().rack_angle(spec, spec.steer_limit(speed));
     }
 
@@ -272,21 +341,66 @@ impl Car {
             * ((governor - direction * self.speed) * 2.).clamp(0., 1.)
     }
 
+    // the other drivers plan each steering angle on a copy of their own car.
     pub(crate) fn predicted_yaw_acceleration(&self, spec: Spec, wheel: f32, force: f32) -> f32 {
-        let forces = self.forces(spec, wheel, force.max(0.), (-force).max(0.));
-        spec.mass * forces.moment / spec.inertia
-    }
-
-    fn forces(&self, spec: Spec, wheel: f32, engine: f32, brake: f32) -> Forces {
         let road = self.road();
         let (sr, cr) = math::sin_cos(self.relative);
-        // lateral transfer comes from the contact forces. remove gravity
-        // from measured acceleration, including on a banked straight.
-        let lateral = self.ay + cr * road.cross_slope() - sr * road.uphill();
-        self.motion()
-            .forces(spec, wheel, engine, brake, lateral, |x, y| {
-                Surface::at(road, self.offset + sr * x + cr * y)
-            })
+        let rotating = spec.rotating(self.top(spec));
+        let demand = Demand {
+            wheel,
+            drive: spec.at_the_wheels(force.max(0.), self.speed, rotating),
+            overrun: 0.,
+            brake: (-force).max(0.),
+            rotating,
+            trim: 0.,
+            settled: true,
+            aids: Aids::Standard,
+        };
+        let mut chassis = self.chassis;
+        let push = chassis.step(spec, self.body(), &demand, 0., 1. / 240., |x, y| {
+            Surface::at(road, self.offset + sr * x + cr * y)
+        });
+        spec.mass * push.moment / spec.inertia
+    }
+
+    fn body(&self) -> Body {
+        Body {
+            speed: self.speed,
+            lateral: self.lateral,
+            yaw: self.yaw,
+        }
+    }
+
+    // brake the outside front wheel when the rear steps out.
+    fn stability(&self, spec: Spec, aids: Aids) -> f32 {
+        aids.stability() * self.motion().stability_brake(spec)
+    }
+
+    // ease the engine when the front tyres wash wide under power, as any
+    // modern stability program does. more throttle would only push harder.
+    fn understeer(&self, aids: Aids) -> f32 {
+        let [left, right, ..] = self.chassis.angle;
+        let past = 0.5 * (left + right).abs() - 0.98;
+        aids.stability() * (past * 2.2).clamp(0., 0.85)
+    }
+
+    // a keyboard cannot make the tiny corrections that hold a straight line
+    // on a crowned road under power. the active differential makes them.
+    fn trim(&mut self, spec: Spec, dt: f32) -> f32 {
+        let hold = &mut self.chassis.hold;
+        *hold = if self.steer == 0. && self.yaw.abs() < 0.012 {
+            ((*hold + self.yaw * dt) * (1. - 0.25 * dt)).clamp(-0.02, 0.02)
+        } else {
+            0.
+        };
+        let hold = 90. * *hold;
+        let asked = self.wheel * self.speed / spec.wheelbase;
+        let extra = self.yaw - self.yaw.clamp(asked.min(0.), asked.max(0.));
+        if self.brake > 0. {
+            0.
+        } else {
+            (36. * extra + hold).clamp(-1., 1.)
+        }
     }
 
     pub fn drive(&mut self, c: Controls, spec: Spec, dt: f32) {
@@ -294,20 +408,68 @@ impl Car {
         self.brake = (-c.pedal).max(0.);
         let road = self.road();
         let (sr, cr) = math::sin_cos(self.relative);
-        let spec = road.loaded(spec, cr * self.speed - sr * self.lateral);
-        self.gearbox(spec, c.reverse, dt);
+        let mut spec = road.loaded(spec, cr * self.speed - sr * self.lateral);
+        // another car ahead punches a hole in the air and leaves it dirty.
+        spec.drag *= 1. - self.chassis.tow;
+        spec.downforce *= 1. - self.chassis.wash;
+        self.gearbox(spec, c, dt);
         self.steer_toward(c, spec, dt);
         self.impact = (self.impact * (1. - dt * 6.)).max(0.);
         let v = self.speed;
-        let rolling = spec.resistance(v).min(v.abs() / dt);
-        let brake = spec
-            .brake_force(v, self.brake)
-            .min((v.abs() / dt - rolling).max(0.));
-        let forces = self.forces(spec, self.wheel, self.drive_force(spec), brake);
+        let top = self.top(spec);
+        let rotating = spec.rotating(top);
+        // the launch map holds torque back to suit the tyres. switching the
+        // electronics off hands over everything the lower gears can make.
+        let spare = match c.aids {
+            Aids::Off => (spec.power / (0.862 * top * spec.launch)).clamp(1., 1.4),
+            _ => 1.,
+        };
+        let force = spare * self.drive_force(spec) * (1. - self.understeer(c.aids));
+        let overrun = (1. - self.throttle) * spec.overrun(v, top);
+        // with the electronics on, pads supply only what the engine does not.
+        let line = self.chassis.line;
+        // stamping on the pedal in a corner would take grip from the front tyres
+        // before the nose has settled on them. the standard aids build pressure
+        // as the load arrives.
+        let [left, right, ..] = self.chassis.angle;
+        let busy = (0.5 * (left + right).abs()).min(1.);
+        let rate = if self.brake > line {
+            32. * (1. - 0.85 * c.aids.stability() * busy)
+        } else {
+            60.
+        };
+        self.chassis.line += (self.brake - line) * (rate * dt);
+        if self.brake == 0. && self.chassis.line < 0.01 {
+            self.chassis.line = 0.;
+        }
+        let request = spec.brake_force(v, self.chassis.line);
+        let brake = match c.aids {
+            Aids::Off => request * 1.16,
+            _ => (request - overrun).max(0.),
+        };
+        let demand = Demand {
+            wheel: self.wheel,
+            drive: force.signum() * spec.at_the_wheels(force.abs(), v, rotating),
+            overrun,
+            brake,
+            rotating,
+            trim: self.trim(spec, dt),
+            settled: false,
+            aids: c.aids,
+        };
+        let correction = self.stability(spec, c.aids);
+        let body = self.body();
+        let offset = self.offset;
+        let forces = self
+            .chassis
+            .step(spec, body, &demand, correction, dt, |x, y| {
+                Surface::at(road, offset + sr * x + cr * y)
+            });
         self.slip = forces.slip;
         self.kerb = forces.kerb;
         self.gravel = forces.gravel;
         self.rear_slip = forces.rear_slip;
+        let rolling = spec.resistance(v).min(0.2 * v.abs() / dt);
         // resolve gravity into the car's own axes even while sliding or
         // reversing. static friction holds a stationary car on the grid.
         let moving = ((v.abs() + self.lateral.abs()) * 2.).min(1.);
@@ -324,6 +486,12 @@ impl Car {
         // preserve inertial velocity as the chassis rotates beneath it.
         self.speed = cs * vx + sn * vy;
         self.lateral = cs * vy - sn * vx;
+        // brakes hold a car that has already come to rest.
+        if self.brake > 0. && self.speed.abs() + self.lateral.abs() + self.yaw.abs() < 0.04 {
+            self.speed = 0.;
+            self.lateral = 0.;
+            self.yaw = 0.;
+        }
         self.transfer += (forces.forward - self.transfer) * dt * 16.;
         self.ax += (ax - self.ax) * dt * 16.;
         self.ay += (ay - self.ay) * dt * 16.;
@@ -335,5 +503,7 @@ impl Car {
     }
 }
 
+#[cfg(test)]
+mod grip;
 #[cfg(test)]
 mod tests;

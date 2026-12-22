@@ -1,4 +1,4 @@
-use super::{Controls, Model, Options, Race, field, track};
+use super::{Aids, Controls, Model, Options, Race, field, track};
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -29,6 +29,7 @@ pub extern "C" fn solo_grid(venue: usize, index: usize, trial: bool, playing: bo
     });
 }
 
+#[allow(clippy::too_many_arguments, reason = "the browser calls this with plain numbers")]
 #[no_mangle]
 pub extern "C" fn solo_step(
     ticks: u32,
@@ -38,6 +39,9 @@ pub extern "C" fn solo_step(
     automatic: bool,
     paused: bool,
     recovery: bool,
+    aids: u32,
+    manual: bool,
+    lever: i32,
 ) -> usize {
     SOLO.with_borrow_mut(|s| {
         let options = &mut s.options;
@@ -49,8 +53,11 @@ pub extern "C" fn solo_step(
             steer: field::steering(steer),
             pedal,
             reverse: reverse && !automatic,
-            servo: false,
+            aids: Aids::level(aids),
+            manual,
+            ..Controls::default()
         };
+        s.race.lever(lever);
         for _ in 0..ticks {
             s.race.advance(options, input);
         }

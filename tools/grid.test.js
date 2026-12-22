@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { roadCars, vehicles } from "../deck/models.js";
 import { axes } from "../deck/gamepad.js";
 import { testDriver } from "./test-driver.mjs";
-import { acknowledged, courses, grid, ranking } from "../deck/grid.js";
+import { acknowledged, courses, grid, ranking, width } from "../deck/grid.js";
 import { pack, unpack } from "../deck/archive.js";
 import { restore, backup } from "../deck/sync.js";
 import { raceBook } from "../deck/runs.js";
@@ -188,9 +188,9 @@ test("prediction responds before acknowledgment and never awards an unconfirmed 
   const approach = field.snapshot();
   const track = circuit("aurelia");
   approach[0] = 108 * 60;
-  approach[37] = 2 * track.length - 0.5;
-  approach[39] = 42;
-  approach.set([20, 36, 51, 72, 89], 37 + 29);
+  approach[2 + width] = 2 * track.length - 0.5;
+  approach[4 + width] = 42;
+  approach.set([20, 36, 51, 72, 89], 2 + width + 29);
   field.restore(approach);
   round.receive(approach, 108000);
   expect(round.render(108040, 0, 1).phase).toBe("racing");
@@ -243,7 +243,7 @@ describe("network physics", () => {
   test("finish order uses actual line crossings and split clocks stay independent", () => {
     const sim = grid(wasm, "spa", true, 2);
     const start = sim.snapshot(180);
-    for (const base of [2, 37]) {
+    for (const base of [2, 2 + width]) {
       start[base] = 14008 - (base === 2 ? 4 : 2);
       start[base + 2] = 40;
       start.set([33, 83, 114, 146, 197], base + 29);

@@ -10,7 +10,7 @@ pub fn steering(wheel: f32) -> f32 {
     wheel * (0.62 + 0.38 * wheel.abs())
 }
 
-pub fn grid_car(course: &Circuit, row: usize, side: f32) -> Car {
+pub fn grid_car(course: &Circuit, spec: Spec, row: usize, side: f32) -> Car {
     let s = if course.start > 0. {
         course.start - 3. - 8. * row as f32
     } else {
@@ -18,7 +18,38 @@ pub fn grid_car(course: &Circuit, row: usize, side: f32) -> Car {
     };
     let mut car = Car::grid(s, side);
     car.venue = course.id;
+    car.prepare(spec);
     car
+}
+
+// a car punches a hole in the air that closes over the next few lengths. the
+// driver behind loses drag on the straight and downforce in the corner.
+fn draft(cars: &mut [Car], spec: Spec, dt: f32) {
+    let lap = cars[0].circuit().length();
+    // wings and diffusers leave a stronger wake than a road car's body.
+    let wing = (spec.downforce / (spec.downforce + 0.0012)).min(1.);
+    for i in 0..cars.len() {
+        let car = cars[i];
+        let mut wake = 0_f32;
+        for (j, ahead) in cars.iter().enumerate() {
+            if i == j || ahead.finish > 0. {
+                continue;
+            }
+            let distance = (ahead.s - car.s).rem_euclid(lap) - 2. * spec.half_length;
+            if !(-0.5..70.).contains(&distance) {
+                continue;
+            }
+            let apart = distance.max(0.) / 24.;
+            let reach = 1. / (1. + apart * apart);
+            let across = (ahead.offset - car.offset) / (1.7 + 0.03 * distance.max(0.));
+            let moving = ((ahead.speed - 15.) / 20.).clamp(0., 1.);
+            wake = wake.max(reach * moving * (1. - 0.25 * across * across).max(0.));
+        }
+        let ease = (6. * dt).min(1.);
+        let car = &mut cars[i].chassis;
+        car.tow += ((0.2 + 0.1 * wing) * wake - car.tow) * ease;
+        car.wash += (0.16 * wing * wake - car.wash) * ease;
+    }
 }
 
 // both the local game and the race server integrate the same four substeps.
@@ -34,6 +65,7 @@ pub fn advance(
     let course = cars[0].circuit();
     let finish = course.length() * LAPS as f32;
     let dt = 1. / HZ as f32 / 4.;
+    draft(cars, spec, 1. / HZ as f32);
     for substep in 0..4 {
         for (i, car) in cars.iter_mut().enumerate() {
             if car.finish > 0. {

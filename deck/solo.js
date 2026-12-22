@@ -1,3 +1,4 @@
+import { aidIndex } from "./chassis.js";
 import { vehicleId, vehicle } from "./models.js";
 import { courses, hz } from "./grid.js";
 import { driverInput } from "./session.js";
@@ -10,9 +11,11 @@ export function soloGame(module) {
   const input = driverInput();
   let venue, modelIndex, trial, playing, automatic;
   let paused, reverse, recovery, elapsed, frame;
+  const setup = { aids: "standard", manual: false, lever: 0 };
 
   function publish(ticks = 0, steer = 0, pedal = 0) {
-    const size = sim.solo_step(ticks, steer, pedal, reverse, automatic, paused, recovery);
+    const size = sim.solo_step(ticks, steer, pedal, reverse, automatic, paused, recovery,
+      aidIndex(setup.aids), setup.manual, setup.lever);
     frame = decode.decode(new Uint8Array(sim.memory.buffer, sim.solo_frame(), size));
   }
 
@@ -63,5 +66,5 @@ export function soloGame(module) {
   venue = 0;
   modelIndex = 0;
   action("menu");
-  return { launch, action, advance, input, get frame() { return frame; } };
+  return { launch, action, advance, input, setup, get frame() { return frame; } };
 }
