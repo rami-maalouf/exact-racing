@@ -33,7 +33,7 @@ The [mirrors](../deck/mirrors.js) crop one 512 × 128 rear view. It skips the pl
 
 The [vehicle definitions](../tools/motors/cars.py) specify metres. In the exported scene, +Y points up, +Z toward the nose and +X to the driver's left. The `Chassis` node carries the axle positions, half tracks, tyre widths, rolling radius and rear plate mount. All axle pairs are rear first. The upright steers with the front wheel. A nested hub spins the rim, disc and tyre, leaving the brake calliper fixed to the upright.
 
-The [shared loader](../deck/vector.js) reuses geometry across cars. Only driver-specific state such as paint, brake lights and the number plate needs separate materials. An opponent over 52 m away uses one wheel mesh and drops the cockpit, driver and race lettering. Full detail returns inside 44 m so following someone near the cutoff does not switch detail every frame.
+The [shared loader](../deck/vector.js) reuses geometry across cars. Only driver-specific state such as paint, brake lights and the number plate needs separate materials. Distance is measured between the two cars in the scene, so a driver lapping you keeps the same detail as a driver racing for position. An opponent over 52 m away uses one wheel mesh and drops the cockpit, driver and race lettering. Full detail returns inside 44 m so following someone near the cutoff does not switch detail every frame.
 
 Short-range occlusion is baked into vertex colours. The [team graphics](../deck/team.js) reuse one body atlas per starting slot and a pair of sidewall textures for the grid. The two tread patterns are generated locally with mipmaps. Body pitch, roll and visual wheel spin follow the simulation. Tyre marks and shadows use the wheel mounts.
 

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import * as T from "../deck/three.js";
 import { carLoader, motor } from "../deck/vector.js";
+import { placeCars } from "../deck/drive.js";
+import { circuits } from "../deck/track.js";
 import { ghostVehicle } from "../deck/ghost.js";
 
 const loader = carLoader();
@@ -104,6 +106,36 @@ for (const [name, wheelbase, budget] of [
     }
   });
 }
+
+test("a lapping driver gets full detail beside a player in another grid slot", async () => {
+  const { scene } = await loader.parseAsync(await glb("formula").arrayBuffer(), "");
+  const fleet = [0, 1].map(() => {
+    const rig = motor(scene, null, dye);
+    return {
+      root: new T.Group(),
+      rig,
+      offset: -0.196,
+      update: (_, dt, distance) => rig.distance(distance),
+    };
+  });
+  for (const track of circuits) {
+    const player = { slot: 1, s: -15, h: 0, offset: 2 };
+    const rival = { slot: 0, s: 98, h: 0, offset: -2 };
+    const state = { cars: [player, rival] };
+    expect(placeCars(fleet, state, 0, track)).toBe(fleet[1]);
+    expect(fleet[0].rig.tyres.visible).toBe(true);
+    rival.s = track.length - 10;
+    placeCars(fleet, state, 0, track);
+    expect(fleet[0].root.visible).toBe(true);
+    expect(fleet[0].rig.tyres.visible).toBe(false);
+    expect(fleet[0].rig.body.getObjectByName("Cockpit").visible).toBe(true);
+    expect(fleet[0].rig.body.getObjectByName("Ink").visible).toBe(true);
+    expect(fleet[0].rig.wheels.every((wheel) => wheel.visible)).toBe(true);
+    rival.finish = -1;
+    placeCars(fleet, state, 0, track);
+    expect(fleet[0].root.visible).toBe(false);
+  }
+});
 
 test("both sets of front wishbones and rods enter the painted Formula nose", async () => {
   const { scene } = await loader.parseAsync(await glb("formula").arrayBuffer(), "");

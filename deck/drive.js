@@ -23,6 +23,21 @@ function pose(root, p, h) {
   root.rotation.set(-Math.atan(pitch), Math.PI - h, -Math.atan(bank), "YXZ");
 }
 
+// race progress can differ by a lap when two cars are side by side.
+// the local driver is always first in the state, even from a later grid slot.
+export function placeCars(fleet, state, dt, track) {
+  const player = fleet[state.cars[0].slot ?? 0];
+  for (const [i, car] of state.cars.entries()) {
+    const model = fleet[car.slot ?? i];
+    model.root.visible = (car.finish ?? 0) >= 0;
+    if (!model.root.visible) continue;
+    pose(model.root, position(track, car.s, car.offset), car.h);
+    model.root.translateZ(model.offset);
+    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position));
+  }
+  return player;
+}
+
 // each panel pivots independently about the edge facing the driver.
 function racingLine(scene, camera) {
   const tile = new T.BufferGeometry();
@@ -318,32 +333,21 @@ export function createView(canvas, settings) {
       );
       chase = null;
     } else {
-      const c = state.cars[0];
       if (lastPhase === "menu" || state.phase === "grid" || state.cut) chase = null;
       camera.clearViewOffset();
-      for (const [i, car] of state.cars.entries()) {
-        const p = position(track, car.s, car.offset);
-        const obj = cars[car.slot ?? i];
-        if (car.finish < 0) {
-          obj.root.visible = false;
-          continue;
-        }
-        pose(obj.root, p, car.h);
-        obj.root.translateZ(obj.offset);
-        obj.update(car, state.paused ? 0 : dt, Math.abs(car.s - c.s));
-      }
-      seated = follow(cars[c.slot ?? 0], state, options, dt, now, track);
+      const player = placeCars(cars, state, dt, track);
+      seated = follow(player, state, options, dt, now, track);
       if (ghost) {
         if (!ghosts.has(formula)) {
-          const model = ghostVehicle(cars[0].rig, formula);
+          const model = ghostVehicle(player.rig, formula);
           fleetGroup.add(model.root);
           ghosts.set(formula, model);
         }
         const model = ghosts.get(formula);
         pose(model.root, position(track, ghost.s, ghost.offset), ghost.h);
-        model.root.translateZ(cars[0].offset);
+        model.root.translateZ(player.offset);
         const distance = model.root.position.distanceTo(camera.position);
-        const separation = model.root.position.distanceTo(cars[0].root.position);
+        const separation = model.root.position.distanceTo(player.root.position);
         // fade through an overtake, including the nose and rear-view cameras.
         const opacity =
           T.MathUtils.smoothstep(separation, 0.45, 4.2) *
