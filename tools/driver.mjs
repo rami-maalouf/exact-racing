@@ -1,13 +1,17 @@
 // a test-only input driver. check manual finishes and personal best
 // isolation, including less frequent, uneven corrections closer to the limit.
 import { circuit, circuits } from "../deck/track.js";
+import { selectedCar } from "../deck/models.js";
 import { connectGamepad } from "./gamepad.mjs";
+import { testDriver } from "./test-driver.mjs";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
-const track = circuit(new URL(url).searchParams.get("track"));
+const params = new URL(url).searchParams;
+const track = circuit(params.get("track"));
+const cars = params.has("car") ? [selectedCar(params.get("car"))] : ["formula", "gt3"];
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const trial = process.env.TRIAL === "1";
 const pad = process.env.PAD === "1";
@@ -16,28 +20,16 @@ const scenario = trial ? (pad ? "pad-trial" : "keys-trial") : pad ? "pad" : pace
 const compare = process.env.HISTORY === "1";
 const webglOnly = process.env.WEBGL_ONLY === "1";
 const gp = track.corners.length > 0;
-// stay close to the full racing path on the narrower circuits. in a timed
-// lap, make short corrections before the rack returns all the way to centre.
-const lookAhead = gp ? (pad ? 0.33 : trial ? 0.34 : 0.42) : pad ? 0.68 : paced ? 0.56 : 0.65;
 const intervals =
   gp && trial ? [24, 31, 43, 32, 36, 26, 29] : paced ? [100, 124, 94, 107, 127, 85, 120, 140, 114] : [17];
-
-function targetSpeed(guide, player, horizon = paced ? 0.27 : 0.2) {
-  // allow time to react to the next braking zone between corrections.
-  const aim = player.s + player.speed * horizon;
-  const i = guide.findIndex(([s]) => s >= aim);
-  if (i === 0) return guide[0][2];
-  assert.ok(i > 0, "target outside the published guide");
-  const [s, , speed] = guide[i - 1];
-  const [next, , limit] = guide[i];
-  return speed + ((limit - speed) * (aim - s)) / (next - s);
-}
 
 async function race(context, car, reference) {
   const page = await context.newPage();
   // vary pace in both directions to cover the live gap and the slower retry.
   const quicker = car === "formula";
+  const choice = car === "formula" ? "formula" : "gt";
   const pace = compare ? (quicker === !!reference ? 0.97 : 0.9) : trial ? 0.97 : paced ? 0.9 : 0.72;
+  const decide = testDriver(track, { car, pace, pad, paced });
   const gamepad = pad && (await connectGamepad(page));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -80,7 +72,7 @@ async function race(context, car, reference) {
     await page.goto(url);
     await garage();
     if (webglOnly) assert.equal(await page.locator("[data-gpu-refusal]").count(), 1);
-    await click(car);
+    await click(choice);
     await click(trial ? "trial" : "race");
     assert.equal(await page.textContent("#record"), reference ? "Personal best   " + reference.time : "");
     await click("launch");
@@ -88,7 +80,7 @@ async function race(context, car, reference) {
     const grid = await read();
     assert.equal(grid.circuit, track.key);
     assert.equal(grid.formula, car === "formula");
-    assert.equal(grid.model, car === "formula" ? "formula" : "gt3");
+    assert.equal(grid.model, car);
     assert.equal(grid.cars.length, trial ? 1 : 4);
     assert.equal(grid.trial, trial);
     assert.equal(grid.auto, false);
@@ -159,50 +151,17 @@ async function race(context, car, reference) {
         if (player.throttle > 0.1 && player.throttle < 0.9) powerExits++;
       }
 
-      const v = Math.max(8, player.speed);
-      const ahead = Math.max(10, v * lookAhead);
-      const [s, off] = state.guide.find(([s]) => s >= player.s + ahead);
-      const { x, z, h } = track.at(player.s);
-      const target = track.at(s);
-      const aim = off * (gp ? (pad ? 0.84 : 0.9) : 0.6);
-      const dx = target.x + Math.cos(target.h) * aim - x - Math.cos(h) * player.offset;
-      const dz = target.z + Math.sin(target.h) * aim - z - Math.sin(h) * player.offset;
-      const angle = Math.atan2(dx, -dz) - player.h - Math.atan2(player.lateral, v);
-      const yaw = (2 * v * Math.sin(angle)) / Math.hypot(dx, dz);
-      // allow for steering travel and wait for the apex before accelerating.
-      const desired = gp ? yaw + (pad ? 0.1 : 0.25) * Math.max(-0.65, Math.min(0.65, yaw)) : yaw;
-      let speed = targetSpeed(state.guide, player) * pace;
-      if (gp) speed = Math.min(speed, targetSpeed(state.guide, player, 0) * pace + 0.6);
+      const [x, y] = decide(player, state.guide);
       if (pad) {
-        // use partial steering and trigger travel, leaving the real dead zone in place.
-        const clamp = (x) => Math.max(-1, Math.min(1, x));
-        const demand = desired + 0.25 * (desired - player.yaw);
-        const stick = demand * (car === "formula" ? 1.1 : 1.5) + 0.16 * Math.sign(demand);
-        await gamepad(clamp(stick), clamp((speed - player.speed) * 0.32));
+        await gamepad(x, y);
       } else {
-        // near the limit keep turning until the car actually reaches the requested yaw rate.
-        const unwind = paced ? 0 : player.steer * 0.12;
-        const error = desired - player.yaw - unwind;
-        const turn = desired > 0.01 && error > 0 ? "d" : desired < -0.01 && error < 0 ? "a" : "";
+        const turn = x < 0 ? "a" : x > 0 ? "d" : "";
         if (turn !== steering) {
           if (steering) await page.keyboard.up(steering);
           if (turn) await page.keyboard.down(turn);
           steering = turn;
         }
-        // a held key is full throttle. ease off when asking for even more
-        // steering near full lock, then feed power back in as the car turns.
-        const lift =
-          gp &&
-          player.speed > 25 &&
-          (turn === "d" ? player.steer > 0.78 : turn === "a" && player.steer < -0.78);
-        const pedal =
-          player.speed < speed && !lift
-            ? "w"
-            : player.speed < speed + 1.2
-              ? ""
-              : car === "gt"
-                ? "s"
-                : "Space";
+        const pedal = y > 0 ? "w" : y === 0 ? "" : car === "formula" ? "Space" : "s";
         if (pedal !== held) {
           if (held) await page.keyboard.up(held);
           if (pedal) await page.keyboard.down(pedal);
@@ -318,7 +277,7 @@ async function race(context, car, reference) {
     assert.ok((await page.textContent("#record")).includes(best));
     await page.reload();
     await garage();
-    await click(car);
+    await click(choice);
     await click(trial ? "trial" : "race");
     assert.ok((await page.textContent("#record")).includes(best));
     await shot("record");
@@ -340,9 +299,9 @@ async function race(context, car, reference) {
     }
     await click("venue-" + track.key);
     assert.ok((await page.textContent("#record")).includes(best));
-    await click(car === "gt" ? "formula" : "gt");
+    await click(choice === "gt" ? "formula" : "gt");
     assert.equal(await page.textContent("#record"), "");
-    await click(car);
+    await click(choice);
     await click(trial ? "race" : "trial");
     assert.equal(await page.textContent("#record"), "");
     assert.deepEqual(errors, []);
@@ -359,7 +318,7 @@ async function race(context, car, reference) {
 
 try {
   const results = await Promise.allSettled(
-    ["formula", "gt"].map(async (car) => {
+    cars.map(async (car) => {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       try {
         const reference = await race(context, car);

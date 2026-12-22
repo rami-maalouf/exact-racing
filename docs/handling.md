@@ -17,6 +17,14 @@ A steering tap starts gently and can be unwound quickly. At full throttle the [t
 
 The [chase camera](../deck/chase.js) uses measured yaw and drift. The visual reference is the [Sorpasso launch clip](https://x.com/aryagm01/status/2135087909267197980) around 12-14 seconds. The Porsche spans about a quarter of the frame on a straight. In a bend the view shifts toward a rear three-quarter angle. Screen shape, speed, car height and reduced motion affect the framing. The road, barriers and other cars can occlude the line. Its forecast uses tyre capacity for simultaneous braking and turning, with a short look ahead for changes in curvature.
 
+### Repeating a manual lap
+
+Run `bun test tools/grid.test.js` after `bun run assets`. Each road car drives two laps at Spa and Spielberg on both digital and analogue controls. The [test driver](../tools/test-driver.mjs) reads the published guide, aims for 97% of its speed, and varies the delay between steering corrections from one to six simulation ticks. The car must finish all six sectors without a hit or recovery. At the input samples its centre must remain within the measured track width, with no contact and less than 15° of sideslip above 8 m/s.
+
+With a G 63 at Spa the old test driver could alternate between both steering stops on the uphill run after Raidillon. A five-tick delay reproduced the departure near 1,594 m. The test now looks half a second ahead in each road car on Grand Prix circuits and scales stick travel with speed. The grip limits, steering rack and target speed remain the same. A separate test repeats those five-tick holds.
+
+To check a particular car in the browser, start `./play` and run `PAD=1 TRIAL=1 bun tools/driver.mjs "http://127.0.0.1:8794/?track=spa&car=g63"`. Omit `PAD=1` to use the keyboard. The same test accepts `gt3`, `touring`, `m3` and `formula`. It checks the personal best, retry and replay after the driving test.
+
 ## Original Formula and Vector GT tests
 
 The following measurements describe the original two chassis. The current garage uses the 911 GT3 as its default road car. Older Vector GT results still play with their own model and stay separate from Porsche times. The browser turning test now uses the longer straight at Spielberg to reach the same entry speed.
@@ -196,7 +204,7 @@ All 3,072 races in this sweep used variations of one programmed driving strategy
 
 For a faster solo check, `bun run test:limit` targets 97% of the guide speed on keyboard and simulated gamepad at Costa Aurelia. The markers are hidden during gamepad runs. The external driver can still read the speed profile. Both classes must stay within 7.5 m of the centreline with no contact over two laps. The [Grand Prix checks](circuits.md) use the measured width at each station.
 
-All four runs completed both laps with no contact. These are peak values at the driver's sampling times, about 116 ms apart.
+The four original runs completed both laps with no contact. These peak values were sampled about 116 ms apart. Current browser runs use the 911 GT3 in place of the archived Vector GT.
 
 | Input | Car | Speed | Sideslip | Distance from centreline |
 | --- | --- | ---: | ---: | ---: |

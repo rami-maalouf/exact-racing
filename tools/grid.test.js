@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { vehicles } from "../deck/models.js";
+import { roadCars, vehicles } from "../deck/models.js";
+import { axes } from "../deck/gamepad.js";
+import { testDriver } from "./test-driver.mjs";
 import { acknowledged, courses, grid, ranking } from "../deck/grid.js";
 import { pack, unpack } from "../deck/archive.js";
 import { restore, backup } from "../deck/sync.js";
@@ -10,6 +12,65 @@ import { playback } from "../deck/recording.js";
 import { circuit } from "../deck/track.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
+
+function driveTrial(track, car, pad, fixedTicks) {
+  const game = soloGame(wasm);
+  game.launch(track.key, { model: car, trial: true });
+  const decide = testDriver(track, { car, pace: 0.97, pad, paced: true });
+  const device = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 8 }, () => ({ value: 0 })) };
+  game.advance(3 + 1 / 60, [0, 1]);
+  let state = JSON.parse(game.frame);
+  let seed = 53;
+  let peakSlip = 0;
+  while (state.phase === "racing" && state.time < 510) {
+    const player = state.cars[0];
+    const limit = track.at(player.s).half;
+    if (player.impact || Math.abs(player.offset) > limit) {
+      throw Error("contact or outside the track " + JSON.stringify(player));
+    }
+    if (player.speed > 8) peakSlip = Math.max(peakSlip, Math.abs(Math.atan2(player.lateral, player.speed)));
+    const [steer, pedal] = decide(player, state.guide);
+    if (pad) {
+      device.axes[0] = steer;
+      device.buttons[6].value = Math.max(0, -pedal);
+      device.buttons[7].value = Math.max(0, pedal);
+    } else {
+      game.input.key("KeyA", steer < 0);
+      game.input.key("KeyD", steer > 0);
+      game.input.key("KeyS", pedal < 0);
+      game.input.key("KeyW", pedal > 0);
+    }
+    const { x, y } = axes(device);
+    // repeatably vary the time between inputs from one to six ticks.
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const ticks = fixedTicks ?? 1 + Math.floor((seed * 6) / 2 ** 32);
+    game.advance(ticks / 60, [x, y]);
+    state = JSON.parse(game.frame);
+  }
+  expect(state.phase).toBe("finished");
+  expect(state.model).toBe(car);
+  expect(state.assisted).toBe(false);
+  expect(state.auto).toBe(false);
+  expect(state.cars[0].hits).toBe(0);
+  expect(state.sectors).toHaveLength(6);
+  expect((peakSlip * 180) / Math.PI).toBeLessThan(15);
+}
+
+describe("unassisted road car trials", () => {
+  for (const key of ["spa", "spielberg"]) {
+    const track = circuit(key);
+    for (const { id: car } of roadCars) {
+      for (const pad of [false, true]) {
+        test(`${key} ${car} on ${pad ? "gamepad" : "keys"} with uneven input timing`, () => {
+          driveTrial(track, car, pad);
+        });
+      }
+    }
+  }
+  test("the g 63 stays on the road after raidillon with five ticks between stick inputs", () => {
+    driveTrial(circuit("spa"), "g63", true, 5);
+  });
+});
 
 describe("webgl without a webgpu world", () => {
   test("solo and network cars respond identically to the same pedals", () => {
