@@ -15,7 +15,11 @@ These are simulated results on level, dry asphalt. Run the [vehicle tests](../lo
 
 A steering tap starts gently and can be unwound quickly. At full throttle the [tyre solver](../logic/src/dynamics.rs) splits drive between the axle contacts, limiting torque at launch when one tyre unloads. As wheel speeds diverge in a turn, the more heavily loaded tyre can take more torque. No steering command is generated from track position. To check, leave the steering centred after starting a G 63 time trial at Spielberg. The car should run up the straight and continue straight through the braking zone unless you intervene.
 
-The [chase camera](../deck/chase.js) uses measured yaw and drift. The visual reference is the [Sorpasso launch clip](https://x.com/aryagm01/status/2135087909267197980) around 12-14 seconds. The Porsche spans about a quarter of the frame on a straight. In a bend the view shifts toward a rear three-quarter angle. Screen shape, speed, car height and reduced motion affect the framing. The road, barriers and other cars can occlude the line. Its forecast uses tyre capacity for simultaneous braking and turning, with a short look ahead for changes in curvature.
+The [chase camera](../deck/chase.js) keeps the low framing of the [Sorpasso launch clip](https://x.com/aryagm01/status/2135087909267197980) around 12-14 seconds. The Porsche spans about a quarter of a wide screen on a straight. In a bend, the camera trails the car's heading and looks straight along the arm. The car can lean on its suspension while the horizon stays level. A portrait screen or reduced motion shortens the delay.
+
+Try the GT3 at La Source. Watch the grandstand as you release the steering on exit. Its movement should slow to a stop without reversing. The [turn tests](../tools/motors.test.js) repeat this in both directions and check that a U-turn feels consistent across frame rates.
+
+The road, barriers and other cars can occlude the racing line. Its forecast uses tyre capacity for simultaneous braking and turning, with a short look ahead for changes in curvature.
 
 ### Braking in an established bend
 

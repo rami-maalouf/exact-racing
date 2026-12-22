@@ -272,24 +272,55 @@ test("the chase lens matches city and circuit and keeps a fixed view with reduce
   }
 });
 
-test("chase rotation is continuous across north and settles at the same angle across frame rates", () => {
-  for (const hz of [30, 60, 120]) {
+test("the car turns first and the chase view never swings back at corner exit", () => {
+  for (const direction of [-1, 1]) {
     const arm = chaseArm();
-    let heading = 3;
-    let pan = 3;
-    for (let i = 0; i < 2 * hz; i++) {
-      heading += 0.5 / hz;
-      const wrapped = Math.atan2(Math.sin(heading), Math.cos(heading));
-      const next = arm.follow(wrapped, 24, 1 / hz, false, 0.5);
-      const step = Math.atan2(Math.sin(next.pan - pan), Math.cos(next.pan - pan));
-      expect(Math.abs(step)).toBeLessThan(1.6 / hz);
-      pan = next.pan;
+    let pan = arm.follow(0, 0);
+    // half a second on the steering, then let go and coast straight.
+    for (let i = 1; i <= 90; i++) {
+      const h = Math.min(i, 30) * 0.012;
+      const next = arm.follow(h * direction, 1 / 60) * direction;
+      expect(next).toBeGreaterThanOrEqual(pan);
+      expect(next).toBeLessThanOrEqual(h);
+      if (i === 30) {
+        expect(h - next).toBeGreaterThan(0.03);
+        expect(h - next).toBeLessThan(0.1);
+      }
+      pan = next;
     }
-    expect(pan - (heading - 2 * Math.PI)).toBeCloseTo(0.22, 1);
-    const paused = arm.follow(heading - 2 * Math.PI, 24, 0, false, 0.5);
-    expect(paused.pan).toBeCloseTo(pan, 5);
-    arm.reset();
-    expect(arm.follow(1, 24, 1 / hz, true, 0.5)).toEqual({ pan: 1, lead: 0 });
-    expect(arm.follow(-1, 0, 1 / hz, false, 0)).toEqual({ pan: -1, lead: 0 });
+    expect(pan).toBeCloseTo(0.36, 4);
+  }
+});
+
+test("a u-turn across the angle wrap has the same trailing angle at different frame rates", () => {
+  function turn(hz, aspect, reduced = false) {
+    const arm = chaseArm();
+    let pan = arm.follow(3, 0);
+    for (let i = 1; i <= 3 * hz; i++) {
+      const h = 3 + Math.PI * i / (3 * hz);
+      const next = arm.follow(Math.atan2(Math.sin(h), Math.cos(h)), 1 / hz, aspect, reduced);
+      expect(next - pan).toBeGreaterThan(0);
+      expect(next - pan).toBeLessThan(1.06 / hz);
+      pan = next;
+    }
+    return 3 + Math.PI - pan;
+  }
+  const lag = turn(60, 16 / 9);
+  expect(lag).toBeLessThan(0.13);
+  expect(turn(60, 16 / 9, true)).toBeLessThan(lag);
+  expect(turn(60, 9 / 19)).toBeLessThan(0.065);
+  for (const hz of [24, 30, 90, 120, 144]) expect(turn(hz, 16 / 9)).toBeCloseTo(lag, 8);
+});
+
+test("chase holds on pause and does not carry rotation across resets or cuts", () => {
+  const arm = chaseArm();
+  arm.follow(0, 0);
+  const pan = arm.follow(0.15, 0.05);
+  expect(arm.follow(0.15, 0)).toBe(pan);
+  expect(arm.follow(-2.1, 1 / 60)).toBe(-2.1);
+  arm.reset();
+  expect(arm.follow(-2, 0)).toBe(-2);
+  for (let i = 0; i < 5; i++) {
+    expect(arm.follow(-2, 1 / 60)).toBe(-2);
   }
 });

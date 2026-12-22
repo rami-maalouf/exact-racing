@@ -244,12 +244,9 @@ export function createView(canvas, settings) {
     const { x, y, z } = player.root.position;
     const onBoard = options.camera !== "chase",
       lookBack = options.behind;
-    // the camera responds to inertia and slip, never to a planned route.
-    const slip = Math.atan2(c.lateral, Math.max(8, Math.abs(c.speed)));
     const lens = chaseLens(vehicleId(state), speed, camera.aspect, reduce.matches);
-    const arm = chase.follow(c.h, speed, state.paused ? 0 : dt, reduce.matches, c.yaw, slip);
-    const h = lookBack ? c.h + Math.PI : (onBoard ? c.h : arm.pan) + (options.pan || 0) * 1.65;
-    const aim = h + (onBoard || lookBack ? 0 : arm.lead);
+    const pan = chase.follow(c.h, state.paused ? 0 : dt, camera.aspect, reduce.matches);
+    const h = lookBack ? c.h + Math.PI : (onBoard ? c.h : pan) + (options.pan || 0) * 1.65;
     const head = onBoard ? (formula ? 0.88 : state.model === "g63" ? 1.61 : state.model === "m3" ? 1.19 : 1.1) : lens.eye;
     camera.userData.head = head;
     const road = track.at(c.s);
@@ -276,17 +273,16 @@ export function createView(canvas, settings) {
     const ahead = onBoard ? 24 : 12;
     camera.fov = onBoard ? 69 + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24 : lens.fov;
     camera.lookAt(
-      x + Math.sin(aim) * ahead,
+      x + Math.sin(h) * ahead,
       y +
         pitch * ahead +
         (onBoard ? 0.55 : head + Math.tan(lens.pitch) * (dist + ahead)) +
         clamp(c.ax * 0.008, -0.2, 0.085) -
         (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
-      z - Math.cos(aim) * ahead,
+      z - Math.cos(h) * ahead,
     );
     camera.rotateZ(
-      bank * (onBoard ? 0.82 : 0.33) +
-        clamp(c.ay * (onBoard ? 0.0012 : 0.00042), -0.04, 0.04) +
+      (onBoard ? bank * 0.82 + clamp(c.ay * 0.0012, -0.04, 0.04) : 0) +
         (reduce.matches ? 0 : shake * 0.016 * Math.sin(state.time * 49)),
     );
   }

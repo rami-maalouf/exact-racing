@@ -41,7 +41,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
 
-Chase view sits low behind the car and follows its yaw and slide. It eases out with speed. With reduced motion the lens stays fixed. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
+Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed. With reduced motion the lens stays fixed. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 
 ## PlayStation, Xbox and touch controls
 
