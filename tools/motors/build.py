@@ -210,7 +210,6 @@ def build():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, help="write all models to an isolated deck for inspection")
-    parser.add_argument("--city", type=Path, help="also refresh the shared city fleet in this checkout")
     parser.add_argument("--only", type=str, choices=models)
     parser.add_argument("--livery", action="store_true", help="pack the game decals into editable files")
     parser.add_argument(
@@ -220,6 +219,8 @@ def build():
         "--uncompressed", action="store_true", help="export conventional glTF to --out for comparison"
     )
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if args.out:
+        args.out = args.out.resolve()
     if args.uncompressed and not args.out:
         parser.error("--uncompressed requires --out")
     compress = not args.uncompressed
@@ -234,10 +235,8 @@ def build():
         meshopt.EXP_FILTER_BITS = 18
     if args.draft and not args.out:
         parser.error("--draft requires --out")
-    if args.city and not (args.city / "deck" / "vehicle.js").exists():
-        parser.error("--city must point to the root of the city game")
-    if args.city and not (args.out or args.only):
-        shutil.copyfile(ROOT / "deck/vector.js", args.city / "deck/vector.js")
+    if args.only in ("avenue", "highland") and not args.out:
+        parser.error("choose an --out folder for the street car collection")
     directory = args.out / "studio" if args.out else ROOT / "artifacts/motors"
     graphics = None
     if args.livery and not args.draft:
@@ -247,16 +246,12 @@ def build():
     for key, spec in models.items():
         if args.only and args.only != key:
             continue
-        racing = key in ("formula", "vector")
-        if not (args.out or racing or args.city):
+        if not args.out and key not in ("formula", "vector"):
             continue
-        dest = args.out or (ROOT if racing else args.city) / "deck"
+        dest = args.out or ROOT / "deck"
         export(spec, dest, None if args.draft else directory, False, args.draft, compress, graphics)
-        city = args.out or (args.city and args.city / "deck")
-        if city and key != "formula":
-            if city != dest:
-                shutil.copyfile(dest / spec.file, city / spec.file)
-            export(spec, city / "mobile", None, True, args.draft, compress)
+        if args.out and key != "formula":
+            export(spec, dest / "mobile", None, True, args.draft, compress)
 
 
 if __name__ == "__main__":

@@ -10,8 +10,8 @@ import { carLoader } from "../../deck/vector.js";
 
 const root = resolve(import.meta.dir, "../..");
 const {
-  values: { city },
-} = parseArgs({ options: { city: { type: "string" } } });
+  values: { collection },
+} = parseArgs({ options: { collection: { type: "string" } } });
 const loader = carLoader();
 
 async function read(file) {
@@ -45,7 +45,7 @@ function compareMesh(a, b, errors) {
 }
 
 async function inspect(folder, name) {
-  const [source, model] = await Promise.all([read(join(scratch, name)), read(join(folder, "deck", name))]);
+  const [source, model] = await Promise.all([read(join(scratch, name)), read(join(folder, name))]);
   const errors = new Map();
   source.traverse((a) => {
     const b = model.getObjectByName(a.name);
@@ -70,16 +70,11 @@ try {
     stdout: "inherit",
   });
   assert.equal(await build.exited, 0, "full-precision export failed");
-  for (const file of ["formula.glb", "vector-gt.glb"]) await inspect(root, file);
-  if (city) {
-    for (const file of ["vector.js", "vector-gt.glb", "meshopt-license.txt"]) {
-      const local = await Bun.file(join(root, "deck", file)).bytes();
-      const peer = await Bun.file(join(city, "deck", file)).bytes();
-      assert.ok(Buffer.from(local).equals(peer), file + " differs between games");
-    }
+  for (const file of ["formula.glb", "vector-gt.glb"]) await inspect(collection ?? join(root, "deck"), file);
+  if (collection) {
     for (const file of ["vector-gt.glb", "realistic-modern-car.glb", "red-crossover-suv.glb"]) {
-      if (file !== "vector-gt.glb") await inspect(city, file);
-      await inspect(city, "mobile/" + file);
+      if (file !== "vector-gt.glb") await inspect(collection, file);
+      await inspect(collection, "mobile/" + file);
     }
   }
 } finally {
