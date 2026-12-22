@@ -1,5 +1,9 @@
 # Exact Racing
 
+[Race online](https://race.opencitystreets.com/) on desktop or phone. Choose your circuit and car, then open **Multiplayer**. **Quick race** finds a grid running that combination. **Create private room** gives you a link and seven-character code. Friends can use either, even if they picked a different track. When two to four drivers have marked themselves ready, the lights start for everyone.
+
+Guests get a random name that stays in this browser. Open the driver icon to use your Play the 6ix / Open City Streets account, reserve a username or back up your races. After signing in you can add this device's guest races from **Driver profile**. Each account has its own local copy and private backup. Sign in on another device to see results and load recordings on demand.
+
 [Play on this Mac](http://127.0.0.1:8794/) or run `./play` with the Exact drive mounted. The launcher builds the game when needed and opens the local circuit. Use `./play --no-open` to keep it in the terminal. The game runs in a desktop or touch browser with WebGL 2 and the Exact web runtime.
 
 ![Formula arriving too fast for the first corner, with red markers falling away to yellow](docs/first-corner.jpg)
@@ -36,13 +40,21 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
 
+## Racing with friends
+
+Every grid uses the same car class. Only connected drivers take seats. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.
+
+Escape opens settings and brakes your car while the others continue racing. A brief connection loss holds your seat for 15 seconds. Leaving the race retires the car. After the first finish the remaining drivers have 90 seconds to complete their laps, with a 20-minute limit for the race. At the results screen the remaining drivers can choose **Ready for rematch**. Online races are saved separately from solo records. Use **Race history** in the garage to watch a finished multiplayer race from your own car.
+
 ## Racing your ghost
 
 Finish a manual race or time trial without using **Recover car**. The next time you start with that car, circuit and session, the [translucent car](docs/ghost.jpg) follows your quickest recorded two-lap run from the same grid slot. Its cyan diamond on the map stays visible even when the car is out of sight. The gap measures how much earlier or later you reached the same point on the same lap. A green minus means you’re ahead. An orange plus means you’re behind. Passing through the ghost has no effect on either car.
 
 Open [Race history](docs/history.jpg) from the garage or the finish screen. Choose **Race this ghost** to challenge a particular result, including a slower one. Retries keep that choice until you return to the garage. **Watch replay** plays the saved field at half, normal or double speed. Drag the timeline or press the left and right arrows to move five seconds at a time. Press C to change cameras and Escape to return to the results.
 
-The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Recordings stay in this browser at this game address. Clearing site data removes them. Earlier personal bests appear as time-only entries. Recovery and taking over a running demo save results without a replay. Watching a demo, restarting or leaving early creates no result.
+The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Earlier personal bests appear as time-only entries. Recovery and taking over a running demo save results without a replay. Watching a demo, restarting or leaving early creates no result.
+
+Guest recordings stay in this browser at this game address. Clearing site data removes them. To move earlier races from the Mac build, open **Profile** then **Move races between devices** and **Save file**. On the racing site sign in and use **Import file** in the same panel. This carries the replays as well as the results. Check the backup status before clearing browser storage.
 
 ## How the driving works
 
@@ -75,6 +87,10 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | Command | What it checks or runs |
 | --- | --- |
 | `bun run dev` | Build the local Three.js bundle and start Exact's web development loop |
+| `bun run release` | Build the game and shared multiplayer physics with production settings |
+| `bun run test:accounts` | Check guest saves, email sign-in, reserved usernames, replay transfer and revocation on the paired local Workers |
+| `bun run test:rooms` | Check quick matching, joining by code, touch, delayed packets, reconnect and retirement on the paired local Workers |
+| `MEMBER=1 bun run test:multiplayer` | Drive a full private race with a signed-in driver and a guest, then verify the rematch and replays. Omit `MEMBER=1` to race two guests |
 | `bun run build` | Check the geometry, bundle Three.js and package the web game |
 | `bun run test` | Track consistency, ghost timing and playback, Rust gameplay, determinism and Contract diagnostics |
 | `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |

@@ -9,8 +9,8 @@ const { proof, completedWorldFrame, worldPixels } = process.env.EXACT
   ? await import(resolve(process.env.EXACT, "game/proof.mjs"))
   : await import("./.exact/checkout/game/proof.mjs");
 
-// include the ignored browser bundle produced by bun run vendor in the snapshot.
-export const proofData = ["deck/three.js", "deck/three-license.txt"];
+// include both ignored bundles in the proof snapshot.
+export const proofData = ["deck/three.js", "deck/three-license.txt", "deck/grid.wasm"];
 
 // the world exists from the moment the garage opens.
 const play = async (session) => session.world("world");

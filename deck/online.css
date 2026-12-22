@@ -98,7 +98,7 @@
   #racing .garage-tools [data-action="account"] span { display: none; }
 }
 @media (max-width: 680px) and (min-aspect-ratio: 24/25), (max-width: 450px) {
-  #racing .garage-tools [data-action="history"] { min-height: 40px; width: 40px; padding: 0; }
+  #racing #garage .garage-tools [data-action="history"] { min-height: 40px; width: 40px; padding: 0; }
   #racing .garage-tools [data-action="history"] :is(span, b) { display: none; }
   #racing .garage-tools { gap: 4px; }
   #racing .garage-tools .audio { min-height: 40px; height: 40px; width: 40px; }
@@ -111,4 +111,171 @@
   .pit .license { padding: 12px; font-size: 14px; }
   .pit .license svg { display: none; }
   .pit .license span { font-size: 12px; }
+}
+
+#racing .sessions {
+  grid-template-columns: 0.68fr 0.88fr 1.1fr;
+  container-type: inline-size;
+}
+#racing .switch.sessions button {
+  font-size: clamp(12px, 4.6cqw, 16px);
+  white-space: nowrap;
+}
+#racing .sessions [data-action="online"] { color: #8be8fa; }
+#racing .sessions [data-action="online"]:hover { background-color: #64d8ef26; }
+#multiplayer .outline {
+  width: 100%;
+  margin-top: 10px;
+  background: #192432;
+  min-height: 48px;
+}
+#multiplayer .outline:hover { background: #243448; }
+#multiplayer form { margin-top: 22px; }
+#race-code:not(:placeholder-shown) { text-transform: uppercase; letter-spacing: 0.12em; }
+.invite {
+  background: #192432;
+  padding: 6px 14px;
+  margin-bottom: 20px;
+}
+.invite strong {
+  font-weight: 800;
+  font-size: clamp(18px, 5vw, 24px);
+  letter-spacing: 0.12em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#multiplayer .invite button { color: #8be8fa; }
+#multiplayer [data-room="leave"] { width: 100%; margin-top: 4px; color: #c2cbd8; }
+#multiplayer .lobby p { margin: 16px 0; }
+.roster > div, #order > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 6px;
+  border-bottom: 1px solid #ffffff1a;
+}
+.roster b, #order b {
+  color: var(--team);
+  border-left: 4px solid;
+  padding-left: 10px;
+}
+.roster strong, #order strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.roster small, #order small { margin: 0 0 0 auto; font-size: 13px; color: #c9d4e2; }
+.roster .prepared small { color: #87ecc1; }
+.roster .vacant { opacity: 0.56; }
+.roster .vacant strong { font-weight: 400; }
+#classification { margin: 12px 0; }
+#classification > div { padding: 6px 4px; font-size: 14px; }
+#racing:not(.in-race) :is(#classification, #order),
+#racing.in-race #pause :is([data-action="ghost"], [data-action="restart"], [data-action="recover"], .keys),
+#racing.in-race #finish [data-action="history"] { display: none; }
+#racing.in-race .sheet .other { grid-template-columns: 1fr; }
+#racing.in-race #pause .tuning { grid-template-columns: 1fr 1fr; }
+#racing.in-race #pause .tuning [data-action="audio"] { grid-column: 1 / -1; }
+#racing.in-race #pause .ghost-info { margin: 24px 0; line-height: 1.5; }
+#racing.in-race #finish .primary:disabled { background: #283542; color: #b7c3d3; cursor: default; }
+#racing.in-race #finish .primary:disabled svg { display: none; }
+#racing.in-race #finish .sheet { padding-block: clamp(19px, 3vh, 36px); }
+#racing.in-race #finish h2 { font-size: clamp(32px, 5vh, 56px); }
+#order {
+  position: absolute;
+  left: 3vw;
+  top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 54px);
+  min-width: 170px;
+  max-width: min(32vw, 274px);
+  font-size: 14px;
+  background: #070d18cc;
+}
+#order > div { padding: 6px 10px 6px 0; }
+#order .own, #classification .own { background: #ffffff1a; }
+#connection {
+  position: absolute;
+  z-index: 2;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  background: #0c121ce6;
+  color: #ffcf95;
+  pointer-events: none;
+}
+@media (max-width: 780px), (max-height: 540px) {
+  #order {
+    min-width: 0;
+    width: min(35vw, 160px);
+    font-size: 11px;
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 65px);
+  }
+  #order small { display: none; }
+  #order > div { padding: 3px 6px 3px 0; gap: 5px; }
+  #order b { padding-left: 5px; border-left-width: 3px; }
+  #order .own { color: #9cecff; }
+}
+@media (max-height: 430px) {
+  #order { top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 42px); }
+}
+@media (max-width: 400px) {
+  .roster { font-size: 14px; }
+  .roster > div { gap: 6px; padding-inline: 0; }
+  .roster small { font-size: 12px; }
+  #multiplayer .invite button { font-size: 13px; }
+}
+@media (max-height: 560px) and (min-width: 480px) {
+  #racing .pit { width: min(740px, 96vw); max-height: 97dvh; padding: 14px 20px; }
+  .pit .pit-head { margin-bottom: 14px; }
+  #racing .pit h2 { font-size: 30px; margin-top: 6px; }
+  #account[open], #multiplayer :is(.join, .lobby) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+  #account .pit-head { grid-area: 1 / 1 / 2 / 3; }
+  #account :is(.visitor, .member) { grid-area: 2 / 2 / 5 / 3; }
+  #account .license { grid-area: 2 / 1; padding: 12px; margin-bottom: 0; }
+  #account details { grid-area: 3 / 1; }
+  #account .pit-foot { grid-area: 4 / 1; margin-top: 6px; }
+  #account .pit-feedback { grid-column: 1 / -1; }
+  #account :is(.sync-info, details) { margin-top: 8px; padding-top: 4px; }
+  #account summary { line-height: 1.35; padding: 12px 0; }
+  #account .visitor p { margin-bottom: 12px; }
+  #multiplayer :is(.join, .lobby) {
+    align-items: center;
+  }
+  #multiplayer .lobby { grid-template-rows: auto auto auto auto; }
+  #multiplayer .roster { grid-area: 1 / 1 / 5; }
+  #multiplayer .license { grid-area: 1 / 1; padding: 13px; margin: 0; }
+  #multiplayer .join p { grid-area: 2 / 1 / 4; margin: 10px 0 0; align-self: start; }
+  #multiplayer :is(.invite, form) { margin: 0; }
+  #multiplayer .invite { padding: 0 9px; }
+  #multiplayer .invite strong { font-size: 18px; }
+  #multiplayer .invite button { font-size: 13px; }
+  #multiplayer :is(.outline, form) { grid-column: 2; }
+  #multiplayer .lobby p { margin: 10px 0; }
+  .pit p { font-size: 14px; }
+  #multiplayer .pit-feedback:not(:empty) { margin: 8px 0 0; }
+  #racing.in-race #pause .tuning { grid-template-columns: repeat(3, 1fr); }
+  #racing.in-race #pause .tuning [data-action="audio"] { grid-column: auto; }
+}
+@media (max-height: 560px) and (480px <= width <= 720px) {
+  #racing .pit { padding-inline: 14px; }
+  #account[open], #multiplayer :is(.join, .lobby) { column-gap: 13px; }
+  .pit .license { font-size: 14px; gap: 6px; }
+  .pit .license svg { display: none; }
+  .pit .license span { font-size: 12px; }
+  .pit .roster > div { font-size: 13px; gap: 6px; padding-inline: 0; }
+  .pit .roster small { font-size: 12px; }
+  #racing #account .pit-foot button { font-size: 13px; }
+  #racing #account details button { font-size: 13px; }
+  .pit .pit-row { gap: 8px; }
+}
+@media (max-height: 365px) and (min-width: 480px) {
+  #racing .pit { padding-block: 8px; }
+  .pit .pit-head { margin-bottom: 8px; }
+  #multiplayer .lobby p { margin-block: 5px; }
+  #multiplayer .roster > div { padding-block: 8px; }
 }

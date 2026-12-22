@@ -3,8 +3,53 @@ import { acknowledged, courses, grid, ranking } from "../deck/grid.js";
 import { pack, unpack } from "../deck/archive.js";
 import { restore, backup } from "../deck/sync.js";
 import { raceBook } from "../deck/runs.js";
+import { controls, session } from "../deck/session.js";
+import { playback } from "../deck/recording.js";
+import { circuit } from "../deck/track.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
+
+test("touch, keys and a gamepad steer independently of the guide", () => {
+  const buttons = Array.from({ length: 8 }, () => ({ value: 0 }));
+  buttons[7].value = 0.8;
+  const pad = { axes: [-0.14, 0], buttons };
+  expect(controls(new Set(), pad)).toEqual([0, 0.8]);
+  pad.axes[0] = 1;
+  expect(controls(new Set(), pad)).toEqual([1, 0.8]);
+  expect(controls(new Set(["left", "brake", "gas"]), pad)).toEqual([-1, -1]);
+  expect(controls(new Set(["gas", "right"]))).toEqual([1, 1]);
+});
+
+test("prediction responds before acknowledgment and never awards an unconfirmed finish", () => {
+  const field = grid(wasm, "aurelia", true, 2);
+  const requests = [];
+  const round = session(wasm, { circuit: "aurelia", formula: true, roster: [{}, {}], slot: 1 },
+    msg => requests.push(msg));
+  round.latency(90);
+  round.receive(field.snapshot(180), 0);
+  round.render(0, 0.2, 1);
+  expect(requests).toEqual([["drive", 1, 0.2, 1, false]]);
+  expect(round.render(66, 0.2, 1).cars[0].speed).toBeGreaterThan(0);
+  field.control(1, 1, 0.2, 1, false);
+  round.receive(field.snapshot(5), 85);
+  const approach = field.snapshot();
+  const track = circuit("aurelia");
+  approach[0] = 108 * 60;
+  approach[37] = 2 * track.length - 0.5;
+  approach[39] = 42;
+  approach.set([20, 36, 51, 72, 89], 37 + 29);
+  field.restore(approach);
+  round.receive(approach, 108000);
+  expect(round.render(108040, 0, 1).phase).toBe("racing");
+  round.receive(field.snapshot(5), 108085);
+  const end = round.render(108085, 0, 1);
+  expect(end.phase).toBe("finished");
+  expect(end.time).toBe(field.state(1).time);
+  const { run, frames } = round.capture.finish(end, track);
+  const replay = playback(run, frames);
+  expect(replay.at(1).cars.map(c => c.slot)).toEqual([1, 0]);
+  expect(replay.at(run.time).cars[0].finish).toBe(run.time);
+});
 
 describe("network physics", () => {
   for (const course of courses) {

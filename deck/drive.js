@@ -63,6 +63,7 @@ function racingLine(scene, camera) {
         cars.some(
           (other, j) =>
             j &&
+            !(other.finish < 0) &&
             Math.abs(other.s - s - track.length * Math.round((other.s - s) / track.length)) < 3 &&
             Math.abs(other.offset - side) < 2,
         )
@@ -241,12 +242,16 @@ export function createView(canvas) {
       camera.clearViewOffset();
       for (const [i, car] of state.cars.entries()) {
         const p = position(track, car.s, car.offset);
-        const obj = cars[i];
+        const obj = cars[car.slot ?? i];
+        if (car.finish < 0) {
+          obj.root.visible = false;
+          continue;
+        }
         pose(obj.root, p, car.h);
         if (formula) obj.root.translateZ(-0.196);
         obj.update(car, state.paused ? 0 : dt, Math.abs(car.s - c.s));
       }
-      const { x, y, z } = cars[0].root.position;
+      const { x, y, z } = cars[c.slot ?? 0].root.position;
       const onBoard = options.camera === "nose",
         lookBack = options.behind;
       const speed = Math.hypot(c.speed, c.lateral);

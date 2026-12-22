@@ -1,13 +1,12 @@
 // run against the paired local workers. only wrangler's simulated inbox is read.
 import assert from "node:assert/strict";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { signIn } from "./login.mjs";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 
 const url = process.argv[2] || "http://127.0.0.1:8795/";
 const local = (address) => /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(address);
 assert(local(url));
-const mail = resolve(process.env.RACE_MAIL || "../toronto-drive/hosting/race/.build/local/hosting/.wrangler/tmp");
-const inbox = () => new Set(new Bun.Glob("email/**/email-text/*.txt").scanSync({ cwd: mail, absolute: true }));
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const handle = "Pilot_" + crypto.randomUUID().slice(0, 8);
 const errors = [];
@@ -23,31 +22,6 @@ async function open(settings = {}) {
   return page;
 }
 const driver = page => page.evaluate(async () => (await fetch("/api/driver")).json());
-async function signIn(page) {
-  await page.click('[data-action="account"]');
-  const signIn = (await driver(page)).signIn;
-  assert(local(signIn));
-  await profile(page, "signin");
-  await page.waitForURL(signIn);
-  assert(local(page.url()));
-  await page.waitForSelector("#address");
-  await shot(page, "sign-in");
-  const before = inbox();
-  await page.fill("#address", handle + "@example.invalid");
-  await page.click("#signin button");
-  await page.waitForSelector("#otp");
-  let code;
-  for (let i = 0; i < 40 && !code; i++) {
-    for (const file of inbox()) {
-      if (!before.has(file)) code = (await Bun.file(file).text()).match(/Your code is (\d{6})/)?.[1];
-    }
-    if (!code) await page.waitForTimeout(100);
-  }
-  assert(code, "No local test message");
-  await page.fill("#otp", code);
-  await page.click("#verify button");
-  await page.waitForSelector("#account[open]");
-}
 
 try {
   const first = await open();
@@ -86,7 +60,7 @@ try {
   const backup = await (await file).path();
   await shot(first, "guest");
   await profile(first, "close");
-  await signIn(first);
+  await signIn(first, handle, shot);
   assert.equal(await first.locator("#garage [data-action=history] b").textContent(), "");
   await shot(first, "member");
   await first.fill("#handle", handle);

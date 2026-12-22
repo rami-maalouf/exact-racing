@@ -5,7 +5,7 @@ import { sameEvent } from "./runs.js";
 import { lapTable, lapTime, time } from "./timing.js";
 
 const car = (run) => (run.formula ? "Formula" : "Vector GT");
-const mode = (run) => (run.trial ? "Time trial" : "Race");
+const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
 const session = (run) => mode(run) + (run.trial || run.legacy ? "" : " · P" + run.place);
 const date = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
@@ -64,7 +64,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
       <div class="filters">
         <select aria-label="Circuit"><option value="">All circuits</option>${circuits.map((t) => `<option value="${t.key}">${t.name}</option>`).join("")}</select>
         <select aria-label="Car"><option value="">All cars</option><option>Formula</option><option>Vector GT</option></select>
-        <select aria-label="Session"><option value="">All sessions</option><option>Race</option><option>Time trial</option></select>
+        <select aria-label="Session"><option value="">All sessions</option><option>Race</option><option>Time trial</option><option>Multiplayer</option></select>
       </div>
       <div class="log-body">
         <div class="run-list" aria-label="Saved results" role="group"></div>
@@ -119,7 +119,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
     const lap = !run.legacy && Math.min(lapTime(run.sectors, 0), lapTime(run.sectors, 3));
     $(".run-detail").innerHTML = `
       <div class="run-info">
-        <div class="eyebrow">${car(run)} <span>/</span> ${session(run)}${run.place && !run.trial ? " / 4" : ""}</div>
+        <div class="eyebrow">${car(run)} <span>/</span> ${session(run)}${run.place && !run.trial ? " / " + (run.drivers ?? 4) : ""}</div>
         <h3>${track.name}</h3>
         <small>${when(run)}</small>
         ${outline(track)}
@@ -141,8 +141,8 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
       ${
         playable
           ? `<div class="run-actions">
-        <button data-log="challenge" class="primary">Race this ghost ${icon("arrow")}</button>
-        <button data-log="review">${icon("watch")} Watch replay</button>
+        ${run.online ? "" : `<button data-log="challenge" class="primary">Race this ghost ${icon("arrow")}</button>`}
+        <button data-log="review" class="${run.online ? "primary" : ""}">${icon("watch")} Watch replay</button>
       </div>`
           : ""
       }`;
@@ -174,7 +174,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
       return;
     }
     const best = new Map();
-    const key = (run) => [run.circuit, run.formula, run.trial].join(":");
+    const key = (run) => [run.circuit, run.formula, mode(run)].join(":");
     for (const run of filtered) {
       if (!run.assisted && !(best.get(key(run))?.time <= run.time)) best.set(key(run), run);
     }
@@ -345,7 +345,7 @@ export function raceHistory(root, book, icon, challenge, startAudio) {
     scrub.style.setProperty("--played", (100 * elapsed) / run.time + "%");
     $(".playback-clock").textContent = time(elapsed) + "  /  " + time(run.time);
     $(".readout span").textContent =
-      (run.trial ? "Solo" : "P" + place + " / 4") + "   ·   Lap " + lap + " / 2";
+      (run.trial ? "Solo" : "P" + place + " / " + cars.length) + "   ·   Lap " + lap + " / 2";
     $(".readout b").textContent =
       Math.round(3.6 * Math.hypot(c.speed, c.lateral)) + " km/h   ·   " + (c.gear || "R");
     return {

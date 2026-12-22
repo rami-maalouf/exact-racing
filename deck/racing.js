@@ -6,6 +6,7 @@ import { recorder, playback } from "./recording.js";
 import { raceBook, bestRun, recordKey, savedTime } from "./runs.js";
 import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
+import { multiplayer, colors } from "./multiplayer.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
 
@@ -49,7 +50,7 @@ root.innerHTML = `
       <h1 aria-live="polite"></h1>
       <div class="settings">
         <div class="switch" role="group" aria-label="Car class"><button data-action="formula">Formula</button><button data-action="gt">Vector GT</button></div>
-        <div class="switch" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button></div>
+        <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
         <div class="details"></div>
         ${action("launch", "Start race")}
         <div class="secondary">
@@ -63,6 +64,7 @@ root.innerHTML = `
   </section>
   <section id="hud" hidden>
     <div id="position"><div id="place"></div><div id="lap"></div></div>
+    <div id="order" aria-label="Running order"></div>
     <div id="gap" hidden><span>Ghost</span><strong></strong><small></small></div>
     <div class="timing">
       <strong id="clock"></strong><small id="split"></small>
@@ -76,6 +78,7 @@ root.innerHTML = `
     <button id="takeover" data-action="auto" hidden>Take control</button>
     <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
   </section>
+  <div id="connection" role="status" hidden></div>
   <section id="pause" class="overlay" hidden>
     <div class="sheet"><div class="eyebrow"></div>
       <h2>Paused</h2>
@@ -93,6 +96,7 @@ root.innerHTML = `
     <div class="sheet"><div class="eyebrow"></div>
       <h2></h2><strong class="final-time"></strong>
       <span class="margin" hidden></span>
+      <div id="classification" class="roster"></div>
       <div class="lap-table"></div>
       <p></p>
       <div class="save-state" role="status"></div>
@@ -107,9 +111,9 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let book, account, identity, log;
+let book, account, identity, log, online;
 const options = {
-  formula: true,
+  formula: new URL(location.href).searchParams.get("car") !== "gt",
   trial: false,
   camera: "chase",
   line: "full",
@@ -127,6 +131,9 @@ let state,
   ready = false,
   previous,
   previousPhase;
+export function telemetry() {
+  return state && structuredClone(state);
+}
 const set = (selector, value) => {
   const node = $(selector);
   if (node.textContent !== String(value)) node.textContent = value;
@@ -183,7 +190,7 @@ function startAttempt(s) {
 function updateGhost(s) {
   const drive = attempt?.drive;
   const marker = $("#ghost-dot");
-  const enabled = options.ghost && !s.auto;
+  const enabled = options.ghost && !s.auto && !s.online;
   const grid = s.phase === "grid";
   const active = enabled && (grid || (s.phase === "racing" && drive));
   const comparison = active && drive ? drive.compare(s.time, s.cars[0].s) : null;
@@ -197,7 +204,9 @@ function updateGhost(s) {
   if (s.paused) {
     set(
       ".ghost-info",
-      s.auto
+      s.online
+        ? "The race continues while this menu is open. Your car is braking."
+        : s.auto
         ? "Ghost unavailable during a demo."
         : attempt.unavailable
           ? "The saved recording could not be loaded."
@@ -261,14 +270,31 @@ function choices() {
   }
 }
 function results(s) {
-  const best = record();
-  const improved = !s.assisted && (!best || s.time < best);
-  if (improved && !book.number)
+  // reconnecting during the results must not replace a replay with a
+  // partial recording or count a second finish for the same grid slot.
+  const stored = s.online && book.runs.find(run => run.id === online.resultId);
+  const best = s.online
+    ? bestRun(book.runs.filter(run => run !== stored), { ...s, length: track.length }, false)?.time
+    : record();
+  const improved = !s.assisted && !s.retired && (!best || s.time < best);
+  if (improved && !s.online && !book.number)
     try {
       localStorage.setItem(recordKey(track.key, options), String(s.time));
     } catch {}
   const type = s.formula ? "Formula" : "Vector GT";
   set("#finish .eyebrow", type + " / " + track.name);
+  finishedRun = undefined;
+  $("#finish .primary").disabled = false;
+  if (s.retired) {
+    set("#finish h2", "Did not finish");
+    set("#finish .final-time", "");
+    $("#finish .margin").hidden = true;
+    $("#finish .lap-table").replaceChildren();
+    set("#finish p", "The race has ended.");
+    set(".save-state", "Only completed races are saved.");
+    online.drawResults();
+    return;
+  }
   set("#finish h2", s.trial ? "Trial complete" : s.place === 1 ? "Victory" : "Finished P" + s.place);
   set("#finish .final-time", time(s.time));
   $("#finish .lap-table").innerHTML = lapTable(s.sectors);
@@ -288,11 +314,16 @@ function results(s) {
         : "Personal best   " + time(best),
   );
   set("#finish .primary span", s.auto ? "Watch again" : s.trial ? "Retry time trial" : "Race again");
-  finishedRun = undefined;
+  if (s.online) online.drawResults();
   if (s.auto) {
     set(".save-state", "Demo runs aren't saved.");
+  } else if (stored) {
+    finishedRun = stored;
+    set(".save-state", book.backed?.(stored) ? "Saved to your account"
+      : stored.recorded ? "Result and replay saved" : "Result saved without replay");
   } else {
     const result = attempt.capture.finish(s, track);
+    if (s.online) result.run.id = online.resultId;
     finishedRun = result.run;
     set(".save-state", "Saving…");
     book.save(result).then((saved) => {
@@ -314,12 +345,26 @@ function send(id) {
 }
 function act(id) {
   if (!ready || !state) return;
+  if (online.playing) {
+    if (id === "menu") return online.leave();
+    if (id === "restart") return online.ready();
+    if (id === "pause") {
+      release();
+      online.pause();
+      return;
+    }
+    if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
+    if (!["camera", "audio", "line"].includes(id)) return;
+  }
   if (id.startsWith("venue-") && state.phase === "menu") {
     selectTrack(circuit(id.slice(6)));
     choices();
     return;
   }
   switch (id) {
+    case "online":
+      online.open(track, options.formula);
+      return;
     case "account":
       account.open();
       return;
@@ -381,16 +426,19 @@ root.addEventListener("click", (event) => {
 function analog() {
   const keys = new Set(held.values());
   if (keys.has("brake")) keys.delete("gas");
-  const field = test("analog");
-  field.value = [
-    Number(keys.has("right")) - Number(keys.has("left")),
-    Number(keys.has("gas")) - Number(keys.has("brake")),
-  ].join(",");
-  field.dispatchEvent(new Event("input", { bubbles: true }));
+  if (!online?.playing) {
+    const field = test("analog");
+    field.value = [
+      Number(keys.has("right")) - Number(keys.has("left")),
+      Number(keys.has("gas")) - Number(keys.has("brake")),
+    ].join(",");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
   for (const element of root.querySelectorAll("[data-key]"))
     element.classList.toggle("on", keys.has(element.dataset.key));
 }
 function release() {
+  online?.release();
   options.behind = false;
   if (held.size) {
     held.clear();
@@ -423,6 +471,10 @@ window.addEventListener(
       return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
+    if (playing && !state.paused && online.key(e.code, true)) {
+      e.preventDefault();
+      return;
+    }
     if (e.code === "KeyH" && (playing || state.phase === "menu")) {
       act("ghost");
       return;
@@ -457,13 +509,14 @@ window.addEventListener(
   true,
 );
 window.addEventListener("keyup", (e) => {
+  online?.key(e.code, false);
   if (e.code === "KeyQ") options.behind = false;
 });
 window.addEventListener("blur", release);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && state && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
 });
-const dots = ["#ff542a", "#40d5fd", "#ffdc4a", "#bf8aff"].map((color) => {
+const dots = colors.map((color) => {
   const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
   dot.setAttribute("fill", color);
   dot.setAttribute("stroke", "white");
@@ -478,6 +531,8 @@ function status(s) {
   const phase = s.paused ? "paused" : s.phase;
   if (s.phase === "menu") {
     attempt = pinned = finishedRun = undefined;
+  } else if (s.online) {
+    if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
   } else {
     if (!attempt || (s.phase === "grid" && previous?.phase !== "grid") || (previous?.auto && !s.auto)) {
       startAttempt(s);
@@ -492,6 +547,8 @@ function status(s) {
     $("#garage").hidden = phase !== "menu";
     $("#hud").hidden = !["grid", "racing"].includes(phase);
     $("#pause").hidden = phase !== "paused";
+    set("#pause h2", s.online ? "Race menu" : "Paused");
+    $('#hud [data-action="pause"]').setAttribute("aria-label", s.online ? "Race menu" : "Pause");
     $("#finish").hidden = phase !== "finished";
     if (phase === "finished") results(s);
     previousPhase = phase;
@@ -502,7 +559,7 @@ function status(s) {
   set("#turn", trackLocation(track, c.s));
   $("#takeover").hidden = !s.auto;
   $(".touch").hidden = s.auto;
-  set("#place", s.trial ? "Solo" : "P" + s.place + " / 4");
+  set("#place", s.trial ? "Solo" : "P" + s.place + " / " + s.cars.length);
   set("#lap", "Lap " + s.lap + " / 2");
   set("#clock", time(s.time));
   const k = s.sectors.length;
@@ -541,8 +598,9 @@ function status(s) {
   set("#lights", s.countdown || (s.time < 0.85 ? "Go" : ""));
   dots.forEach((dot, i) => {
     const car = s.cars[i];
-    dot.style.display = car ? "" : "none";
+    dot.style.display = car && !(car.finish < 0) ? "" : "none";
     if (!car) return;
+    dot.setAttribute("fill", colors[car.slot ?? i]);
     const p = track.at(car.s);
     dot.setAttribute("cx", p.x);
     dot.setAttribute("cy", p.z);
@@ -552,6 +610,7 @@ function status(s) {
 // exact can publish a restart between animation frames. accept the next key immediately.
 let raw;
 function syncState() {
+  if (online?.playing) return;
   const incoming = test("race-state")?.textContent;
   if (incoming && incoming !== raw) {
     previous = state;
@@ -572,6 +631,23 @@ async function boot() {
   book = identity?.player ? driverBook(circuits, identity.player.number, changed) : guest;
   await Promise.all([view.models, book.ready, guest.ready]);
   account = accountPanel(root, icon, identity, book, guest, changed);
+  online = multiplayer(root, identity, icon, {
+    audio() {
+      if (options.sound) engine.start();
+    },
+    start(room) {
+      release();
+      selectTrack(circuit(room.circuit));
+      options.formula = room.formula;
+      options.trial = false;
+      pinned = attempt = finishedRun = previousPhase = undefined;
+    },
+    garage() {
+      release();
+      raw = previousPhase = undefined;
+      syncState();
+    },
+  });
   log = raceHistory(root, book, icon, challenge, () => {
     if (options.sound) engine.start();
   });
@@ -585,13 +661,22 @@ async function boot() {
     account.open(message);
   }
   ready = true;
+  if (location.hash === "#multiplayer" || location.hash.startsWith("#join-"))
+    online.open(track, options.formula, location.hash.slice(6).toUpperCase());
   let last = 0,
     started = performance.now(),
     lastDraw = 0;
   function tick(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    syncState();
+    if (online.playing) {
+      const next = online.render(now, held);
+      if (next && next !== state) {
+        previous = state;
+        state = next;
+        status(state);
+      }
+    } else syncState();
     const replay = log.frame(dt);
     if (replay) {
       view.draw(replay.state, replay.options, replay.dt, now, replay.track);

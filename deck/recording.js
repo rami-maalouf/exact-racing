@@ -21,7 +21,8 @@ const channels = [
   "gravel",
   "slip",
 ];
-const stride = (count) => 2 + count * channels.length;
+const networkChannels = [...channels, "finish"];
+const stride = (count, fields) => 2 + count * fields.length;
 
 export function recorder() {
   let data,
@@ -43,7 +44,8 @@ export function recorder() {
       (cars[0].speed !== 0 && Math.abs(cars[0].speed) < 2) || cars.some((car) => car.impact > 1);
     if (time <= last || (!fastSample && time - last < 0.049 && phase !== "finished")) return;
     last = time;
-    const width = stride(cars.length);
+    const fields = state.online ? networkChannels : channels;
+    const width = stride(cars.length, fields);
     if (!data) data = new Float32Array(width * 2048);
     if (used === data.length) {
       const next = new Float32Array(data.length * 2);
@@ -52,7 +54,7 @@ export function recorder() {
     }
     data[used++] = time;
     data[used++] = state.place;
-    for (const car of cars) for (const key of channels) data[used++] = car[key];
+    for (const car of cars) for (const key of fields) data[used++] = car[key];
     // keep the two endpoints of a stationary interval. this preserves the
     // wait in both directions without recording an idle tab indefinitely.
     if (cars[0].speed === 0 && used >= 3 * width) {
@@ -69,7 +71,7 @@ export function recorder() {
     const frames = data?.slice(0, used);
     // the engine times the crossing within a tick. the published pose can
     // be a fraction of a tick beyond the finish when the clock freezes.
-    if (frames) frames[used - stride(cars.length) + 2] = 2 * track.length;
+    if (frames) frames[used - stride(cars.length, state.online ? networkChannels : channels) + 2] = 2 * track.length;
     const date = Date.now();
     const run = {
       id: date.toString(36) + "-" + Math.random().toString(36).slice(2),
@@ -105,7 +107,8 @@ function lowerBound(size, value, at) {
 
 export function playback(run, frames) {
   const count = run.trial ? 1 : run.drivers ?? 4;
-  const width = stride(count);
+  const fields = run.online ? networkChannels : channels;
+  const width = stride(count, fields);
   const size = frames?.length / width;
   if (
     !(frames instanceof Float32Array) ||
@@ -146,12 +149,13 @@ export function playback(run, frames) {
     const cars = [];
     for (let j = 0; j < (playerOnly ? 1 : count); j++) {
       const car = {};
-      let k = a + 2 + j * channels.length;
-      for (const key of channels) {
+      if (run.online) car.slot = j === 0 ? run.slot : j <= run.slot ? j - 1 : j;
+      let k = a + 2 + j * fields.length;
+      for (const key of fields) {
         let d = frames[k + width] - frames[k];
         if (key === "h") d = Math.atan2(Math.sin(d), Math.cos(d));
         const value = frames[k] + d * t;
-        car[key] = key === "gear" || key === "hits" ? Math.round(value) : value;
+        car[key] = key === "finish" ? frames[k + nearest - a] : key === "gear" || key === "hits" ? Math.round(value) : value;
         k++;
       }
       cars.push(car);
