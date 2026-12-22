@@ -22,7 +22,9 @@ async function get(path, headers) {
 
 const versionResponse = await get("/app.version.json");
 assert.deepEqual(await versionResponse.json(), version);
-const entry = await get("/");
+// the edge can treat a browser navigation differently from an asset request.
+const entry = await get("/", { Accept: "text/html" });
+assert.match(entry.headers.get("cache-control"), /no-transform/);
 assert.match(entry.headers.get("content-security-policy"), /frame-ancestors 'none'/);
 assert.equal(entry.headers.get("x-content-type-options"), "nosniff");
 const html = await entry.text();
