@@ -620,6 +620,26 @@ function syncState() {
   }
 }
 
+// reopen storage for the current driver before showing any more local results.
+function accountChanged() {
+  history.replaceState(null, "", location.pathname + location.search + "#account-changed");
+  location.reload();
+}
+
+let checkingProfile = false;
+async function refreshProfile() {
+  if (!identity || checkingProfile || document.hidden || state?.phase !== "menu" || online?.playing) return;
+  checkingProfile = true;
+  const latest = await profile();
+  checkingProfile = false;
+  if (!latest || state.phase !== "menu" || online.playing) return;
+  if (latest.player?.number !== identity.player?.number || latest.guest !== identity.guest) return accountChanged();
+  if (latest.player && latest.player.username !== identity.player.username) {
+    Object.assign(identity.player, latest.player);
+    account.draw();
+  }
+}
+
 async function boot() {
   const view = createView($("#asphalt"));
   identity = await signedIn;
@@ -632,6 +652,7 @@ async function boot() {
   await Promise.all([view.models, book.ready, guest.ready]);
   account = accountPanel(root, icon, identity, book, guest, changed);
   online = multiplayer(root, identity, icon, {
+    accountChanged,
     audio() {
       if (options.sound) engine.start();
     },
@@ -655,8 +676,15 @@ async function boot() {
     book.sync();
     window.addEventListener("online", () => book.sync());
   }
-  if (location.hash === "#account" || location.hash === "#sign-in-expired") {
-    const message = identity?.player ? "" : "Sign-in expired. Try again.";
+  if (identity) {
+    document.addEventListener("visibilitychange", refreshProfile);
+    window.addEventListener("focus", refreshProfile);
+    window.addEventListener("pageshow", event => { if (event.persisted) refreshProfile(); });
+  }
+  if (["#account", "#sign-in-expired", "#account-changed"].includes(location.hash)) {
+    const message = location.hash === "#account-changed"
+      ? identity?.player ? "Your driver profile changed." : "Your session ended. Sign in or keep racing as a guest."
+      : identity?.player ? "" : "Sign-in expired. Try again.";
     history.replaceState(null, "", location.pathname + location.search);
     account.open(message);
   }

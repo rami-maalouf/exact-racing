@@ -172,12 +172,14 @@ export function multiplayer(root, identity, icon, callbacks) {
     choose(message);
   }
 
+  function accountChanged() {
+    leave();
+    callbacks.accountChanged();
+  }
+
   function update(info) {
     const me = info.roster[info.slot];
-    if (me.number !== (identity.player?.number ?? null)) {
-      fail("Your profile changed in another tab. Reload this page before joining.");
-      return;
-    }
+    if (me.number !== (identity.player?.number ?? null)) return accountChanged();
     clearTimeout(pending);
     reconnectBy = 0;
     connection.hidden = true;
@@ -228,7 +230,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   function lost(code) {
     clearTimeout(pending);
     if (code === 4000) return fail("This room expired. Create a new one to race again.");
-    if (code === 4001) return fail("Your session ended. Reload to sign in or race as a guest.");
+    if (code === 4001) return accountChanged();
     if (race && !reconnectBy) reconnectBy = performance.now() + 12500;
     if (race && performance.now() < reconnectBy) {
       connection.textContent = "Reconnecting to race…";

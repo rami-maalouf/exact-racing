@@ -15,7 +15,7 @@ const shot = async (page, name) => {
 };
 const profile = (page, name) => page.locator('[data-profile="' + name + '"]').click();
 async function open(settings = {}) {
-  const page = await browser.newPage(settings);
+  const page = await (await browser.newContext(settings)).newPage();
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(url);
   await page.locator("#garage").waitFor();
@@ -108,12 +108,34 @@ try {
   assert.equal((await driver(first)).guest, initial.guest);
   assert.equal(await requestStatus(first, player.number), 401);
   assert.equal(await requestStatus(second, player.number), 200);
-  await second.goto(new URL("/account/", initial.signIn).href);
-  assert.equal(await second.textContent("#driver"), handle);
-  await second.click("#signout");
-  await second.waitForSelector("#address");
+  // signing out in the shared account tab revokes an active racing socket.
+  // the guest stays on track and the mobile driver gets their own guest name back.
+  const mobileGuest = (await driver(second)).guest;
   await second.goto(url);
+  await second.click('[data-action="online"]');
+  await second.click('[data-room="host"]');
+  await second.waitForSelector(".invite strong");
+  const code = await second.textContent(".invite strong");
+  await first.click('[data-action="online"]');
+  await first.fill("#race-code", code);
+  await first.click("#multiplayer button[type=submit]");
+  await first.waitForSelector(".lobby");
+  await first.click('[data-room="ready"]');
+  await second.click('[data-room="ready"]');
+  await Promise.all([first.waitForSelector("#hud"), second.waitForSelector("#hud")]);
+  const authTab = await second.context().newPage();
+  await authTab.goto(new URL("/account/", initial.signIn).href);
+  assert.equal(await authTab.textContent("#driver"), handle);
+  await authTab.click("#signout");
+  await authTab.waitForSelector("#address");
   assert.equal(await requestStatus(second, player.number), 401);
+  await first.waitForFunction(() => document.querySelector("#order").textContent.includes("DNF"), null, { timeout: 52000 });
+  await second.waitForSelector("#account[open] .visitor");
+  assert.equal(await second.textContent("#account .license strong"), mobileGuest);
+  assert.equal(await second.textContent("#garage [data-action=account] span"), "Sign in");
+  assert.equal(await second.textContent("#garage [data-action=history] b"), "");
+  assert.match(await second.textContent("#account .pit-feedback"), /session ended/);
+  await shot(second, "session-ended");
   assert.deepEqual(errors, []);
   console.log("Guest isolation, file transfer, sign-in, name, import, second browser replay and both sign-outs passed");
 } finally {
