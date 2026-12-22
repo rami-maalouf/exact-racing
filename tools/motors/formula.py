@@ -7,6 +7,7 @@ from geometry import (
     CARBON,
     STEEL,
     WHITE,
+    V,
     X,
     Y,
     Z,
@@ -21,6 +22,29 @@ from geometry import (
 DARK = 0x10141D
 SILVER = 0xC5CCD0
 LIME = 0xD4FF42
+
+
+# the wishbones use the same cross-sections as the painted nose and rear fairing.
+MONOCOQUE = refine(
+    [
+        (-1.925, 0.103, 0.252, 0.488),
+        (-1.212, 0.205, 0.115, 0.533),
+        (-0.632, 0.333, 0.106, 0.603),
+        (-0.371, 0.386, 0.122, 0.597),
+        (0.204, 0.351, 0.147, 0.574),
+        (0.55, 0.318, 0.179, 0.669),
+        (0.858, 0.31, 0.216, 0.682),
+        (1.372, 0.256, 0.288, 0.63),
+        (1.701, 0.222, 0.252, 0.533),
+        (2.034, 0.186, 0.205, 0.39),
+        (2.434, 0.136, 0.132, 0.231),
+        (2.537, 0.12, 0.116, 0.19),
+        (2.572, 0.083, 0.12, 0.17),
+        (2.586, 0.035, 0.125, 0.153),
+    ],
+    3,
+)
+GEARBOX = [(-2.23, 0.072, 0.145, 0.45), (-1.86, 0.139, 0.154, 0.563), (-1.15, 0.196, 0.121, 0.546)]
 
 
 def floor(parts):
@@ -82,7 +106,7 @@ def floor(parts):
     trim.box((0, 0.282, -2.212), (1.183, 0.032, 0.027), 0x373943)
     # the gearbox fairing, exhaust surround, titanium lip and rain light matrix.
     trim.loft(
-        [(-2.23, 0.072, 0.145, 0.45), (-1.86, 0.139, 0.154, 0.563), (-1.15, 0.196, 0.121, 0.546)],
+        GEARBOX,
         CARBON,
         power=0.59,
     )
@@ -96,22 +120,43 @@ def floor(parts):
             parts["Brakelight"].box((i * 0.023, 0.28 + j * 0.023, -2.255), (0.017, 0.017, 0.009))
 
 
-def suspension(parts):
-    trim = parts["Trim"]
+def pickup(station, level):
+    # start inside the local section, including where the nose drops
+    # forward of the front axle and the gearbox narrows at the tail.
+    width, low, high = spline(MONOCOQUE if station > 0 else GEARBOX, station)
+    return V((width * 0.65, mix(low, high, level), station))
+
+
+def suspension(parts, spec):
+    trim, metal = parts["Trim"], parts["Metal"]
     with parts.pair():
-        for z in (-1.71, 1.71):
-            front = z > 0
-            wheel = 0.676 if front else 0.632
-            trim.tube([(wheel - 0.058, 0.351, z), (wheel + 0.039, 0.351, z)], 0.181, 0x20232B, 26, caps=True)
-            trim.tube([(wheel - 0.064, 0.351, z), (wheel - 0.058, 0.351, z)], 0.133, DARK, 20, caps=True)
-            for y, h in [(0.25, 0.21), (0.482, 0.493)]:
+        for axle, z in enumerate(spec.axles):
+            wheel = spec.track[axle] - spec.widths[axle] / 2 + 0.006
+            centre = spec.radius
+
+            trim.tube(
+                [(wheel - 0.058, centre, z), (wheel + 0.039, centre, z)], 0.181, 0x20232B, 26, caps=True
+            )
+            trim.tube([(wheel - 0.064, centre, z), (wheel - 0.058, centre, z)], 0.133, DARK, 20, caps=True)
+            for level, height in [(0.22, -0.141), (0.76, 0.135)]:
                 for dz in (-0.408, 0.258):
-                    trim.tube([(0.118, y, z + dz), (wheel, h, z)], (0.016, 0.046), CARBON, 8)
-            trim.tube([(0.125, 0.506, z - 0.19), (wheel - 0.064, 0.218, z)], (0.019, 0.026), CARBON, 10)
-            parts["Metal"].tube([(0.272, 0.424, z - 0.133), (0.323, 0.398, z - 0.117)], 0.022, STEEL, 10)
-            trim.tube([(0.157, 0.333, z - 0.121), (wheel, 0.298, z - 0.066)], 0.016, BLACK, 8)
-            if not front:
-                trim.tube([(0.11, 0.355, z), (wheel, 0.351, z)], 0.034, 0x30333B, 12)
+                    start = pickup(z + dz, level)
+                    joint = (wheel - 0.025, centre + height, z)
+                    trim.tube([start, joint], (0.016, 0.046), CARBON, 8)
+
+            # the adjuster sleeve and its lock rings follow the pushrod.
+            a = pickup(z - 0.19, 0.79)
+            b = V((wheel - 0.038, centre - 0.124, z))
+            trim.tube([a, b], (0.019, 0.026), CARBON, 10)
+            for lo, hi, r, tint in [
+                (0.35, 0.459, 0.027, STEEL),
+                (0.35, 0.364, 0.03, 0x52565A),
+                (0.444, 0.459, 0.03, 0x585A5D),
+            ]:
+                metal.tube([mix(a, b, lo), mix(a, b, hi)], r, tint, 10)
+            trim.tube([pickup(z - 0.121, 0.405), (wheel - 0.025, 0.298, z - 0.066)], 0.016, BLACK, 8)
+            if z < 0:
+                trim.tube([(0.075, centre, z), (wheel, centre, z)], 0.034, 0x30333B, 12)
             # the intake is open at the front of the upright.
             trim.box((wheel - 0.025, 0.413, z + 0.13), (0.099, 0.121, 0.174), CARBON)
             trim.box((wheel - 0.025, 0.418, z + 0.218), (0.078, 0.08, 0.003), 0x070A0D)
@@ -249,25 +294,7 @@ def wings(parts):
 def hull(parts):
     paint, trim, blade = parts["Paint"], parts["Trim"], parts["Blade"]
     # top of the nose stands proud of the shoulders, then dips into the wing.
-    stations = refine(
-        [
-            (-1.925, 0.103, 0.252, 0.488),
-            (-1.212, 0.205, 0.115, 0.533),
-            (-0.632, 0.333, 0.106, 0.603),
-            (-0.371, 0.386, 0.122, 0.597),
-            (0.204, 0.351, 0.147, 0.574),
-            (0.55, 0.318, 0.179, 0.669),
-            (0.858, 0.31, 0.216, 0.682),
-            (1.372, 0.256, 0.288, 0.63),
-            (1.701, 0.222, 0.252, 0.533),
-            (2.034, 0.186, 0.205, 0.39),
-            (2.434, 0.136, 0.132, 0.231),
-            (2.537, 0.12, 0.116, 0.19),
-            (2.572, 0.083, 0.12, 0.17),
-            (2.586, 0.035, 0.125, 0.153),
-        ],
-        3,
-    )
+    stations = MONOCOQUE
     paint.loft(stations, power=0.635, sides=32)
 
     # a slender dark stripe tapers in the same plane as the nose.
@@ -604,9 +631,9 @@ def driver(parts):
     )
 
 
-def single_seater(parts):
+def single_seater(parts, spec):
     floor(parts)
-    suspension(parts)
+    suspension(parts, spec)
     wings(parts)
     hull(parts)
     radiators(parts)

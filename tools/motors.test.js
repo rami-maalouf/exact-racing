@@ -104,3 +104,43 @@ for (const [name, wheelbase, budget] of [
     }
   });
 }
+
+test("both sets of front wishbones and rods enter the painted Formula nose", async () => {
+  const { scene } = await loader.parseAsync(await glb("formula").arrayBuffer(), "");
+  const { axles, track, radius } = scene.getObjectByName("Chassis").userData;
+  const paint = scene.getObjectByName("Paint");
+  const {
+    index,
+    attributes: { position },
+  } = scene.getObjectByName("Trim").geometry;
+  const ends = new Set();
+  // find the inboard ends of triangles spanning from an upright to the nose.
+  // collect the whole section, since one edge of a flat arm can protrude.
+  for (let i = 0; i < index.count; i += 3) {
+    const face = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (
+      !face.some(
+        (j) =>
+          Math.abs(position.getX(j)) > track[1] - 0.27 &&
+          Math.abs(position.getZ(j) - axles[1]) < 0.1 &&
+          Math.abs(position.getY(j) - radius) < 0.18,
+      )
+    )
+      continue;
+    for (const j of face) if (Math.abs(position.getX(j)) < 0.27) ends.add(j);
+  }
+  const ray = new T.Raycaster();
+  const counts = [0, 0];
+  for (const i of ends) {
+    const x = position.getX(i);
+    const sign = Math.sign(x);
+    ray.ray.origin.set(sign, position.getY(i), position.getZ(i));
+    ray.ray.direction.set(-sign, 0, 0);
+    const hit = ray.intersectObject(paint, false)[0];
+    expect(hit).toBeDefined();
+    expect(sign * (hit.point.x - x)).toBeGreaterThan(0.01);
+    counts[Number(x > 0)]++;
+  }
+  // four arms, one pushrod and a steering link on each side.
+  for (const n of counts) expect(n).toBeGreaterThanOrEqual(6 * 8);
+});

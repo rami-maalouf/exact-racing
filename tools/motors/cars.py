@@ -18,7 +18,7 @@ class Model:
         if self.name == "formula":
             from formula import single_seater
 
-            single_seater(body)
+            single_seater(body, self)
         else:
             from coachwork import coachwork
 

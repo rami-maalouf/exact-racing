@@ -4,7 +4,7 @@ Drag across the car in the garage to rotate it. The **A** and **D** keys turn it
 
 ![Vector GT at Spa, rendered by the game](vector-gt.jpg)
 
-The [Formula car](garage.jpg) has a multi-element front wing, a floor with a cutaway under each sidepod, exposed suspension, a halo and a helmeted driver. Its rear slicks are wider than the fronts. The GT has a front splitter, ventilated bonnet, raised rear wing, rear diffuser and visible discs and callipers. The wing comes off for the street version in Open City Streets.
+The [Formula car](garage.jpg) has a multi-element front wing, a floor with a cutaway under each sidepod, exposed suspension, a halo and a helmeted driver. Its rear slicks are wider than the fronts. The [nose view at 216 km/h](formula-nose.jpg) shows the front wishbones entering the bodywork. The GT has a front splitter, ventilated bonnet, raised rear wing, rear diffuser and visible discs and callipers. The wing comes off for the street version in Open City Streets.
 
 Both designs are fictional. The [FIA's open-wheel illustrations](https://www.fia.com/news/new-era-competition-fia-showcases-future-focused-formula-1-regulations-2026-and-beyond) and [Porsche's photos of track aero](https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html) were visual references for the airflow openings, wings and cooling details. The geometry, team graphics and rigs are original. Changing an exterior does not change the [physics or collision hull](../README.md#checks-and-limits).
 
@@ -14,12 +14,12 @@ Each row gives the GLB size in bytes before HTTP compression and the triangle co
 
 | Model | Desktop bytes | Triangles | City mobile bytes | Triangles |
 | --- | ---: | ---: | ---: | ---: |
-| Formula | 502,928 | 34,533 | | |
+| Formula | 506,440 | 34,693 | | |
 | Vector GT and Vector R | 720,560 | 52,100 | 451,332 | 28,664 |
 | Avenue S | 652,356 | 46,728 | 397,632 | 24,380 |
 | Highland | 669,992 | 47,528 | 412,388 | 25,108 |
 
-Racing uses the first two models on both desktop and touch devices. The full set is 1,223,488 bytes. City editions load the last three in one resolution, 2,042,908 bytes on desktop or 1,261,352 on mobile. These figures exclude the renderer, tracks, city data and audio. The [meshoptimizer decoder](../deck/meshopt-license.txt) comes with the local Three.js bundle.
+Racing uses the first two models on both desktop and touch devices. The full set is 1,227,000 bytes. City editions load the last three in one resolution, 2,042,908 bytes on desktop or 1,261,352 on mobile. These figures exclude the renderer, tracks, city data and audio. The [meshoptimizer decoder](../deck/meshopt-license.txt) comes with the local Three.js bundle.
 
 ## What moves
 
