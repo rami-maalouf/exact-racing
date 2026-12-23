@@ -8,7 +8,12 @@ import { light } from "./light.js";
 
 // the seat keeps the nearest part of the depth range. nothing in the world can
 // cover it, and the two can move apart from one frame to the next.
-export const seatDepth = 0.1;
+const seatDepth = 0.1;
+export function depthFor(renderer, part) {
+  const [from, to] = { world: [0, 1 - seatDepth], seat: [1 - seatDepth, 1] }[part] ?? [0, 1];
+  if (renderer.capabilities.reversedDepthBuffer) renderer.getContext().depthRange(from, to);
+  else renderer.getContext().depthRange(1 - to, 1 - from);
+}
 
 // how the frames add up: the number of frames that count when the camera
 // stands and when it moves, how much one sample covers, and how far the past
@@ -36,15 +41,24 @@ const gather = `
   varying vec2 at;
   ${squeeze}
 
+  // how near a point is: 0 is the far end of the range and 1 the eye.
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+    float nearness(float z) { return z; }
+    float clipDepth(float n) { return n; }
+  #else
+    float nearness(float z) { return 1. - z; }
+    float clipDepth(float n) { return 1. - 2. * n; }
+  #endif
+
   // where a point on the screen was in the last frame. the seat and the cars
   // move by themselves, and everything else stands still. a car that you follow
   // hardly moves on the screen. its past may differ more from one frame, so that
   // a fine line stays between the samples that hit it.
   float reserve = .002;
-  vec4 before(vec2 uv, float z) {
+  vec4 before(vec2 uv, float n) {
     vec2 xy = uv * 2. - 1.;
-    if (z < seat) return seatBack * vec4(xy, z / seat * 2. - 1., 1.);
-    vec4 clip = vec4(xy, (z - seat) / (1. - seat) * 2. - 1., 1.);
+    if (n > 1. - seat) return seatBack * vec4(xy, clipDepth((n - 1. + seat) / seat), 1.);
+    vec4 clip = vec4(xy, clipDepth(n / (1. - seat)), 1.);
     for (int i = 0; i < bodies; i++) {
       if (any(lessThan(xy, area[i].xy)) || any(greaterThan(xy, area[i].zw))) continue;
       vec4 p = toBody[i] * clip;
@@ -78,7 +92,7 @@ const gather = `
   }
 
   vec3 colour = vec3(0.), mean = vec3(0.), square = vec3(0.);
-  float total = 0., trust = 0., still = 1., near = 2.;
+  float total = 0., trust = 0., still = 1., near = -1.;
   ivec2 nearest, edge;
   void look(ivec2 p, vec2 here) {
     p = clamp(p, ivec2(0), edge);
@@ -95,8 +109,8 @@ const gather = `
   }
   void reach(ivec2 p) {
     p = clamp(p, ivec2(0), edge);
-    float z = texelFetch(depth, p, 0).r;
-    if (z < near) { near = z; nearest = p; }
+    float n = nearness(texelFetch(depth, p, 0).r);
+    if (n > near) { near = n; nearest = p; }
   }
 
   void main() {
@@ -120,8 +134,8 @@ const gather = `
     reach(mid + ivec2(-1, 1));
     vec2 spot = (vec2(nearest) + .5 - frame.zw) / frame.xy;
     vec4 was = before(spot, near);
-    vec3 last = was.xyz / was.w * .5 + .5;
-    vec2 uv = at + last.xy - spot;
+    vec2 last = was.xy / was.w * .5 + .5;
+    vec2 uv = at + last - spot;
     vec3 old = colour;
     float kept = 0.;
     if (was.w > 0. && all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)))) {
@@ -129,9 +143,10 @@ const gather = `
       float moved = length((uv - at) * vec2(textureSize(past, 0)));
       kept = min(found.a * memory, mix(memory, moving, clamp(moved * 2., 0., 1.))) * still;
       // what something nearer covered in the last frame has no past.
-      float expected = near < seat ? last.z * seat : seat + last.z * (1. - seat);
-      ivec2 q = clamp(ivec2(last.xy * pastFrame.xy + pastFrame.zw), ivec2(0), ivec2(pastFrame.xy) - 1);
-      if (1. - texelFetch(pastDepth, q, 0).r > (1. - expected) * 1.12 + 2e-6) kept = 0.;
+      float z = was.z / was.w, share = clipDepth(0.) > .5 ? (1. - z) * .5 : z;
+      float expected = near > 1. - seat ? 1. - seat + share * seat : share * (1. - seat);
+      ivec2 q = clamp(ivec2(last * pastFrame.xy + pastFrame.zw), ivec2(0), ivec2(pastFrame.xy) - 1);
+      if (nearness(texelFetch(pastDepth, q, 0).r) > expected * 1.12 + 2e-6) kept = 0.;
       // keep only what the samples around the pixel allow.
       old = split(found.rgb);
       vec3 over = abs(old - mean) / (spread * slack + reserve);
@@ -212,12 +227,13 @@ function shift(i, base) {
 }
 
 export function picture(renderer) {
-  const { extensions } = renderer;
+  const { extensions, capabilities } = renderer;
+  const reversed = capabilities.reversedDepthBuffer;
   const deep = extensions.has("EXT_color_buffer_float") || extensions.has("EXT_color_buffer_half_float");
   const type = deep ? T.HalfFloatType : T.UnsignedByteType;
   const triangle = new T.BufferGeometry();
   triangle.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  const flat = new T.Camera();
+  const flat = new T.OrthographicCamera();
   function pass(uniforms, fragmentShader) {
     const vertexShader = `
       varying vec2 at;
@@ -343,8 +359,8 @@ export function picture(renderer) {
     glow.setSize(Math.ceil(width / 8), Math.ceil(height / 8));
     for (const depth of depths) depth.dispose();
     depths = [
-      new T.DepthTexture(width, height, T.UnsignedIntType),
-      new T.DepthTexture(width, height, T.UnsignedIntType),
+      new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
+      new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
     ];
     drawnFrom = null;
   }

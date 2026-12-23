@@ -178,7 +178,12 @@ export function daylight(scene, key, texture) {
       varying vec3 ray;
       void main() {
         ray = position;
-        gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * ray, 1.)).xyww;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * ray, 1.);
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          gl_Position.z = 0.;
+        #else
+          gl_Position.z = gl_Position.w;
+        #endif
       }`,
       fragmentShader: `
       #include <light>

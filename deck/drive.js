@@ -34,7 +34,13 @@ export function placeCars(fleet, state, dt, track) {
     const road = roadContact(track, car.s, car.offset);
     pose(model.root, road, car.h);
     model.root.translateZ(model.offset);
-    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road, track);
+    model.update(
+      car,
+      state.paused ? 0 : dt,
+      model.root.position.distanceTo(player.root.position),
+      road,
+      track,
+    );
   }
   return player;
 }
@@ -161,6 +167,8 @@ export function createView(canvas, settings) {
     antialias: false,
     alpha: false,
     depth: false,
+    // the same precision far away as close by, so that a sign never flickers through its board.
+    reversedDepthBuffer: true,
     powerPreference: "high-performance",
   });
   const fleetGroup = new T.Group(),

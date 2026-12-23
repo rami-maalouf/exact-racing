@@ -5,7 +5,7 @@ import { sun as sunlight } from "./light.js";
 import { steering } from "./wheel.js";
 import { rearView, glass } from "./mirrors.js";
 import { instruments } from "./instruments.js";
-import { seatDepth } from "./picture.js";
+import { depthFor } from "./picture.js";
 
 const clamp = T.MathUtils.clamp;
 
@@ -228,7 +228,6 @@ export function driverSeat() {
     view.updateProjectionMatrix();
     // the picture shifts both cameras by the same part of a pixel.
     for (const i of [8, 9]) view.projectionMatrix.elements[i] = camera.projectionMatrix.elements[i];
-    const gl = renderer.getContext();
     const auto = renderer.autoClear,
       count = renderer.info.autoReset;
     if (count) renderer.info.reset();
@@ -242,13 +241,13 @@ export function driverSeat() {
       }
       // the two cameras share one eye position and lens. a depth range of its
       // own keeps the outside model's solid deck from covering the driver's hands.
-      gl.depthRange(seatDepth, 1);
+      depthFor(renderer, "world");
       renderer.render(scene, camera);
       renderer.autoClear = false;
-      gl.depthRange(0, seatDepth);
+      depthFor(renderer, "seat");
       renderer.render(root, view);
     } finally {
-      gl.depthRange(0, 1);
+      depthFor(renderer);
       for (const part of hidden) part.visible = true;
       hidden.length = 0;
       renderer.autoClear = auto;
