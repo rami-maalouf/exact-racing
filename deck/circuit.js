@@ -30,8 +30,6 @@ function banner(label, background, text, ratio) {
 }
 
 export function buildCircuit(scene, track, texture) {
-  let seed = 873;
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   function mesh(geometry, material) {
     const result = new T.Mesh(geometry, material);
     scene.add(result);
@@ -156,7 +154,6 @@ export function buildCircuit(scene, track, texture) {
     solid,
     block,
     shadow,
-    random,
     ink,
     white,
     red,
@@ -333,7 +330,7 @@ export function startLights() {
 
 // the paddock sits on the inside of the main straight, under a long ribbon of glass.
 // the lights, the names of the event and two stands. what is built around them is in aurelia/roadside.js.
-function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, black }) {
+function paddock(track, { mesh, block, shadow, white, red, black }) {
   const ink = "#141e28",
     chalk = "#fff8e7",
     flame = "#f13f24";
@@ -367,33 +364,5 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   sign(start, 0, -0.46, 7.47, 26.38, 2.31, 0, marque);
   shadow(start, 0, 0, 26.8, 4.7, 7.5);
 
-  const audience = spectators(mesh, random);
-  function terrace(s, side, width) {
-    const p = track.at(s);
-    const part = (x, y, z, w, h, d, color, tilt = 0) => block(p, x * side, z, y, w, h, d, color, tilt * side);
-    for (let row = 0; row < 10; row++) {
-      const height = 1.38 + row * 0.66;
-      part(16.6 + row, height / 2, 0, 1, height, width, steel);
-      part(16.6 + row, height + 0.075, 0, 0.97, 0.15, width, row % 2 ? blue : black);
-      for (let j = 0; j < width * 1.23 - 1; j++) {
-        if (j % 11 === 0 || random() < 0.055) continue;
-        const z = j / 1.23 - width * 0.5 + 0.8 + random() * 0.3;
-        audience.seat(p, (16.6 + row) * side, z, height + 0.12, 1.04 + random() * 0.24);
-      }
-    }
-    part(21, 10.64, 0, 14, 0.26, width + 1, white, -0.125);
-    part(13.95, 11.46, 0, 0.15, 0.62, width + 1, red);
-    part(27, 9.6, 0, 0.14, 0.95, width + 1, black);
-    part(16, 0.82, 0, 0.1, 1.76, width, blue);
-    for (let i = -width / 2; i <= width / 2; i += width / 4) {
-      part(26.3, 4.96, i, 0.25, 10.22, 0.33, steel);
-      part(15.8, 5.6, i, 0.19, 11.2, 0.22, white);
-      part(20.65, 10.3, i, 13.72, 0.37, 0.22, black, -0.125);
-    }
-    shadow(p, 21 * side, 0, 14, width, 10.7);
-  }
-  terrace(677, 1, 44);
-  terrace(998, 1, 46);
-  audience.finish();
   return lights.update;
 }

@@ -11,7 +11,7 @@ const coral = [226, 92, 62],
   aqua = [70, 158, 160];
 
 // a point `side` metres to the right of the middle of the road, and the way of the road there.
-function beside(s, side) {
+export function beside(s, side) {
   const { x, z, h } = track.at((s + track.length) % track.length);
   return [x + side * Math.cos(h), z + side * Math.sin(h), h];
 }
@@ -189,6 +189,92 @@ function bridge(mason, s) {
 }
 
 // the terrace of a cafe over the hairpin.
+// where people sit at the cafe: the middle of each table, and a seat on two to four of its sides.
+export const tables = () =>
+  Array.from({ length: 11 }, (_, i) => {
+    const [x, z, h] = beside(749 + i * 4.7, 19.6 + (i % 2) * 2.6);
+    const seats = [0, 1, 2, 3].flatMap((k) => {
+      const a = h + 0.6 + i * 0.7 + (k * Math.PI) / 2;
+      return (i * 7 + k * 3) % 5 < 3 ? [[x + 0.82 * Math.sin(a), z - 0.82 * Math.cos(a), a + Math.PI]] : [];
+    });
+    return { x, z, seats };
+  });
+
+// a chair of the cafe, for somebody who looks along `facing`.
+function chair(mason, [x, z, facing], foot, paint) {
+  const s = Math.sin(facing),
+    c = Math.cos(facing);
+  const at = (side, ahead, y) => [x + side * c + ahead * s, foot + y, z + side * s - ahead * c];
+  const look = { skin: cell.plain, paint, fine: 0.4 };
+  mason.toward([[...at(-0.2, -0.2, 0.45), 0, 0], [...at(0.2, -0.2, 0.45), 0.4, 0], [...at(0.2, 0.2, 0.45), 0.4, 0.4], [...at(-0.2, 0.2, 0.45), 0, 0.4]], [0, 1, 0], look);
+  for (const way of [1, -1]) mason.toward([[...at(-0.2, -0.22, 0.6), 0, 0], [...at(0.2, -0.22, 0.6), 0.4, 0], [...at(0.2, -0.27, 0.88), 0.4, 0.3], [...at(-0.2, -0.27, 0.88), 0, 0.3]], [s * way, 0, -c * way], look);
+  for (const side of [-0.19, 0.19]) {
+    mason.tubes.push([[...at(side, 0.19, 0), 0.014], [...at(side, 0.17, 0.45), 0.014], paint]);
+    mason.tubes.push([[...at(side, -0.24, 0), 0.014], [...at(side, -0.26, 0.88), 0.014], paint]);
+  }
+}
+
+// a stand for the race: steps of wood on a frame of white tubes, under a striped awning that lets the light through.
+export const stands = [
+  { s: 677, width: 44, sun: 0 },
+  { s: 998, width: 46, sun: 1 },
+];
+export const step = (row) => 1.4 + row * 0.62;
+const STEPS = 10;
+function stand(mason, { s, width }) {
+  const { x, z, h } = track.at(s),
+    c = Math.cos(h),
+    n = Math.sin(h);
+  // metres to the right of the road, metres ahead, height.
+  const at = (u, v, y) => [x + u * c + v * n, y, z + u * n - v * c];
+  const toRoad = [-c, 0, -n],
+    half = width / 2;
+  const wood = { skin: cell.plain, paint: [196, 164, 122], fine: 0.7 },
+    cream_ = { skin: cell.plain, paint: [236, 226, 204], fine: 0.7 };
+  const quad = (a, b, way, look, long = width, rise = 1) =>
+    mason.toward([[...at(a[0], -half, a[1]), 0, 0], [...at(a[0], half, a[1]), long, 0], [...at(b[0], half, b[1]), long, rise], [...at(b[0], -half, b[1]), 0, rise]], way, look);
+  for (let row = 0; row < STEPS; row++) {
+    const u = 16.2 + row,
+      y = step(row);
+    quad([u, y], [u + 1, y], [0, 1, 0], wood);
+    quad([u, row ? step(row - 1) : 0], [u, y], toRoad, row ? wood : cream_, width, row ? 0.62 : 1.4);
+    // a bench along the back of each step.
+    quad([u + 0.5, y + 0.46], [u + 0.86, y + 0.46], [0, 1, 0], { ...cream_, paint: [250, 246, 236] }, width, 0.36);
+    quad([u + 0.5, y + 0.38], [u + 0.5, y + 0.46], toRoad, { ...cream_, paint: [250, 246, 236] }, width, 0.1);
+  }
+  const back = 16.2 + STEPS,
+    top = step(STEPS - 1);
+  for (const [end, way] of [[-half, [-n, 0, c]], [half, [n, 0, -c]]])
+    mason.toward([[...at(16.2, end, 0), 0, 0], [...at(back, end, 0), 10, 0], [...at(back, end, top + 1), 10, top + 1], [...at(16.2, end, step(0) + 0.9), 0, 2.3]], way, cream_);
+  for (const way of [1, -1]) quad([back, 0], [back, top + 1.1], toRoad.map((v) => v * way), cream_, width, top + 1.1);
+  // the awning: a band of colour and a band of cream, each two metres wide, with a short edge that hangs down in front.
+  const count = Math.round(width / 2),
+    [front, high, low] = [14.6, top + 4.6, top + 3.3];
+  const strip = (i, a, b, way, look) => {
+    const [v, w] = [-half + (i * width) / count, -half + ((i + 1) * width) / count];
+    mason.toward([[...at(a[0], v, a[1]), 0, 0], [...at(a[0], w, a[1]), 2, 0], [...at(b[0], w, b[1]), 2, 4], [...at(b[0], v, b[1]), 0, 4]], way, look);
+  };
+  for (let i = 0; i < count; i++) {
+    const paint = i % 2 ? [250, 244, 230] : s < 800 ? coral : aqua;
+    for (const way of [1, -1]) {
+      const look = { skin: cell.plain, paint, fine: 0.4, glow: way < 0 ? 105 : 0 };
+      strip(i, [front, high], [back + 0.8, low], [0, way, 0], look);
+      strip(i, [front, high], [front - 0.05, high - 0.55], toRoad.map((v) => v * way), look);
+    }
+  }
+  const tube = (a, b, r) => mason.tubes.push([[...at(...a), r], [...at(...b), r], white]);
+  for (let i = 0; i <= 4; i++) {
+    const v = -half + (i * width) / 4;
+    tube([15.7, v, 0], [15.7, v, high - 0.15], 0.07);
+    tube([back + 0.3, v, 0], [back + 0.3, v, low + 0.05], 0.07);
+    tube([front, v, high], [back + 0.8, v, low], 0.05);
+    tube([15.7, v, high - 1.9], [front + 4, v, high - 0.45], 0.035);
+  }
+  tube([front, -half, high], [front, half, high], 0.05);
+  // a rail in front of the first row.
+  for (const y of [0.55, 1]) tube([16.25, -half, step(0) + y], [16.25, half, step(0) + y], 0.03);
+}
+
 function cafe(mason) {
   const high = 2.5,
     front = row(800, 744, 7, 17),
@@ -204,11 +290,11 @@ function cafe(mason) {
     mason.toward([[a[0], -0.2, a[1], 0, 0], [b[0], -0.2, b[1], 14, 0], [b[0], high, b[1], 14, high], [a[0], high, a[1], 0, high]], way, { skin: cell.rubble, paint: stone, fine: 1 });
   }
   const paints = [coral, white, [240, 200, 120], white];
-  for (let i = 0; i < 11; i++) {
-    const [x, z] = beside(749 + i * 4.7, 19.6 + (i % 2) * 2.6);
+  tables().forEach(({ x, z, seats }, i) => {
     parasol(mason, x, z, high, paints[i % 4]);
-    mason.box({ x: x + 0.3, z, w: 0.8, d: 0.8, low: high + 0.68, high: high + 0.74, skin: cell.plain, paint: white, fine: 0.4 });
-  }
+    mason.turned({ x, z, sides: 8, rings: [[0.46, high + 0.7], [0.46, high + 0.74], [0.02, high + 0.745]], skin: cell.plain, paint: white, fine: 0.4 });
+    for (const seat of seats) chair(mason, seat, high, i % 2 ? [70, 128, 130] : [236, 230, 216]);
+  });
   for (const [s, w, tall, paint, shutter] of [[760, 13, 3.9, [238, 160, 128], 0], [777, 11, 7, [246, 214, 150], 1]]) {
     const [x, z, h] = beside(s, 27.6);
     mason.house([x, z, w, 6.4, h - Math.PI / 2, high - 0.05, high + tall + 1.2, 1, 0.38, 15, 1.4, 33 + w, 0, paint, shutter, 1]);
@@ -303,6 +389,7 @@ export function roadside(mason, dice) {
   pits(mason);
   bridge(mason, 1078);
   cafe(mason);
+  for (const place of stands) stand(mason, place);
   harbour(mason, dice);
   causeway(mason, [292.4, 351], [292.4, 382]);
   // the promenade: lanterns between the palms, and bollards for the boats along its edge.

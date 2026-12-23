@@ -23,32 +23,41 @@ people = {
         ("Male_Adult_01", "m_idle_neutral_02", 0, 3, 5, "cap"),
         ("Female_Adult_17", "f_gestic_talk_relaxed_01", 0.8, 2.6, 10, ""),
         ("Male_Adult_08", "m_gestic_listen_neutral_01", 0, 3, 6, ""),
-        ("Female_Party_02", "f_idle_waiting_01", 0.5, 3, 6, ""),
+        ("Female_Party_02", "f_idle_waiting_01", 0.5, 3, 6, "hat"),
         ("Male_Adult_14", "m_idle_look_around_03", 0.5, 3.5, 8, "hat"),
         ("Female_Adult_01", "f_take_picture", 1.6, 1.5, 4, "camera"),
-        ("Male_Adult_11", "m_gestic_talk_neutral_02", 0.6, 2.6, 10, ""),
-        ("Female_Adult_03", "f_idle_neutral_02", 0, 3, 5, "hat"),
+        ("Male_Adult_11", "m_gestic_talk_neutral_02", 0.6, 2.6, 10, "cap"),
+        ("Female_Adult_03", "f_idle_neutral_02", 0, 3, 5, ""),
         ("Female_Child_01", "f_idle_shake_leg_01", 0.5, 2.5, 8, ""),
         ("Male_Adult_06", "m_take_picture", 1.6, 1.5, 4, "camera"),
         ("Female_Adult_08", "f_gestic_laugh_low", 0.5, 2, 8, ""),
     ],
-    "cheer": [
-        ("Female_Adult_01", "f_wave_01", None, 0.9, 9, ""),
-        ("Male_Adult_01", "m_wave_02", None, 0.9, 9, "cap"),
-        ("Female_Child_01", "f_wave_02", None, 0.9, 9, "flag"),
-        ("Male_Adult_08", "m_wave_01", None, 0.9, 9, "both"),
-        ("Female_Adult_17", "f_wave_01", None, 0.9, 9, "both"),
-        ("Male_Adult_11", "m_wave_01", None, 0.9, 9, "flag"),
-    ],
     "sit": [
         ("Female_Adult_02", "f_sit_chair_idle_relaxed_01", 1, 3, 5, "hat"),
-        ("Male_Adult_14", "m_sit_chair_idle_neutral_01", 1, 3, 5, ""),
+        ("Male_Adult_14", "m_sit_chair_idle_neutral_01", 1, 3, 5, "hat"),
         ("Female_Adult_03", "f_sit_chair_idle_look_around", 1, 3.5, 7, ""),
         ("Male_Adult_11", "m_sit_chair_idle_relaxed_01", 1, 3, 5, "cap"),
         ("Female_Adult_08", "f_sit_table_idle_relaxed_01", 1, 3, 5, ""),
         ("Male_Adult_06", "m_sit_chair_idle_look_around", 1, 3.5, 7, ""),
         ("Female_Party_02", "f_sit_chair_idle_neutral_01", 1, 3, 5, "hat"),
         ("Male_Adult_01", "m_sit_table_idle_neutral_01", 1, 3, 5, "cap"),
+    ],
+    # what the others do when a car comes: the same body in the same clothes. the last three wave a flag or both arms all the time.
+    "cheer": [
+        ("Female_Adult_02", "f_wave_01", None, 0.9, 9, "hat"),
+        ("Male_Adult_14", "m_wave_01", None, 0.9, 9, "hat both"),
+        ("Female_Adult_03", "f_wave_02", None, 0.9, 9, "both"),
+        ("Male_Adult_11", "m_wave_02", None, 0.9, 9, "cap"),
+        ("Female_Adult_08", "f_wave_01", None, 0.9, 9, "both"),
+        ("Male_Adult_06", "m_wave_01", None, 0.9, 9, ""),
+        ("Female_Party_02", "f_wave_02", None, 0.9, 9, "hat"),
+        ("Male_Adult_01", "m_wave_02", None, 0.9, 9, "cap both"),
+        ("Female_Adult_17", "f_wave_01", None, 0.9, 9, "both"),
+        ("Male_Adult_08", "m_wave_01", None, 0.9, 9, "both"),
+        ("Female_Child_01", "f_wave_01", None, 0.9, 9, "both"),
+        ("Female_Child_01", "f_wave_02", None, 0.9, 9, "flag"),
+        ("Male_Adult_11", "m_wave_01", None, 0.9, 9, "flag"),
+        ("Female_Adult_01", "f_wave_01", None, 0.9, 9, "flag"),
     ],
     "walk": [
         ("Female_Adult_17", "f_walk_stroll_01", 0, 0, 12, ""),
@@ -264,10 +273,11 @@ def write(at, way, coord, pair, share, tri):
 shelf = {name: write(b.low, b.way, b.coord, b.pair, b.share, b.tri) for name, b in bodies.items()}
 
 for group, rows in people.items():
-    for name, clip, start, seconds, count, what in rows:
+    for name, clip, start, seconds, count, does in rows:
+        what = does.replace("both", "").strip()  # what they wear or hold
         b = bodies[name]
         turn, place, rate, speed = moves(b, clip, start, seconds, count, group == "walk")
-        if what == "both": both_arms(b, turn, place)
+        if "both" in does: both_arms(b, turn, place)
         shift = place - turned(turn, np.broadcast_to(b.joint, place.shape))
         feet = min(skinned(b.low, b.pair, b.share, turn[k], shift[k])[:, 1].min() for k in range(count))
         shift[..., 1] -= feet; place[..., 1] -= feet
@@ -294,12 +304,15 @@ for group, rows in people.items():
         ahead = (now[:, 2].min() + now[:, 2].max()) / 2  # the middle of somebody who sits lies over the knees
         wide = np.linalg.norm(now[:, [0, 2]] - [0, ahead], axis=1).max() + 0.02
         n = lambda v: round(float(v), 3)
-        kinds.append({"name": " ".join([name, clip, what]).strip(), "group": group, "body": shelf[name], "extra": held, "open": sum(map(len, opens)), "first": sum(len(f[0]) for f in frames), "frames": count,
+        kinds.append({"name": " ".join([name, clip, does]).strip(), "group": group, "dress": name + what, "body": shelf[name], "extra": held, "open": sum(map(len, opens)), "first": sum(len(f[0]) for f in frames), "frames": count,
                       "rate": n(rate), "speed": n(speed), "waist": 0 if name == "Female_Party_02" else n(b.waist), "neck": [n(v) for v in b.joint[at_bone("Neck")][1:]], "brim": brim and [n(v) for v in brim], "ahead": n(ahead), "wide": n(wide), "high": n(now[:, 1].max() + 0.02)})
         frames.append((turn, shift)); opens.append(np.round(sky * 255).astype(np.uint8))
         look.append((now, tri, out, coord, sky, at))
         print(f"{group:6} {name:16} {clip:30} {what:7} wide {wide:.2f} high {now[:, 1].max():.2f} pelvis {place[0, 0, 1]:.2f} speed {speed:.2f} rate {rate:.1f}")
 
+# somebody who stands or sits cheers in the same body and the same clothes.
+for k in kinds: k["up"] = next((i for i, c in enumerate(kinds) if c["group"] == "cheer" and c["dress"] == k["dress"]), -1) if k["group"] in ("stand", "sit") else -1
+for k in kinds: del k["dress"]
 turn, shift = (np.concatenate([f[k] for f in frames]) for k in (0, 1))
 turn = np.where(turn[..., :1] < 0, -turn, turn)
 poses = np.concatenate([np.round(turn[..., [1, 2, 3, 0]] * 32767), np.round(shift * 8000), np.zeros_like(shift[..., :1])], -1).astype("<i2")

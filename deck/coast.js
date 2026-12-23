@@ -5,12 +5,14 @@ import { sea } from "./aurelia/sea.js";
 import { town } from "./aurelia/town.js";
 import { land } from "./aurelia/land.js";
 import { flora, loadFlora } from "./flora.js";
+import { crowd, loadCrowd } from "./crowd.js";
+import { people } from "./aurelia/people.js";
 
 // the shaders of the road still take the sun from here.
 export { sun };
 
 // a view loads the shape of the land once, before it draws for the first time.
-let strips, built, ground, shade, plants, garden;
+let strips, built, ground, shade, plants, garden, visitors;
 const load = (name) => fetch(new URL(name, import.meta.url)).then((answer) => answer.json());
 export const loadCoast = () =>
   Promise.all([
@@ -18,6 +20,7 @@ export const loadCoast = () =>
     load("./aurelia/town.json").then((lists) => (built = lists)),
     load("./aurelia/ground.json").then((shape) => (ground = shape)),
     load("./aurelia/garden.json").then((rows) => (garden = rows)),
+    loadCrowd().then((set) => (visitors = set)),
     loadFlora(new URL("./aurelia/", import.meta.url)).then((set) => (plants = set)),
     new T.ImageBitmapLoader()
       .setOptions({ colorSpaceConversion: "none" })
@@ -32,11 +35,13 @@ export function coast(scene) {
   farCoast(scene, strips);
   land(scene, ground);
   const updateSea = sea(scene, town(scene, { ...built, ...ground }));
-  const updatePlants = flora(scene, plants, garden);
+  const updatePlants = flora(scene, plants, garden),
+    updatePeople = crowd(scene, visitors, people(visitors, built.quay));
   // who asks for less motion gets a slow sea.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   return (time, eye) => {
     updateSea(calm.matches ? time * 0.15 : time);
     updatePlants(eye);
+    updatePeople(time, eye);
   };
 }

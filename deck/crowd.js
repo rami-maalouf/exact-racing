@@ -1,23 +1,28 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
+import { wind } from "./wind.js";
 
-// the people who watch: they stand, cheer, sit and walk beside every circuit.
-// tools/crowd made twelve bodies with few triangles, thirty movements and one
-// picture of skin and grey cloth. near the eye a person is a moving body that turns
-// its head to follow the cars. further away it is a picture of the same body from
-// the nearest of eight sides. the graphics card draws these pictures once, at the start.
+// the people who watch: they stand, sit and walk beside every circuit, and they jump up and wave when a car comes.
+// tools/crowd made twelve bodies with few triangles, their movements, and one picture of skin and grey cloth. near the
+// eye a person is a moving body that turns its head to follow the cars. further away it is a picture of the same body
+// from the nearest of eight sides. the graphics card draws these pictures once, at the start.
+//
+//   const set = await loadCrowd();                  once for all circuits
+//   const update = crowd(scene, set, people);       two or three draw calls, for any number of people
+//   update(seconds, eye);                           in each frame
 //
 // a person is a row: [x, foot, z, facing, kind, sun, sky, walk].
 // - facing is a bearing in radians: zero looks north (-z), a quarter turn looks east.
-// - kind is a number out of set.stand, set.cheer, set.sit or set.walk. somebody who
-//   sits has the feet at `foot` and the hips half a metre above it.
-// - sun is the share of the sun at that place, or -1 to ask the shade picture of the
-//   circuit. sky is the share of the open sky: about 0.4 under the roof of a stand.
+// - kind is a number out of set.stand, set.sit, set.walk, or set.fans, who wave a flag all the time. somebody who sits
+//   has the feet at `foot`, the hips over x and z, and half a metre above it.
+// - sun is the share of the sun at that place, or -1 to ask the shade picture of the circuit. only those who ask throw
+//   a shadow on the ground. sky is the share of the open sky: about 0.4 under the roof of a stand.
 // - walk is how many metres somebody of set.walk goes ahead before they come back.
-const NEAR = 38; // metres. from here to the eye a person is a body.
-const MANY = 96; // bodies at one time.
+const NEAR = 38; // metres. from here to the eye a person is a body,
+const MANY = 96; // but no more than this many.
+const SHADE = 120; // metres. further away nobody sees a shadow of a person.
 const SIDES = 8;
-const [WIDE, HIGH, ROW] = [44, 88, 20]; // the size of one picture, and pictures in a row.
+const [WIDE, HIGH, ROW] = [36, 88, 24]; // the size of one picture, and pictures in a row.
 const TOPS = [0xe9e6dc, 0xf3f1ea, 0x9fbfd9, 0xd8482f, 0xe8b23a, 0x24344f, 0x7fae98, 0xe7b7a5, 0xf0dfb8, 0x4d7fa8, 0xb9c4c9, 0x8f3b35];
 const LOWS = [0x3d5478, 0x7b93b1, 0xc9b48d, 0xe4e0d4, 0x272d3a, 0x8b8468];
 
@@ -69,22 +74,27 @@ async function load() {
   const flat = kinds.flatMap((k) => [
     [k.first, k.frames, k.rate, k.speed],
     [k.wide, k.high, k.ahead, k.waist],
-    [...k.neck, k.group === "walk" ? 0.5 : 1, 0],
+    [...k.neck, k.group === "walk" ? 0.5 : 1, k.up],
   ]);
   const set = {
     kinds,
     corners,
     uniforms: {
       ...light,
+      ...wind,
       points: { value: data(all, row, kinds.length, T.UnsignedIntType) },
       poses: { value: data(poses, bones * 2, frames, T.ShortType) },
       kinds: { value: flat.map((v) => new T.Vector4(...v)) },
       skin: { value: picture },
       clock: { value: 0 },
+      // where the eye was when the bodies were chosen, and how far they reach from there.
+      chosen: { value: new T.Vector3(0, 0, NEAR) },
     },
   };
-  for (const group of ["stand", "cheer", "sit", "walk"])
-    set[group] = kinds.flatMap((k, i) => (k.group === group ? i : []));
+  for (const group of ["stand", "sit", "walk"]) set[group] = kinds.flatMap((k, i) => (k.group === group ? i : []));
+  set.fans = kinds.flatMap((k, i) => (k.group === "cheer" && !kinds.some(({ up }) => up === i) ? i : []));
+  // these come last in the table. from far away they change between two pictures.
+  set.lively = kinds.findIndex((k) => k.group === "cheer");
   return set;
 }
 
@@ -95,18 +105,38 @@ const shared = (count) => `
   precision highp isampler2D;
   uniform vec4 kinds[${count * 3}];
   uniform float clock;
+  uniform vec3 chosen;
   const float PI = 3.14159265;`;
 
-// somebody who walks goes ahead, turns round and comes back.
+// where somebody is now, and what they do there.
 const going = `
+  #include <wind>
   attribute vec4 place, who;
+  float seedOf(vec3 p) { return fract(sin(dot(p.xz, vec2(12.9898, 78.233))) * 43758.5453); }
+  // somebody who walks goes ahead, turns round and comes back.
   vec4 standing(float speed, float seed) {
     if (who.w <= 0.) return place;
     float d = mod(clock * speed + seed * 2. * who.w, 2. * who.w), along = who.w - abs(d - who.w);
     float turn = place.w + PI * (smoothstep(who.w - .5, who.w + .5, d) + smoothstep(2. * who.w - 1., 2. * who.w, d));
     return vec4(place.xyz + vec3(sin(place.w), 0., -cos(place.w)) * along, turn);
   }
-  float seedOf(vec3 p) { return fract(sin(dot(p.xz, vec2(12.9898, 78.233))) * 43758.5453); }`;
+  // from two seconds before a car comes until it has gone they are on their feet and wave. a few never do.
+  float thrilled(int kind, float seed) {
+    if (kinds[kind * 3 + 2].w < 0. || seed > .84) return 0.;
+    float up = 0.;
+    for (int i = 0; i < 4; i++) {
+      float speed = length(windCars[i].zw);
+      vec2 away = place.xz - windCars[i].xy;
+      float far = length(away);
+      if (speed < 4. || far > 220.) continue;
+      // seconds until the car is here. below zero it has passed.
+      float when = dot(away, windCars[i].zw) / (speed * speed);
+      up = max(up, (1. - smoothstep(1.2 + seed, 2. + 1.6 * seed, when)) * smoothstep(-3.4 + seed, -2.2 + seed, when) * (1. - smoothstep(130., 220., far)));
+    }
+    return up;
+  }
+  // a body or a picture: never both, and never none.
+  bool close() { return distance(place.xz + vec2(sin(place.w), -cos(place.w)) * who.w * .5, chosen.xy) < chosen.z; }`;
 
 // a corner of a body. the axes: x to their left hand, y up, z ahead.
 const body = `
@@ -163,8 +193,7 @@ const clothes = `
     float edge = pow(1. - clamp(dot(n, eye), 0., 1.), 3.) * max(-dot(eye, sun), 0.);
     return ambient(n) * open * sky + sunlight * (reach * (max(dot(n, sun), 0.) * smoothstep(0., .5, open) + .8 * edge));
   }
-  // still while the camera stands, and different in each frame that looks between the pixels.
-  float grain(float frame) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * frame, vec2(.06711056, .00583715)))); }`;
+`;
 
 const near = (count) => ({
   vertexShader: `
@@ -174,21 +203,31 @@ const near = (count) => ({
     ${body}
     varying vec3 vWorld, vWay;
     varying vec4 vLook;
-    flat varying vec4 vWho;
+    flat varying vec3 vWho;
     void main() {
       int kind = int(who.x);
-      float seed = seedOf(place.xyz);
+      float seed = seedOf(place.xyz), up = thrilled(kind, seed);
       vec4 here = standing(kinds[kind * 3].w, seed);
       vec3 ahead = vec3(sin(here.w), 0., -cos(here.w)), left = vec3(-cos(here.w), 0., -sin(here.w));
       vec3 eye = cameraPosition - here.xyz;
       float side = atan(dot(eye, left), dot(eye, ahead));
-      person(kind, clock + seed * 40., clamp(side, -1.15, 1.15) * smoothstep(2.7, 1.9, abs(side)));
+      float look = clamp(side, -1.15, 1.15) * smoothstep(2.7, 1.9, abs(side)), time = clock + seed * 40.;
+      person(kind, time, look);
+      if (up > 0.) {
+        vec3 a = at, b = way;
+        int other = int(kinds[kind * 3 + 2].w);
+        person(other, time, look);
+        // who gets up steps out of the seat.
+        if (kinds[kind * 3 + 1].y < 1.6) at.z += .26;
+        at = mix(a, at, up);
+        way = mix(b, way, up);
+      }
       float grown = .95 + .1 * fract(seed * 13.7);
       vWorld = here.xyz + (left * at.x + vec3(0., at.y, 0.) + ahead * at.z) * grown;
       vWay = left * way.x + vec3(0., way.y, 0.) + ahead * way.z;
       vLook = vec4(coord, open, rest - kinds[kind * 3 + 1].w);
       float reach = who.y < 0. ? sunReach(here.xyz) : who.y * cloudReach(here.xyz);
-      vWho = vec4(seed, reach, who.z, smoothstep(${NEAR - 3}., ${NEAR}., length(eye)));
+      vWho = vec3(seed, reach, who.z);
       gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.);
     }`,
   fragmentShader: `
@@ -197,90 +236,97 @@ const near = (count) => ({
     uniform sampler2D skin;
     varying vec3 vWorld, vWay;
     varying vec4 vLook;
-    flat varying vec4 vWho;
+    flat varying vec3 vWho;
     void main() {
-      if (vWho.w > 0. && grain(projectionMatrix_) < vWho.w) discard;
       vec4 c = texture2D(skin, vLook.xy);
       float up = step(0., vLook.w);
       vec3 colour = dressed(c.rgb, c.a * up, c.a * (1. - up), vWho.x);
       colour *= shone(normalize(vWay), normalize(cameraPosition - vWorld), vLook.z, vWho.y, vWho.z);
       gl_FragColor = vec4(air(colour, vWorld), 1.);
       #include <colorspace_fragment>
-    }`.replace("projectionMatrix_", "0."),
+    }`,
 });
 
-// where the picture of one side of one kind lies in the sheet.
-const cells = (count) => {
-  const rows = Math.ceil((count * SIDES) / ROW);
+// where the picture of one side of one kind lies in the sheet. the lively ones have a second set behind the others.
+const pictures = ({ kinds, lively }) => 2 * kinds.length - lively;
+const cells = (set) => {
+  const rows = Math.ceil((pictures(set) * SIDES) / ROW);
   return `
   const vec2 SHEET = vec2(${ROW}., ${rows}.);
   vec2 cellOf(int kind, int side) { int i = kind * ${SIDES} + side; return vec2(i % ${ROW}, i / ${ROW}); }`;
 };
 
-const far = (count) => ({
+const far = (set) => ({
   vertexShader: `
-    ${shared(count)}
+    ${shared(set.kinds.length)}
     #include <light>
     ${going}
-    ${cells(count)}
+    ${cells(set)}
     varying vec3 vWorld;
     varying vec2 vAt;
-    flat varying vec4 vWho, vCells, vTurn;
-    flat varying vec3 vEye;
+    flat varying vec4 vCells, vTurn;
+    flat varying vec3 vWho, vEye;
     void main() {
       int kind = int(who.x);
-      vec4 size = kinds[kind * 3 + 1];
       float seed = seedOf(place.xyz);
       vec4 here = standing(kinds[kind * 3].w, seed);
       vec3 ahead = vec3(sin(here.w), 0., -cos(here.w)), left = vec3(-cos(here.w), 0., -sin(here.w));
+      if (thrilled(kind, seed) > .5) {
+        if (kinds[kind * 3 + 1].y < 1.6) here.xyz += ahead * .26;
+        kind = int(kinds[kind * 3 + 2].w);
+      }
+      vec4 size = kinds[kind * 3 + 1], move = kinds[kind * 3];
       vec3 middle = here.xyz + ahead * size.z;
       vec3 eye = cameraPosition - middle;
-      float far = length(eye.xz);
-      vec3 to = vec3(eye.x, 0., eye.z) / max(far, .01), right = vec3(to.z, 0., -to.x);
+      vec3 to = vec3(eye.x, 0., eye.z) / max(length(eye.xz), .01), right = vec3(to.z, 0., -to.x);
       float side = mod(atan(dot(to, left), dot(to, ahead)) / (2. * PI) * ${SIDES}. + ${SIDES}., ${SIDES}.);
       int one = int(side), two = (one + 1) % ${SIDES};
-      vCells = vec4(cellOf(kind, one), cellOf(kind, two));
+      // a hand goes up and down, a step goes left and right.
+      int sheet = kind;
+      if (kind >= ${set.lively} && fract(clock * move.z / (move.w > 0. ? move.y : 2. * move.y) + seed * 9.) > .5) sheet += ${set.kinds.length - set.lively};
+      vCells = vec4(cellOf(sheet, one), cellOf(sheet, two));
       // the side that the eye sees more of. between two sides the pixels mix both.
       vTurn = vec4(smoothstep(.38, .62, fract(side)), float(one) * PI / ${SIDES / 2}., float(two) * PI / ${SIDES / 2}., here.w);
-      float grown = .95 + .1 * fract(seed * 13.7), away = smoothstep(${NEAR - 3}., ${NEAR}., length(cameraPosition - here.xyz));
-      // from far away a crowd is never quite still.
-      float sway = sin(clock * (1.1 + seed) + seed * 40.) * .012;
-      vWorld = middle + (right * (position.x * size.x + position.y * sway) + vec3(0., position.y * size.y, 0.)) * grown;
+      float grown = .95 + .1 * fract(seed * 13.7);
+      vWorld = middle + (right * (position.x * size.x) + vec3(0., position.y * size.y, 0.)) * grown;
       vAt = vec2(position.x * .5 + .5, position.y);
       float reach = who.y < 0. ? sunReach(here.xyz) : who.y * cloudReach(here.xyz);
-      vWho = vec4(seed, reach, who.z, away);
+      vWho = vec3(seed, reach, who.z);
       vEye = normalize(cameraPosition - vWorld);
-      gl_Position = away > 0. ? projectionMatrix * viewMatrix * vec4(vWorld, 1.) : vec4(2., 2., 2., 1.);
+      gl_Position = close() ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(vWorld, 1.);
     }`,
   fragmentShader: `
     #include <light>
     ${clothes}
-    ${cells(count)}
+    ${cells(set)}
     uniform sampler2D colours, ways;
     varying vec3 vWorld;
     varying vec2 vAt;
-    flat varying vec4 vWho, vCells, vTurn;
-    flat varying vec3 vEye;
-    void main() {
-      float dice = grain(0.);
-      if (dice >= vWho.w) discard;
-      bool other = fract(dice * 7.7) < vTurn.x;
-      vec2 cell = other ? vCells.zw : vCells.xy;
-      float turn = other ? vTurn.z : vTurn.y;
-      vec2 pixels = vAt * vec2(${WIDE}., ${HIGH}.), dx = dFdx(pixels), dy = dFdy(pixels);
-      float level = clamp(.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0., 3.);
-      vec2 edge = exp2(level) * .5 / vec2(${WIDE}., ${HIGH}.);
-      vec2 at = (cell + clamp(vAt, edge, 1. - edge)) / SHEET;
-      vec4 c = textureLod(colours, at, level);
-      if (c.a < .45) discard;
-      vec4 w = textureLod(ways, at, level) / c.a;
-      c.rgb /= c.a;
+    flat varying vec4 vCells, vTurn;
+    flat varying vec3 vWho, vEye;
+    vec4 c = vec4(0.), w = vec4(0.);
+    vec3 n = vec3(0.);
+    void add(vec2 cell, float turn, float part, float level, vec2 at) {
+      vec4 a = textureLod(colours, (cell + at) / SHEET, level), b = textureLod(ways, (cell + at) / SHEET, level);
+      c += a * part;
+      w += b * part;
       // the way that the cloth looks: across, up and towards the eye.
-      vec3 n = vec3(w.xy * 2. - 1., 0.);
-      n.z = sqrt(max(1. - dot(n.xy, n.xy), .05));
-      float a = vTurn.w, s = sin(turn), k = cos(turn);
-      vec3 local = vec3(k * n.x + s * n.z, n.y, k * n.z - s * n.x);
-      vec3 world = vec3(-cos(a) * local.x + sin(a) * local.z, local.y, -sin(a) * local.x - cos(a) * local.z);
+      vec3 v = vec3(b.xy / max(a.a, .01) * 2. - 1., 0.);
+      v.z = sqrt(max(1. - dot(v.xy, v.xy), .05));
+      float s = sin(turn), k = cos(turn);
+      n += part * vec3(k * v.x + s * v.z, v.y, k * v.z - s * v.x);
+    }
+    void main() {
+      vec2 pixels = vAt * vec2(${WIDE}., ${HIGH}.), dx = dFdx(pixels), dy = dFdy(pixels);
+      float level = clamp(.5 * log2(max(dot(dx, dx), dot(dy, dy))) + lodShift, 0., 3.);
+      vec2 edge = exp2(level) * .5 / vec2(${WIDE}., ${HIGH}.), at = clamp(vAt, edge, 1. - edge);
+      if (vTurn.x < 1.) add(vCells.xy, vTurn.y, 1. - vTurn.x, level, at);
+      if (vTurn.x > 0.) add(vCells.zw, vTurn.z, vTurn.x, level, at);
+      if (c.a < .45) discard;
+      c.rgb /= c.a;
+      w /= c.a;
+      float a = vTurn.w;
+      vec3 world = vec3(-cos(a) * n.x + sin(a) * n.z, n.y, -sin(a) * n.x - cos(a) * n.z);
       vec3 colour = dressed(c.rgb * c.rgb, clamp(w.z, 0., 1.), clamp(w.w, 0., 1.), vWho.x);
       colour *= shone(normalize(world), vEye, 1., vWho.y, vWho.z);
       gl_FragColor = vec4(air(colour, vWorld), 1.);
@@ -288,32 +334,71 @@ const far = (count) => ({
     }`,
 });
 
+// the long shadow of the evening: the picture of somebody from the side of the sun, laid on the ground.
+const shade = (set) => ({
+  vertexShader: `
+    ${shared(set.kinds.length)}
+    #include <light>
+    ${going}
+    ${cells(set)}
+    varying vec2 vAt;
+    flat varying float vDeep;
+    void main() {
+      int kind = int(who.x);
+      float seed = seedOf(place.xyz);
+      vec4 here = standing(kinds[kind * 3].w, seed);
+      vec3 ahead = vec3(sin(here.w), 0., -cos(here.w)), left = vec3(-cos(here.w), 0., -sin(here.w));
+      if (thrilled(kind, seed) > .5) kind = int(kinds[kind * 3 + 2].w);
+      vec4 size = kinds[kind * 3 + 1];
+      vec2 to = normalize(sun.xz);
+      float side = mod(atan(dot(to, left.xz), dot(to, ahead.xz)) / (2. * PI) * ${SIDES}. + ${SIDES}.5, ${SIDES}.);
+      float grown = .95 + .1 * fract(seed * 13.7), far = distance(cameraPosition.xz, here.xz);
+      vec3 world = here.xyz + ahead * size.z + vec3(to.y, 0., -to.x) * (position.x * size.x * grown);
+      world.xz -= to * (position.y * size.y * grown * length(sun.xz) / sun.y);
+      world.y += .035;
+      vAt = (cellOf(kind, int(side)) + vec2(position.x * .5 + .5, position.y)) / SHEET;
+      vDeep = who.y < 0. ? .6 * sunReach(here.xyz) * smoothstep(${SHADE}., ${SHADE - 40}., far) : 0.;
+      gl_Position = vDeep > .01 ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
+    }`,
+  fragmentShader: `
+    uniform sampler2D colours;
+    varying vec2 vAt;
+    flat varying float vDeep;
+    void main() { gl_FragColor = vec4(0., 0., 0., texture2D(colours, vAt).a * vDeep); }`,
+});
+
 // each kind from eight sides, in two pictures: the colour in open shade with its
 // outline, and the way of the surface with the two marks for cloth.
 function views(set) {
-  const count = set.kinds.length;
-  const target = new T.WebGLRenderTarget(ROW * WIDE, Math.ceil((count * SIDES) / ROW) * HIGH, {
+  const count = set.kinds.length,
+    all = pictures(set) * SIDES;
+  const target = new T.WebGLRenderTarget(ROW * WIDE, Math.ceil(all / ROW) * HIGH, {
     count: 2,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
+  target.textures[1].type = T.UnsignedShort4444Type;
   const geometry = new T.InstancedBufferGeometry();
-  geometry.setAttribute("which", new T.InstancedBufferAttribute(new Float32Array(count * SIDES).map((_, i) => i), 1));
+  geometry.setAttribute("which", new T.InstancedBufferAttribute(new Float32Array(all).map((_, i) => i), 1));
   geometry.setDrawRange(0, set.corners);
-  geometry.instanceCount = count * SIDES;
+  geometry.instanceCount = all;
   const material = new T.ShaderMaterial({
     glslVersion: T.GLSL3,
     uniforms: set.uniforms,
     vertexShader: `
       ${shared(count)}
       ${body}
-      ${cells(count)}
+      ${cells(set)}
       in float which;
       out vec4 vLook;
       out vec3 vWay;
       void main() {
         int kind = int(which) / ${SIDES}, side = int(which) % ${SIDES};
-        person(kind, 0., 0.);
+        // the second set: the hand at the other end of its way, or the other foot ahead.
+        int sheet = kind;
+        if (kind >= ${count}) kind -= ${count - set.lively};
+        vec4 move = kinds[kind * 3];
+        person(kind, sheet == kind ? 0. : (move.w > 0. ? .5 * move.y : move.y - 1.) / move.z, 0.);
         vec4 size = kinds[kind * 3 + 1];
         float a = float(side) * PI / ${SIDES / 2}.;
         vec3 right = vec3(cos(a), 0., -sin(a)), to = vec3(sin(a), 0., cos(a));
@@ -321,7 +406,7 @@ function views(set) {
         vec2 spot = vec2(dot(at, right) / size.x * .5 + .5, at.y / size.y);
         vLook = vec4(coord, open, rest - size.w);
         vWay = vec3(dot(way, right), way.y, dot(way, to));
-        gl_Position = vec4((cellOf(kind, side) + spot) / SHEET * 2. - 1., -dot(at, to) * .5, 1.);
+        gl_Position = vec4((cellOf(sheet, side) + spot) / SHEET * 2. - 1., (projectionMatrix * vec4(0., 0., dot(at, to) - 2., 1.)).z, 1.);
         // corners that no triangle needs lie outside of every picture.
         if (gl_VertexID >= CORNERS) gl_Position = vec4(2., 2., 2., 1.);
       }`.replace("CORNERS", set.corners),
@@ -347,7 +432,7 @@ function views(set) {
       renderer.setRenderTarget(target);
       renderer.setClearColor(0, 0);
       renderer.clear();
-      renderer.render(mesh, new T.Camera());
+      renderer.render(mesh, new T.OrthographicCamera(-1, 1, 1, -1, 0, 4));
       renderer.setRenderTarget(before);
       renderer.setClearColor(clear, alpha);
       geometry.dispose();
@@ -357,7 +442,6 @@ function views(set) {
 }
 
 export function crowd(scene, set, people) {
-  const count = set.kinds.length;
   const fresh = !set.views;
   set.views ??= views(set);
   const uniforms = { ...set.uniforms, colours: { value: set.views.textures[0] }, ways: { value: set.views.textures[1] } };
@@ -369,19 +453,12 @@ export function crowd(scene, set, people) {
   cards.setAttribute("place", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((p) => p.slice(0, 4))), 4));
   cards.setAttribute("who", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((p) => p.slice(4, 8))), 4));
   cards.instanceCount = rows.length;
-  const box = new T.Box3();
-  for (const [x, y, z, , , , , walk] of rows)
-    box.expandByPoint(new T.Vector3(x - walk - 1, y, z - walk - 1)).expandByPoint(new T.Vector3(x + walk + 1, y + 2.5, z + walk + 1));
-  cards.boundingBox = box;
-  cards.boundingSphere = box.getBoundingSphere(new T.Sphere());
-  const all = new T.Mesh(cards, new T.ShaderMaterial({ ...far(count), uniforms, side: T.DoubleSide }));
+  const all = new T.Mesh(cards, new T.ShaderMaterial({ ...far(set), uniforms, side: T.DoubleSide }));
   if (fresh)
     all.onBeforeRender = (renderer) => {
       all.onBeforeRender = () => {};
       set.views.draw(renderer);
     };
-  all.frustumCulled = false;
-  scene.add(all);
 
   const bodies = new T.InstancedBufferGeometry();
   const room = Math.min(MANY, rows.length);
@@ -390,23 +467,37 @@ export function crowd(scene, set, people) {
   bodies.setAttribute("place", place).setAttribute("who", who);
   bodies.setDrawRange(0, set.corners);
   bodies.instanceCount = 0;
-  const close = new T.Mesh(bodies, new T.ShaderMaterial({ ...near(count), uniforms }));
-  close.frustumCulled = false;
-  scene.add(close);
+  const near_ = new T.Mesh(bodies, new T.ShaderMaterial({ ...near(set.kinds.length), uniforms }));
 
-  let x = Infinity, z = Infinity, again = 0;
+  const long = new T.Mesh(cards, new T.ShaderMaterial({ ...shade(set), uniforms, transparent: true, depthWrite: false, side: T.DoubleSide }));
+  long.renderOrder = -0.4;
+  for (const mesh of [all, near_, long]) {
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+  }
+
+  // who asks for less motion sees them stand still.
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // somebody who walks counts from the middle of the way.
+  const middle = rows.map(([x, , z, facing, , , , walk]) => [x + Math.sin(facing) * walk * 0.5, z - Math.cos(facing) * walk * 0.5]);
+  const chosen = set.uniforms.chosen.value.set(Infinity, Infinity, 0);
   return (seconds, eye) => {
-    set.uniforms.clock.value = seconds;
-    if (!eye || (Math.hypot(eye.x - x, eye.z - z) < 2 && Math.abs(seconds - again) < 1)) return;
-    ({ x, z } = eye);
-    again = seconds;
-    let n = 0;
-    for (const row of rows) {
-      if (Math.hypot(row[0] - x, row[2] - z) > NEAR + 3 + row[7] * 2 || n === room) continue;
-      place.array.set(row.slice(0, 4), n * 4);
-      who.array.set(row.slice(4, 8), n++ * 4);
+    set.uniforms.clock.value = calm.matches ? 0 : seconds;
+    if (!eye || Math.hypot(eye.x - chosen.x, eye.z - chosen.y) < 2) return;
+    const reach = [];
+    for (let i = 0; i < rows.length; i++) {
+      const far = Math.hypot(middle[i][0] - eye.x, middle[i][1] - eye.z);
+      if (far < NEAR) reach.push([far, i]);
     }
-    bodies.instanceCount = n;
-    if (n) place.needsUpdate = who.needsUpdate = true;
+    // in a full stand only the nearest are bodies.
+    reach.sort((a, b) => a[0] - b[0]);
+    chosen.set(eye.x, eye.z, reach.length > room ? reach[room][0] : NEAR);
+    reach.length = Math.min(reach.length, room);
+    reach.forEach(([, i], n) => {
+      place.array.set(rows[i].slice(0, 4), n * 4);
+      who.array.set(rows[i].slice(4, 8), n * 4);
+    });
+    bodies.instanceCount = reach.length;
+    if (reach.length) place.needsUpdate = who.needsUpdate = true;
   };
 }
