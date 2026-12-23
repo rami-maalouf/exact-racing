@@ -49,7 +49,7 @@ export async function coast(scene, turn) {
   await turn();
   const updatePlants = flora(scene, plants, garden);
   await turn();
-  const updatePeople = crowd(scene, visitors, people(visitors, built.quay));
+  const updatePeople = await crowd(scene, visitors, people(visitors, built.quay), turn);
   // who asks for less motion gets a slow sea.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   return (time, eye) => {

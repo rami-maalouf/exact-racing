@@ -9,7 +9,7 @@ import { wind } from "./wind.js";
 //
 //   await portraits(warm.paint);                    once for each view, in deck/drive.js: the pictures from far away
 //   const set = await loadCrowd();                  once for all circuits
-//   const update = crowd(scene, set, people);       two or three draw calls, for any number of people
+//   const update = await crowd(scene, set, people, turn);
 //   update(seconds, eye);                           in each frame
 //
 // a person is a row: [x, foot, z, facing, kind, sun, sky, walk].
@@ -22,6 +22,7 @@ import { wind } from "./wind.js";
 const NEAR = 32; // metres. from here to the eye a person is a body, and a picture has a pixel for each pixel of a fine screen.
 const MANY = 72; // but no more than this many.
 const SHADE = 75; // metres. further away nobody sees a shadow of a person.
+const BLOCK = 400; // metres. the people of one block are one draw call, and one more for their shadows when the eye is near.
 const SIDES = 8;
 const [WIDE, HIGH, ROW] = [36, 88, 24]; // the size of one picture, and pictures in a row.
 const TOPS = [0xe9e6dc, 0xf3f1ea, 0x9fbfd9, 0xd8482f, 0xe8b23a, 0x24344f, 0x7fae98, 0xe7b7a5, 0xf0dfb8, 0x4d7fa8, 0xb9c4c9, 0x8f3b35];
@@ -457,7 +458,7 @@ export async function portraits(paint) {
   await (set.views ??= views(set)).draw(paint);
 }
 
-export function crowd(scene, set, people) {
+export async function crowd(scene, set, people, turn) {
   set.views ??= views(set);
   const uniforms = {
     ...set.uniforms,
@@ -467,16 +468,49 @@ export function crowd(scene, set, people) {
     // where the eye was when the bodies were chosen, and how far they reach from there.
     chosen: { value: new T.Vector3(Infinity, Infinity, 0) },
   };
-  const rows = people.map((p) => [...p, ...[-1, 1, 0].slice(p.length - 5)]);
+  const blocks = new Map();
+  for (const [x, foot, z, facing, kind, sun = -1, sky = 1, walk = 0] of people) {
+    const key = Math.floor(x / BLOCK) + " " + Math.floor(z / BLOCK);
+    if (!blocks.has(key)) blocks.set(key, []);
+    blocks.get(key).push([x, foot, z, facing, kind, sun, sky, walk]);
+  }
+  const rows = [...blocks.values()].flat();
 
   // two triangles for each person, with their own corners: a graphics card is slow with thousands of tiny instances.
-  const cards = new T.BufferGeometry();
-  const four = (values) => new Float32Array(rows.flatMap((p) => [0, 1, 2, 3].flatMap((k) => values(p, k))));
-  cards.setAttribute("position", new T.BufferAttribute(four((p, k) => [k % 3 ? 1 : -1, k > 1 ? 1 : 0, 0]), 3));
-  cards.setAttribute("place", new T.BufferAttribute(four((p) => p.slice(0, 4)), 4));
-  cards.setAttribute("who", new T.BufferAttribute(four((p) => p.slice(4, 8)), 4));
-  cards.setIndex(rows.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
-  const all = new T.Mesh(cards, new T.ShaderMaterial({ ...far(set), uniforms, side: T.DoubleSide }));
+  const corner = new Int8Array(rows.length * 16),
+    places = new Float32Array(rows.length * 16),
+    whos = new Float32Array(rows.length * 16),
+    index = new Uint32Array(rows.length * 6);
+  for (let i = 0; i < rows.length; i++) {
+    if (i % 1000 === 0) await turn();
+    for (let k = 0; k < 4; k++) {
+      corner.set([k % 3 ? 1 : -1, k > 1 ? 1 : 0], (i * 4 + k) * 4);
+      for (let n = 0; n < 4; n++) {
+        places[(i * 4 + k) * 4 + n] = rows[i][n];
+        whos[(i * 4 + k) * 4 + n] = rows[i][n + 4];
+      }
+    }
+    for (let k = 0; k < 6; k++) index[i * 6 + k] = i * 4 + [0, 1, 2, 0, 2, 3][k];
+  }
+  const parts = { position: new T.BufferAttribute(corner, 4), place: new T.BufferAttribute(places, 4), who: new T.BufferAttribute(whos, 4) };
+  const all = new T.BufferAttribute(index, 1);
+  const pictures_ = new T.ShaderMaterial({ ...far(set), uniforms, side: T.DoubleSide }),
+    dark = new T.ShaderMaterial({ ...shade(set), uniforms, transparent: true, depthWrite: false, side: T.DoubleSide });
+  const long = [];
+  let first = 0;
+  for (const block of blocks.values()) {
+    const cards = new T.BufferGeometry();
+    for (const name in parts) cards.setAttribute(name, parts[name]);
+    cards.setIndex(all).setDrawRange(first * 6, block.length * 6);
+    first += block.length;
+    const box = new T.Box3().setFromPoints(block.map(([x, y, z]) => new T.Vector3(x, y, z)));
+    cards.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    cards.boundingSphere.radius += 4 + Math.max(...block.map((row) => row[7]));
+    const shadows = new T.Mesh(cards, dark);
+    shadows.renderOrder = -0.4;
+    long.push(shadows);
+    scene.add(new T.Mesh(cards, pictures_), shadows);
+  }
 
   const bodies = new T.InstancedBufferGeometry();
   const room = Math.min(MANY, rows.length);
@@ -486,13 +520,8 @@ export function crowd(scene, set, people) {
   bodies.setDrawRange(0, set.corners);
   bodies.instanceCount = 0;
   const near_ = new T.Mesh(bodies, new T.ShaderMaterial({ ...near(set.kinds.length), uniforms }));
-
-  const long = new T.Mesh(cards, new T.ShaderMaterial({ ...shade(set), uniforms, transparent: true, depthWrite: false, side: T.DoubleSide }));
-  long.renderOrder = -0.4;
-  for (const mesh of [all, near_, long]) {
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-  }
+  near_.frustumCulled = false;
+  scene.add(near_);
 
   // who asks for less motion sees them stand still.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -502,6 +531,10 @@ export function crowd(scene, set, people) {
   return (seconds, eye) => {
     uniforms.clock.value = calm.matches ? 0 : seconds;
     if (!eye || Math.hypot(eye.x - chosen.x, eye.z - chosen.y) < 2) return;
+    for (const shadows of long) {
+      const { center, radius } = shadows.geometry.boundingSphere;
+      shadows.visible = Math.hypot(center.x - eye.x, center.z - eye.z) < radius + SHADE + 2;
+    }
     const reach = [];
     for (let i = 0; i < rows.length; i++) {
       const far = Math.hypot(middle[i][0] - eye.x, middle[i][1] - eye.z);
