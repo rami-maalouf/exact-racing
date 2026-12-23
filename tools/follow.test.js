@@ -9,6 +9,7 @@ let calm = false;
 globalThis.window ??= {};
 window.matchMedia = () => ({ get matches() { return calm; } });
 const { follower } = await import("../deck/follow.js");
+const { neck } = await import("../deck/neck.js");
 beforeEach(() => (calm = false));
 const spa = circuit("spa"), axles = { front: 1.24, rear: 1.217, halfTrack: 0.79 };
 
@@ -98,4 +99,22 @@ test("a camera moves the same at 30 and at 144 pictures per second", () => {
       for (const [i, place] of path.entries()) for (const k of [1, 2, 3]) expect(Math.abs(place[k] - paths[0][i][k])).toBeLessThan(0.06);
     }
   }
+});
+
+test("the view from the seat opens with speed, and a wall does not close it in one picture", () => {
+  const head = neck(), springs = ride(vehicle("gt3"), axles);
+  const after = (speed, seconds) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      const c = { s: 1900, offset: 0, speed, lateral: 0, yaw: 0, ax: 0, ay: 0, impact: 0, h: spa.at(1900).h, ride: springs };
+      springs.step(c, spa, 1 / 60, roadContact(spa, c.s, c.offset));
+      head.step(c, spa, spa.at(c.s), 1 / 60, 1);
+    }
+    return head.wide;
+  };
+  expect(after(5, 1 / 60)).toBe(0);
+  expect(after(73, 3)).toBeCloseTo(3.5, 2);
+  expect(after(10, 1 / 60)).toBeGreaterThan(3.2);
+  // a new view starts with the speed that the car has.
+  head.reset();
+  expect(after(73, 1 / 60)).toBeCloseTo(3.5, 4);
 });

@@ -98,5 +98,5 @@ export function ghostVehicle(rig, formula) {
     body.rotation.x = T.MathUtils.clamp(-car.ax * (formula ? 0.00063 : 0.0021), -0.027, 0.04);
     body.rotation.z = T.MathUtils.clamp(-car.ay * (formula ? 0.0006 : 0.0028), -0.042, 0.042);
   }
-  return { root, update };
+  return { root, body, update };
 }

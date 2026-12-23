@@ -89,6 +89,28 @@ function gantry(ctx, s, banner, start) {
   sign(p, 0, -0.64, floor - 1.1, 5.21, 1.02, start.material);
 }
 
+// just before the line somebody stands over the pit wall and waves the winner home.
+function rostrum(ctx) {
+  const { track, block, solid, stone, shadow } = ctx;
+  const line = track.at(-14),
+    p = anchor(line, line.right.wall + 0.95),
+    floor = 2.1;
+  // from here +x is the way to the road.
+  p.h += Math.PI;
+  shadow(p, 1.4, 1.9, floor, 0.5);
+  for (const x of [-0.66, 0.66]) {
+    for (const a of [-0.9, 0.9]) block(p, x, a, -0.5, 0.07, floor + 1.56, 0.07, alloy);
+    block(p, x, 0, floor + 1, 0.06, 0.06, 1.86, alloy);
+  }
+  block(p, 0, 0, floor - 0.09, 1.5, 0.09, 1.95, alloy);
+  block(p, 0.68, 0, floor + 0.05, 0.04, 0.62, 1.86, white);
+  block(p, 0.24, 0.1, floor, 0.3, 0.87, 0.37, dark);
+  block(p, 0.24, 0.1, floor + 0.85, 0.4, 0.67, 0.47, 0xe74a0f);
+  solid(local(p, 0.24, floor + 1.64, 0.1), 0.26, 0.32, 0.26, 0xd39878, 0, 0, 0, 340, stone);
+  block(p, 0.24, 0.1, floor + 1.74, 0.26, 0.11, 0.27, white);
+  ctx.flags.hold(p, 0.72, floor + 1.38, -0.06);
+}
+
 function walls(ctx, sponsors) {
   const { track, spa, quad } = ctx;
   const panels = spa
@@ -163,6 +185,7 @@ export function signals(ctx) {
     label(spa ? "W A L L O N I E" : "S T E I E R M A R K", spa ? "#142f54" : "#18523d", "#faf6df", 9),
   ];
   const lights = startLights();
+  rostrum(ctx);
   gantry(ctx, spa ? 149 : 148, label(text, "#182338", "#f6f6f1", 8, true), lights);
   const bridges = spa
     ? [
