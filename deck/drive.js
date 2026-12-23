@@ -2,7 +2,7 @@ import * as T from "./three.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
 import { loadCoast } from "./coast.js";
-import { bindShade, daylight } from "./light.js";
+import { bindShade, daylight, moveSky } from "./light.js";
 import { follower } from "./follow.js";
 import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
@@ -119,7 +119,6 @@ function racingLine(scene, camera) {
 function disposeCircuit(scene, textures) {
   const resources = new Set();
   const materials = new Set();
-  if (scene.environment) resources.add(scene.environment);
   resources.add(scene.userData.projection.shade);
   scene.traverse((object) => {
     if (object.geometry) resources.add(object.geometry);
@@ -145,11 +144,14 @@ export function trackTextures(manager) {
     const key = name + ":" + repeat;
     if (!textures.has(key)) {
       const tree = name.includes("tree") || name === "firs",
-        road = name.endsWith("-road");
+        road = name.endsWith("-road"),
+        sky = name.startsWith("sky-");
       const dir = road || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
-      const src = dir + name + (tree || road ? ".webp" : ".jpg");
+      const src = sky
+        ? name.replace("sky-", "./sky/") + ".webp"
+        : dir + name + (tree || road ? ".webp" : ".jpg");
       const tex = loader.load(new URL(src, import.meta.url).href);
-      if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!tree && !sky) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
@@ -314,6 +316,7 @@ export function createView(canvas, settings) {
     lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
+    moveSky(menu ? previewTime : state.time);
     environment?.(menu ? previewTime : state.time, camera, state);
     const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
     for (const model of ghosts.values()) if (model.root.visible) moving.push(model.root);

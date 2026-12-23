@@ -1,10 +1,6 @@
 Poly Haven assets used in Costa Aurelia, CC0 1.0
 https://polyhaven.com/license
 
-Alps Field by Andreas Mischok
-The mountain skyline and the reflection map use the same panorama.
-https://polyhaven.com/a/alps_field
-
 Grass Path 2
 https://polyhaven.com/a/grass_path_2
 

@@ -207,6 +207,8 @@ const develop = `
     c = mix(free(c * c), textureLod(glow, at, 0.).rgb, .03) * exposure;
     // what is brighter than white loses its colour, as on film.
     c += max(peak(c) - 1., 0.) * .06;
+    // the contrast and the colour of a photograph taken at the same place and hour.
+    c = .16 * pow(max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.15), 0.) / .16, vec3(1.1));
     // straight in the middle, so that paint keeps its colour. a little more
     // depth in the shade, and a long way up to white, which lies at eight.
     c *= 1. - .2 * exp(-12. * c);
@@ -299,7 +301,7 @@ export function picture(renderer) {
     catchLight = pass({ picture: shown }, spill),
     veil = pass({ bright: { value: bright.texture } }, spread),
     finish = pass(
-      { picture: shown, glow: { value: glow.texture }, exposure: { value: 1 }, sharp: given.sharp },
+      { picture: shown, glow: { value: glow.texture }, exposure: light.exposure, sharp: given.sharp },
       develop,
     );
 
