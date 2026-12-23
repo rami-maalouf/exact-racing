@@ -1,5 +1,5 @@
 import * as T from "../three.js";
-import { sun } from "../coast.js";
+import { sun } from "../light.js";
 import { panel } from "../armco.js";
 import { grounds } from "./grounds.js";
 

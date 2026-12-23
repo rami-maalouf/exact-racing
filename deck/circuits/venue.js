@@ -1,5 +1,4 @@
 import { kit } from "./kit.js";
-import { daylight } from "../coast.js";
 import { landscape } from "./landscape.js";
 import { asphalt, barriers } from "./road.js";
 import { grandstands } from "./grandstands.js";
@@ -13,7 +12,6 @@ export function buildGrandPrix(scene, track, texture) {
   const ctx = kit(scene, track, texture);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens, flags;
-  daylight(scene, ctx.texture, ctx.spa ? 0.00104 : 0.00094);
   landscape(ctx, (ground, trees) => {
     const crowd = grandstands(ctx);
     paddock(ctx);

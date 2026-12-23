@@ -1,72 +1,15 @@
 import * as T from "./three.js";
+import { light, sun } from "./light.js";
 
-// the same afternoon light drives the road shadows, car highlights and sun path.
-export const sun = new T.Vector3(-0.68, 0.49, -0.52).normalize();
-
-export function daylight(scene, texture, density = 0.00255) {
-  const light = new T.DirectionalLight(0xffead0, 3.1);
-  light.position.copy(sun);
-  scene.add(light, new T.HemisphereLight(0xc9e2fc, 0xb1a08a, 1.34));
-  scene.fog = new T.FogExp2(0xc6d2d9, density);
-
-  const clouds = texture("clouds");
-  clouds.mapping = T.EquirectangularReflectionMapping;
-  scene.environment = clouds;
-  scene.environmentIntensity = 0.66;
-  const sky = new T.Mesh(
-    new T.SphereGeometry(1, 32, 16),
-    new T.ShaderMaterial({
-      uniforms: {
-        clouds: { value: texture("alpine") },
-        sun: { value: sun },
-        hills: { value: density < 0.00255 ? 1 : 0 },
-      },
-      side: T.BackSide,
-      depthTest: false,
-      depthWrite: false,
-      vertexShader: `
-      varying vec3 ray;
-      void main() {
-        ray = position;
-        gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * ray, 1.)).xyww;
-      }`,
-      fragmentShader: `
-      varying vec3 ray;
-      uniform vec3 sun;
-      uniform float hills;
-      uniform sampler2D clouds;
-      void main() {
-        vec3 d = normalize(ray);
-        float y = max(0., d.y);
-        float u = .205 - atan(d.z, d.x) / 6.283185;
-        float v = .533 + asin(d.y) * .375;
-        v = mix(v, .651 + asin(y) * .24, hills);
-        vec2 uv=vec2(u,clamp(v*2.-1.,.018,.992));
-        // unwrap the equirectangular seam before choosing the mip level.
-        vec2 dx=dFdx(uv),dy=dFdy(uv);
-        dx.x-=floor(dx.x+.5);
-        dy.x-=floor(dy.x+.5);
-        vec3 photo = textureGrad(clouds,uv,dx,dy).rgb;
-        float warmth = pow(max(dot(d,sun),0.),5.);
-        vec3 sky = mix(photo * vec3(1.05,1.,.94),vec3(.82,.81,.77),.085*exp(-y*5.));
-        sky += vec3(1.,.71,.40) * (.14*warmth + .88*pow(warmth,45.));
-        gl_FragColor = vec4(sky,1.);
-        #include <colorspace_fragment>
-      }`,
-    }),
-  );
-  sky.renderOrder = -10;
-  sky.frustumCulled = false;
-  scene.add(sky);
-}
+// the shaders of the road still take the sun from here.
+export { sun };
 
 export function coast(scene, { mesh, box, stone, random, texture }) {
-  daylight(scene, texture);
   const sea = new T.Mesh(
     new T.PlaneGeometry(3800, 3800),
     new T.ShaderMaterial({
       uniforms: {
-        sun: { value: sun },
+        ...light,
         waves: { value: texture("concrete_wall_004_Diffuse") },
         time: { value: 0 },
       },
@@ -77,8 +20,8 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
         gl_Position = projectionMatrix * viewMatrix * vec4(p,1.);
       }`,
       fragmentShader: `
+      #include <light>
       varying vec3 p;
-      uniform vec3 sun;
       uniform sampler2D waves;
       uniform float time;
       void main() {
@@ -91,7 +34,7 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
         vec3 sea = mix(vec3(.009,.15,.23),vec3(.035,.47,.54),line);
         float shine = pow(max(0., dot(reflect(-d,vec3(0.,1.,0.)),sun)),16.);
         sea += vec3(1.,.86,.61) * shine * smoothstep(.79,1.,line);
-        gl_FragColor = vec4(mix(sea,vec3(.39,.482,.50), smoothstep(65.,1320.,length(view))),1.);
+        gl_FragColor = vec4(air(sea,p),1.);
         #include <colorspace_fragment>
       }`,
     }),

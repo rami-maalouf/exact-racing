@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
+import { bindShade, daylight } from "./light.js";
 import { follower } from "./follow.js";
 import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
@@ -202,9 +203,11 @@ export function createView(canvas, settings) {
       scene = new T.Scene();
       selected = track;
       // keep the actual valley in view as far as the corners of each survey.
-      camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 3200;
+      camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
+      daylight(scene, track.key, texture);
       const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
       environment = build(scene, track, texture);
+      bindShade(scene.userData.projection);
       lighting.bind(scene.userData.projection);
       reflections = track.key === "aurelia" ? null : texture(track.key + "-view");
       scene.add(fleetGroup);

@@ -1,4 +1,4 @@
-import { sun } from "./coast.js";
+import { sun } from "./light.js";
 
 // use the same projected light as the road. move the lookup down the sun ray
 // from each raised panel so a gantry reaches the roof before the doors.

@@ -2,25 +2,17 @@ import { gradeStand } from "./sites.js";
 import * as T from "../three.js";
 import * as belgium from "../survey/spa-hills.js";
 import * as austria from "../survey/spielberg-hills.js";
-import { sun } from "../coast.js";
+import { light, sun } from "../light.js";
 
-// light scattered along the view ray needs to agree on the near slopes,
-// the trees and the distant hills, especially when looking into the sun.
-const atmosphere = `
-  uniform vec3 sun;
-  uniform float haze;
-  varying vec4 air;
-  void atmosphere(vec3 ray){
-    float d=length(ray);
-    float glare=pow(max(0.,dot(normalize(ray),sun)),6.);
-    vec3 mist=mix(vec3(.214,.29,.405),vec3(.43,.54,.65),smoothstep(6000.,25000.,d));
-    air=vec4(mist+vec3(.3,.25,.19)*glare,1.-exp(-d*haze));
+// far land has few pixels for each vertex, so it reads the air there.
+const airAhead = `
+  #include <light>
+  varying vec3 through, added;
+  void lookThrough(vec3 world) {
+    Air a = airTo(world);
+    through = a.through;
+    added = a.added;
   }`;
-
-const daylight = (spa) => ({
-  haze: { value: spa ? 0.00036 : 0.00011 },
-  sun: { value: sun },
-});
 
 function decode(grid) {
   const raw = atob(grid.data);
@@ -163,23 +155,23 @@ function hills(ctx, near, far) {
     vertexColors: true,
     uniforms: {
       edges: { value: new T.Vector4(near.x, near.z, xMax, zMax) },
-      ...daylight(spa),
+      ...light,
       detail: { value: ctx.texture("grass_path_2_Diffuse") },
     },
     vertexShader: `
       varying vec3 ridge;
       varying vec3 surface;
-      ${atmosphere}
+      ${airAhead}
       void main(){
         ridge=color;
         surface=position;
-        atmosphere(position-cameraPosition);
+        lookThrough(position);
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
       uniform vec4 edges;
       uniform sampler2D detail;
-      varying vec4 air;
+      varying vec3 through, added;
       varying vec3 ridge;
       varying vec3 surface;
       void main(){
@@ -188,8 +180,7 @@ function hills(ctx, near, far) {
         float canopy=texture2D(detail,surface.xz/730.).g;
         float shadow=texture2D(detail,surface.xz/4900.).g;
         vec3 ground=ridge*clamp(.4+canopy*2.+shadow*1.6,.52,1.53);
-        vec3 colour=mix(ground,air.rgb,air.a);
-        gl_FragColor=vec4(colour,1.);
+        gl_FragColor=vec4(ground*through+added,1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -209,7 +200,7 @@ function vegetation(ctx, near, blocked) {
         uniforms: {
           trees: { value: image },
           columns: { value: i === 0 ? 3 : 1 },
-          ...daylight(spa),
+          ...light,
         },
         side: T.DoubleSide,
         alphaToCoverage: true,
@@ -219,27 +210,27 @@ function vegetation(ctx, near, blocked) {
       uniform float columns;
       varying vec2 coord;
       varying vec3 shade;
-      ${atmosphere}
+      ${airAhead}
       void main(){
         vec3 toCamera=cameraPosition-trunk.xyz;
         vec3 across=normalize(vec3(toCamera.z,0.,-toCamera.x));
         vec3 p=trunk.xyz+trunk.w*(vec3(0.,position.y,0.)+across*position.x*leaf.x);
         coord=vec2((leaf.y+uv.x)/columns,uv.y);
         shade=vec3(leaf.z,leaf.z*leaf.w,leaf.z*.98)*(.41+.75*position.y);
-        atmosphere(-toCamera);
+        lookThrough(trunk.xyz);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
         fragmentShader: `
       uniform sampler2D trees;
       varying vec2 coord;
       varying vec3 shade;
-      varying vec4 air;
+      varying vec3 through, added;
       void main(){
         vec4 texel=texture2D(trees,coord);
         float a=smoothstep(.14,.56,texel.a);
         if(a<.04) discard;
         vec3 tree=texel.rgb*shade;
-        gl_FragColor=vec4(mix(tree,air.rgb,air.a),a);
+        gl_FragColor=vec4(tree*through+added,a);
         #include <colorspace_fragment>
       }`,
       }),
@@ -364,15 +355,15 @@ export function landscape(ctx, build) {
         grass: { value: texture("grass_path_2_Diffuse") },
         shade: { value: shade },
         atlas: { value: atlas },
-        ...daylight(spa),
+        ...light,
       },
       vertexShader: `
       varying vec3 world;
       varying vec3 paint;
-      ${atmosphere}
+      ${airAhead}
       void main(){
         world=position;
-        atmosphere(world-cameraPosition);
+        lookThrough(world);
         paint=color*(.62+.73*max(0.,dot(normal,sun)));
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
@@ -381,7 +372,7 @@ export function landscape(ctx, build) {
       varying vec3 paint;
       uniform sampler2D grass,shade;
       uniform vec4 atlas;
-      varying vec4 air;
+      varying vec3 through, added;
       void main(){
         float detail=texture2D(grass,world.xz/18.).g;
         float grain=texture2D(grass,world.xz/94.).g;
@@ -392,7 +383,7 @@ export function landscape(ctx, build) {
         vec3 pavement=vec3(.81,.89,.97)*(.052+ink.y*.35)*(.74+1.6*detail+.9*grain);
         float fade=1.-smoothstep(.488,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
         land=mix(land,pavement,ink.x*fade)*mix(.29,1.,yard.r);
-        gl_FragColor=vec4(mix(land,air.rgb,air.a),1.);
+        gl_FragColor=vec4(land*through+added,1.);
         #include <colorspace_fragment>
       }`,
     }),

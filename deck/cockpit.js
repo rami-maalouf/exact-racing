@@ -1,7 +1,7 @@
 import { vehicle, vehicleId } from "./models.js";
 import * as T from "./three.js";
 import { fittings, finishes, black, charcoal, steel, ivory } from "./cockpit-kit.js";
-import { sun as sunlight } from "./coast.js";
+import { sun as sunlight } from "./light.js";
 import { steering } from "./wheel.js";
 import { rearView, glass } from "./mirrors.js";
 import { instruments } from "./instruments.js";

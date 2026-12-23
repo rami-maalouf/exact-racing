@@ -1,7 +1,8 @@
 import { guardrails } from "./armco.js";
 import { pavement, kerbs } from "./surface.js";
 import * as T from "./three.js";
-import { coast, sun } from "./coast.js";
+import { coast } from "./coast.js";
+import { light, sun } from "./light.js";
 
 function offset(p, side, ahead = 0) {
   const c = Math.cos(p.h),
@@ -104,7 +105,7 @@ export function buildCircuit(scene, track, texture) {
   function groundMaterial(opts) {
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, ...opts });
     mat.onBeforeCompile = (shader) => {
-      shader.uniforms.shadowPlan = { value: shadows };
+      Object.assign(shader.uniforms, light, { shadowPlan: { value: shadows } });
       shader.vertexShader =
         "varying vec2 vGround;\n" +
         shader.vertexShader.replace(
