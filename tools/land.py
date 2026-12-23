@@ -39,7 +39,7 @@ SITTING = {"spa": 330, "spielberg": 420}  # metres around the circuit in the nea
 PIXEL = {"spa": 1.75, "spielberg": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
 FLIGHT = {"spa": (120, 55), "spielberg": (135, 55)}  # bearing and height of the sun over the survey plane
-SUN = {"spa": (248, 36), "spielberg": (218, 48)}  # the same for the sun of the game, from deck/light.js
+SUN = {"spa": (248, 27), "spielberg": (218, 48)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": []}  # white stems beside the road: from, to, side
 
@@ -710,7 +710,7 @@ class Land:
              pick((0.8, "beech-tall"), (1, "beech")), KINDS["spruce-young"], KINDS["larch"], pick((0.65, "pole"), (1, "pole-thin")), pick((0.6, "spruce"), (1, "spruce-wide"))],
             pick((0.55, "pole"), (0.8, "pole-thin"), (1, "spruce")),
         )
-        front = (near < 64) & (depth < 7)
+        front = (near < 64) & (depth < 13)
         print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in KINDS.items()}, flush=True)
         return kind * 2 + ~front
 

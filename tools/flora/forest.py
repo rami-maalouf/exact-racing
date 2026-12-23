@@ -15,14 +15,14 @@ def comb(dice, green, count=30, hang=0.35, long=0.42, wide=0.075):
     tone = np.where(dice.random((count, 1)) < 0.25, 1.9, dice.uniform(0.5, 1.25, (count, 1)))
     return leaves(np.stack([0 * t, t * 0.86, 0 * t], 1), way, across(way, dice), long * (1.15 - 0.7 * t), wide, LEAF * np.array(green) * tone)
 
-old, new = lambda dice: comb(dice, (0.042, 0.066, 0.029)), lambda dice: comb(dice, (0.104, 0.148, 0.048))
-airy = lambda dice: comb(dice, (0.094, 0.142, 0.042), 30, 0.75, 0.32, 0.060)
+old, new = lambda dice: comb(dice, (0.046, 0.066, 0.028)), lambda dice: comb(dice, (0.118, 0.150, 0.044))
+airy = lambda dice: comb(dice, (0.078, 0.104, 0.032), 30, 0.75, 0.32, 0.060)
 
 def string(dice, count=26):
     """a birch twig that hangs, with small leaves."""
     t, a = np.linspace(0.05, 1, count), GOLDEN * np.arange(count)
     way = unit(np.stack([np.cos(a), 0.55 + 0 * t, np.sin(a)], 1))
-    green = LEAF * np.array([0.108, 0.156, 0.040]) * np.where(dice.random((count, 1)) < 0.3, 0.4, dice.uniform(0.7, 1.5, (count, 1)))
+    green = LEAF * np.array([0.136, 0.160, 0.038]) * np.where(dice.random((count, 1)) < 0.3, 0.4, dice.uniform(0.7, 1.5, (count, 1)))
     return leaves(np.stack([0.05 * np.sin(4 * t), t * 0.92, 0.05 * np.cos(3 * t)], 1), way, across(way, dice), 0.150, 0.105, green)
 
 def leafy(green, wide=0.15, long=0.22, count=30):
@@ -32,7 +32,7 @@ def leafy(green, wide=0.15, long=0.22, count=30):
         return face, LEAF * tint * np.where(dice.random((count, 1)) < 0.33, 0.45, 1.15)
     return twig
 
-beechen, maple, hazel = leafy((0.076, 0.120, 0.034)), leafy((0.096, 0.142, 0.038), 0.20, 0.24), leafy((0.086, 0.134, 0.038), 0.22, 0.28)
+beechen, maple, hazel = leafy((0.092, 0.122, 0.032)), leafy((0.114, 0.144, 0.035), 0.20, 0.24), leafy((0.100, 0.136, 0.035), 0.22, 0.28)
 
 # --- trees
 def spruce(seed, height=26.0, bare=0.02, wide=0.135, step=0.50, twigs=(old, new), hang=0.75, sparse=1.0, bark=RUST):
@@ -220,13 +220,13 @@ def paper(side):
     return skin
 
 grow.barks |= {
-    "rust": lambda side: grow.scan("pine_bark")(side) * [0.80, 0.84, 0.88], "grey": lambda side: grow.scan("pine_bark")(side).mean(-1, keepdims=True) ** 0.7 * [0.72, 0.71, 0.66], "paper": paper,
+    "rust": lambda side: grow.scan("pine_bark")(side) * [0.40, 0.42, 0.44] + grow.scan("pine_bark")(side).mean(-1, keepdims=True) * [0.38, 0.36, 0.33], "grey": lambda side: grow.scan("pine_bark")(side).mean(-1, keepdims=True) ** 0.7 * [0.72, 0.71, 0.66], "paper": paper,
 }
 grow.skins |= {kind: "grey" for kind in ("larch", "beech", "beech-tall", "maple", "hazel", "fern")} | {kind: "rust" for kind in ("spruce", "spruce-wide", "pole", "pole-thin", "spruce-young")} | {"birch": "paper"}
 
-# one set for both circuits: its sun stands between theirs, and its views count from the sun.
+# one set for both circuits, with the low sun of spa. its views count from the sun, so they fit the styrian one too.
 sets = grow.sets
 sets["forest"] = {
-    "deck": "forest", "sun": (233, 42), "leaf": 160, "gain": 3.0,
+    "deck": "forest", "sun": (248, 27), "leaf": 160, "gain": 3.0,
     "kinds": {"spruce": (5, 256), "spruce-wide": (5, 240), "pole": (5, 256), "pole-thin": (5, 232), "spruce-young": (5, 128), "larch": (5, 240), "birch": (5, 208), "beech": (5, 232), "beech-tall": (5, 256), "maple": (5, 184), "hazel": (5, 88), "fern": (5, 40)},
 }

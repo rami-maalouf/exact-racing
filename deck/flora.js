@@ -45,6 +45,8 @@ const common = `
   #ifdef gl_FragDepthEXT
     float grain() { return .02 + .96 * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))); }
   #endif
+  // no two trees of a kind have the same green.
+  vec3 own(vec3 root) { return mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
   vec3 sway(vec3 root, float height, float up, float loose) {
     float s = root.x * .13 + root.z * .09;
     vec2 gust = vec2(sin(clock * 1.1 + s) + .5 * sin(clock * 2.7 + s * 3.), .6 * cos(clock * .9 + s * 1.7));
@@ -91,8 +93,8 @@ const card = {
       Air air = airTo(world);
       vThrough = air.through;
       vAdded = air.added;
-      vSky = ambient(OPEN);
-      vSun = sunlight * strong * cloudReach(plant.xyz);
+      vSky = own(plant.xyz) * ambient(OPEN);
+      vSun = own(plant.xyz) * sunlight * (strong * cloudReach(plant.xyz));
       gl_Position = vHow.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
@@ -133,6 +135,7 @@ const leafy = {
     attribute vec3 look;
     attribute vec4 how;
     uniform vec2 drawn;
+    uniform vec3 warm;
     varying vec3 vCoord;
     varying vec4 vGlow;
     varying vec3 vWorld;
@@ -147,7 +150,8 @@ const leafy = {
       vCoord = vec3(uv * 2.0079, how.x * 255.);
       float reach = smoothstep(look.z - .08, look.z + .08, p.y + step(look.z, 0.));
       float far = distance(cameraPosition.xz, plant.xz);
-      vGlow = vec4(ambient(OPEN) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * (how.z * 5.1 * reach * cloudReach(plant.xyz)), smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vec3 glow = ambient(OPEN) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * mix(vec3(1.), warm, how.w) * (how.z * 5.1 * reach * cloudReach(plant.xyz));
+      vGlow = vec4(own(plant.xyz) * glow, smoothstep(${NEAR}., ${NEAR - 7}., far));
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
@@ -196,6 +200,7 @@ export async function flora(scene, set, plants, turn) {
       value: layers(new URL("leaves.webp", set.folder).href, set.leaf, set.layers, T.SRGBColorSpace),
     },
     drawn: { value: new T.Vector2(Math.sin(bearing), -Math.cos(bearing)) },
+    warm: { value: new T.Vector3(...set.warm) },
   };
   const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide });
   const cards = material(card),
@@ -279,6 +284,8 @@ export async function flora(scene, set, plants, turn) {
     geometry.instanceCount = 0;
     const mesh = new T.Mesh(geometry, twigs);
     mesh.frustumCulled = false;
+    // the leaves hide much of what stands behind them, so they go first.
+    mesh.renderOrder = -1;
     scene.add(mesh);
     stands.push({ mine, room, parts, geometry });
   }
