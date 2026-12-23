@@ -3,6 +3,7 @@
 @import "./online.css";
 @import "./controls.css";
 @import "./telemetry.css";
+@import "./leaderboard.css";
 
 @font-face {
   font-family: Archivo;
@@ -737,7 +738,7 @@ body {
     );
   }
   .setup {
-    inset: 12% var(--gutter) max(2.5%, env(safe-area-inset-bottom));
+    inset: 12% var(--gutter) calc(max(2.5%, env(safe-area-inset-bottom)) + 52px);
     width: auto;
     transform: none;
     display: flex;
@@ -771,9 +772,20 @@ body {
   #racing .watch {
     justify-self: center;
   }
-  #garage footer,
+  /* the two buttons are the last row under the settings. */
+  #garage footer {
+    bottom: max(2.5%, env(safe-area-inset-bottom));
+  }
+  #garage footer :is(.keys, #record),
   .inset {
     display: none;
+  }
+  .insights {
+    width: 100%;
+  }
+  #racing .insights button {
+    flex: 1;
+    min-height: 44px;
   }
   #position {
     display: block;
@@ -834,8 +846,7 @@ body {
   #garage h1 br {
     display: none;
   }
-  .setup .eyebrow,
-  #garage footer {
+  .setup .eyebrow {
     display: none;
   }
   #racing .settings button {
@@ -922,7 +933,7 @@ body {
 @media (max-height: 650px) and (max-aspect-ratio: 24/25) {
   .setup {
     top: 11.5%;
-    bottom: 1.5%;
+    bottom: calc(1.5% + 46px);
   }
   #garage h1 {
     font-size: 10vw;
@@ -1308,6 +1319,59 @@ body {
 [data-gap="Behind"] {
   color: #ffac87;
 }
+/* the result stays on the left. the analysis explains it on the right. */
+#finish .sheet {
+  width: min(95vw, 1190px);
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  gap: 34px;
+}
+.places > span {
+  display: block;
+  margin: 18px 0 7px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #aabac8;
+}
+.places > div {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+#racing .places button {
+  display: block;
+  min-height: 62px;
+  padding: 7px 2px;
+  background: #ffffff0f;
+}
+#racing .places button:hover {
+  background: #ffffff26;
+}
+.places :is(small, b, i) {
+  display: block;
+  font-style: normal;
+}
+.places small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c9d4e2;
+}
+.places b {
+  margin: 2px 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.places i {
+  font-size: 12px;
+  font-weight: 500;
+  color: #aabac8;
+}
+.places .fast :is(b, i) {
+  color: #83ffbd;
+}
+#finish .other [data-action="menu"] {
+  grid-column: 1 / -1;
+}
 #finish .margin {
   margin-left: 16px;
   font-size: 14px;
@@ -1330,8 +1394,48 @@ body {
 #racing #finish .other {
   font-size: clamp(13px, 3.6vw, 15px);
 }
-#finish .other:has([data-action="telemetry"]:not([hidden])) [data-action="menu"] {
-  grid-column: 1 / -1;
+@media (max-width: 920px) {
+  #finish .sheet {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    gap: 24px;
+  }
+  #finish .lap-table table {
+    font-size: 13px;
+  }
+  #finish .margin:not([hidden]) {
+    display: block;
+    margin: 6px 0 0;
+  }
+}
+@media (max-width: 760px) {
+  #finish .sheet {
+    width: min(96vw, 508px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+}
+/* where to look at your times, beside the best one. */
+.insights {
+  display: flex;
+  gap: 10px;
+}
+#garage footer .keys {
+  margin-right: auto;
+}
+#racing .insights button {
+  min-height: 42px;
+  padding: 0 15px;
+  font-size: 14px;
+  background: #101722db;
+  border: 1px solid #ffffff40;
+  border-radius: 24px;
+}
+#racing .insights button:hover {
+  background: #28313e;
+}
+#racing .insights svg {
+  width: 18px;
+  height: 18px;
 }
 @media (max-width: 1180px) {
   .garage-tools button span span {
@@ -1379,11 +1483,14 @@ body {
   }
 }
 @media (max-height: 560px) {
-  #garage footer {
+  #garage footer :is(.keys, #record) {
     display: none;
   }
+  .insights {
+    margin-left: auto;
+  }
 }
-@media (max-width: 870px) {
+@media (max-width: 1180px) {
   #garage .keys span {
     white-space: nowrap;
   }

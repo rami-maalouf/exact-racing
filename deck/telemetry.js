@@ -1,12 +1,13 @@
-import { advice, bestCorners, compare, corners, csv, delta, segments, trace } from "./analysis.js";
+import { advice, bestCorners, compare, csv, delta, segments, station, trace } from "./analysis.js";
 import { aids, tread, tyreWindow, wheels } from "./chassis.js";
+import { lineMap, tipButton } from "./lap-view.js";
 import { vehicle, vehicleId } from "./models.js";
 import { gripCircle, inks, plots, signed } from "./plots.js";
 import { playback } from "./recording.js";
 import { reference } from "./reference.js";
-import { sameEvent } from "./runs.js";
-import { gap, lapTime, time } from "./timing.js";
-import { circuit, position } from "./track.js";
+import { official, quickest, rival, rivals, stretch } from "./standings.js";
+import { gap, time } from "./timing.js";
+import { circuit } from "./track.js";
 
 const degree = "°C";
 const gears = { ticks: [1, 4, 7], range: [0.4, 8.6], step: true };
@@ -46,8 +47,6 @@ const views = {
   corners: { label: "Corner by corner", rows: () => [] },
 };
 const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const official = (run, lap) => lapTime(run.sectors, 3 * lap);
-const quickest = (run) => (official(run, 0) <= official(run, 1) ? 0 : 1);
 
 export function telemetryScreen(root, book, icon) {
   const dialog = document.createElement("dialog");
@@ -57,7 +56,7 @@ export function telemetryScreen(root, book, icon) {
     <div class="scope">
       <header>
         <div class="scope-title"><div class="eyebrow"></div><h2 id="telemetry-title">Telemetry</h2></div>
-        <label class="pick mine"><span><i></i>Your lap</span><select data-pick="lap"></select></label>
+        <label class="pick mine"><span><i></i><b>Your lap</b></span><select data-pick="lap"></select></label>
         <label class="pick theirs"><span><i></i>Compared with</span><select data-pick="other"></select></label>
         <div class="verdict" role="status"><strong></strong><small></small></div>
         <button class="round" data-scope="export" aria-label="Export this comparison as CSV" title="Export CSV">${icon("download")}</button>
@@ -94,23 +93,34 @@ export function telemetryScreen(root, book, icon) {
   const $ = (selector) => dialog.querySelector(selector);
   const [base, overlay] = dialog.querySelectorAll(".canvases canvas");
   const chart = plots(base, overlay);
+  const map = lineMap($(".line-map"), $(".keys-row"));
   let gaps;
   const [mine, theirs] = dialog.querySelectorAll("select");
   const scrub = $("footer input");
-  let run, track, model, laps, a, b, view = "driving", parts, rows, from, to, at, focus, playing, session = 0;
-  let markers, frame = 0, choices;
+  let run, track, model, laps, a, b, view = "driving", parts, rows, from, to, at, focus, span, playing, session = 0;
+  let frame = 0, choices;
 
   const label = (other, lap) => `${vehicle(vehicleId(other)).short} · ${time(official(other, lap))} · ${date.format(other.date)}`;
 
+  function group(label, ...options) {
+    const node = document.createElement("optgroup");
+    node.label = label;
+    node.append(...options);
+    return node;
+  }
   function fill() {
-    mine.replaceChildren(
-      ...laps.map(({ time: total, lap }) => new Option(`Lap ${lap + 1} · ${time(total)}`, lap)),
-    );
-    // only recordings from this circuit line up by distance.
-    choices = book.runs
+    const own = laps.map(({ time: total, lap }) => new Option(`Lap ${lap + 1} · ${time(total)}`, lap));
+    // every recording on this circuit is one choice away, newest first.
+    const more = book.runs
       .filter((other) => other !== run && other.recorded && other.circuit === run.circuit && other.length === track.length)
-      .sort((x, y) => official(x, quickest(x)) - official(y, quickest(y)))
-      .slice(0, 24);
+      .slice(0, 40);
+    mine.replaceChildren(group(run.reference ? "Reference driver" : "This run", ...own));
+    if (more.length) mine.append(group("Your other runs", ...more.map((other) => new Option(label(other, quickest(other)), "run:" + other.id))));
+    if (!run.reference) mine.append(group("Reference driver", new Option("Open the reference lap", "reference")));
+    $(".mine b").textContent = run.reference ? "Reference lap" : "Your lap";
+    // the comparison speaks to you, so it needs one of your own laps.
+    $(".theirs").hidden = !!run.reference;
+    choices = rivals(book.runs, run).slice(0, 24);
   }
   function others() {
     const lap = Number(mine.value);
@@ -121,7 +131,7 @@ export function telemetryScreen(root, book, icon) {
       new Option("Nothing", "none"),
     ];
     const chosen = theirs.value;
-    theirs.replaceChildren(...list);
+    theirs.replaceChildren(...(run.reference ? list.slice(-1) : list));
     if (list.some((option) => option.value === chosen)) theirs.value = chosen;
   }
 
@@ -156,7 +166,14 @@ export function telemetryScreen(root, book, icon) {
     turns();
     verdict(failed);
     notes();
-    show(focus);
+    if (!span) return show(focus);
+    const [first, last] = span.map((s) => s / a.step);
+    span = undefined;
+    // a whole lap needs no zoom. a sector gets a little road on both sides.
+    if (last - first > a.n - 1) return show();
+    reveal(Math.max(0, first - 20), Math.min(a.n, last + 20));
+    at = Math.round((first + last) / 2);
+    draw();
   }
 
   function verdict(failed) {
@@ -202,19 +219,12 @@ export function telemetryScreen(root, book, icon) {
       box.append(p);
     };
     const tips = advice(rows);
-    for (const { corner, lost, text } of tips) {
-      const node = document.createElement("button");
-      node.dataset.turn = parts.indexOf(corner);
-      const top = document.createElement("b");
-      top.textContent = corner.name === "Turn " + corner.id.slice(1) ? corner.name : `${corner.id} ${corner.name}`;
-      const cost = document.createElement("strong");
-      cost.textContent = signed(lost, 2) + " s";
-      const why = document.createElement("span");
-      why.textContent = text;
-      node.append(top, cost, why);
-      box.append(node);
-    }
-    if (!b) say("Choose a second lap to see where time is won and lost.");
+    for (const tip of tips) box.append(tipButton(tip, parts.indexOf(tip.corner)));
+    if (run.reference)
+      say(mine.querySelectorAll("optgroup").length > 1
+        ? "This is the reference driver's lap. Choose one of your runs above to compare it with this lap."
+        : "This is the reference driver's lap. Finish a run on this circuit to see where you win and lose time against it.");
+    else if (!b) say("Choose a second lap to see where time is won and lost.");
     else if (!tips.length) say("No corner costs you more than 0.03 seconds.");
     const standing = rows.find((row) => row.standing && row.lost > 0.5);
     if (standing) say(`The start from rest costs ${standing.lost.toFixed(2)} s. It is not counted above.`, "quiet");
@@ -224,88 +234,6 @@ export function telemetryScreen(root, book, icon) {
       if (best - ideal > 0.02)
         say(`Your best corners together make ${time(ideal)}. That is ${(best - ideal).toFixed(2)} s faster than your best lap.`, "quiet");
     }
-  }
-
-  // the coloured stretches come from the slope of the gap, not its size, so a
-  // mistake is marked where it happens and not for the rest of the lap.
-  function changes() {
-    const reach = Math.max(4, Math.round(24 / a.step));
-    const kinds = Array.from({ length: a.n + 1 }, (_, i) => {
-      const x = Math.max(0, i - reach), y = Math.min(a.n, i + reach);
-      const slope = (gaps[y] - gaps[x]) / ((y - x) * a.step);
-      return slope > 0.00022 ? "lost" : slope < -0.00022 ? "gained" : "even";
-    });
-    const runs = [];
-    for (let i = 0; i <= a.n; i++) {
-      if (runs.at(-1)?.kind !== kinds[i]) runs.push({ kind: kinds[i], from: Math.max(0, i - 1), to: i });
-      else runs.at(-1).to = i;
-    }
-    return runs;
-  }
-
-  function map() {
-    const svg = $(".line-map");
-    const zoomed = to - from < a.n;
-    const path = (first, last, side, close) => {
-      const list = [];
-      const skip = zoomed ? 1 : 3;
-      for (let i = first; i <= last; i += skip) {
-        const { x, z } = position(track, i * a.step, side(i));
-        list.push(x.toFixed(2) + " " + z.toFixed(2));
-      }
-      const { x, z } = position(track, last * a.step, side(last));
-      return "M" + list.join("L") + "L" + x.toFixed(2) + " " + z.toFixed(2) + (close ? "Z" : "");
-    };
-    const [first, last] = zoomed ? [Math.max(0, Math.floor(from)), Math.min(a.n, Math.ceil(to))] : [0, a.n];
-    let box = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let i = first; i <= last; i++) {
-      const { x, z } = track.at(i * a.step);
-      box = [Math.min(box[0], x), Math.min(box[1], z), Math.max(box[2], x), Math.max(box[3], z)];
-    }
-    const size = Math.max(box[2] - box[0], box[3] - box[1]);
-    const pad = zoomed ? Math.max(12, size * 0.08) : size * 0.07;
-    svg.setAttribute("viewBox", [box[0] - pad, box[1] - pad, box[2] - box[0] + 2 * pad, box[3] - box[1] + 2 * pad].join(" "));
-    const edge = (side) => (i) => side * track.at(i * a.step).half;
-    const half = (side) => path(first, last, edge(side), !zoomed);
-    const stroke = (d, ink, wide, extra = "") =>
-      `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${wide}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" ${extra}/>`;
-    const own = (lap) => (i) => lap.columns.offset[i];
-    const parts = [];
-    if (zoomed) {
-      parts.push(stroke(half(-1), "#ffffff70", 1.5), stroke(half(1), "#ffffff70", 1.5));
-      if (b) parts.push(stroke(path(first, last, own(b)), inks.b, 2.5));
-      parts.push(stroke(path(first, last, own(a)), inks.a, 2.5));
-    } else if (b) {
-      for (const piece of changes()) {
-        const ink = { lost: inks.lost, gained: inks.gained, even: "#c3ccd8" }[piece.kind];
-        parts.push(stroke(path(piece.from, piece.to, () => 0), ink, 5));
-      }
-    } else parts.push(stroke(path(0, a.n, () => 0, true), "#c3ccd8", 5));
-    const scale = Math.max((box[2] - box[0] + 2 * pad) / (svg.clientWidth || 300), (box[3] - box[1] + 2 * pad) / (svg.clientHeight || 300));
-    const label = (s) => {
-      const p = track.at(s);
-      return position(track, s, (p.bend > 0 ? -1 : 1) * (p.half + 15 * scale));
-    };
-    const shown = corners(track).filter(({ s }) => s / a.step >= first && s / a.step <= last);
-    // where two labels would touch, keep the first of them.
-    const placed = [];
-    for (const { s, id } of shown) {
-      const at = label(s);
-      if (placed.some((q) => Math.abs(q.x - at.x) < 25 * scale && Math.abs(q.z - at.z) < 13 * scale)) continue;
-      placed.push(at);
-      parts.push(`<text x="${at.x}" y="${at.z}" font-size="${11 * scale}" fill="${inks.muted}" text-anchor="middle" dominant-baseline="middle">${id}</text>`);
-    }
-    if (!zoomed) {
-      const p = position(track, 0, -track.at(0).half * 2.4), q = position(track, 0, track.at(0).half * 2.4);
-      parts.push(stroke(`M${p.x} ${p.z}L${q.x} ${q.z}`, inks.text, 2));
-    }
-    const dot = (ink, id) => `<circle data-dot="${id}" r="${6 * scale}" fill="${ink}" stroke="${inks.surface}" stroke-width="${2 * scale}"/>`;
-    svg.innerHTML = parts.join("") + (b ? dot(inks.b, "b") : "") + dot(inks.a, "a");
-    markers = { a: svg.querySelector('[data-dot="a"]'), b: svg.querySelector('[data-dot="b"]') };
-    const key = (ink, name) => `<span><i style="background:${ink}"></i>${name}</span>`;
-    $(".keys-row").innerHTML = !b ? "" : zoomed
-      ? key(inks.a, "Your line") + key(inks.b, "Other line")
-      : key(inks.gained, "You gain") + key(inks.lost, "You lose") + key("#c3ccd8", "Even");
   }
 
   function table() {
@@ -353,7 +281,7 @@ export function telemetryScreen(root, book, icon) {
     for (const node of dialog.querySelectorAll("[data-side]")) node.hidden = node.dataset.side !== side;
     $(".canvases").hidden = view === "corners";
     $(".table").hidden = view !== "corners";
-    map();
+    map.draw({ track, a, b, gaps, from, to });
     if (view === "corners") table();
     else {
       const wanted = views[view].rows(model).filter((row) => a.columns[row.key]);
@@ -369,33 +297,17 @@ export function telemetryScreen(root, book, icon) {
     move(at);
   }
 
-  // binary search over the lap clock: the station a car has reached by then.
-  function station(lap, seconds) {
-    const { time: clock } = lap.columns;
-    let lo = 0, hi = lap.n;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (clock[mid] < seconds) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  }
-
   function move(value) {
     at = Math.max(0, Math.min(a.n, value));
     const i = Math.round(at);
     if (view !== "corners") chart.cursor(at);
     scrub.value = i;
     scrub.style.setProperty("--played", (100 * i) / a.n + "%");
-    // both cars at the same moment. on a zoomed map this shows the real gap.
     const seconds = a.columns.time[i];
-    for (const [lap, node, k] of [[a, markers.a, i], [b, markers.b, b && station(b, seconds)]]) {
-      if (!lap || !node) continue;
-      const { x, z } = position(track, k * a.step, lap.columns.offset[k]);
-      node.setAttribute("cx", x);
-      node.setAttribute("cy", z);
-    }
-    const corner = parts.find((part) => i >= part.from && i <= part.to);
+    map.place(i);
+    // two corners share the sample between them. the open one keeps its name.
+    const holds = (part) => part && i >= part.from && i <= part.to;
+    const corner = holds(parts[focus]) ? parts[focus] : parts.find(holds);
     $("footer output").textContent = `${Math.round(i * a.step)} m   ·   ${time(Math.max(0, seconds))}` + (corner ? `   ·   ${corner.id}` : "");
     scrub.setAttribute("aria-valuetext", $("footer output").textContent);
     if (view === "car") gripCircle($(".grip"), a, b, Math.floor(from), Math.ceil(to), i);
@@ -451,10 +363,15 @@ export function telemetryScreen(root, book, icon) {
     const share = (centre - from) / (to - from);
     from = Math.max(0, Math.min(a.n - wide, centre - wide * share));
     to = from + wide;
+    reveal(from, to);
+    schedule();
+  }
+  // a stretch that is not one corner. no button stands for it.
+  function reveal(first, last) {
+    [from, to] = [first, last];
     focus = undefined;
     for (const node of dialog.querySelectorAll(".turns button"))
-      node.setAttribute("aria-pressed", String(wide === a.n && node.dataset.turn === "all"));
-    schedule();
+      node.setAttribute("aria-pressed", String(to - from === a.n && node.dataset.turn === "all"));
   }
   // wheel and drag events can arrive faster than the screen refreshes.
   function schedule() {
@@ -497,24 +414,26 @@ export function telemetryScreen(root, book, icon) {
   }, { passive: false });
   $(".line-map").addEventListener("click", (event) => {
     if (!parts) return;
-    const svg = event.currentTarget;
-    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    let best = Infinity, found = at;
-    for (let i = Math.floor(from); i <= to; i++) {
-      const { x, z } = track.at(i * a.step);
-      const distance = Math.hypot(x - p.x, z - p.y);
-      if (distance < best) [best, found] = [distance, i];
-    }
     play(false);
-    move(found);
+    move(map.nearest(event, at));
   });
   scrub.addEventListener("input", () => {
     play(false);
     move(scrub.valueAsNumber);
   });
-  mine.addEventListener("change", () => {
-    others();
-    load();
+  mine.addEventListener("change", async () => {
+    const id = mine.value;
+    if (/^\d+$/.test(id)) {
+      others();
+      return load();
+    }
+    const before = String(a?.lap ?? 0);
+    try {
+      await open(id === "reference" ? { ...run, reference: true } : book.runs.find((other) => "run:" + other.id === id));
+    } catch {
+      mine.value = before;
+      $(".verdict small").textContent = "That recording is not available";
+    }
   });
   theirs.addEventListener("change", load);
   dialog.addEventListener("click", (event) => {
@@ -564,31 +483,67 @@ export function telemetryScreen(root, book, icon) {
   });
   new ResizeObserver(() => { if (dialog.open && parts) schedule(); }).observe($(".board"));
 
-  // a run and its frames. rejects when the recording is missing or damaged.
-  async function open(chosen) {
+  // the dialog opens at once and fills in when the lap is ready.
+  function wait(message) {
+    $(".board").classList.add("waiting");
+    $(".turns").replaceChildren();
+    mine.replaceChildren();
+    theirs.replaceChildren();
+    delete $(".verdict").dataset.gap;
+    $(".verdict strong").textContent = "…";
+    $(".verdict small").textContent = message;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  // a run and its frames, or the reference driver's lap for a circuit and car.
+  // rejects when a recording is missing or damaged. it can start at a lap, a
+  // section of the circuit or a corner.
+  async function open(subject, { lap, section, corner } = {}) {
     const token = ++session;
-    const drive = playback(chosen, await book.read(chosen));
+    const place = circuit(subject.circuit);
+    const title = (setup) => {
+      $(".eyebrow").textContent = [place.name, vehicle(vehicleId(subject)).label, setup].filter(Boolean).join(" / ");
+    };
+    let drive;
+    if (subject.reference) {
+      parts = undefined;
+      title("Reference driver");
+      wait("Driving the reference lap");
+      try {
+        drive = await reference(place.key, vehicleId(subject));
+      } catch {
+        if (token === session) {
+          $(".verdict strong").textContent = "Unavailable";
+          $(".verdict small").textContent = "Check your connection and open it again";
+        }
+        return;
+      }
+    } else drive = playback(subject, await book.read(subject));
     await document.fonts.load("600 12px Archivo");
     if (token !== session) return;
-    run = chosen;
-    track = circuit(run.circuit);
+    run = subject.reference ? drive.run : subject;
+    track = place;
     model = vehicleId(run);
     laps = [0, 1].map((lap) => trace(drive, lap, track));
     a = b = at = focus = parts = undefined;
-    const setup = run.aids && !run.online ? `${aids.find(({ id }) => id === run.aids).label} aids / ${run.manual ? "Manual" : "Automatic"}` : "";
-    $(".eyebrow").textContent = [track.name, vehicle(model).label, setup].filter(Boolean).join(" / ");
+    span = section && stretch(track, section);
+    if (!run.reference)
+      title(run.aids && !run.online ? `${aids.find(({ id }) => id === run.aids).label} aids / ${run.manual ? "Manual" : "Automatic"}` : "");
     fill();
-    mine.value = quickest(run);
+    mine.value = lap ?? quickest(run);
     others();
-    const best = choices.find((other) => sameEvent(run, other) && official(other, quickest(other)) < official(run, quickest(run)));
-    theirs.value = best ? best.id : "reference";
+    theirs.value = run.reference ? "none" : rival(book.runs, run)?.id ?? "reference";
     // never show the last run's lines under this run's name.
     $(".board").classList.add("waiting");
     $(".turns").replaceChildren();
     if (!dialog.open) dialog.showModal();
     play(false);
+    if (corner !== undefined) {
+      focus = corner;
+      view = "driving";
+    }
     await load();
   }
 
-  return { open, get visible() { return dialog.open; } };
+  return { open, close: () => dialog.close(), get visible() { return dialog.open; } };
 }

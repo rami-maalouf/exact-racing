@@ -162,10 +162,26 @@ try {
   const results = await Promise.all(finishes);
   assert.deepEqual(results.map(s => s.place), [1, 2]);
   for (const p of pages) await p.waitForSelector("#finish .primary:enabled");
+  await a.waitForSelector("#finish .primary[data-pad-focus]");
   const classification = p => p.locator("#classification small").allTextContents();
   assert.deepEqual(await classification(a), await classification(b));
   await shot(a, "results");
   await shot(b, "mobile-results");
+  // both drivers get their own analysis and places while the room stays open.
+  for (const p of pages) {
+    await p.waitForSelector("#finish .debrief:not(.waiting)");
+    assert.equal(await p.locator("#finish .places button").count(), 5);
+    await p.keyboard.press("t");
+    await p.waitForFunction(() => document.querySelector("#telemetry").open && /\d/.test(document.querySelector("#telemetry .verdict strong").textContent));
+    await shot(p, p === a ? "telemetry" : "mobile-telemetry");
+    await p.keyboard.press("Escape");
+    await p.click('#finish .places [data-section="s3"]');
+    await p.selectOption('#leaderboard [data-pick="session"]', "Multiplayer");
+    assert.equal(await p.locator("#leaderboard .own").count(), 1);
+    await shot(p, p === a ? "leaderboard" : "mobile-leaderboard");
+    await p.keyboard.press("Escape");
+    assert.ok(await p.isVisible("#finish"));
+  }
   if (member) {
     await a.waitForFunction(() => document.querySelector(".save-state").textContent === "Saved to your account");
     const fresh = await open(new URL("/", base));

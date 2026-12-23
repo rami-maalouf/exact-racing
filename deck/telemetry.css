@@ -1,11 +1,16 @@
-/* the lap screen. plots take the room, everything else stays beside them. */
-#telemetry {
+/* one set of inks for every screen that explains a lap. */
+#telemetry,
+#leaderboard,
+.debrief {
   --muted: #a3b0c2;
   --hairline: #ffffff24;
   --mine: #ff542a;
   --theirs: #3987e5;
   --gained: #0ca30c;
   --lost: #d55181;
+}
+/* the lap screen. plots take the room, everything else stays beside them. */
+#telemetry {
   width: min(1560px, 97vw);
   max-width: 100%;
   height: min(1040px, 95dvh);
@@ -62,6 +67,9 @@
   font-weight: 550;
   color: var(--muted);
 }
+.pick b {
+  font-weight: inherit;
+}
 .pick i,
 .keys-row i {
   width: 14px;
@@ -82,6 +90,10 @@
   border: 1px solid #ffffff2b;
   border-radius: 0;
   cursor: pointer;
+}
+/* its menu lists whole runs. the field only has to show a lap. */
+.mine select {
+  width: 172px;
 }
 .verdict {
   min-width: 124px;
@@ -247,6 +259,131 @@
 }
 .notes .quiet {
   color: var(--muted);
+}
+/* the same lap in short, inside the finish screen. */
+.debrief {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding-left: 34px;
+  border-left: 1px solid var(--hairline);
+}
+.debrief.waiting > :not(.debrief-wait) {
+  visibility: hidden;
+}
+.debrief-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.debrief-wait:empty {
+  display: none;
+}
+.debrief header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.debrief h3 {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 750;
+}
+.debrief .verdict strong {
+  font-size: 23px;
+}
+.debrief-lap {
+  display: grid;
+  grid-template-columns: minmax(150px, 38%) minmax(0, 1fr);
+  gap: 20px;
+}
+.debrief-map {
+  position: relative;
+  min-height: 212px;
+}
+.debrief .line-map {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+#racing .debrief .notes p {
+  margin: 0;
+  font-size: 14px;
+}
+.debrief-plot {
+  position: relative;
+  height: clamp(200px, 27vh, 270px);
+}
+.debrief-plot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.debrief-plot canvas + canvas {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+#racing .debrief-more {
+  width: 100%;
+  font-size: 15px;
+  background: #ffffff12;
+}
+#racing .debrief-more:hover {
+  background: #ffffff24;
+}
+.debrief-more kbd {
+  padding: 2px 7px;
+  font: 600 12px Archivo, sans-serif;
+  border: 1px solid #ffffff61;
+  border-radius: 4px;
+}
+@media (pointer: coarse) {
+  .debrief-more kbd {
+    display: none;
+  }
+}
+@media (max-width: 920px) {
+  .debrief {
+    padding-left: 24px;
+  }
+  .debrief h3 {
+    font-size: 17px;
+  }
+  .debrief .verdict strong {
+    font-size: 19px;
+  }
+}
+@media (max-width: 760px) {
+  .debrief {
+    padding: 24px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--hairline);
+  }
+}
+@media (max-width: 480px) {
+  .debrief header {
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+  .debrief .verdict {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .debrief-lap {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
 }
 .grip {
   display: block;
@@ -493,7 +630,8 @@
     white-space: nowrap;
     font-size: 11px;
   }
-  .pick select {
+  .pick select,
+  .mine select {
     width: 100%;
     max-width: none;
     font-size: 13px;
@@ -566,10 +704,12 @@
   .pick span {
     display: none;
   }
-  .pick select {
-    box-shadow: inset 3px 0 var(--mine);
+  .scope .pick select {
     padding-left: 11px;
     height: 34px;
+  }
+  .mine select {
+    box-shadow: inset 3px 0 var(--mine);
   }
   .theirs select {
     box-shadow: inset 3px 0 var(--theirs);

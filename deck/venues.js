@@ -32,6 +32,7 @@ const labels = {
   spa: ["Spa", "Spa<br><span>Francorchamps</span>"],
   spielberg: ["Red Bull Ring", "Red Bull <br>Ring"],
 };
+export const shortName = ({ key }) => labels[key][0];
 export const selector = circuits
   .map(
     (track) =>

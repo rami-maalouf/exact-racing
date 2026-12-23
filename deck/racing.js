@@ -15,6 +15,9 @@ import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup } from "./setup.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
+import { debrief } from "./debrief.js";
+import { leaderboard } from "./leaderboard.js";
+import { places } from "./standings.js";
 import { soloGame } from "./solo.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
@@ -37,6 +40,7 @@ const glyphs = {
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   traces: '<path d="M3 4v16h18"/><path d="m6 15 4-7 4 4 6-8"/>',
+  board: '<path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 4v4m-5 2h10"/>',
   back: '<path d="M22 12H3m7-7-7 7 7 7"/>',
   driver: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
 };
@@ -78,7 +82,8 @@ root.innerHTML = `
         </div>
       </div>
     </div>
-    <footer><div class="keys">${controls}</div><div id="record"></div></footer>
+    <footer><div class="keys">${controls}</div><div id="record"></div>
+      <div class="insights"><button data-action="leaderboard" title="Leaderboard (L)">${icon("board")}Leaderboard</button><button data-action="telemetry" title="Telemetry (T)">${icon("traces")}Telemetry</button></div></footer>
     <div class="inset"></div>
   </section>
   <section id="hud" hidden>
@@ -117,17 +122,19 @@ root.innerHTML = `
     </div>
   </section>
   <section id="finish" class="overlay" hidden>
-    <div class="sheet"><div class="eyebrow"></div>
+    <div class="sheet"><div class="result"><div class="eyebrow"></div>
       <h2></h2><strong class="final-time"></strong>
       <span class="margin" hidden></span>
       <div id="classification" class="roster"></div>
       <div class="lap-table"></div>
+      <div class="places" hidden><span></span><div></div></div>
       <p></p>
       <div class="save-state" role="status"></div>
       ${action("restart", "Race again")}
-      <div class="other"><button data-action="history">${icon("history")}Race history</button>
-        <button data-action="telemetry">${icon("traces")}Telemetry</button>
-        <button data-action="menu">Exit to garage</button></div>
+      <div class="other"><button data-action="leaderboard">${icon("board")}Leaderboard</button>
+        <button data-action="history">${icon("history")}Race history</button>
+        <button data-action="menu">Exit to garage</button></div></div>
+      <div class="debrief" role="group" aria-label="Lap analysis"></div>
     </div>
   </section>
 `;
@@ -136,7 +143,7 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let book, account, identity, log, scope, online, solo, picker;
+let book, account, identity, log, scope, board, study, online, solo, picker;
 const options = {
   model: selectedCar(new URL(location.href).searchParams.get("car")),
   get formula() { return this.model === "formula"; },
@@ -338,9 +345,12 @@ function results(s) {
   const type = vehicle(vehicleId(s)).label;
   set("#finish .eyebrow", type + " / " + track.name);
   finishedRun = undefined;
-  const lapScreen = $('#finish [data-action="telemetry"]');
-  lapScreen.hidden = true;
+  $("#finish .places").hidden = true;
   $("#finish .primary").disabled = false;
+  $("#finish").scrollTop = 0;
+  // every finish gets an analysis. without a recording of your own it is the
+  // reference driver's lap in the same car.
+  const analyse = (message) => study.show({ run: finishedRun?.recorded ? finishedRun : undefined, key: track.key, model: vehicleId(s), message });
   if (s.retired) {
     set("#finish h2", "Did not finish");
     set("#finish .final-time", "");
@@ -349,6 +359,7 @@ function results(s) {
     set("#finish p", "The race has ended.");
     set(".save-state", "Only completed races are saved.");
     online.drawResults();
+    analyse("You did not finish, so there is no lap of yours to study. This is the reference driver's lap.");
     return;
   }
   set("#finish h2", s.trial ? "Trial complete" : s.place === 1 ? "Victory" : "Finished P" + s.place);
@@ -364,7 +375,9 @@ function results(s) {
   set(
     "#finish p",
     s.assisted
-      ? "Demo or recovery used. Personal best unchanged."
+      ? s.auto
+        ? "Demo complete"
+        : "Demo or Recover car used. No record, and no place on the leaderboard."
       : improved
         ? "New personal best"
         : "Personal best   " + time(best),
@@ -400,7 +413,27 @@ function results(s) {
       );
     });
   }
-  lapScreen.hidden = !finishedRun?.recorded;
+  if (finishedRun) ranks(finishedRun);
+  analyse(
+    finishedRun?.recorded
+      ? ""
+      : s.auto
+        ? "A demo is not recorded, so this is the reference driver's lap. Drive the race yourself to see your own."
+        : "This run was not recorded from the start, so this is the reference driver's lap.",
+  );
+}
+// where this run stands among your runs in the same car.
+function ranks(run) {
+  const list = places(book.runs, run, track);
+  $("#finish .places").hidden = !list.length;
+  if (!list.length) return;
+  set("#finish .places span", "Leaderboard for " + vehicle(vehicleId(run)).label);
+  $("#finish .places div").innerHTML = list
+    .map(
+      ({ id, label, title, place, of, gap }) =>
+        `<button data-action="leaderboard" data-section="${id}" ${place === 1 ? "class='fast'" : ""} aria-label="${title}: place ${place} of ${of}. Open the leaderboard"><small>${label}</small><b>P${place}</b><i>${gap ? "+" + gap.toFixed(gap < 100 ? 2 : 1) : "Fastest"}</i></button>`,
+    )
+    .join("");
 }
 function send(id) {
   if (solo) {
@@ -411,7 +444,7 @@ function send(id) {
   test(id).click();
   test("world").focus({ preventScroll: true });
 }
-function act(id) {
+function act(id, { section } = {}) {
   if (!ready || !state) return;
   if (id === "controls") {
     if (!inputs.open && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
@@ -428,7 +461,7 @@ function act(id) {
       return;
     }
     if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
-    if (!["camera", "audio", "line", "live"].includes(id)) return;
+    if (!["camera", "audio", "line", "live", ...(state.phase === "finished" ? ["telemetry", "leaderboard"] : [])].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
   if (picker.loading && ["launch", "watch", "online"].includes(id)) return;
@@ -449,8 +482,20 @@ function act(id) {
       log.open(state.phase === "finished" ? finishedRun : undefined);
       return;
     case "telemetry":
-      if (state.phase === "finished" && finishedRun?.recorded)
-        scope.open(finishedRun).catch(() => set(".save-state", "The recording could not be opened."));
+      picker.cancel();
+      if (state.phase === "finished") {
+        if (study.subject) scope.open(study.subject).catch(() => set(".save-state", "The recording could not be opened."));
+      } else if (state.phase === "menu") {
+        // your latest run with this car here, or the lap to learn from.
+        const run = book.runs.find((run) => run.recorded && run.circuit === track.key && run.length === track.length && vehicleId(run) === options.model);
+        const lesson = { reference: true, circuit: track.key, model: options.model };
+        scope.open(run ?? lesson).catch(() => scope.open(lesson));
+      }
+      return;
+    case "leaderboard":
+      picker.cancel();
+      if (state.phase === "finished") board.open({ circuit: track.key, section, car: finishedRun ? vehicleId(finishedRun) : "", chosen: vehicleId(state), run: finishedRun });
+      else if (state.phase === "menu") board.open({ circuit: track.key, chosen: options.model });
       return;
     case "ghost":
       setGhost(!options.ghost);
@@ -518,8 +563,8 @@ function act(id) {
   choices();
 }
 root.addEventListener("click", (event) => {
-  const id = event.target.closest("[data-action]")?.dataset.action;
-  if (id) act(id);
+  const button = event.target.closest("[data-action]");
+  if (button) act(button.dataset.action, button.dataset);
 });
 // a second finger on the glass never makes a click, so shift on contact.
 $(".paddles").addEventListener("pointerdown", (event) => {
@@ -608,8 +653,9 @@ window.addEventListener(
         e.preventDefault();
         act(id);
       }
-    } else if (state.phase === "finished" && ["KeyR", "KeyT"].includes(e.code)) {
-      act(e.code === "KeyR" ? "restart" : "telemetry");
+    } else {
+      const id = { KeyR: "restart", KeyT: "telemetry", KeyL: "leaderboard" }[e.code];
+      if (id && (state.phase === "finished" || id !== "restart")) act(id);
     }
   },
   true,
@@ -663,6 +709,9 @@ function status(s) {
     $('#hud [data-action="pause"]').setAttribute("aria-label", s.online ? "Race menu" : "Pause");
     $("#finish").hidden = phase !== "finished";
     if (phase === "finished") results(s);
+    else study.clear();
+    // a rematch can start while a driver still reads the last race.
+    if (phase === "grid") for (const screen of [scope, board]) screen.close();
     previousPhase = phase;
     choices();
   }
@@ -788,7 +837,11 @@ async function boot() {
   log = raceHistory(root, book, icon, challenge, () => {
     if (options.sound) engine.start();
   }, view.prepare, (run) => scope.open(run));
+  // the lap screen comes last, because it opens over the other two.
+  board = leaderboard(root, book, icon, (subject, place) => scope.open(subject, place));
   scope = telemetryScreen(root, book, icon);
+  study = debrief($(".debrief"), book, icon, (subject, place) =>
+    scope.open(subject, place).catch(() => set(".save-state", "The recording could not be opened.")));
   if (book.number) {
     book.sync();
     window.addEventListener("online", () => book.sync());

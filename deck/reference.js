@@ -5,7 +5,10 @@ import { soloGame } from "./solo.js";
 import { circuit } from "./track.js";
 
 const cache = new Map();
-const pause = () => new Promise((resolve) => setTimeout(resolve));
+// wait for the next picture, so long work never holds one back. a hidden tab
+// draws nothing and continues with a timer.
+export const nextFrame = () =>
+  new Promise((resolve) => (document.hidden ? setTimeout(resolve) : requestAnimationFrame(() => resolve())));
 
 // the same rust drivers that race against the player, alone on a clear track.
 // their lap carries every channel, so nothing in a comparison is ever empty.
@@ -40,9 +43,9 @@ export function reference(key, model) {
     const result = (async () => {
       const lap = drive(await physics(), key, model);
       for (;;) {
-        const done = lap.run(10);
+        await nextFrame();
+        const done = lap.run(8);
         if (done) return done;
-        await pause();
       }
     })();
     result.catch(() => cache.delete(id));

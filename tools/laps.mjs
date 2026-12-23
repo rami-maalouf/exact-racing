@@ -15,7 +15,7 @@ const shot = async (name) => {
 };
 const text = (selector) => page.textContent("#telemetry " + selector);
 const view = (id) => page.click(`#telemetry [data-view="${id}"]`);
-const settled = () => page.waitForFunction(() => document.querySelector("#telemetry").open && /\d/.test(document.querySelector(".verdict strong").textContent));
+const settled = () => page.waitForFunction(() => document.querySelector("#telemetry").open && /\d/.test(document.querySelector("#telemetry .verdict strong").textContent));
 
 try {
   await page.goto(url);
@@ -106,7 +106,7 @@ try {
   await page.mouse.up();
   await page.mouse.dblclick(box.x + 500, box.y + 200);
   assert.equal(await page.getAttribute('.turns [data-turn="all"]', "aria-pressed"), "true");
-  await page.locator(".line-map").click({ position: { x: 150, y: 60 } });
+  await page.locator("#telemetry .line-map").click({ position: { x: 150, y: 60 } });
   await page.keyboard.press("ArrowRight");
   const still = await text("footer output");
   await page.keyboard.press("Space");
@@ -127,7 +127,7 @@ try {
   await settled();
   await shot("other-car");
   await page.selectOption(".theirs select", "none");
-  await page.waitForFunction(() => document.querySelector(".verdict small").textContent.startsWith("Lap"));
+  await page.waitForFunction(() => document.querySelector("#telemetry .verdict small").textContent.startsWith("Lap"));
   await view("driving");
   await shot("alone");
   await page.keyboard.press("Escape");

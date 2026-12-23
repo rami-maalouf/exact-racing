@@ -171,6 +171,18 @@ export function bestCorners(laps, list) {
   );
 }
 
+// binary search over the lap clock: the station a car has reached by then.
+export function station(lap, seconds) {
+  const { time } = lap.columns;
+  let lo = 0, hi = lap.n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (time[mid] < seconds) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 export function delta(a, b) {
   return a.columns.time.map((time, i) => time - b.columns.time[i]);
 }

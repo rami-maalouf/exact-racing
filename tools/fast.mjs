@@ -45,17 +45,18 @@ export async function fastBrowser(options = {}) {
         waiting.push(() => {
           clock += 50;
           offset = clock - performance.now();
-          drive(fast.pace, fast.car);
+          // one frame can still wait after the stop. it must not press a key again.
+          if (window.fast === fast && !fast.watch) drive(fast.pace, fast.car);
           callback(clock);
         });
         channel.port2.postMessage(0);
         return 0;
       };
-      window.startDriver = async (pace, car) => {
+      window.startDriver = async (pace, car, watch) => {
         const [{ telemetry }, { circuit }] = await Promise.all([import("/deck/racing.js"), import("/deck/track.js")]);
         module = { telemetry, track: circuit };
         steer = undefined;
-        window.fast = { pace, car };
+        window.fast = { pace, car, watch };
       };
       window.reached = (until, metres) => {
         const state = module.telemetry();
@@ -68,9 +69,10 @@ export async function fastBrowser(options = {}) {
     })();`,
   });
   const click = (id, area = "#garage") => page.locator(`${area} [data-action="${id}"]`).click();
-  // hold the wheel until the car reaches a phase, or a distance in metres.
-  async function drive({ pace = 0.95, car = "gt3", until = "finished", metres } = {}) {
-    await page.evaluate(([pace, car]) => window.startDriver(pace, car), [pace, car]);
+  // hold the wheel until the car reaches a phase, or a distance in metres. with
+  // watch, only the clock runs fast and a demo keeps its own driver.
+  async function drive({ pace = 0.95, car = "gt3", until = "finished", metres, watch = false } = {}) {
+    await page.evaluate((options) => window.startDriver(...options), [pace, car, watch]);
     await page.waitForFunction(([until, metres]) => window.reached(until, metres), [until, metres], {
       timeout: 240000,
       polling: 50,
