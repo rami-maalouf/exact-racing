@@ -59,7 +59,7 @@ const mirrors = `
   varying vec2 vInside;
   varying float vDirt, vSunny;
   uniform sampler2D roadside, stones, walls;
-  uniform vec4 traits;
+  uniform vec4 traits, lines[6];
   uniform vec3 lensAt, lensSize;
   uniform float heat;
   uniform vec3 base, way, rise;
@@ -193,7 +193,8 @@ const layers = `
 
 // the brake and the barrel lie deep behind the spokes, and turned metal draws its mirror
 // into a wedge. a disc that has done its work glows, a dull red near 500 degrees and orange
-// at 850. the rear lamps are rows of small lights two centimetres behind their glass.
+// at 850. a rear lamp is a line of small lights two centimetres behind dark red glass, and
+// only the brake lights all of it, with the lamp above the others.
 const parts = `
   #include <emissivemap_fragment>
   float dust = .4 * vDirt;
@@ -218,9 +219,17 @@ const parts = `
   if (traits.w > 0.) {
     vec3 eye = normalize(cameraPosition - vAirWorld);
     vec2 slide = vec2(-dot(eye, cross(way, rise)), dot(eye, rise)) / max(.25, abs(dot(eye, way)));
-    vec2 cell = (vPanel.xy - .02 * slide) / .021, from = fract(cell) - .5;
-    float seen = 1. - smoothstep(.3, .9, max(length(dFdx(cell)), length(dFdy(cell))));
-    totalEmissiveRadiance *= mix(1., .2 + 1.7 * exp(-6.5 * dot(from, from)), seen);
+    vec2 at = vPanel.xy - .02 * slide;
+    float pixel = max(length(dFdx(at)), length(dFdy(at))), off = 1., brake = step(1., emissive.r);
+    at.x = abs(at.x);
+    for (int i = 0; i < 6; ++i) {
+      vec2 along = lines[i].zw - lines[i].xy, from = at - lines[i].xy;
+      off = min(off, length(from - along * saturate(dot(from, along) / dot(along, along))));
+    }
+    float core = min(1., .006 / pixel) * saturate(.5 + (.003 - off) / pixel);
+    core *= mix(1., .3 + 1.4 * pow(.5 + .5 * cos(at.x * 520.), 2.), smoothstep(.006, .002, pixel));
+    totalEmissiveRadiance *= mix(step(off, .06) * (.1 + exp(-80. * off)), 1., brake);
+    totalEmissiveRadiance += emissive.r * core * vec3(1.5, .45, .3);
   }
 `;
 
@@ -263,6 +272,12 @@ function lettering() {
   return map;
 }
 
+// a path of corners as pieces from corner to corner. there is room for six.
+function pieces(paths) {
+  const all = paths.flatMap((path) => Array.from({ length: path.length / 2 - 1 }, (_, i) => path.slice(2 * i, 2 * i + 4)));
+  return Array.from({ length: 6 }, (_, i) => all[Math.min(i, all.length - 1)]).flat();
+}
+
 export function circuitLight() {
   // the letters on the tyres are painted when the first shader needs them.
   const walls = { value: null };
@@ -274,10 +289,10 @@ export function circuitLight() {
   }
   // paint and carbon share one shader and all other parts another one. traits tells them
   // apart: carbon or a part with holes, where the face of a rim stands, a part of a wheel,
-  // and a rear lamp. heat is the brake disc of this wheel, and lens the middle and the size
-  // of the left headlamp. a tyre with a name of its own is plain, and so is a car whose
-  // black parts are not holes.
-  function coat({ material, geometry }, place, { heat, plain, lens = [[0, 0, 0], [0.001, 0.001, 0.001]] } = {}) {
+  // and a rear lamp. heat is the brake disc of this wheel, lens the middle and the size of the
+  // left headlamp, and lines the paths of light in the left rear lamp. a tyre with a name of
+  // its own is plain, and so is a car whose black parts are not holes.
+  function coat({ material, geometry }, place, { heat, plain, lens = [[0, 0, 0], [0.001, 0.001, 0.001]], lines = [[0, 0, 0, 0.001]] } = {}) {
     if (!material?.isMeshStandardMaterial || installed.has(material)) return;
     installed.add(material);
     const { name } = material;
@@ -294,6 +309,7 @@ export function circuitLight() {
       heat: heat ?? { value: 0 },
       lensAt: { value: new T.Vector3(...lens[0]) },
       lensSize: { value: new T.Vector3(...lens[1]) },
+      lines: { value: pieces(lines) },
     };
     const before = material.onBeforeCompile;
     const key = material.customProgramCacheKey() + "-circuit-light" + (paint ? "-paint" : plain && name === "Rubber" ? "-plain" : "");

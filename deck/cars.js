@@ -58,14 +58,27 @@ export function garage(lighting) {
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb, vector: 0xd8240e, formula: 0xd8240e };
-// the middle and the size of the glass over the left headlamp, in metres.
-const lenses = {
-  gt3: [[0.66, 0.67, 2], [0.175, 0.175, 0.2]],
-  m3: [[0.6, 0.675, 2.3], [0.21, 0.08, 0.16]],
-  g63: [[0.645, 0.905, 2.23], [0.14, 0.14, 0.12]],
-  vector: [[0.66, 0.6, 2.05], [0.2, 0.11, 0.22]],
+// the lamps on the left of each car, in metres: the middle and the size of the glass in front,
+// and the corners of the lines of light at the back, seen from behind.
+const lamps = {
+  gt3: {
+    lens: [[0.66, 0.67, 2], [0.175, 0.175, 0.2]],
+    lines: [[0, 0.7135, 0.33, 0.7125, 0.52, 0.7018, 0.67, 0.6935, 0.775, 0.6915], [0.54, 0.681, 0.715, 0.662]],
+  },
+  m3: {
+    lens: [[0.6, 0.675, 2.3], [0.21, 0.08, 0.16]],
+    lines: [[0.25, 0.8, 0.6, 0.796, 0.74, 0.815, 0.84, 0.85, 0.912, 0.862], [0.8, 0.885, 0.91, 0.9]],
+  },
+  g63: {
+    lens: [[0.645, 0.905, 2.23], [0.14, 0.14, 0.12]],
+    lines: [[0.6, 0.702, 0.808, 0.702, 0.823, 0.718, 0.823, 0.76, 0.808, 0.776, 0.6, 0.776]],
+  },
+  vector: {
+    lens: [[0.66, 0.6, 2.05], [0.2, 0.11, 0.22]],
+    lines: [[0, 0.711, 0.287, 0.699, 0.43, 0.685, 0.57, 0.6755, 0.866, 0.677], [0.4, 0.655, 0.56, 0.632, 0.72, 0.644]],
+  },
 };
-lenses.touring = lenses.gt3;
+lamps.touring = lamps.gt3;
 // the eye collects light for about this many seconds, so a fast wheel blurs.
 const glance = 1 / 100;
 // radians that the top of a front and a rear tyre leans towards the car.
@@ -101,7 +114,7 @@ function createCar(id, index, source, plate, lighting) {
   if (formula) hull.set(0.3, 0.6, 2);
   const { uniforms, stand } = standing(rig.body.userData.axles, hull);
   // the cover of the spare wheel is black, too.
-  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { lens: lenses[id], plain: id === "g63" }));
+  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { ...lamps[id], plain: id === "g63" }));
   const discs = rig.wheels.map((wheel) => {
     const heat = { value: 0 };
     wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat, plain: formula }));
