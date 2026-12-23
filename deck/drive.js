@@ -7,6 +7,7 @@ import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
 import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
+import { picture } from "./picture.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
 import { loadGrandstands } from "./circuits/grandstands.js";
@@ -153,12 +154,14 @@ export function trackTextures(manager) {
 export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: false,
     alpha: false,
+    depth: false,
     powerPreference: "high-performance",
   });
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
+  const film = picture(renderer);
   let scene, environment, selected, reflections;
   const lighting = circuitLight();
   const { build: buildCar, prepare } = garage(lighting);
@@ -190,9 +193,11 @@ export function createView(canvas, settings) {
     panelEdge = 0;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    const ratio = Math.min(devicePixelRatio, Math.sqrt(2550000 / Math.max(1, width * height))) * scale;
-    renderer.setPixelRatio(ratio);
+    // with less than half of the samples along each side the picture itself gets smaller.
+    const ratio = Math.min(devicePixelRatio, Math.sqrt(2550000 / Math.max(1, width * height)));
+    renderer.setPixelRatio(ratio * Math.min(1, scale / 0.625));
     renderer.setSize(width, height, false);
+    film.resize(canvas.width, canvas.height);
     camera.aspect = width / Math.max(1, height);
   }
   function draw(state, options, dt, now, track, ghost) {
@@ -218,12 +223,11 @@ export function createView(canvas, settings) {
     if (state.phase === "racing" && !state.paused && dt > 0 && dt < 0.2) {
       average = average * 0.96 + dt * 40;
       if (now - lastAdjust > 2800) {
-        const next = clamp(scale + (average > 22 ? -0.12 : average < 16.95 ? 0.05 : 0), 0.62, 1);
+        const next = clamp(scale + (average > 22 ? -0.12 : average < 16.95 ? 0.05 : 0), 0.5, 1);
+        const resized = next !== scale && Math.min(next, scale) < 0.625;
         lastAdjust = now;
-        if (next !== scale) {
-          scale = next;
-          resize();
-        }
+        scale = next;
+        if (resized) resize();
       }
     }
     const menu = state.phase === "menu";
@@ -234,9 +238,7 @@ export function createView(canvas, settings) {
     }
     for (const model of ghosts.values()) model.root.visible = false;
     for (const [name, team] of teams) {
-      team.forEach(
-        ({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)),
-      );
+      team.forEach(({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)));
     }
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
@@ -300,8 +302,19 @@ export function createView(canvas, settings) {
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
     environment?.(menu ? previewTime : state.time, camera, state);
-    if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
-    else renderer.render(scene, camera);
+    const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
+    for (const model of ghosts.values()) if (model.root.visible) moving.push(model.root);
+    film.draw(
+      () => {
+        if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
+        else renderer.render(scene, camera);
+      },
+      scene,
+      camera,
+      cockpit?.view,
+      moving,
+      Math.max(0.5, 0.8 * scale),
+    );
     // wait for the new scene to acquire shared shaders before releasing the old materials.
     previousMaterials?.forEach((material) => material.dispose());
   }
