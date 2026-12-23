@@ -113,7 +113,7 @@ export function driverControls(root, icon, act) {
     }
     if (context === "menu" && device.name) cursor.refresh();
     if (device.action) action(device.action);
-    if (panel.connected && state) sendState(now, state, context, track);
+    if (panel.connected && state.cars.length) sendState(now, state, context, track);
     if (phone && (now - phone.received > 350 || now - phone.stamp > 650)) phone = null;
     const driving = context === "drive" && state && !state.paused;
     const hand = touch.input;
