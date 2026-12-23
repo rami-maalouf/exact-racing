@@ -140,17 +140,16 @@ function disposeCircuit(scene, textures) {
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
   if (/^(firs|lawn)$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
-  if (name.endsWith("-view")) return "./circuits/" + name + ".jpg";
   return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
 }
 
 // a picture is unpacked beside the game, so that its first draw only has to copy it. a game without one of its
 // pictures is better than none, so after some tries it goes on.
-async function unpack(name) {
+async function unpack(name, cache) {
   for (const pause of [0, 1, 3, 9]) {
     await new Promise((next) => setTimeout(next, pause * 1000));
     try {
-      const file = await fetch(new URL(address(name), import.meta.url));
+      const file = await fetch(new URL(address(name), import.meta.url), { cache });
       if (file.ok)
         return await createImageBitmap(await file.blob(), {
           imageOrientation: "flipY",
@@ -162,24 +161,43 @@ async function unpack(name) {
   return new ImageData(1, 1);
 }
 
+// the graphics chip has its own copy of a picture after the first draw. only the size stays here.
+function forgetPicture({ source }) {
+  const { data } = source,
+    { width, height } = data;
+  if (data.close) data.close();
+  else if (data.getContext) data.width = data.height = 0;
+  source.data = { width, height };
+}
+
 export function trackTextures() {
-  // file textures live with the renderer. two uses with different repeat settings
+  // file textures stay as long as a circuit needs them. two uses with different repeat settings
   // need a texture object each, and share one picture.
   const textures = new Map(),
-    pictures = new Map();
+    pictures = new Map(),
+    known = new Set();
   function load(name) {
     const picture = pictures.get(name);
-    picture.loaded = unpack(name).then((image) => {
+    // the browser still has the file of a circuit that comes back.
+    picture.loaded = unpack(name, known.has(name) ? "force-cache" : "default").then((image) => {
+      known.add(name);
       picture.source.data = image;
       picture.source.needsUpdate = true;
-      for (const tex of picture.uses) tex.version++;
+      for (const tex of picture.uses.values()) tex.version++;
     });
+  }
+  function release(name) {
+    for (const [key, tex] of pictures.get(name)?.uses ?? []) {
+      tex.dispose();
+      textures.delete(key);
+    }
+    pictures.delete(name);
   }
   function texture(name, repeat = 1) {
     const key = name + ":" + repeat;
     if (!textures.has(key)) {
       if (!pictures.has(name)) {
-        pictures.set(name, { source: new T.Source(null), uses: [] });
+        pictures.set(name, { source: new T.Source(null), uses: new Map() });
         load(name);
       }
       const { source, uses } = pictures.get(name);
@@ -192,14 +210,9 @@ export function trackTextures() {
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
       tex.repeat.setScalar(repeat);
-      // the graphics chip has its own copy after the first draw. only the size stays here.
-      tex.onUpdate = () => {
-        const { width, height } = source.data;
-        source.data.close?.();
-        source.data = { width, height };
-      };
+      tex.onUpdate = forgetPicture;
       if (source.data) tex.version++;
-      uses.push(tex);
+      uses.set(key, tex);
       textures.set(key, tex);
     }
     return textures.get(key);
@@ -207,6 +220,7 @@ export function trackTextures() {
   return {
     texture,
     textures,
+    release,
     loaded: () => Promise.all([...pictures.values()].map((picture) => picture.loaded)),
     reload: () => [...pictures.keys()].forEach(load),
   };
@@ -227,7 +241,7 @@ export function createView(canvas, settings) {
   const film = picture(renderer);
   const lighting = circuitLight();
   const { build: buildCar, prepare: loadCar } = garage(lighting);
-  const { texture, textures, reload } = trackTextures();
+  const { texture, textures, release, reload } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup),
     alive = life(fleetGroup);
@@ -245,7 +259,12 @@ export function createView(canvas, settings) {
     lastTime = 0,
     previewTime = 0;
 
-  let panelEdge = 0;
+  // to ask for the size in each picture would cost a layout each time.
+  let panelEdge = 0,
+    stale = true;
+  const measure = () => (stale = true);
+  window.addEventListener("resize", measure);
+  new ResizeObserver(measure).observe(canvas);
   function resize() {
     panelEdge = 0;
     width = canvas.clientWidth;
@@ -272,28 +291,35 @@ export function createView(canvas, settings) {
   function raise(track) {
     const last = stage,
       scene = new T.Scene();
-    const own = (stage = { track, scene, fields: new Map(), shown: new Set(), seats: new Set(), tasks: [] });
-    // materials keep their shaders until the new circuit has taken over the ones that it shares.
+    const own = (stage = { track, scene, pictures: new Set(), fields: new Map(), shown: new Set(), seats: new Set(), tasks: [] });
+    const picture = (name, repeat) => {
+      own.pictures.add(name);
+      return texture(name, repeat);
+    };
+    // materials keep their shaders until the new circuit has taken over the ones that it shares. its pictures too.
     own.spent = last ? [...last.spent, ...strike(last)] : [];
+    own.past = last ? [...last.past, ...last.pictures] : [];
     scene.add(fleetGroup);
     // keep the actual valley in view as far as the corners of each survey.
     camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
-    daylight(scene, track.key, texture);
+    daylight(scene, track.key, picture);
     const ground = layGround(warm.paint, textures);
-    lighting.bind(track, texture);
+    lighting.bind(track, picture);
     chase.reset();
     previewTime = 0;
     own.standing = (async () => {
       const build = track.key === "aurelia" ? buildCircuit : (await import("./circuits/venue.js")).buildGrandPrix;
-      own.update = await build(scene, track, texture, async () => {
+      own.update = await build(scene, track, picture, async () => {
         await warm.turn();
         still(own);
       });
       bindShade(scene.userData.projection);
+      scene.userData.projection.shade.onUpdate = forgetPicture;
       await warm.add(scenery(own), scene);
       await Promise.all([ground, developed]);
       still(own);
       for (const material of own.spent.splice(0)) material.dispose();
+      for (const name of own.past.splice(0)) if (!own.pictures.has(name)) release(name);
       own.ready = true;
     })();
     // whoever waits for this circuit hears of an error. nobody waits for the one that was given up.
@@ -307,6 +333,8 @@ export function createView(canvas, settings) {
   function strike({ scene }) {
     warm.drop(scene);
     fleetGroup.removeFromParent();
+    // a car that is drawn before the next shade is there would send this one to the chip again.
+    bindShade({ shade: null, atlas: new T.Vector4() });
     return disposeCircuit(scene, textures);
   }
 
@@ -369,6 +397,13 @@ export function createView(canvas, settings) {
   // resolves when nothing is left to do for the cars that were asked for.
   const settled = () => Promise.all(stage.tasks);
 
+  // a picture that would look like the last one is not drawn. the film and the camera need a second to settle before.
+  // a browser may lose the picture of a page that it hides.
+  let sight,
+    changed = 0,
+    lost = false;
+  document.addEventListener("visibilitychange", () => (lost = true));
+
   // draws a picture, or gives back false while this car or this circuit is on its way.
   function draw(state, options, dt, now, track, ghost) {
     let cockpit;
@@ -376,10 +411,17 @@ export function createView(canvas, settings) {
     const id = vehicleId(menu ? options : state);
     if (stage?.track !== track || !stage.ready || !stage.shown.has(id)) {
       warm.beat(12);
+      lost = true;
       return false;
     }
     const { scene } = stage;
-    if (canvas.clientWidth !== width || canvas.clientHeight !== height) resize();
+    if (stale) {
+      stale = false;
+      if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
+        resize();
+        lost = true;
+      }
+    }
     if (state.phase === "racing" && !state.paused && dt > 0 && dt < 0.2) {
       average = average * 0.96 + dt * 40;
       if (now - lastAdjust > 2800) {
@@ -394,6 +436,15 @@ export function createView(canvas, settings) {
     // stay behind the car until the driver's seat is ready.
     const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
     const shot = [track.key, id, menu || options.camera, options.behind, seated].join();
+    const still = !dt || state.paused || state.phase === "finished";
+    const seen = [shot, state.time, options.previewAngle, options.line, !!ghost && ghosts.get(id)?.ready].join();
+    if (!still || back || lost || seen !== sight) changed = now;
+    sight = seen;
+    lost = false;
+    if (now - changed > 1000) {
+      warm.beat(4);
+      return true;
+    }
     if (shot !== lastShot || back) film.forget();
     const cars = teams.get(id);
     for (const model of ghosts.values()) model.root.visible = false;
@@ -479,7 +530,10 @@ export function createView(canvas, settings) {
     reload();
     warm.forget();
     developed = film.prepare(warm.paint);
-    if (stage) raise(stage.track);
+    if (!stage) return;
+    const { track, fields } = stage;
+    raise(track);
+    for (const id of fields.keys()) prepare(id).catch(console.error);
   });
   return { draw, prepare, settled };
 }

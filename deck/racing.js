@@ -194,9 +194,14 @@ const needs = { launch: able, watch: able, online: booted, account: booted, hist
 let wish,
   failed = "";
 
+// a page that writes the same again has to be laid out again.
 const set = (selector, value) => {
   const node = $(selector);
   if (node.textContent !== String(value)) node.textContent = value;
+};
+const hide = (selector, value) => {
+  const node = $(selector);
+  if (node.hidden !== value) node.hidden = value;
 };
 function record() {
   const saved = book.number ? 0 : savedTime(track.key, options);
@@ -262,7 +267,7 @@ function updateGhost(s) {
     const p = track.at(ghostCar.s);
     marker.setAttribute("transform", "translate(" + p.x + " " + p.z + ") rotate(45)");
   }
-  $("#gap").hidden = !active;
+  hide("#gap", !active);
   if (s.paused) {
     set(
       ".ghost-info",
@@ -709,8 +714,8 @@ function status(s) {
   if ($("#hud").hidden) return;
   const c = s.cars[0];
   set("#turn", trackLocation(track, c.s));
-  $("#takeover").hidden = !s.auto;
-  $(".touch").hidden = s.auto;
+  hide("#takeover", !s.auto);
+  hide(".touch", s.auto);
   set("#place", s.trial ? "Solo" : "P" + s.place + " / " + s.cars.length);
   set("#lap", "Lap " + s.lap + " / 2");
   set("#clock", time(s.time));
@@ -733,14 +738,14 @@ function status(s) {
     !options.behind &&
     Math.cos(c.h - track.at(c.s).h) > 0.3 &&
     (options.line === "full" || point[3] > 0.04 || Math.abs(track.at(point[0]).bend) > 0.003);
-  $("#target").hidden = !showTarget;
+  hide("#target", !showTarget);
   if (showTarget) {
     set("#target", "Target  " + Math.round(point[2] * 3.6) + " km/h");
     $("#target").classList.toggle("over", c.speed > point[2] + 1);
   }
   set("#speed", Math.round(Math.hypot(c.speed, c.lateral) * 3.6));
   set("#gear", c.gear === 0 ? "R" : c.gear);
-  $("#direction").hidden = s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5;
+  hide("#direction", s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5);
   set("#direction", c.gear === 0 ? "Drive" : "Reverse");
   $(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
   $(".lamps").childNodes.forEach((lamp, i) => lamp.classList.toggle("on", c[["abs", "tc", "esc"][i]] > 0.04));
@@ -897,12 +902,42 @@ window.addEventListener("resize", () => {
   if (!drawn && !garage.hidden) lay();
 });
 
+// the garage lives while somebody is there. when nobody has touched anything for a while, and behind a dialog, its time
+// runs out slowly. then its picture stands still, and the view has nothing to draw.
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let touched = 0,
+  pace = calm.matches ? 0 : 1;
+for (const sign of ["pointermove", "pointerdown", "wheel", "keydown", "focusin"])
+  window.addEventListener(sign, () => (touched = performance.now()), { capture: true, passive: true });
+function breathe(now, dt) {
+  const rest = calm.matches || now - touched > 45000 || !!root.querySelector("dialog[open]");
+  pace += ((rest ? 0 : 1) - pace) * (1 - Math.exp(-dt * (rest ? 0.8 : 4)));
+  if (rest && pace < 0.01) pace = 0;
+  return pace;
+}
+
+// the simulation works in the same frames as the page, and it has to come first: then the picture shows what it has just
+// made, a key reaches the eye one frame earlier, and the browser lays out the page once. when a newer state is there
+// right after a frame, the simulation came second, and the page goes to the end of the line.
+let ticket,
+  looked = 0;
+function queue(now) {
+  ticket = requestAnimationFrame(tick);
+  if (solo || online?.playing || now - looked < 500) return;
+  looked = now;
+  setTimeout(() => {
+    if (test("race-state")?.textContent === raw) return;
+    cancelAnimationFrame(ticket);
+    ticket = requestAnimationFrame(tick);
+  });
+}
+
 const moment = between();
 let last = 0,
-  lastDraw = 0;
+  owed = 0;
 const started = performance.now();
 function tick(now) {
-  requestAnimationFrame(tick);
+  queue(now);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const held = inputs.sample(now, dt, state, options, track);
@@ -925,7 +960,6 @@ function tick(now) {
   if (replay) {
     show(!!view?.draw(replay.state, replay.options, replay.dt, now, replay.track));
     engine.update(options.sound, replay.state, replay.options, replay.track, now);
-    lastDraw = 0;
     return;
   }
   const id = vehicleId(state.phase === "menu" ? options : state);
@@ -937,16 +971,17 @@ function tick(now) {
       choices();
     });
   }
-  const resting = state.paused || state.phase === "finished";
-  if (!resting || now - lastDraw > 120 || state !== previous) {
-    const shown = moment(state, ghostCar, dt, track);
-    show(!!view?.draw(shown.state, options, dt, now, track, shown.ghost));
-    engine.update(options.sound, shown.state, options, track, now);
-    inputs.feel(now, shown.state);
-    lastDraw = now;
-    previous = state;
-  }
   if (!raw && !fallback && now - started > 12000) trouble("Waiting for the simulation. Reload to retry.");
+  const menu = state.phase === "menu";
+  owed += dt;
+  // the garage moves slowly: sixty pictures in a second are enough for it, on every screen.
+  if (menu && !turning && owed < 0.0105) return;
+  const shown = moment(state, ghostCar, owed, track);
+  show(!!view?.draw(shown.state, options, menu ? owed * breathe(now, owed) : owed, now, track, shown.ghost));
+  engine.update(options.sound, shown.state, options, track, now);
+  inputs.feel(now, shown.state);
+  owed = 0;
+  previous = state;
 }
 renderer.catch((error) => {
   trouble("Unable to start the circuit. Check WebGL 2 and reload.");
