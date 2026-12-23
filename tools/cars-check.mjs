@@ -1,13 +1,12 @@
-// exercise every film car against a stale-engine preview: force the rendered
-// body while Vector's physics drive, then check the rig, the garage render
-// and the cockpit windscreen. usage:
-//   SHOTS=/tmp/cars-shots bun tools/cars-check.mjs http://127.0.0.1:8899/ [id...]
+// check the rig, the garage render and the cockpit windscreen of every film
+// car in a running build. start-race.mjs covers the race start. usage:
+//   SHOTS=/tmp/cars-shots bun tools/cars-check.mjs http://127.0.0.1:8794/ [id...]
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { roadCars, vehicle } from "../deck/models.js";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 
-const base = process.argv[2] || "http://127.0.0.1:8899/";
+const base = process.argv[2] || "http://127.0.0.1:8794/";
 const ids = process.argv.slice(3).length
   ? process.argv.slice(3)
   : roadCars.map((c) => c.id).filter((id) => !["gt3", "touring", "m3", "g63"].includes(id));
@@ -25,17 +24,11 @@ const shot = async (name) => {
 };
 const click = (id, area = "#garage") => page.locator(area + ' [data-action="' + id + '"]').click();
 
-// same handle as mcqueen.mjs: expose the fleet rigs and force the rendered
-// model; the stale wasm answers every film car with Vector physics.
+// same handle as mcqueen.mjs: expose the fleet rigs.
 await page.route("**/deck/drive.js*", async (route) => {
   const response = await route.fetch();
   const source = await response.text();
-  const body = source
-    .replace("const cars = fleet(id);", "$& window.__cars = cars;")
-    .replace(
-      "const id = vehicleId(menu ? options : state);",
-      "const id = window.__forceId || vehicleId(menu ? options : state);",
-    );
+  const body = source.replace("const cars = fleet(id);", "$& window.__cars = cars;");
   assert.notEqual(body, source);
   await route.fulfill({ response, body });
 });
@@ -92,9 +85,6 @@ try {
     await page.waitForFunction(
       () => document.querySelector("#garage .vehicle-choice")?.getAttribute("aria-busy") !== "true",
     );
-    // the garage turntable already renders the picked car; only the race
-    // needs the force, because the stale wasm answers Vector for a film id.
-    await page.evaluate((id) => (window.__forceId = id), id);
     await settle(1400);
     const at = await rig();
     console.log(id, "rig", JSON.stringify(at));

@@ -22,21 +22,13 @@ const turn = async (key, times) => {
 };
 
 // the test browser alone gets a handle on the cars, to measure the rig.
-// a stale engine build answers every unknown car with the Vector; keep the
-// rendered body on McQueen while the borrowed physics drive.
 await page.route("**/deck/drive.js*", async (route) => {
   const response = await route.fetch();
   const source = await response.text();
-  const body = source
-    .replace("const cars = fleet(id);", "$& window.__cars = cars;")
-    .replace(
-      "const id = vehicleId(menu ? options : state);",
-      "const id = window.__forceId || vehicleId(menu ? options : state);",
-    );
+  const body = source.replace("const cars = fleet(id);", "$& window.__cars = cars;");
   assert.notEqual(body, source);
   await route.fulfill({ response, body });
 });
-await page.addInitScript(() => (window.__forceId = "mcqueen"));
 const rig = () =>
   page.evaluate(() => {
     const { body, wheels, radius } = window.__cars[0].rig;
@@ -122,14 +114,10 @@ try {
   await shot("mcqueen-grid");
   await settle(9000);
   await shot("mcqueen-racing");
-  for (const [view, wait] of [
-    ["camera", 900],
-    ["camera", 900],
-    ["behind", 1200],
-  ]) {
-    await click(view, "#hud").catch(() => {});
-    await settle(wait);
-    await shot("mcqueen-view-" + view);
+  for (const step of [1, 2]) {
+    await click("camera", "#hud");
+    await settle(900);
+    await shot("mcqueen-view-" + step);
     if ((await page.getAttribute("#hud", "data-camera")) === "cockpit") {
       const view = await page.waitForFunction(() => window.windshield);
       assert.deepEqual(await view.jsonValue(), [], "blocked windshield");
