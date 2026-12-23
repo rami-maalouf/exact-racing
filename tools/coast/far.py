@@ -210,9 +210,13 @@ def pack():
         # a cell is drawn when one of its corners is seen, so the others need a height too.
         near_seen = nd.binary_dilation(level > 0, np.ones((3, 3)))
         level = np.where((level == 0) & near_seen, np.clip(np.round((rise + 0.02) * 800), 1, 255), level).astype(int)
-        meshes.append(dict(eye=strip["eye"], bearing=strip["bearing"], first=round(float(way[0]), 1), grow=1.055, across=len(bearing), y=y, rows=rows[name], low=round(low, 5), high=round(high, 5), level=level.ravel().tolist()))
-        sheets.append((colour, alpha)); y += rows[name]
-        say(name, "mesh", len(way), "x", len(bearing), "seen", int((level > 0).sum()))
+        # the sky above the highest corner and the rows below the horizon stay at home.
+        row = lambda slope: (high - slope) / (high - low) * rows[name]
+        first, last = max(int(row(level.max() / 800 - 0.02)) - 3, 0), min(int(row(-0.004)) + 4, rows[name])
+        low, high = high - last / rows[name] * (high - low), high - first / rows[name] * (high - low)
+        meshes.append(dict(eye=strip["eye"], bearing=strip["bearing"], first=round(float(way[0]), 1), grow=1.055, across=len(bearing), y=y, rows=last - first, low=round(low, 5), high=round(high, 5), level=level.ravel().tolist()))
+        sheets.append((colour[first:last], alpha[first:last])); y += last - first
+        say(name, "mesh", len(way), "x", len(bearing), "seen", int((level > 0).sum()), "rows", first, "to", last)
     colour, alpha = np.concatenate([c for c, _ in sheets]), np.concatenate([a for _, a in sheets])
     save(out / "far.webp", colour, alpha, 72)
     for m in meshes: m["y"], m["rows"] = m["y"] / y, m["rows"] / y
@@ -220,8 +224,8 @@ def pack():
     # the same land once more as a small ring for the water, which mirrors it: every bearing, up to a slope of 0.25.
     ring, cover = np.zeros((32, 512, 3)), np.zeros((32, 512))
     bearing, rise = np.meshgrid((np.arange(512) + 0.5) / 512 * 360, 0.25 - (np.arange(32) + 0.5) / 32 * 0.25)
-    for (colour, alpha), strip in reversed(list(zip(sheets, strips.values()))):
-        (west, east), (low, high) = strip["bearing"], np.tan(np.radians(strip["rise"]))
+    for (colour, alpha), strip in reversed(list(zip(sheets, meshes))):
+        (west, east), low, high = strip["bearing"], strip["low"], strip["high"]
         across, down = ((bearing - west) % 360) / (east - west), (high - rise) / (high - low)
         inside = (across < 1) & (down > 0) & (down < 1)
         blur = lambda a: nd.uniform_filter(a, (alpha.shape[0] / 28, alpha.shape[1] / (east - west) * 0.7))

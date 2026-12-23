@@ -11,10 +11,10 @@ function offset(p, side, ahead = 0) {
   return [p.x + side * c + ahead * s, p.z + side * s - ahead * c];
 }
 
-function banner(label, background, text, ratio) {
+function banner(label, background, text, ratio, wide = 1024) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = Math.round(1024 / ratio);
+  canvas.width = wide;
+  canvas.height = Math.round(wide / ratio);
   const c = canvas.getContext("2d");
   c.fillStyle = background;
   c.fillRect(0, 0, canvas.width, canvas.height);
@@ -22,7 +22,7 @@ function banner(label, background, text, ratio) {
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.font = "italic 900 " + Math.round(canvas.height * 0.75) + "px Arial, sans-serif";
-  c.fillText(label, 512, canvas.height * 0.55, 960);
+  c.fillText(label, wide / 2, canvas.height * 0.55, wide * 0.94);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
@@ -130,7 +130,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
   // continuous safety rail and braking distance boards.
   guardrails(track, { scene, texture, offset, mesh, block, shadow, steel, red, white, black });
   await turn();
-  const boards = [50, 100, 150].map((n) => banner(String(n), "#fffbed", "#131922", 1.65));
+  const boards = [50, 100, 150].map((n) => banner(String(n), "#fffbed", "#131922", 1.65, 320));
   for (const [corner, side, count] of [
     [250, -1, 3],
     [493, -1, 2],
