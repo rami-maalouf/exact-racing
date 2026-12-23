@@ -196,7 +196,8 @@ function lettering() {
 }
 
 export function circuitLight() {
-  const walls = { value: lettering() };
+  // the letters on the tyres are painted when the first shader needs them.
+  const walls = { value: null };
   const shared = { ...light, walls, roadside: { value: null }, stones: { value: null }, lap: { value: 1 } };
   const installed = new WeakSet();
   function bind(track, texture) {
@@ -230,6 +231,7 @@ export function circuitLight() {
     material.customProgramCacheKey = () => key;
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
+      walls.value ??= lettering();
       Object.assign(shader.uniforms, shared, place, own);
       shader.vertexShader =
         "varying vec3 vPanel, vAway;\nvarying vec2 vInside;\nattribute vec2 inside;\nuniform vec4 traits;\nuniform vec3 lensAt, lensSize;\n" +
