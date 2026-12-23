@@ -91,5 +91,5 @@ export function rearView() {
       root.visible = shown;
     }
   };
-  return { texture: target.texture, render };
+  return { target, render };
 }

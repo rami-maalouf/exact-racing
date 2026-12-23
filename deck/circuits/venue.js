@@ -1,4 +1,3 @@
-import { loadCoast } from "../coast.js";
 import { kit } from "./kit.js";
 import { loadLand } from "./land.js";
 import { landscape } from "./landscape.js";
@@ -10,42 +9,35 @@ import { landmarks } from "./landmarks.js";
 import { support } from "./support.js";
 import { banks } from "./banks.js";
 
-// what a circuit has to fetch before its scene can be built. the scene takes it over.
-const loading = new Map(),
-  ready = new Map();
-export function prepareVenue(key) {
-  if (ready.has(key)) return Promise.resolve();
-  if (!loading.has(key)) {
-    const parts = key === "aurelia" ? [loadCoast()] : [loadLand(key), loadStand(key)];
-    const task = Promise.all(parts).then(([land]) => ready.set(key, land));
-    loading.set(key, task);
-    // a failed circuit can be tried again after a moment, but not in every frame.
-    task.then(
-      () => loading.delete(key),
-      () => setTimeout(() => loading.delete(key), 3000),
-    );
-  }
-  return loading.get(key);
-}
-export const venueReady = (key) => ready.has(key);
-
-export function buildGrandPrix(scene, track, texture) {
-  const ctx = kit(scene, track, texture);
+// a builder waits for its turn between two blocks, so that the page never stops.
+export async function buildGrandPrix(scene, track, texture, turn = async () => {}) {
+  const parts = Promise.all([loadLand(track.key, turn), loadStand(track.key)]);
+  parts.catch(() => {});
+  const ctx = { ...kit(scene, track, texture), turn };
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens;
-  ctx.land = ready.get(track.key);
-  ready.delete(track.key);
-  const show = landscape(ctx, (ground, trees) => {
-    const crowd = grandstands(ctx);
+  [ctx.land] = await parts;
+  await turn();
+  const show = await landscape(ctx, async (ground, trees) => {
+    const crowd = await grandstands(ctx);
+    await turn();
     paddock(ctx);
+    await turn();
     landmarks(ctx, ground);
+    await turn();
     screens = support(ctx, ground);
+    await turn();
     banks(ctx, crowd, ground, trees);
+    await turn();
   });
+  await turn();
   const roll = asphalt(ctx);
-  barriers(ctx);
+  await turn();
+  await barriers(ctx);
+  await turn();
   const update = signals(ctx);
-  ctx.finish();
+  await turn();
+  await ctx.finish(turn);
   return (time, camera, state) => {
     ctx.cull(camera);
     show(camera);

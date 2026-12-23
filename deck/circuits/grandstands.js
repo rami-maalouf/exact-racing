@@ -121,16 +121,13 @@ function featureStand(ctx, crowd) {
     const back = { ...p, h: p.h + Math.PI };
     ctx.sign(back, 14.38, -46.077, 23.07, 8.74, 1.75, title);
   }
-  // the windows use a view from this building captured in the game.
-  const view = ctx.texture(ctx.track.key + "-view");
-  view.mapping = T.EquirectangularReflectionMapping;
   const model = models.get(p.name).clone();
   model.position.set(p.x, p.y, p.z);
   model.rotation.y = -p.h;
   model.traverse((obj) => {
     const mat = obj.material;
     if (mat?.name === "Glass") {
-      mat.envMap = view;
+      mat.envMap = ctx.scene.environment;
       mat.envMapIntensity = 2.75;
       mat.roughness = 0.062;
       mat.metalness = 0.91;
@@ -158,10 +155,13 @@ function featureStand(ctx, crowd) {
   ctx.structure(model, 1170);
 }
 
-export function grandstands(ctx) {
+export async function grandstands(ctx) {
   const { track, mesh, random } = ctx;
   const crowd = spectators(mesh, random);
   featureStand(ctx, crowd);
-  for (const site of stands[track.key]) bleacher(ctx, crowd, stand(track, site));
+  for (const site of stands[track.key]) {
+    await ctx.turn();
+    bleacher(ctx, crowd, stand(track, site));
+  }
   return crowd;
 }

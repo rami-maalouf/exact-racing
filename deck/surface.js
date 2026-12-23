@@ -104,12 +104,9 @@ export const grit = { value: null };
 
 // the graphics card draws both pictures itself, so that nobody has to download
 // them. the stones throw their shadows along the sun of the circuit.
-export function layGround(renderer, textures) {
-  const quad = new T.Mesh(new T.PlaneGeometry(2, 2));
-  quad.frustumCulled = false;
-  const before = renderer.getRenderTarget();
-  const draw = (fragmentShader, width, height, uniforms = {}) => {
-    const picture = new T.WebGLRenderTarget(width, height, {
+export async function layGround(paint, textures) {
+  const picture = () =>
+    new T.WebGLRenderTarget(1024, 1024, {
       wrapS: T.RepeatWrapping,
       wrapT: T.RepeatWrapping,
       minFilter: T.LinearMipmapLinearFilter,
@@ -117,7 +114,11 @@ export function layGround(renderer, textures) {
       depthBuffer: false,
       anisotropy: 4,
     });
-    quad.material = new T.ShaderMaterial({
+  // the road takes its two pictures at once. they are filled a moment later.
+  for (const name of ["stones:1", "wear:1"]) if (!textures.has(name)) textures.set(name, picture().texture);
+  grit.value = textures.get("stones:1");
+  const draw = async (fragmentShader, target, uniforms = {}, after) => {
+    const material = new T.ShaderMaterial({
       uniforms,
       depthTest: false,
       blending: T.NoBlending,
@@ -126,19 +127,15 @@ export function layGround(renderer, textures) {
       void main() { at=uv; gl_Position=vec4(position,1.); }`,
       fragmentShader,
     });
-    renderer.setRenderTarget(picture);
-    renderer.render(quad, new T.OrthographicCamera());
-    quad.material.dispose();
-    return picture;
+    await paint(material, target, after);
+    material.dispose();
   };
-  const rough = draw(bed, 1024, 1024);
-  textures.get("stones:1")?.renderTarget.dispose();
-  grit.value = draw(stones, 1024, 1024, { bed: { value: rough.texture }, sun: { value: sun } }).texture;
-  textures.set("stones:1", grit.value);
-  if (!textures.has("wear:1")) textures.set("wear:1", draw(wear, 1024, 1024).texture);
+  const rough = picture();
+  await Promise.all([
+    draw(stones, textures.get("stones:1").renderTarget, { bed: { value: rough.texture }, sun: { value: sun } }, draw(bed, rough)),
+    draw(wear, textures.get("wear:1").renderTarget),
+  ]);
   rough.dispose();
-  quad.geometry.dispose();
-  renderer.setRenderTarget(before);
 }
 
 T.ShaderChunk.ground = `
