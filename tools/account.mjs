@@ -52,7 +52,7 @@ try {
     localStorage.setItem("exact-racing:aurelia2:1:0", "245");
   });
   await first.reload();
-  await first.waitForSelector("#garage");
+  await first.waitForFunction(async () => (await import("/deck/racing.js")).telemetry().cars.length);
   assert.equal((await driver(first)).guest, initial.guest);
   await first.click('[data-action="account"]');
   await first.locator("#account summary").click();

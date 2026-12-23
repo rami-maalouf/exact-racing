@@ -7,7 +7,9 @@ export function powerUnit() {
   function start() {
     if (audio) return audio.resume();
     if (!window.AudioContext) return;
-    audio = new AudioContext();
+    // to open the speakers stops the page for 140 ms in chromium. a silent context starts at once and gets them later.
+    audio = new AudioContext({ sinkId: { type: "none" } });
+    audio.setSinkId?.("").catch(() => {});
     master = audio.createGain();
     master.gain.value = 0;
     master.connect(audio.destination);
