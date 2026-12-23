@@ -19,8 +19,8 @@ import { wind } from "./wind.js";
 // - sun is the share of the sun at that place, or -1 to ask the shade picture of the circuit. only those who ask throw
 //   a shadow on the ground. sky is the share of the open sky: about 0.4 under the roof of a stand.
 // - walk is how many metres somebody of set.walk goes ahead before they come back.
-const NEAR = 32; // metres. from here to the eye a person is a body, and a picture has a pixel for each pixel of a fine screen.
-const MANY = 72; // but no more than this many.
+const NEAR = 24; // metres. from here to the eye a person is a body, and a picture has a pixel for each pixel of the screen.
+const MANY = 48; // but no more than this many.
 const SHADE = 75; // metres. further away nobody sees a shadow of a person.
 const BLOCK = 400; // metres. the people of one block are one draw call, and one more for their shadows when the eye is near.
 const SIDES = 8;
@@ -205,8 +205,15 @@ const near = (count) => ({
     flat varying vec3 vWho;
     void main() {
       int kind = int(who.x);
-      float seed = seedOf(place.xyz), up = thrilled(kind, seed);
+      float seed = seedOf(place.xyz);
       vec4 here = standing(kinds[kind * 3].w, seed);
+      // a body beside or behind the eye has thousands of corners that nobody sees.
+      vec4 spot = projectionMatrix * viewMatrix * vec4(here.xyz + vec3(0., 1., 0.), 1.);
+      if (abs(spot.x) > spot.w + 1.4 * length(vec2(projectionMatrix[0][0], 1.))) {
+        gl_Position = vec4(2., 2., 2., 1.);
+        return;
+      }
+      float up = thrilled(kind, seed);
       vec3 ahead = vec3(sin(here.w), 0., -cos(here.w)), left = vec3(-cos(here.w), 0., -sin(here.w));
       vec3 eye = cameraPosition - here.xyz;
       float side = atan(dot(eye, left), dot(eye, ahead));
@@ -303,14 +310,13 @@ const far = (set) => ({
     varying vec2 vAt;
     flat varying vec4 vCells, vTurn;
     flat varying vec3 vWho, vEye;
-    vec4 c = vec4(0.), w = vec4(0.);
+    vec4 w = vec4(0.);
     vec3 n = vec3(0.);
-    void add(vec2 cell, float turn, float part, float level, vec2 at) {
-      vec4 a = textureLod(colours, (cell + at) / SHEET, level), b = textureLod(ways, (cell + at) / SHEET, level);
-      c += a * part;
+    void add(vec2 cell, float turn, float part, float level, vec2 at, float full) {
+      vec4 b = textureLod(ways, (cell + at) / SHEET, level);
       w += b * part;
       // the way that the cloth looks: across, up and towards the eye.
-      vec3 v = vec3(b.xy / max(a.a, .01) * 2. - 1., 0.);
+      vec3 v = vec3(b.xy / max(full, .01) * 2. - 1., 0.);
       v.z = sqrt(max(1. - dot(v.xy, v.xy), .05));
       float s = sin(turn), k = cos(turn);
       n += part * vec3(k * v.x + s * v.z, v.y, k * v.z - s * v.x);
@@ -319,9 +325,13 @@ const far = (set) => ({
       vec2 pixels = vAt * vec2(${WIDE}., ${HIGH}.), dx = dFdx(pixels), dy = dFdy(pixels);
       float level = clamp(.5 * log2(max(dot(dx, dx), dot(dy, dy))) + lodShift, 0., 3.);
       vec2 edge = exp2(level) * .5 / vec2(${WIDE}., ${HIGH}.), at = clamp(vAt, edge, 1. - edge);
-      if (vTurn.x < 1.) add(vCells.xy, vTurn.y, 1. - vTurn.x, level, at);
-      if (vTurn.x > 0.) add(vCells.zw, vTurn.z, vTurn.x, level, at);
+      vec4 one = vec4(0.), two = vec4(0.);
+      if (vTurn.x < 1.) one = textureLod(colours, (vCells.xy + at) / SHEET, level);
+      if (vTurn.x > 0.) two = textureLod(colours, (vCells.zw + at) / SHEET, level);
+      vec4 c = mix(one, two, vTurn.x);
       if (c.a < .45) discard;
+      if (vTurn.x < 1.) add(vCells.xy, vTurn.y, 1. - vTurn.x, level, at, one.a);
+      if (vTurn.x > 0.) add(vCells.zw, vTurn.z, vTurn.x, level, at, two.a);
       c.rgb /= c.a;
       w /= c.a;
       float a = vTurn.w;
@@ -449,6 +459,8 @@ function views(set) {
       await paint(material, target, undefined, geometry);
       geometry.dispose();
       material.dispose();
+      // a circuit without people only keeps the two pictures.
+      if (!set.busy) for (const { value } of Object.values(set.uniforms)) if (value?.isTexture) value.dispose();
     },
   };
 }
@@ -459,6 +471,7 @@ export async function portraits(paint) {
 }
 
 export async function crowd(scene, set, people, turn) {
+  set.busy = true;
   set.views ??= views(set);
   const uniforms = {
     ...set.uniforms,
