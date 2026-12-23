@@ -111,6 +111,37 @@ test("each engine follows the revolutions of the simulation", () => {
   }
 });
 
+// how much of a sound reaches the ear in the seat through the frame of the car, on a smooth piece of road.
+function shell(car, each) {
+  let sum = 0;
+  listen({
+    from: 5180, to: 5225, speed: 45, camera: "cockpit", car,
+    each({ corners, body }, time) {
+      if (time < 0.4) return;
+      for (const { bone } of corners) for (const v of bone) sum += v * v;
+      each?.(corners, body);
+    },
+  });
+  return sum;
+}
+
+test("the road grows loud when the car is pressed down, and quiet over a crest", () => {
+  const on = (g) => Object.fromEntries(["FL", "FR", "RL", "RR"].map((name) => [`load${name}`, 2.4525 * g]));
+  const flat = shell(on(1));
+  expect(shell(on(1.7))).toBeGreaterThan(2.5 * flat);
+  expect(shell(on(0.5))).toBeLessThan(0.4 * flat);
+});
+
+test("each wheel knocks fourteen times a second while the electronics hold the brakes, and only then", () => {
+  const beat = (car) => {
+    const loud = [];
+    shell({ brake: 1, throttle: 0, ...car }, ([{ bone }]) => loud.push(bone.reduce((sum, v) => sum + v * v, 0)));
+    // one value for each block, so the beat is as many times slower than in the sound.
+    return tone(loud, 14 * 128);
+  };
+  expect(beat({ abs: 0.03 })).toBeGreaterThan(50 * beat({ abs: 0 }));
+});
+
 test("a paused game is silent, and an old recording without its springs still sounds", () => {
   let peak = 0;
   const mix = listen({
