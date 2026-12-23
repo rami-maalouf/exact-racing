@@ -35,7 +35,7 @@ const squeeze = `
 
 const gather = `
   uniform sampler2D light, depth, past, pastDepth;
-  uniform vec4 frame, pastFrame, area[${most}];
+  uniform vec4 frame, pastFrame, area[${most}], road[${most}];
   uniform mat4 back, seatBack, toBody[${most}], fromBody[${most}];
   uniform vec3 low[${most}], high[${most}];
   uniform int bodies;
@@ -60,6 +60,10 @@ const gather = `
   float reserve = .002;
   // mine: it travels with the eye, as the seat and the car that you follow.
   bool mine = false;
+  // inside the box of a car, and above the road that it stands on.
+  bool within(int i, vec3 p) {
+    return all(greaterThan(p, low[i])) && all(lessThan(p, high[i])) && dot(road[i], vec4(p, 1.)) > .04;
+  }
   vec4 before(vec2 uv, float n) {
     vec2 xy = uv * 2. - 1.;
     mine = n > 1. - seat;
@@ -69,7 +73,7 @@ const gather = `
       if (any(lessThan(xy, area[i].xy)) || any(greaterThan(xy, area[i].zw))) continue;
       vec4 p = toBody[i] * clip;
       p /= p.w;
-      if (any(lessThan(p.xyz, low[i])) || any(greaterThan(p.xyz, high[i]))) continue;
+      if (!within(i, p.xyz)) continue;
       reserve = rest;
       mine = i == 0;
       return fromBody[i] * p;
@@ -128,8 +132,7 @@ const gather = `
     float n = nearness(texelFetch(depth, p, 0).r);
     if (beside || n > 1. - seat) return n > 1. - seat;
     vec4 b = toBody[0] * vec4(xy, clipDepth(n / (1. - seat)), 1.);
-    b /= b.w;
-    return all(greaterThan(b.xyz, low[0])) && all(lessThan(b.xyz, high[0]));
+    return within(0, b.xyz / b.w);
   }
 
   // while the shutter is open the eye moves on, and a point draws a line through the samples.
@@ -371,6 +374,7 @@ export function picture(renderer) {
     low: list(() => new T.Vector3()),
     high: list(() => new T.Vector3()),
     area: list(() => new T.Vector4()),
+    road: list(() => new T.Vector4()),
     bodies: { value: 0 },
     seat: { value: 0 },
     turn,
@@ -415,7 +419,7 @@ export function picture(renderer) {
       });
       box.expandByScalar(0.03);
       // the wheels are not in the body, but they travel with it. they end on the road.
-      box.min.y = Math.min(box.min.y, 0.07);
+      box.min.y = -0.3;
       boxes.set(body, { box, now: body.matrixWorld.clone(), last: new T.Matrix4() });
     }
     return boxes.get(body);
@@ -498,6 +502,9 @@ export function picture(renderer) {
       given.fromBody.value[i].multiplyMatrices(world.last, it.last);
       given.low.value[i].copy(it.box.min);
       given.high.value[i].copy(it.box.max);
+      // each body hangs under a root that stands on the road.
+      const { elements: hung } = moving[i].matrix;
+      given.road.value[i].set(hung[1], hung[5], hung[9], hung[13]);
       onScreen.multiplyMatrices(world.now, it.now);
       cover(it.box, given.area.value[i]);
     }
