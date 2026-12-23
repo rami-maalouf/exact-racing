@@ -41,6 +41,7 @@ YOUNG = 6  # metres that a forest has grown since the laser survey
 FLIGHT = {"spa": (120, 55), "spielberg": (135, 55)}  # bearing and height of the sun over the survey plane
 SUN = {"spa": (248, 27), "spielberg": (218, 48)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
+LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": []}  # white stems beside the road: from, to, side
 
 
@@ -391,8 +392,8 @@ def shaded(surface, sun, first=0, reach=60):
 
 
 @njit(parallel=True, cache=True)
-def regard(eyes, trees, near, x, z):
-    """from how near each tree is seen above the land in front of it. nobody sees the rest."""
+def regard(eyes, trees, near, forest, x, z):
+    """from how near each tree is seen above what stands in front of it: the land, and the tops of the forest from afar."""
     parts, ways, steps = 12, 2880, 700
     nearest, ranges, r = np.full((parts, len(trees)), 1e9, np.float32), np.zeros(steps), 3.0
     for k in range(steps):
@@ -409,7 +410,7 @@ def regard(eyes, trees, near, x, z):
                     i, j = int((ex + dx * ranges[k] - x) / CELL + 0.5), int((ez + dz * ranges[k] - z) / CELL + 0.5)
                     tops[way, k] = top
                     if 0 <= i < len(near) and 0 <= j < len(near):
-                        top = max(top, (near[j, i] - ey) / ranges[k])
+                        top = max(top, ((forest if ranges[k] > 90 else near)[j, i] - ey) / ranges[k])
             for t in range(len(trees)):
                 dx, dz = trees[t, 0] - ex, trees[t, 2] - ez
                 r = np.hypot(dx, dz)
@@ -483,10 +484,10 @@ def heal(colour, good):
     return out / np.maximum(left, 1e-3)[..., None]
 
 
-def lively(reflectance, leaf):
-    """a camera shows leaves warmer than the narrow bands of the satellite do, and all lawns of a photograph share one hue."""
-    lawn = (reflectance @ [0.21, 0.72, 0.07])[..., None] * [0.9, 1.38, 0.27]
-    return reflectance + 0.75 * leaf[..., None] * (lawn - reflectance)
+def lively(reflectance, leaf, fresh):
+    """a camera shows leaves warmer than the narrow bands of the satellite do. all lawns of a photograph share one hue, and so does all dry grass."""
+    hue = np.array(STRAW) + (np.array(LAWN) - STRAW) * fresh[..., None]
+    return reflectance + 0.75 * leaf[..., None] * ((reflectance @ [0.21, 0.72, 0.07])[..., None] * hue - reflectance)
 
 
 def store(file, reflectance, quality):
@@ -646,19 +647,21 @@ class Land:
         print("  young", len(row), flush=True)
         print("  leafy", kind.mean().round(2), flush=True)
         trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random)])
-        near = regard(self.eyes()[0], trees, self.near, self.x, self.z)
-        # from far away the roof of the forest is enough, first for the trees behind its edge.
         inside = self.at(self.inside, trees[:, 0], trees[:, 2])
+        tops = self.ground + np.where(self.inside > 5, nd.gaussian_filter(self.canopy, 1) * 0.85, 0)
+        near = regard(self.eyes()[0], trees, self.near, np.maximum(self.near, tops).astype(np.float32), self.x, self.z)
+        # from far away the roof of the forest is enough, first for the trees behind its edge.
         seen = near * np.where(inside < 10, 0.012, 0.028) < trees[:, 3]
         trees, near = trees[seen], near[seen]
-        trees[:, 4] = self.species(trees, near, random)
+        away, met = cKDTree(self.road[:, :2]).query(trees[:, [0, 2]])
+        trees[:, 4] = self.species(trees, near, met, random)
         # below this share of its height a tree stands in the shade of its neighbours.
         shade = shaded(self.ground + self.canopy * 0.85, SUN[self.key], 6, 240)
         lit = (self.at(shade, trees[:, 0], trees[:, 2]) - trees[:, 1]) / trees[:, 3]
         trees = np.concatenate([trees, np.clip(lit, 0, 1.2)[:, None] * 200], 1)
-        # neighbours in the file are neighbours on the ground.
-        column, row = ((trees[:, k] - o) // 128 for k, o in ((0, self.x), (2, self.z)))
-        trees = trees[np.lexsort((trees[:, 0] // 8, row, column))]
+        # flora.js draws them in blocks of 160 m. in each they come in the order in which a driver meets them, so that
+        # the first ones hide the others before those cost anything.
+        trees = trees[np.lexsort((away, met // 4, trees[:, 2] // 160, trees[:, 0] // 160))]
         print("  trees", len(near), "in sight", len(trees), flush=True)
         return trees
 
@@ -690,7 +693,7 @@ class Land:
         high = np.where(fern, random.uniform(0.8, 1.5, len(x)), random.uniform(1.6, 5.0, len(x)))
         return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)
 
-    def species(self, trees, near, random):
+    def species(self, trees, near, met, random):
         """twice the kind of each tree, and one more for a tree that no driver sees from close by."""
         depth = self.at(self.inside, trees[:, 0], trees[:, 2])
         def patch():
@@ -699,10 +702,10 @@ class Land:
             return self.at(field / field.std(), trees[:, 0], trees[:, 2])
         high, leafy, dice = trees[:, 3], trees[:, 4] > 0, random.random(len(trees))
         edge, larch, bare, white = depth < 5, patch() > (1.25 if self.key == "spa" else 0.95), patch() > 0.5, patch() > 0.8
-        n = np.concatenate([np.linalg.norm(part[:, None, [0, 2]] - self.road[None, ::8, :2], axis=2).argmin(1) for part in np.array_split(trees, 40)]) * 8
-        side = np.sign((trees[:, 0] - self.road[n, 0]) * np.cos(self.road[n, 3]) + (trees[:, 2] - self.road[n, 1]) * np.sin(self.road[n, 3]))
+        x, z, _, heading = self.road[met, :4].T
+        side = np.sign((trees[:, 0] - x) * np.cos(heading) + (trees[:, 2] - z) * np.sin(heading))
         for first, last, where in BIRCHES[self.key]:
-            white |= (n * 2 > first) & (n * 2 < last) & (side == where) & (dice < 0.85)
+            white |= (met * 2 > first) & (met * 2 < last) & (side == where) & (dice < 0.85)
         pick = lambda *shares: np.select([dice < share for share, _ in shares], [KINDS[name] for _, name in shares])
         kind = np.select(
             [trees[:, 4] == 2, leafy & (high < 5.5), leafy & (high < 9), leafy & white, leafy & edge & (high < 17), leafy & edge, leafy, high < 8, larch, edge & bare, edge],
@@ -710,7 +713,7 @@ class Land:
              pick((0.8, "beech-tall"), (1, "beech")), KINDS["spruce-young"], KINDS["larch"], pick((0.65, "pole"), (1, "pole-thin")), pick((0.6, "spruce"), (1, "spruce-wide"))],
             pick((0.55, "pole"), (0.8, "pole-thin"), (1, "spruce")),
         )
-        front = (near < 64) & (depth < 13)
+        front = (near < 54) & (depth < 6)
         print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in KINDS.items()}, flush=True)
         return kind * 2 + ~front
 
@@ -729,8 +732,10 @@ class Land:
             part = np.digitize(light, np.quantile(light[use], np.linspace(0, 1, 9))[1:-1])
             bins = [use & (part == k) for k in range(8)]
             self.curves.append((np.log([np.median(light[k]) for k in bins]), np.log([np.median(true[k] / seen[k], 0) for k in bins])))
-        # open grass that is darker than this lies in the shade.
-        self.gloom = 0.55 * np.median(light[calm & (leaf > 0.5) & (self.above[::5, ::5][: len(x), : len(x)] < 0.5)])
+        # open grass that is darker than this lies in the shade. then how green the driest and the freshest grass is.
+        grass = calm & (leaf > 0.5) & (self.above[::5, ::5][: len(x), : len(x)] < 0.5)
+        self.gloom = 0.55 * np.median(light[grass])
+        self.fresh = np.quantile((seen[..., 1] / seen[..., 0])[grass & (light > self.gloom)], (0.05, 0.7))
         print("  gloom", self.gloom.round(3), flush=True)
 
     def seen_by_plane(self, x, z, pace):
@@ -752,16 +757,21 @@ class Land:
         scale = np.broadcast_to(pace, x.shape).mean()
         around = np.stack([nd.gaussian_filter(seen[..., k], 6 / scale) for k in range(3)], -1)
         bare, green = (np.stack([np.interp(np.log(around.mean(-1)), light, band) for band in gain.T], -1) for light, gain in self.curves)
-        colour = lively(seen * np.exp(bare + (green - bare) * leaf[..., None]), leaf)
+        # grass that is as red as green is dry. needles and leaves are not.
+        fresh = np.maximum(np.interp(around[..., 1] / around[..., 0], self.fresh, (0, 1)), near(self.inside) > -1)
+        colour = seen * np.exp(bare + (green - bare) * leaf[..., None])
+        painted = colour[..., 0] > 1.3 * colour[..., 1]
+        colour = lively(colour, leaf, fresh)
         # what stands on the ground hides it, and so does its shade.
-        good, away = (near(self.lit) > 0.99) & inside & (around.mean(-1) > self.gloom), near(self.away)
+        close = nd.gaussian_filter(seen.mean(-1), 1.5 / scale)
+        good, away = (near(self.lit) > 0.99) & inside & (np.minimum(around.mean(-1), close) > self.gloom), near(self.away)
         # what the grass of this place looks like, also where something hides it.
         red, green, blue = np.moveaxis(colour, -1, 0)
         living = good & (leaf > 0.7) & (green > 1.15 * red) & (red > 1.1 * blue)
         living &= seen.mean(-1) < 1.6 * np.median(seen.mean(-1)[living])
         lawn = heal(colour, living)
         # the road of the game brings its own tarmac, gravel and paint, and the paint of the real one reaches farther.
-        kept = good & (away > 0.01) & (red < 1.3 * green)
+        kept = good & (away > 0.01) & ~painted
         ground = heal(colour, kept)
         hidden = 1 - np.clip(3 * nd.gaussian_filter(kept.astype(np.float32), 2), 0, 1)
         ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
@@ -795,7 +805,8 @@ class Land:
         pace = r * 2 * np.pi / wide
         bands = self.sky.at(x, z, pace * 1.3)[0] / 10000
         alive = (bands[..., 3] - bands[..., 0]) / np.maximum(bands[..., 3] + bands[..., 0], 0.01)
-        colour = lively(bands[..., :3], np.clip((alive - 0.35) / 0.25, 0, 1))
+        fresh = np.maximum(np.interp(bands[..., 1] / bands[..., 0], (0.9, 1.35), (0, 1)), bands[..., 1] < 0.055)
+        colour = lively(bands[..., :3], np.clip((alive - 0.35) / 0.25, 0, 1), fresh)
         # take the slopes out of the picture: the satellite came in the morning, and here the sun stands elsewhere.
         spot = [(z - self.z0) / (STEP * CELL / 2), (x - self.x0) / (STEP * CELL / 2)]
         land = nd.gaussian_filter(self.far, 1.5)
