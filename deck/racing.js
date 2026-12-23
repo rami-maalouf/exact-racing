@@ -922,7 +922,7 @@ function tick(now) {
   const id = vehicleId(state.phase === "menu" ? options : state);
   if (asked !== track.key + "/" + id && !root.querySelector("dialog[open]")) prepare(id).catch(() => {});
   const resting = state.paused || state.phase === "finished";
-  if (!resting || now - lastDraw > 120 || state !== previous || view?.busy) {
+  if (!resting || now - lastDraw > 120 || state !== previous) {
     const shown = moment(state, ghostCar, dt, track);
     show(!!view?.draw(shown.state, options, dt, now, track, shown.ghost));
     if (state.cars.length) engine.update(shown.state, options.sound);

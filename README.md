@@ -129,7 +129,7 @@ Useful technical background includes [planar vehicle motion](https://www.mathwor
 
 Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On this Mac, source `/Volumes/Exact/env.sh` first to select the SDK toolchain and SSD caches. On a fresh checkout run `bun install --frozen-lockfile` and `bun exact.mjs --help` before building.
 
-[Track stations](deck/track.js) are shared between scenery and physics. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to regenerate the Rust tables. [Three.js](deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. Rendering resolution decreases when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
+[Track stations](deck/track.js) are shared between scenery and physics. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to regenerate the Rust tables. [Three.js](deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. [One last pass](deck/picture.js) adds up the frames, spreads bright light and turns linear light into display colours. The world is drawn with fewer samples when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
 
 | Command | What it checks or runs |
 | --- | --- |
@@ -168,4 +168,4 @@ The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](p
 
 The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](deck/solo.js) runs the same Rust game from [the grid module](grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
-See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library. The [meshoptimizer decoder](deck/meshopt-license.txt) is bundled for offline use.
+See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [sky credits](deck/sky/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library. The [meshoptimizer decoder](deck/meshopt-license.txt) is bundled for offline use.

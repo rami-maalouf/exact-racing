@@ -131,17 +131,16 @@ async function checkSeat(id, formula) {
   const rendered = await page.evaluate(async () => {
     const { Scene } = await import("/deck/three.js");
     const previous = Scene.prototype.onAfterRender;
-    const reflections = new Set();
+    const targets = new Set(),
+      mirrors = new Set();
     let frames = 0,
       seat,
       lamps;
     Scene.prototype.onAfterRender = function (renderer, ...args) {
       const target = renderer.getRenderTarget();
-      if (target) {
-        frames++;
-        reflections.add(target.texture);
-      }
-      if (!target && !lamps) {
+      targets.add(target?.texture);
+      if (mirrors.has(target?.texture)) frames++;
+      else if (!lamps) {
         this.traverseVisible((mesh) => {
           if (lamps || mesh.name !== "Chassis") return;
           const light = mesh.getObjectByName("Brake glow");
@@ -153,14 +152,15 @@ async function checkSeat(id, formula) {
       }
       const wheel = this.getObjectByName("Steering");
       if (wheel) {
-        const maps = this.children.map((o) => o.material?.map).filter((m) => reflections.has(m));
+        const maps = this.children.map((o) => o.material?.map).filter((m) => targets.has(m));
+        for (const map of maps) mirrors.add(map);
         seat = { name: this.name, mirrors: maps.length, angle: wheel.rotation.z };
       }
       previous.call(this, renderer, ...args);
     };
     try {
       for (let i = 0; i < 40 && frames < 2; i++) await new Promise(requestAnimationFrame);
-      return { ...seat, lamps, frames, targets: reflections.size };
+      return { ...seat, lamps, frames, views: mirrors.size };
     } finally {
       Scene.prototype.onAfterRender = previous;
     }
@@ -168,7 +168,7 @@ async function checkSeat(id, formula) {
   assert.equal(rendered.name, formula ? "Formula seat" : "GT seat");
   assert.ok(Number.isFinite(rendered.angle));
   assert.ok(rendered.lamps?.lit && rendered.lamps.size < 256 * 1024, "small brake mask follows the pedal");
-  assert.equal(rendered.targets, 1, "all mirrors share a single rear view");
+  assert.equal(rendered.views, 1, "all mirrors share a single rear view");
   assert.ok(rendered.frames >= 2, "the rear view should update");
   assert.equal(rendered.mirrors, formula ? 2 : 3);
   await shot(id + "-cockpit");

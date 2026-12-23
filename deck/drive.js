@@ -1,12 +1,13 @@
 import * as T from "./three.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
-import { bindShade, daylight } from "./light.js";
+import { bindShade, daylight, moveSky } from "./light.js";
 import { follower } from "./follow.js";
 import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
 import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
+import { picture } from "./picture.js";
 import { layGround } from "./surface.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position } from "./track.js";
@@ -32,7 +33,13 @@ export function placeCars(fleet, state, dt, track) {
     const road = roadContact(track, car.s, car.offset);
     pose(model.root, road, car.h);
     model.root.translateZ(model.offset);
-    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road, track);
+    model.update(
+      car,
+      state.paused ? 0 : dt,
+      model.root.position.distanceTo(player.root.position),
+      road,
+      track,
+    );
   }
   return player;
 }
@@ -112,7 +119,7 @@ function racingLine(scene, camera) {
 function disposeCircuit(scene, textures) {
   const resources = new Set();
   const materials = new Set();
-  if (scene.environment) resources.add(scene.environment);
+  // a circuit that was given up may not have its shade yet.
   if (scene.userData.projection) resources.add(scene.userData.projection.shade);
   scene.traverse((object) => {
     if (object.geometry) resources.add(object.geometry);
@@ -129,16 +136,20 @@ function disposeCircuit(scene, textures) {
   return materials;
 }
 
+function address(name) {
+  if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
+  if (name === "firs" || name.endsWith("-road")) return "./circuits/" + name + ".webp";
+  if (name.endsWith("-view")) return "./circuits/" + name + ".jpg";
+  return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
+}
+
 // a picture is unpacked beside the game, so that its first draw only has to copy it. a game without one of its
 // pictures is better than none, so after some tries it goes on.
 async function unpack(name) {
-  const road = name.endsWith("-road");
-  const dir = road || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
-  const type = road || name.includes("tree") || name === "firs" ? ".webp" : ".jpg";
   for (const pause of [0, 1, 3, 9]) {
     await new Promise((next) => setTimeout(next, pause * 1000));
     try {
-      const file = await fetch(new URL(dir + name + type, import.meta.url));
+      const file = await fetch(new URL(address(name), import.meta.url));
       if (file.ok)
         return await createImageBitmap(await file.blob(), {
           imageOrientation: "flipY",
@@ -175,7 +186,7 @@ export function trackTextures() {
       const tex = new T.Texture();
       tex.source = source;
       tex.flipY = false;
-      if (!name.includes("tree") && name !== "firs") tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!/tree|^firs$|^sky-/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
@@ -203,12 +214,16 @@ export function trackTextures() {
 export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: false,
     alpha: false,
+    depth: false,
+    // the same precision far away as close by, so that a sign never flickers through its board.
+    reversedDepthBuffer: true,
     powerPreference: "high-performance",
   });
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
+  const film = picture(renderer);
   const lighting = circuitLight();
   const { build: buildCar, prepare: loadCar } = garage(lighting);
   const { texture, textures, reload } = trackTextures();
@@ -221,14 +236,31 @@ export function createView(canvas, settings) {
     height = 0,
     average = 16.7,
     lastAdjust = 0;
-  const chase = follower(camera);
-  let lastPhase,
+  const chase = follower(camera),
+    calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let lastShot,
+    lastPhase,
     lastTime = 0,
     previewTime = 0;
 
+  let panelEdge = 0;
+  function resize() {
+    panelEdge = 0;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    // with less than half of the samples along each side the picture itself gets smaller.
+    const ratio = Math.min(devicePixelRatio, Math.sqrt(2550000 / Math.max(1, width * height)));
+    renderer.setPixelRatio(ratio * Math.min(1, scale / 0.625));
+    renderer.setSize(width, height, false);
+    film.resize(canvas.width, canvas.height);
+    camera.aspect = width / Math.max(1, height);
+  }
+
   // everything is made in small steps before it is shown: shapes, pictures and shaders. draw only shows what is ready.
-  const warm = warmup(renderer);
-  const target = null;
+  // the film gets its real size with the first picture.
+  film.resize(16, 16);
+  const warm = warmup(renderer, film.target);
+  let developed = film.prepare(warm.paint);
   let stage;
   // the work on a circuit ends at its next step when a newer one has taken its place.
   const still = (own) => {
@@ -238,43 +270,31 @@ export function createView(canvas, settings) {
   function raise(track) {
     const last = stage,
       scene = new T.Scene();
-    const own = (stage = { track, scene, mirrors: [], fields: new Map(), shown: new Set(), seats: new Set(), tasks: [] });
+    const own = (stage = { track, scene, fields: new Map(), shown: new Set(), seats: new Set(), tasks: [] });
     // materials keep their shaders until the new circuit has taken over the ones that it shares.
     own.spent = last ? [...last.spent, ...strike(last)] : [];
     scene.add(fleetGroup);
     // keep the actual valley in view as far as the corners of each survey.
     camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
     daylight(scene, track.key, texture);
+    lighting.bind(track, texture);
     const ground = layGround(warm.paint, textures);
     chase.reset();
     previewTime = 0;
-    async function mirror(picture) {
-      const copy = await warm.mirror(picture);
-      own.mirrors.push(copy);
-      return copy.texture;
-    }
-    own.lit = (async () => {
-      scene.environment = await mirror(scene.environment);
-      own.reflections = track.key === "aurelia" ? null : await mirror(texture(track.key + "-view"));
-      still(own);
-    })();
     own.standing = (async () => {
       const build = track.key === "aurelia" ? buildCircuit : (await import("./circuits/venue.js")).buildGrandPrix;
       own.update = await build(scene, track, texture, async () => {
         await warm.turn();
         still(own);
       });
-      await own.lit;
       bindShade(scene.userData.projection);
-      lighting.bind(scene.userData.projection);
-      await warm.add(scenery(own), scene, target);
-      await Promise.all([ground, ...own.mirrors.map((copy) => copy.drawn)]);
+      await warm.add(scenery(own), scene);
+      await Promise.all([ground, developed]);
       still(own);
       for (const material of own.spent.splice(0)) material.dispose();
       own.ready = true;
     })();
     // whoever waits for this circuit hears of an error. nobody waits for the one that was given up.
-    own.lit.catch(() => {});
     own.standing.catch(() => {
       if (stage === own) stage = undefined;
     });
@@ -282,10 +302,9 @@ export function createView(canvas, settings) {
   }
   const scenery = ({ scene }) => scene.children.filter((part) => part !== fleetGroup);
   // takes a circuit down and gives back its materials.
-  function strike({ scene, mirrors }) {
+  function strike({ scene }) {
     warm.drop(scene);
     fleetGroup.removeFromParent();
-    for (const copy of mirrors) copy.dispose();
     return disposeCircuit(scene, textures);
   }
 
@@ -315,29 +334,26 @@ export function createView(canvas, settings) {
     const others = new Set([...teams].flatMap(([name, cars]) => (name === id ? [] : cars.map(({ root }) => root))));
     return fleetGroup.children.filter((child) => !others.has(child));
   }
-  // first the car in the garage, then all that a race needs. the seat and its mirrors follow by themselves.
+  // first the car in the garage, then all that a race needs. the seat follows by itself.
   async function dress(own, id) {
-    const { scene, reflections } = own,
+    const { scene } = own,
       formula = id === "formula",
       cars = await crew(id);
     still(own);
-    for (const { rig } of cars) rig.reflect(reflections);
-    await warm.add([cars[0].root], scene, target);
+    await warm.add([cars[0].root], scene);
     still(own);
     own.shown.add(id);
-    await warm.add(field(id), scene, target);
+    await warm.add(field(id), scene);
     await own.standing;
     if (own.seats.has(formula)) return;
-    const { root, mirror } = chase.seat(formula);
-    root.environment = scene.environment;
-    const seat = Promise.all([warm.add([root], root, target), warm.add([...scenery(own), ...field(id)], scene, mirror)]);
-    own.tasks.push(seat.then(() => own.seats.add(formula)));
+    const seat = chase.seat(formula);
+    seat.environment = scene.environment;
+    own.tasks.push(warm.add([seat], seat).then(() => own.seats.add(formula)));
   }
   // resolves when this car can race on this circuit. a newer choice of a circuit takes over the ones before it.
   async function prepare(id, key = stage.track.key) {
     const own = stage?.track.key === key ? stage : raise(circuit(key));
     try {
-      await own.lit;
       if (!own.fields.has(id)) {
         own.fields.set(id, dress(own, id));
         own.fields.get(id).catch(() => own.fields.delete(id));
@@ -351,16 +367,6 @@ export function createView(canvas, settings) {
   // resolves when nothing is left to do for the cars that were asked for.
   const settled = () => Promise.all(stage.tasks);
 
-  let panelEdge = 0;
-  function resize() {
-    panelEdge = 0;
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
-    const ratio = Math.min(devicePixelRatio, Math.sqrt(2550000 / Math.max(1, width * height))) * scale;
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
-    camera.aspect = width / Math.max(1, height);
-  }
   // draws a picture, or gives back false while this car or this circuit is on its way.
   function draw(state, options, dt, now, track, ghost) {
     let cockpit;
@@ -375,20 +381,22 @@ export function createView(canvas, settings) {
     if (state.phase === "racing" && !state.paused && dt > 0 && dt < 0.2) {
       average = average * 0.96 + dt * 40;
       if (now - lastAdjust > 2800) {
-        const next = clamp(scale + (average > 22 ? -0.12 : average < 16.95 ? 0.05 : 0), 0.62, 1);
+        const next = clamp(scale + (average > 22 ? -0.12 : average < 16.95 ? 0.05 : 0), 0.5, 1);
+        const resized = next !== scale && Math.min(next, scale) < 0.625;
         lastAdjust = now;
-        if (next !== scale) {
-          scale = next;
-          resize();
-        }
+        scale = next;
+        if (resized) resize();
       }
     }
+    const back = state.time < lastTime || state.cut;
+    // stay behind the car until the driver's seat is ready.
+    const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
+    const shot = [track.key, id, menu || options.camera, options.behind, seated].join();
+    if (shot !== lastShot || back) film.forget();
     const cars = teams.get(id);
     for (const model of ghosts.values()) model.root.visible = false;
     for (const [name, team] of teams) {
-      team.forEach(
-        ({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)),
-      );
+      team.forEach(({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)));
     }
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
@@ -397,6 +405,7 @@ export function createView(canvas, settings) {
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
+      m.stand(pos, track.start - 41, -1.1);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
       const { distance, span, x, y } = framing(width, height, panelEdge);
@@ -410,18 +419,16 @@ export function createView(canvas, settings) {
       camera.setViewOffset(width, height, -x, -y, width, height);
       chase.reset();
     } else {
-      if (state.phase === "grid" || state.time < lastTime || state.cut) chase.reset();
+      if (state.phase === "grid" || back) chase.reset();
       camera.clearViewOffset();
       const player = placeCars(cars, state, dt, track);
-      // stay behind the car until the driver's seat is ready.
-      const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
       cockpit = chase.follow(player, state, seated ? options : { ...options, camera: "chase" }, dt, now, track, { width, height });
       if (ghost && !ghosts.has(id)) {
         const model = ghostVehicle(player.rig, state.formula);
         model.root.visible = false;
         fleetGroup.add(model.root);
         ghosts.set(id, model);
-        warm.add([model.root], scene, target).then(() => (model.ready = true));
+        warm.add([model.root], scene).then(() => (model.ready = true));
       }
       if (ghost && ghosts.get(id).ready) {
         const model = ghosts.get(id);
@@ -439,13 +446,26 @@ export function createView(canvas, settings) {
       }
     }
     camera.updateProjectionMatrix();
+    lastShot = shot;
     lastPhase = state.phase;
     lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
-    stage.update(menu ? previewTime : state.time, camera, state);
-    if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
-    else renderer.render(scene, camera);
+    const seconds = menu ? previewTime : state.time;
+    moveSky(calm.matches ? 0 : seconds);
+    stage.update(seconds, camera, state);
+    const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
+    for (const model of ghosts.values()) if (model.root.visible) moving.push(model.root);
+    film.draw(
+      () => {
+        if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
+        else renderer.render(scene, camera);
+      },
+      camera,
+      cockpit?.view,
+      moving,
+      Math.max(0.5, 0.8 * scale),
+    );
     // other work never stands beside the first seconds of a race.
     warm.beat(state.phase === "racing" && state.time < 6 ? 0 : 4);
     return true;
@@ -453,7 +473,8 @@ export function createView(canvas, settings) {
   canvas.addEventListener("webglcontextrestored", () => {
     reload();
     warm.forget();
+    developed = film.prepare(warm.paint);
     if (stage) raise(stage.track);
   });
-  return { draw, prepare, settled, get busy() { return warm.busy; } };
+  return { draw, prepare, settled };
 }

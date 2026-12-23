@@ -47,7 +47,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
   const brush = new T.PlaneGeometry(1, 1);
   function canopy(name) {
     const map = texture(name);
-    return new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide, alphaToCoverage: true });
+    return new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide });
   }
   const foliage = new Map([
     [leaves, canopy("tree_small_02")],

@@ -5,12 +5,15 @@ import * as T from "./three.js";
 // before the player can see it, in small steps between two pictures. none of these draws touches a pixel.
 const spare = 31;
 
-export function warmup(renderer) {
+export function warmup(renderer, target) {
   const gl = renderer.getContext();
   const eye = new T.PerspectiveCamera();
   eye.layers.set(spare);
+  // no pixel passes this test. three.js turns every test around when the depth is reversed.
+  const never = renderer.capabilities.reversedDepthBuffer ? T.AlwaysDepth : T.NeverDepth;
   const materialsOf = ({ material }) => (Array.isArray(material) ? material : [material]);
   const shadersOf = (material) => [...(renderer.properties.get(material).programs?.values() ?? [])];
+  const built = (material) => shadersOf(material).every((shader) => shader.isReady());
 
   // the work goes in slices. a picture on the screen comes first: it opens the next slice when it is drawn. without one
   // the slices are longer and follow each other. a slice of zero holds all work back.
@@ -35,6 +38,7 @@ export function warmup(renderer) {
   async function turn() {
     while (!slice || performance.now() >= until) await later();
   }
+
   // the driver has done its part when the chip has reached this point. the first draw with a shader asks the driver what is
   // in it, and the page stands still until the driver has done all that was sent before. so it must have nothing left to do.
   let sent = false;
@@ -46,29 +50,30 @@ export function warmup(renderer) {
     while (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED);
     gl.deleteSync(fence);
   }
-  function compile(object, scene, target) {
-    sent = true;
-    on(target, () => renderer.compile({ traverse: (visit) => visit(object), traverseVisible() {} }, eye, scene));
-  }
-  function on(target, work) {
+  function on(place, work) {
     const before = renderer.getRenderTarget();
-    renderer.setRenderTarget(target);
+    renderer.setRenderTarget(place);
     try {
       work();
-    } finally {
-      renderer.setRenderTarget(before);
+    } catch (error) {
+      // the race goes on without this step. the player only meets the object a little later.
+      console.error(error);
     }
+    renderer.setRenderTarget(before);
+  }
+  function compile(object, scene, place) {
+    sent = true;
+    on(place, () => renderer.compile({ traverse: (visit) => visit(object), traverseVisible() {} }, eye, scene));
   }
 
-  // what the driver has code for: the shader, the layout of its corners, the way its colour is mixed, and the target.
+  // what the driver has code for: the shader, the layout of its corners, and the way its colour is mixed.
   const known = new Set();
-  function recipe({ geometry, instanceMatrix, instanceColor }, materials, target) {
+  function recipe({ geometry, instanceMatrix, instanceColor }, materials) {
     const corners = Object.entries(geometry.attributes).map(([name, { itemSize, normalized, array, offset, data }]) =>
       [name, itemSize, normalized, array.constructor.name, offset, data?.stride]);
     const colour = materials.map((m) => [shadersOf(m).map(({ id }) => id), m.transparent, m.blending, m.blendSrc,
       m.blendDst, m.blendEquation, m.premultipliedAlpha, m.colorWrite, m.alphaToCoverage]);
-    const place = target && [target.texture.type, target.texture.format, target.samples, target.depthBuffer];
-    return [!!instanceMatrix, !!instanceColor, place, corners, colour].flat(3).join();
+    return [!!instanceMatrix, !!instanceColor, corners, colour].flat(3).join();
   }
 
   let loaded = new WeakSet();
@@ -94,31 +99,31 @@ export function warmup(renderer) {
   // the next objects that can be drawn: one that is new to the driver, or some that only have to send their shapes.
   const queue = [];
   function pick() {
-    const slow = new Set();
-    const built = (shader) => {
-      if (!slow.has(shader) && !shader.isReady()) slow.add(shader);
-      return !slow.has(shader);
+    const seen = new Map();
+    const ready = (material) => {
+      if (!seen.has(material)) seen.set(material, built(material) && picturesOf(material).every(arrived));
+      return seen.get(material);
     };
-    for (const { objects, scene, target } of queue) {
+    for (const { objects, scene } of queue) {
       const some = [];
       let bytes = 0;
       for (const object of objects) {
         const materials = materialsOf(object);
-        if (!materials.every((m) => shadersOf(m).every(built) && picturesOf(m).every(arrived))) continue;
-        const key = recipe(object, materials, target),
+        if (!materials.every(ready)) continue;
+        const key = recipe(object, materials),
           fresh = !known.has(key);
         if (fresh && some.length) continue;
         some.push(object);
         objects.delete(object);
         known.add(key);
         bytes += load(object, materials);
-        if (fresh || bytes > 1e6 || some.length > 30) return { some, scene, target, fresh };
+        if (fresh || bytes > 1e6 || some.length > 30) return { some, scene, fresh };
       }
-      if (some.length) return { some, scene, target };
+      if (some.length) return { some, scene };
     }
   }
 
-  function sketch({ some, scene, target }) {
+  function sketch({ some, scene }) {
     const undo = [];
     const set = (thing, key, value) => {
       const old = thing[key];
@@ -133,16 +138,11 @@ export function warmup(renderer) {
       if (!object.geometry.drawRange.count) set(object.geometry.drawRange, "count", 3);
       for (const material of materialsOf(object)) {
         set(material, "depthTest", true);
-        set(material, "depthFunc", T.NeverDepth);
+        set(material, "depthFunc", never);
       }
     }
     set(renderer, "autoClear", false);
-    try {
-      on(target, () => renderer.render(scene, eye));
-    } catch (error) {
-      // the race goes on without this step. the player only meets the object a little later.
-      console.error(error);
-    }
+    on(target, () => renderer.render(scene, eye));
     for (const object of some) object.layers.disable(spare);
     for (const back of undo.reverse()) back();
   }
@@ -163,10 +163,10 @@ export function warmup(renderer) {
     busy = false;
   }
 
-  // makes everything under these roots ready to be drawn in this scene and on this target. hidden parts too.
-  async function add(roots, scene, target) {
+  // makes everything under these roots ready to be drawn in this scene. hidden parts too.
+  async function add(roots, scene) {
     const objects = [],
-      group = { objects: new Set(), scene, target };
+      group = { objects: new Set(), scene };
     const done = new Promise((end) => (group.end = end));
     scene.traverse((light) => light.isLight && light.layers.enable(spare));
     for (const root of roots) root.traverse((object) => object.material && object.geometry && objects.push(object));
@@ -199,36 +199,16 @@ export function warmup(renderer) {
 
   // fills a picture that the game makes by itself. the shader starts at once, the drawing can wait for another picture.
   const sheet = new T.PlaneGeometry(2, 2);
-  async function paint(material, target, after) {
+  async function paint(material, place, after) {
     const mesh = new T.Mesh(sheet, material);
     mesh.frustumCulled = false;
     mesh.layers.set(spare);
-    compile(mesh, mesh, target);
-    while (!shadersOf(material).every((shader) => shader.isReady())) await later();
+    compile(mesh, mesh, place);
+    while (!built(material)) await later();
     await after;
     await drained();
-    on(target, () => renderer.render(mesh, eye));
+    on(place, () => renderer.render(mesh, eye));
     await drained();
-  }
-
-  // shiny things mirror a copy of a picture that is blurred for each roughness. three.js makes it inside of a draw, and
-  // stands still until its two shaders are built. so they start here, beside all the others.
-  const filter = new T.PMREMGenerator(renderer);
-  async function mirror(picture) {
-    while (!picture.image) await later();
-    filter._setSize(picture.image.width / 4);
-    const target = filter._allocateTargets();
-    filter.compileEquirectangularShader();
-    filter._compileMaterial(filter._ggxMaterial);
-    target.drawn = (async () => {
-      const shaders = [filter._equirectMaterial, filter._ggxMaterial].flatMap(shadersOf);
-      while (!shaders.every((shader) => shader.isReady())) await later();
-      await drained();
-      filter.fromEquirectangular(picture, target);
-      filter._pingPongRenderTarget.dispose();
-      await drained();
-    })();
-    return target;
   }
 
   // after a lost context the chip starts from nothing.
@@ -237,5 +217,5 @@ export function warmup(renderer) {
     loaded = new WeakSet();
   }
 
-  return { add, beat, drop, forget, mirror, paint, turn, get busy() { return busy; } };
+  return { add, beat, drop, forget, paint, turn };
 }

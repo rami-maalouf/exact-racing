@@ -203,7 +203,6 @@ function vegetation(ctx, near, blocked) {
           ...light,
         },
         side: T.DoubleSide,
-        alphaToCoverage: true,
         vertexShader: `
       attribute vec4 trunk;
       attribute vec4 leaf;
@@ -228,9 +227,9 @@ function vegetation(ctx, near, blocked) {
       void main(){
         vec4 texel=texture2D(trees,coord);
         float a=smoothstep(.14,.56,texel.a);
-        if(a<.04) discard;
+        if(a<.5) discard;
         vec3 tree=texel.rgb*shade;
-        gl_FragColor=vec4(tree*through+added,a);
+        gl_FragColor=vec4(tree*through+added,1.);
         #include <colorspace_fragment>
       }`,
       }),

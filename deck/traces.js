@@ -93,7 +93,8 @@ function spray(scene) {
       varying vec4 tint;
       void main() {
         float r=dot(xy,xy);
-        gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.0,1.,r)));
+        // a pale veil over a dark road counts for more in linear light.
+        gl_FragColor=vec4(tint.rgb,pow(tint.a*(1.-smoothstep(.0,1.,r)),1.35));
         #include <colorspace_fragment>
       }`,
   });

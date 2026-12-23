@@ -1,37 +1,41 @@
 import * as T from "./three.js";
+import { skies } from "./sky.js";
 
 // one hour of one day for each circuit. light is linear, and one is a white
-// matte surface that faces the sun. distances are in metres.
+// matte surface that faces the sun. distances are in metres. the haze takes
+// this share of red, green and blue on each metre at its floor, and thins out
+// over its depth. the pictures in deck/sky.js belong to these suns.
 const hours = {
-  // late afternoon. the sun stands behind the driver up raidillon and beside them on kemmel.
+  // late afternoon after a shower. the sun stands behind the driver up raidillon and
+  // beside them on kemmel, and mist stays low in the valley.
   spa: {
     bearing: 248,
     height: 36,
-    haze: [0.0003, 0.00036, 0.00044],
+    sunlight: [1.1, 0.985, 0.82],
+    haze: [0.00016, 0.0002, 0.00027],
     floor: 370,
-    depth: 1100,
-    cool: [0.23, 0.31, 0.425],
-    warm: [0.3, 0.25, 0.19],
+    depth: 260,
+    exposure: 1.05,
   },
-  // two hours past noon. the climb to turn three and the peaks behind it face the sun.
+  // two hours past noon in high summer. the climb to turn three and the peaks behind it face the sun.
   spielberg: {
     bearing: 218,
     height: 48,
-    haze: [0.00009, 0.00011, 0.00014],
+    sunlight: [1.06, 0.99, 0.89],
+    haze: [0.00007, 0.0001, 0.00014],
     floor: 670,
-    depth: 1500,
-    cool: [0.27, 0.36, 0.48],
-    warm: [0.3, 0.25, 0.19],
+    depth: 700,
+    exposure: 1,
   },
   // evening, with the sun low over the open sea and never ahead on the main straight.
   aurelia: {
     bearing: 243,
     height: 16,
+    sunlight: [1.3, 0.94, 0.56],
     haze: [0.00009, 0.00011, 0.00014],
     floor: 0,
     depth: 900,
-    cool: [0.36, 0.45, 0.52],
-    warm: [0.42, 0.29, 0.15],
+    exposure: 1.2,
   },
 };
 
@@ -43,50 +47,61 @@ export const sun = new T.Vector3();
 // all of them at once.
 export const light = {
   sun: { value: sun },
-  sunlight: { value: new T.Vector3(0.987, 0.812, 0.622) },
+  sunlight: { value: new T.Vector3() },
   sunShade: { value: null },
   sunAtlas: { value: new T.Vector4() },
-  skyAbove: { value: new T.Vector3(0.249, 0.324, 0.415) },
-  skyBelow: { value: new T.Vector3(0.188, 0.15, 0.108) },
+  skySoft: { value: null },
   skyPicture: { value: null },
-  skyHills: { value: 0 },
+  skyGlow: { value: [new T.Vector3(), new T.Vector3()] },
+  skyShape: { value: Array.from({ length: 9 }, () => new T.Vector3()) },
+  skyAbove: { value: new T.Vector3() },
+  // how far the clouds have turned, and how far their shadows have gone.
+  skyTurn: { value: new T.Vector4(1, 0, 0, 0) },
+  cloudCover: { value: null },
+  // from the frame of the scene to the world. only the seat of the driver has its own.
+  lightFrame: { value: new T.Matrix3() },
   airHaze: { value: new T.Vector3() },
   airCool: { value: new T.Vector3() },
   airWarm: { value: new T.Vector3() },
-  airLayer: { value: new T.Vector2() },
+  airLayer: { value: new T.Vector4() },
+  exposure: { value: 1 },
+  lodShift: { value: 0 },
 };
 
 T.ShaderChunk.light = `
-  uniform vec3 sun, sunlight, skyAbove, skyBelow, airHaze, airCool, airWarm;
-  uniform sampler2D skyPicture, sunShade;
-  uniform vec4 sunAtlas;
-  uniform vec2 airLayer;
-  uniform float skyHills;
+  #ifndef LIGHT
+  #define LIGHT
+  uniform vec3 sun, sunlight, skyAbove, skyGlow[2], skyShape[9], airHaze, airCool, airWarm;
+  uniform samplerCube skySoft;
+  uniform sampler2D skyPicture, cloudCover, sunShade;
+  uniform vec4 sunAtlas, skyTurn, airLayer;
+  uniform mat3 lightFrame;
+  #ifdef gl_FragDepthEXT
+    uniform float lodShift;
+    #undef texture2D
+    #define texture2D(map, uv) texture(map, uv, lodShift)
+  #endif
 
-  // the sky along a ray, without the disc of the sun.
-  vec3 skyLight(vec3 ray, float roughness) {
-    // a clear evening over the sea, until the coast gets its own picture of the sky.
-    if (skyHills < .5) {
-      float up = max(0., ray.y), near = max(dot(ray, sun), 0.);
-      float toward = .5 + .5 * dot(normalize(ray.xz + 1e-5), normalize(sun.xz));
-      vec3 low = mix(vec3(.60, .58, .57), vec3(1.02, .74, .45), pow(toward, 3.));
-      vec3 c = mix(low, vec3(.17, .29, .47), 1. - exp(-up * 4.2));
-      return c + vec3(1., .66, .34) * (.32 * pow(near, 7.) + .3 * pow(near, 60. / (1. + 40. * roughness)));
-    }
-    float y = max(0., ray.y);
-    float v = mix(.533 + asin(ray.y) * .375, .651 + asin(y) * .24, skyHills);
-    vec2 uv = vec2(.205 - atan(ray.z, ray.x) / 6.283185, clamp(v * 2. - 1., .018, .992));
-    vec3 photo = textureLod(skyPicture, uv, roughness * 9.).rgb * vec3(1.05, 1., .94);
-    vec3 warmth = vec3(1., .71, .40) * pow(max(dot(ray, sun), 0.), 5.);
-    return mix(photo, vec3(.82, .81, .77), .085 * exp(-y * 5.)) + .14 * warmth;
+  // the sky as the eye sees it, without the disc of the sun. two reads.
+  vec3 skyLight(vec3 ray) {
+    float y = max(ray.y, 0.), near = max(dot(ray, sun), 0.);
+    vec3 way = vec3(ray.x * skyTurn.x - ray.z * skyTurn.y, y, ray.x * skyTurn.y + ray.z * skyTurn.x);
+    vec2 at = .5 + vec2(.49, -.49) * way.xz / (1. + y);
+    vec3 c = textureLod(skySoft, way, 0.).rgb * texture2D(skyPicture, at).rgb * 5.;
+    return c + skyGlow[0] * pow(near, 40.) + skyGlow[1] * pow(near, 300.);
   }
-  vec3 skyLight(vec3 ray) { return skyLight(ray, 0.); }
+  // the sky and the land below it, as a surface of this roughness mirrors them. one read.
+  vec3 skyLight(vec3 ray, float roughness) { return textureLod(skySoft, ray, max(1., 4. * roughness)).rgb; }
 
   // what a white matte surface sends back from the sky and the ground around it.
-  vec3 ambient(vec3 normal) { return mix(skyBelow, skyAbove, .5 + .5 * normal.y); }
+  vec3 ambient(vec3 n) {
+    return skyShape[0] + skyShape[1] * n.y + skyShape[2] * n.z + skyShape[3] * n.x
+      + skyShape[4] * (n.x * n.y) + skyShape[5] * (n.y * n.z) + skyShape[6] * (n.z * n.z)
+      + skyShape[7] * (n.x * n.z) + skyShape[8] * (n.x * n.x - n.y * n.y);
+  }
 
   // the share of the sun that the clouds let through.
-  float cloudReach(vec3 world) { return 1.; }
+  float cloudReach(vec3 world) { return 1. - .7 * texture2D(cloudCover, world.xz / 2048. + skyTurn.zw).r; }
 
   // the share of the sun that reaches a point on the ground, or a point that
   // stands above it. that one looks down the sun ray to its shade.
@@ -99,6 +114,7 @@ T.ShaderChunk.light = `
 
   // the air between the eye and a point thins with height. it takes a part of
   // the light and adds its own, blue away from the sun and warm towards it.
+  // very far away it is the lowest part of the sky.
   struct Air { vec3 through, added; };
   Air airTo(vec3 world) {
     vec3 way = world - cameraPosition;
@@ -107,13 +123,14 @@ T.ShaderChunk.light = `
     float thick = abs(rise) > .001 ? (1. - exp(-rise)) / rise : 1.;
     thick *= exp((airLayer.x - cameraPosition.y) * airLayer.y);
     vec3 through = exp(-airHaze * far * thick);
-    float towards = pow(max(0., dot(way, sun) / far), 6.);
+    float towards = pow(max(0., dot(way.xz, airLayer.zw) / far), 6.);
     return Air(through, (1. - through) * (airCool + airWarm * towards));
   }
   vec3 air(vec3 colour, vec3 world) {
     Air a = airTo(world);
     return colour * a.through + a.added;
-  }`;
+  }
+  #endif`;
 
 // built-in materials get the same air. it mixes into the linear light, before
 // three changes that light to display colours.
@@ -135,31 +152,118 @@ T.ShaderChunk.opaque_fragment += `
   #ifdef USE_FOG
     gl_FragColor.rgb = air(gl_FragColor.rgb, vAirWorld);
   #endif`;
+// the shadows of the clouds cross them too.
+T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(
+  "getDirectionalLightInfo( directionalLight, directLight );",
+  `$&
+  #ifdef USE_FOG
+    directLight.color *= cloudReach(vAirWorld);
+  #endif`,
+);
+// and shiny ones mirror the same sky. its light on matte parts comes from a probe.
+T.ShaderChunk.envmap_physical_pars_fragment = `
+  #ifdef USE_ENVMAP
+    #include <light>
+    vec3 getIBLIrradiance(const in vec3 normal) { return vec3(0.); }
+    vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness) {
+      vec3 ray = normalize(mix(reflect(-viewDir, normal), normal, pow4(roughness)));
+      ray = lightFrame * inverseTransformDirection(ray, viewMatrix);
+      return (roughness < .2 && ray.y > 0. ? skyLight(ray) : skyLight(ray, roughness)) * envMapIntensity;
+    }
+    #ifdef USE_ANISOTROPY
+      vec3 getIBLAnisotropyRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness, const in vec3 bitangent, const in float anisotropy) {
+        return getIBLRadiance(viewDir, normal, roughness);
+      }
+    #endif
+  #endif`;
 // a material with a hook of its own has to add the shared uniforms itself.
 T.Material.prototype.onBeforeCompile = (shader) => Object.assign(shader.uniforms, light);
 
+// three only draws reflections when a scene has a picture for them. it takes
+// one in this layout as it is, and the shader above never reads it.
+const shiny = new T.DataTexture(new Uint8Array(8), 1, 2);
+shiny.mapping = T.CubeUVReflectionMapping;
+shiny.needsUpdate = true;
+
+// five sizes of a cube. each texel is three fractions with one exponent.
+function softSky(text) {
+  const texels = new Uint32Array(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer);
+  let at = 0;
+  const sides = (size) =>
+    Array.from({ length: 6 }, () => {
+      const side = texels.subarray(at, (at += size * size));
+      return new T.DataTexture(side, size, size, T.RGBFormat, T.UnsignedInt5999Type);
+    });
+  const cube = new T.CubeTexture(sides(16));
+  cube.mipmaps = [8, 4, 2, 1].map((size) => ({ image: sides(size) }));
+  cube.format = T.RGBFormat;
+  cube.type = T.UnsignedInt5999Type;
+  cube.generateMipmaps = false;
+  cube.needsUpdate = true;
+  return cube;
+}
+
+// where clouds stand before the sun: a tile of two kilometres that fits to itself.
+function cover() {
+  const size = 64,
+    data = new Uint8Array(size * size);
+  const waves = [];
+  for (let x = 0; x < 6; x++)
+    for (let z = -5; z < 6; z++) {
+      const long = Math.hypot(x, z);
+      if (long > 1.5 && long < 6) waves.push([x, z, (x * 7.7 + z * 3.1) ** 2, long ** -1.2]);
+    }
+  for (let i = 0; i < data.length; i++) {
+    const u = ((i % size) / size) * 2 * Math.PI,
+      v = (Math.floor(i / size) / size) * 2 * Math.PI;
+    let high = 0;
+    for (const [x, z, start, tall] of waves) high += tall * Math.cos(x * u + z * v + start);
+    data[i] = 255 * T.MathUtils.smoothstep(high, 0.9, 2.4);
+  }
+  const tile = new T.DataTexture(data, size, size, T.RedFormat);
+  tile.wrapS = tile.wrapT = T.RepeatWrapping;
+  tile.minFilter = T.LinearMipmapLinearFilter;
+  tile.magFilter = T.LinearFilter;
+  tile.generateMipmaps = true;
+  tile.needsUpdate = true;
+  return tile;
+}
+
 // set the hour before the circuit is built.
 export function daylight(scene, key, texture) {
-  const { bearing, height, haze, floor, depth, cool, warm } = hours[key];
+  const { bearing, height, sunlight, haze, floor, depth, exposure } = hours[key];
+  const { air, warm, glow, shape, soft } = skies[key];
   const { degToRad } = T.MathUtils;
   sun.setFromSphericalCoords(1, degToRad(90 - height), degToRad(180 - bearing));
+  const flat = Math.hypot(sun.x, sun.z);
+  light.sunlight.value.set(...sunlight);
   light.airHaze.value.set(...haze);
-  light.airCool.value.set(...cool);
+  light.airCool.value.set(...air);
   light.airWarm.value.set(...warm);
-  light.airLayer.value.set(floor, 1 / depth);
-  light.skyPicture.value = texture("alpine");
-  light.skyHills.value = key === "aurelia" ? 0 : 1;
+  light.airLayer.value.set(floor, 1 / depth, sun.x / flat, sun.z / flat);
+  light.exposure.value = exposure;
+  light.skyGlow.value.forEach((lobe, i) => lobe.set(...glow[i]));
+  light.skySoft.value?.dispose();
+  light.skySoft.value = softSky(soft);
+  light.skyPicture.value = texture("sky-" + key);
+  light.cloudCover.value ??= cover();
 
-  const colour = ({ value }) => new T.Color(...value);
-  const beam = new T.DirectionalLight(colour(light.sunlight), Math.PI);
+  // the sky on a matte surface, as nine numbers for each colour. the shader
+  // gets them with their constants already in place.
+  const probe = new T.LightProbe();
+  probe.sh.coefficients.forEach((c, i) => c.set(...shape[i]));
+  const share = [0.886227, 1.023328, 1.023328, 1.023328, 0.858086, 0.858086, 0.743125, 0.858086, 0.429043];
+  light.skyShape.value.forEach((c, i) => c.set(...shape[i]).multiplyScalar(share[i] / Math.PI));
+  light.skyShape.value[0].addScaledVector(probe.sh.coefficients[6], -0.247708 / Math.PI);
+  const [middle, up, , , , , , , round] = light.skyShape.value;
+  light.skyAbove.value.copy(middle).add(up).sub(round);
+
+  const beam = new T.DirectionalLight(new T.Color(...sunlight), Math.PI);
   beam.position.copy(sun);
-  scene.add(beam, new T.HemisphereLight(colour(light.skyAbove), colour(light.skyBelow), Math.PI));
-  // built-in materials only need a fog to be there. the road still reads its density.
-  scene.fog = new T.FogExp2(0xc6d2d9, key === "spa" ? 0.00104 : 0.00094);
-  const clouds = texture("clouds");
-  clouds.mapping = T.EquirectangularReflectionMapping;
-  scene.environment = clouds;
-  scene.environmentIntensity = 0.66;
+  scene.add(beam, probe);
+  // built-in materials only need a fog to be there.
+  scene.fog = new T.Fog();
+  scene.environment = shiny;
 
   // drawn behind everything else, so it only costs where nothing covers it.
   const sky = new T.Mesh(
@@ -172,15 +276,20 @@ export function daylight(scene, key, texture) {
       varying vec3 ray;
       void main() {
         ray = position;
-        gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * ray, 1.)).xyww;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * ray, 1.);
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          gl_Position.z = 0.;
+        #else
+          gl_Position.z = gl_Position.w;
+        #endif
       }`,
       fragmentShader: `
       #include <light>
       varying vec3 ray;
       void main() {
         vec3 d = normalize(ray);
-        float glow = pow(max(dot(d, sun), 0.), 225.);
-        gl_FragColor = vec4(skyLight(d) + .88 * glow * vec3(1., .71, .40), 1.);
+        float disc = smoothstep(.999986, .99999, dot(d, sun));
+        gl_FragColor = vec4(skyLight(d) + 60. * disc * sunlight, 1.);
         #include <colorspace_fragment>
       }`,
     }),
@@ -188,6 +297,14 @@ export function daylight(scene, key, texture) {
   sky.renderOrder = 1;
   sky.frustumCulled = false;
   scene.add(sky);
+}
+
+// clouds go east with the wind. the sky turns a few degrees to and fro, and
+// their shadows cross the land at 8 metres in each second.
+export function moveSky(seconds) {
+  const turn = 0.1 * Math.sin(seconds / 190),
+    way = (seconds * 8) / 2048;
+  light.skyTurn.value.set(Math.cos(turn), Math.sin(turn), (-0.9 * way) % 1, (0.44 * way) % 1);
 }
 
 // the circuit's own picture of where the sun reaches the ground.
