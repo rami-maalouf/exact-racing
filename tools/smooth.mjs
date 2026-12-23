@@ -1,7 +1,7 @@
 // nothing may stand still in front of the player. this check plays a whole visit in a new browser, with shaders that no
 // cache has seen. it fails when the picture stops for more than 50 ms, when a race meets a shader that the garage has not
-// prepared, when a picture that stands still is drawn again and again, or when a circuit leaves something behind on the
-// graphics chip. a busy machine stops the picture too, so a freeze only counts when four visits in a row have it.
+// prepared, when a picture that stands still is drawn again and again, when a circuit leaves something behind on the
+// graphics chip, or when the scene does not come back after the chip has lost it. a busy machine stops the picture too, so a freeze only counts when four visits in a row have it.
 // usage: bun tools/smooth.mjs [url]
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { seed } from "./seed.mjs";
@@ -149,6 +149,22 @@ async function visit() {
     await rests("replay");
     await step("telemetry", async () => (await log("exit"), await log("telemetry"), await page.waitForSelector("#telemetry[open]")), 700);
     await step("telemetry closed", async () => (await key("Escape"), await key("Escape")), 500);
+
+    // a phone takes the graphics chip away from a page in the background.
+    const back = await page.evaluate(async () => {
+      const { classList } = document.querySelector("#racing");
+      const chip = document.querySelector("#asphalt").getContext("webgl2").getExtension("WEBGL_lose_context");
+      const until = async (drawn) => {
+        for (const end = performance.now() + 8000; classList.contains("drawn") !== drawn; await new Promise(requestAnimationFrame))
+          if (performance.now() > end) return false;
+        return true;
+      };
+      chip.loseContext();
+      await new Promise((next) => setTimeout(next, 300));
+      chip.restoreContext();
+      return (await until(false)) && (await until(true));
+    });
+    rows.push({ name: "lost context", shaders: 0, longest: 0, ...(!back && { trouble: "the scene did not come back" }) });
   } finally {
     await browser.close();
   }
