@@ -35,13 +35,20 @@ export function warmup(renderer) {
   async function turn() {
     while (!slice || performance.now() >= until) await later();
   }
-  // the driver has done its part when the chip has reached this point.
+  // the driver has done its part when the chip has reached this point. the first draw with a shader asks the driver what is
+  // in it, and the page stands still until the driver has done all that was sent before. so it must have nothing left to do.
+  let sent = false;
   async function drained() {
+    sent = false;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     do await later();
     while (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED);
     gl.deleteSync(fence);
+  }
+  function compile(object, scene, target) {
+    sent = true;
+    on(target, () => renderer.compile({ traverse: (visit) => visit(object), traverseVisible() {} }, eye, scene));
   }
   function on(target, work) {
     const before = renderer.getRenderTarget();
@@ -64,20 +71,23 @@ export function warmup(renderer) {
     return [!!instanceMatrix, !!instanceColor, place, corners, colour].flat(3).join();
   }
 
-  let sent = new WeakSet();
+  let loaded = new WeakSet();
   const picturesOf = (material) =>
     [...Object.values(material), ...Object.values(renderer.properties.get(material).uniforms ?? {}).map((u) => u?.value)]
       .filter((value) => value?.isTexture);
+  // the layers of one picture have their size before they are there.
+  const arrived = ({ image }) => image && image.data !== null;
   // how many bytes the first draw of an object has to send.
   function load({ geometry, instanceMatrix }, materials) {
     const parts = [geometry.index, ...Object.values(geometry.attributes), instanceMatrix].map((part) => part?.data ?? part);
     let bytes = 0;
-    for (const part of new Set(parts)) if (part && !sent.has(part)) bytes += part.array.byteLength;
+    for (const part of new Set(parts)) if (part && !loaded.has(part)) bytes += part.array.byteLength;
     for (const { source } of new Set(materials.flatMap(picturesOf))) {
-      if (!sent.has(source)) bytes += 4 * (source.data?.width ?? 0) * (source.data?.height ?? 0);
-      sent.add(source);
+      const { width = 0, height = 0, depth = 1 } = source.data ?? {};
+      if (!loaded.has(source)) bytes += 4 * width * height * depth;
+      loaded.add(source);
     }
-    for (const part of parts) if (part) sent.add(part);
+    for (const part of parts) if (part) loaded.add(part);
     return bytes;
   }
 
@@ -94,7 +104,7 @@ export function warmup(renderer) {
       let bytes = 0;
       for (const object of objects) {
         const materials = materialsOf(object);
-        if (!materials.every((m) => shadersOf(m).every(built) && picturesOf(m).every((p) => p.image))) continue;
+        if (!materials.every((m) => shadersOf(m).every(built) && picturesOf(m).every(arrived))) continue;
         const key = recipe(object, materials, target),
           fresh = !known.has(key);
         if (fresh && some.length) continue;
@@ -144,6 +154,7 @@ export function warmup(renderer) {
     while (queue.length) {
       await turn();
       const next = pick();
+      if (next?.fresh && sent) await drained();
       if (next) sketch(next);
       if (next?.fresh) await drained();
       while (queue[0]?.all && !queue[0].objects.size) queue.shift().end();
@@ -160,14 +171,19 @@ export function warmup(renderer) {
     scene.traverse((light) => light.isLight && light.layers.enable(spare));
     for (const root of roots) root.traverse((object) => object.material && object.geometry && objects.push(object));
     queue.push(group);
-    // all shaders start here. they are built side by side.
-    while (objects.length) {
+    // the shaders are built side by side. but the graphics process reads them one after the other and shows no picture
+    // meanwhile, so it gets a few at a time, and only one behind a picture.
+    const { programs } = renderer.info;
+    let shaders = programs.length;
+    for (const object of objects) {
       await turn();
       if (!queue.includes(group)) return;
-      const some = objects.splice(0, 12);
-      on(target, () => renderer.compile({ traverse: (visit) => some.forEach(visit), traverseVisible() {} }, eye, scene));
-      for (const object of some) group.objects.add(object);
+      compile(object, scene, target);
+      group.objects.add(object);
       work();
+      if (programs.length - shaders < (slice > 4 ? 4 : 1)) continue;
+      await drained();
+      shaders = programs.length;
     }
     group.all = true;
     work();
@@ -187,10 +203,10 @@ export function warmup(renderer) {
     const mesh = new T.Mesh(sheet, material);
     mesh.frustumCulled = false;
     mesh.layers.set(spare);
-    on(target, () => renderer.compile(mesh, eye));
+    compile(mesh, mesh, target);
     while (!shadersOf(material).every((shader) => shader.isReady())) await later();
     await after;
-    await turn();
+    await drained();
     on(target, () => renderer.render(mesh, eye));
     await drained();
   }
@@ -207,6 +223,7 @@ export function warmup(renderer) {
     target.drawn = (async () => {
       const shaders = [filter._equirectMaterial, filter._ggxMaterial].flatMap(shadersOf);
       while (!shaders.every((shader) => shader.isReady())) await later();
+      await drained();
       filter.fromEquirectangular(picture, target);
       filter._pingPongRenderTarget.dispose();
       await drained();
@@ -217,7 +234,7 @@ export function warmup(renderer) {
   // after a lost context the chip starts from nothing.
   function forget() {
     known.clear();
-    sent = new WeakSet();
+    loaded = new WeakSet();
   }
 
   return { add, beat, drop, forget, mirror, paint, turn, get busy() { return busy; } };
