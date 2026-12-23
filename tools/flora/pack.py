@@ -222,7 +222,7 @@ for kind, t in table.items():
     if len(views) == 5: views = views + [[views[8 - k][0], views[8 - k][1], -1] for k in (5, 6, 7)]
     rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "hull": [[round(x * (t["size"][0] - 2 * PAD) / t["size"][0], 3), y] for x, y in t["hull"]], "near": kinds.get(kind)}
 # light that comes through a leaf is yellower than light that it sends back.
-warm = np.sum([m[1] for m in mean.values()], 0) / np.sum([m[0] for m in mean.values()], 0)
+warm = np.sum([mean[k][1] for k in kinds], 0) / np.sum([mean[k][0] for k in kinds], 0)
 (deck / "flora.json").write_text(json.dumps({"sun": round(strong, 3), "warm": np.round(warm / (warm @ luma), 3).tolist(), "bearing": spec["sun"][0], "leaf": side, "layers": len(layers), "kinds": rows}, separators=(",", ":")))
 (folder / "crowns.json").write_text(json.dumps(crowns))
 for f in ("flora.webp", "flora-sun.webp", "leaves.webp", "flora.bin", "flora.json"): print(f, (deck / f).stat().st_size)
