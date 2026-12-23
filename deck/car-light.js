@@ -136,7 +136,7 @@ const layers = `
   #include <lights_physical_fragment>
   material.specularColor = mix(vec3(.04), min(diffuseColor.rgb * 2.5, vec3(.9)), metalnessFactor);
   material.clearcoat *= 1. - .8 * dust;
-  material.clearcoatF0 = vec3(traits.x > 0. ? .05 : .08 + .2 * metalnessFactor);
+  material.clearcoatF0 = vec3(.04 + .24 * metalnessFactor * (1. - traits.x));
   material.clearcoatF90 = .8;
 `;
 
