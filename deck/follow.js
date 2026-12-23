@@ -21,7 +21,6 @@ export function follower(camera) {
     const bounce = reduce.matches ? 0 : shake * 0.083 * Math.sin(state.time * 85) + bump * 0.012;
     if (options.camera === "cockpit" && !options.behind) {
       chase.reset();
-      cockpit ??= driverSeat();
       cockpit.sit(camera, player, state, options, now, bounce, shake);
       return cockpit;
     }
@@ -70,5 +69,10 @@ export function follower(camera) {
         (reduce.matches ? 0 : shake * 0.016 * Math.sin(state.time * 49)),
     );
   }
-  return { follow, reset: chase.reset };
+  // the first call builds the seat for this class of car, before anybody looks from it.
+  function seat(formula) {
+    cockpit ??= driverSeat();
+    return cockpit.prepare(formula);
+  }
+  return { follow, seat, reset: chase.reset };
 }

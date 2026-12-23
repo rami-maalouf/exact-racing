@@ -101,6 +101,7 @@ function spray(scene) {
   mesh.frustumCulled = false;
   mesh.visible = false;
   mesh.renderOrder = 1;
+  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3 * pool.length), 3);
   scene.add(mesh);
   const axis = new T.Object3D();
   const smoke = new T.Color(0xdce0e5),

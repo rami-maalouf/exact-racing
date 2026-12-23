@@ -179,10 +179,13 @@ export function driverSeat() {
   const view = new T.PerspectiveCamera(70, 1, 28, 2200);
   const eye = view.position;
   const hidden = [];
+  function prepare(formula) {
+    if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.target.texture));
+    return { root: seats.get(formula).root, mirror: reflection.target };
+  }
   function sit(camera, car, state, options, now, bounce, shake) {
     const { formula, cars } = state;
     const c = cars[0];
-    if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.texture));
     current = seats.get(formula);
     player = car;
     const { turn, update } = current;
@@ -251,5 +254,5 @@ export function driverSeat() {
       renderer.info.autoReset = count;
     }
   }
-  return { sit, draw };
+  return { prepare, sit, draw };
 }

@@ -28,7 +28,8 @@ function banner(label, background, text, ratio) {
   return new T.MeshBasicMaterial({ map });
 }
 
-export function buildCircuit(scene, track, texture) {
+// a builder waits for its turn between two blocks, so that the page never stops.
+export async function buildCircuit(scene, track, texture, turn = async () => {}) {
   let seed = 873;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   function mesh(geometry, material) {
@@ -128,6 +129,7 @@ export function buildCircuit(scene, track, texture) {
   }
 
   const updateSea = coast(scene, { mesh, box, stone, random, texture });
+  await turn();
   const land = mesh(
     new T.PlaneGeometry(880, 910),
     groundMaterial({ color: 0xbcc188, map: texture("grass_path_2_Diffuse", 55) }),
@@ -142,9 +144,12 @@ export function buildCircuit(scene, track, texture) {
     black = 0x171f25,
     blue = 0x22333d;
   pavement(track, { texture, mesh, offset, shadows });
+  await turn();
   kerbs(track, { mesh, offset, texture, groundMaterial });
+  await turn();
   // continuous safety rail and braking distance boards.
   guardrails(track, { offset, mesh, block, shadow, steel, red, white, black });
+  await turn();
   const boards = [50, 100, 150].map((n) => banner(String(n), "#fffbed", "#131922", 1.65));
   for (const [corner, side, count] of [
     [250, -1, 3],
@@ -185,7 +190,9 @@ export function buildCircuit(scene, track, texture) {
     brush,
   };
   const updateLights = paddock(track, kit);
+  await turn();
   landscape(track, kit);
+  await turn();
   finish();
   shadows.needsUpdate = true;
   return (time, _camera, state) => {

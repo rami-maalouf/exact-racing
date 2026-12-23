@@ -103,14 +103,11 @@ function stand(ctx, crowd, p, length, count, style, shade = "", height = 1.7) {
 
 const models = new Map();
 
-export async function loadGrandstands() {
-  const loader = new T.GLTFLoader();
-  await Promise.all(
-    Object.values(sites).map(async ({ name }) => {
-      const { scene } = await loader.loadAsync(new URL("./" + name + ".glb", import.meta.url).href);
-      models.set(name, scene);
-    }),
-  );
+export async function loadGrandstand(key) {
+  const { name } = sites[key];
+  if (models.has(name)) return;
+  const { scene } = await new T.GLTFLoader().loadAsync(new URL("./" + name + ".glb", import.meta.url).href);
+  models.set(name, scene);
 }
 
 function featureStand(ctx, crowd) {

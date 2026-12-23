@@ -1,3 +1,4 @@
+import * as T from "./three.js";
 import { sun } from "./light.js";
 
 // use the same projected light as the road. move the lookup down the sun ray
@@ -35,7 +36,7 @@ export function circuitLight() {
   const uniforms = {
     trackSun: { value: sun },
     trackShade: { value: null },
-    trackAtlas: { value: null },
+    trackAtlas: { value: new T.Vector4() },
   };
   const installed = new WeakSet();
   function bind({ shade, atlas }) {

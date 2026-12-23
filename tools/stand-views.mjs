@@ -9,7 +9,6 @@ async function capture(key) {
   const T = await import("/deck/three.js");
   const { circuits } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
-  const { loadGrandstands } = await import("/deck/circuits/grandstands.js");
   const { buildGrandPrix } = await import("/deck/circuits/venue.js");
   const { daylight } = await import("/deck/light.js");
   const { sites } = await import("/deck/circuits/sites.js");
@@ -20,19 +19,13 @@ async function capture(key) {
   const probe = new T.CubeCamera(0.1, 32000, new T.WebGLCubeRenderTarget(512, { type: T.HalfFloatType }));
   const spa = key === "spa";
   probe.position.copy(local(sites[key], spa ? 4.2 : 1.27, spa ? 5.9 : 21.1));
-  await loadGrandstands();
-  const manager = new T.LoadingManager();
-  const ready = new Promise((resolve, reject) => {
-    manager.onLoad = resolve;
-    manager.onError = reject;
-  });
-  const { texture } = trackTextures(manager);
+  const { texture, loaded } = trackTextures();
   // start from sky reflections, so generation never reads its own output.
   daylight(scene, key, texture);
-  const update = buildGrandPrix(scene, track, (name, repeat) =>
+  const update = await buildGrandPrix(scene, track, (name, repeat) =>
     texture(name.endsWith("-view") ? "clouds" : name, repeat),
   );
-  await ready;
+  await loaded();
   update(0, probe, { phase: "menu", time: 0, cars: [] });
   probe.update(renderer, scene);
   const sky = new T.Scene();

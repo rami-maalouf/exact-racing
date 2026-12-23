@@ -5,7 +5,8 @@
   "scripts": {
     "vendor": "bun build tools/vendor.js --minify --outfile deck/three.js && cp node_modules/three/LICENSE deck/three-license.txt",
     "grid": "bun tools/grid.mjs",
-    "assets": "bun tools/motors/specs.mjs --check && bun tools/track.mjs --check && bun run vendor && bun run grid",
+    "assets": "bun tools/motors/specs.mjs --check && bun tools/track.mjs --check && bun run vendor && bun run grid && bun tools/preload.mjs",
+    "stills": "bun tools/stills.mjs",
     "build": "bun run assets && bun exact.mjs web-build",
     "release": "bun run assets && EXACT_UPDATE_TRUST=production bun exact.mjs web-build --json",
     "dev": "bun run assets && bun exact.mjs web",

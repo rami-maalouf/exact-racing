@@ -309,7 +309,7 @@ function normals(position, cols, rows, stride) {
   return result;
 }
 
-export function landscape(ctx, build) {
+export async function landscape(ctx, build) {
   const { mesh, texture, spa, shade, atlas } = ctx;
   const surveys = spa ? belgium : austria;
   const near = decode(surveys.near),
@@ -388,6 +388,6 @@ export function landscape(ctx, build) {
       }`,
     }),
   );
-  build(near.value, (x, z) => near.value(x, z, canopy));
+  await build(near.value, (x, z) => near.value(x, z, canopy));
   vegetation(ctx, near, ctx.built);
 }
