@@ -130,11 +130,12 @@ const skin = `
   roughnessFactor = mix(roughnessFactor, .8, dust);
 `;
 
-// the flakes send their colour back like a soft mirror, and the coat lies over them. it
-// mirrors less on solid paint, which would turn pale.
+// the flakes send their colour back like a soft mirror, and the coat lies over them. solid
+// paint under a coat has no mirror of its own.
 const layers = `
   #include <lights_physical_fragment>
-  material.specularColor = mix(vec3(.04), min(diffuseColor.rgb * 2.5, vec3(.9)), metalnessFactor);
+  material.specularColor = min(diffuseColor.rgb * 2.5, vec3(.9)) * metalnessFactor;
+  material.specularF90 = metalnessFactor;
   material.clearcoat *= 1. - .8 * dust;
   material.clearcoatF0 = vec3(.04 + .24 * metalnessFactor * (1. - traits.x));
   material.clearcoatF90 = .8;
