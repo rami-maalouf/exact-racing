@@ -86,9 +86,6 @@ async function load() {
       poses: { value: data(poses, bones * 2, frames, T.ShortType) },
       kinds: { value: flat.map((v) => new T.Vector4(...v)) },
       skin: { value: picture },
-      clock: { value: 0 },
-      // where the eye was when the bodies were chosen, and how far they reach from there.
-      chosen: { value: new T.Vector3(0, 0, NEAR) },
     },
   };
   for (const group of ["stand", "sit", "walk"]) set[group] = kinds.flatMap((k, i) => (k.group === group ? i : []));
@@ -425,9 +422,12 @@ function views(set) {
   });
   const mesh = new T.Mesh(geometry, material);
   mesh.frustumCulled = false;
+  const done = new WeakSet();
   return {
     textures: target.textures,
     draw(renderer) {
+      if (done.has(renderer)) return;
+      done.add(renderer);
       const before = renderer.getRenderTarget(), clear = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
       renderer.setRenderTarget(target);
       renderer.setClearColor(0, 0);
@@ -442,9 +442,15 @@ function views(set) {
 }
 
 export function crowd(scene, set, people) {
-  const fresh = !set.views;
   set.views ??= views(set);
-  const uniforms = { ...set.uniforms, colours: { value: set.views.textures[0] }, ways: { value: set.views.textures[1] } };
+  const uniforms = {
+    ...set.uniforms,
+    colours: { value: set.views.textures[0] },
+    ways: { value: set.views.textures[1] },
+    clock: { value: 0 },
+    // where the eye was when the bodies were chosen, and how far they reach from there.
+    chosen: { value: new T.Vector3(Infinity, Infinity, 0) },
+  };
   const rows = people.map((p) => [...p, ...[-1, 1, 0].slice(p.length - 5)]);
 
   const cards = new T.InstancedBufferGeometry();
@@ -454,11 +460,10 @@ export function crowd(scene, set, people) {
   cards.setAttribute("who", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((p) => p.slice(4, 8))), 4));
   cards.instanceCount = rows.length;
   const all = new T.Mesh(cards, new T.ShaderMaterial({ ...far(set), uniforms, side: T.DoubleSide }));
-  if (fresh)
-    all.onBeforeRender = (renderer) => {
-      all.onBeforeRender = () => {};
-      set.views.draw(renderer);
-    };
+  all.onBeforeRender = (renderer) => {
+    all.onBeforeRender = () => {};
+    set.views.draw(renderer);
+  };
 
   const bodies = new T.InstancedBufferGeometry();
   const room = Math.min(MANY, rows.length);
@@ -480,9 +485,9 @@ export function crowd(scene, set, people) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   // somebody who walks counts from the middle of the way.
   const middle = rows.map(([x, , z, facing, , , , walk]) => [x + Math.sin(facing) * walk * 0.5, z - Math.cos(facing) * walk * 0.5]);
-  const chosen = set.uniforms.chosen.value.set(Infinity, Infinity, 0);
+  const chosen = uniforms.chosen.value;
   return (seconds, eye) => {
-    set.uniforms.clock.value = calm.matches ? 0 : seconds;
+    uniforms.clock.value = calm.matches ? 0 : seconds;
     if (!eye || Math.hypot(eye.x - chosen.x, eye.z - chosen.y) < 2) return;
     const reach = [];
     for (let i = 0; i < rows.length; i++) {
