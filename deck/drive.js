@@ -178,6 +178,8 @@ export function trackTextures() {
     known = new Set();
   function load(name) {
     const picture = pictures.get(name);
+    // after a lost context the size of the old picture must not pass for the picture.
+    picture.source.data = null;
     // the browser still has the file of a circuit that comes back.
     picture.loaded = unpack(name, known.has(name) ? "force-cache" : "default").then((image) => {
       known.add(name);
@@ -225,6 +227,9 @@ export function trackTextures() {
     reload: () => [...pictures.keys()].forEach(load),
   };
 }
+
+// the car waits on the grid. at spa the stand takes the sun from it, so there it waits beyond.
+const waits = ({ key, start }) => start + (key === "spa" ? 78 : -41);
 
 export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
@@ -334,7 +339,7 @@ export function createView(canvas, settings) {
   const scenery = ({ scene }) => scene.children.filter((part) => part !== fleetGroup);
   // in the garage the camera goes slowly from side to side in front of the car.
   function lookAtCar(eye, track, distance) {
-    const pos = position(track, track.start - 41, -1.1);
+    const pos = position(track, waits(track), -1.1);
     const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
     eye.position.set(
       pos.x + Math.sin(angle) * distance,
@@ -485,7 +490,7 @@ export function createView(canvas, settings) {
       const pos = lookAtCar(camera, track, distance);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
-      m.stand(pos, track.start - 41, -1.1);
+      m.stand(pos, waits(track), -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
       camera.setViewOffset(width, height, -x, -y, width, height);

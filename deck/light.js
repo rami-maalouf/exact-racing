@@ -112,13 +112,14 @@ T.ShaderChunk.light = `
   // the share of the sun that the clouds let through.
   float cloudReach(vec3 world) { return 1. - .7 * texture2D(cloudCover, world.xz / 2048. + skyTurn.zw).r; }
 
+  // the share that gets past the trees and the stands.
+  float shadeReach(vec3 world, float height) {
+    vec2 ground = world.xz - sun.xz * height / sun.y;
+    return smoothstep(.42, 1., texture2D(sunShade, (ground - sunAtlas.xy) * sunAtlas.zw).r);
+  }
   // the share of the sun that reaches a point on the ground, or a point that
   // stands above it. that one looks down the sun ray to its shade.
-  float sunReach(vec3 world, float height) {
-    vec2 ground = world.xz - sun.xz * height / sun.y;
-    float seen = texture2D(sunShade, (ground - sunAtlas.xy) * sunAtlas.zw).r;
-    return smoothstep(.42, 1., seen) * cloudReach(world);
-  }
+  float sunReach(vec3 world, float height) { return shadeReach(world, height) * cloudReach(world); }
   float sunReach(vec3 world) { return sunReach(world, 0.); }
 
   // the air between the eye and a point thins with height. it takes a part of

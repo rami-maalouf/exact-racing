@@ -123,7 +123,7 @@ export function warmup(renderer, target) {
       for (const object of objects) {
         const materials = materialsOf(object);
         if (!materials.every(ready)) continue;
-        const [shader] = shadersOf(materials[0]),
+        const [shader = materials[0]] = shadersOf(materials[0]),
           codes = known.get(shader) ?? new Set(),
           key = recipe(object, materials),
           fresh = !codes.has(key);
