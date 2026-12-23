@@ -1,7 +1,7 @@
 // nothing may stand still in front of the player. this check plays a whole visit in a new browser, with shaders that no
 // cache has seen. it fails when the picture stops for more than 50 ms, when a race meets a shader that the garage has not
-// prepared, or when a picture that stands still is drawn again and again. a busy machine stops the picture too, so a
-// freeze only counts when four visits in a row have it.
+// prepared, when a picture that stands still is drawn again and again, or when a circuit leaves something behind on the
+// graphics chip. a busy machine stops the picture too, so a freeze only counts when four visits in a row have it.
 // usage: bun tools/smooth.mjs [url]
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { seed } from "./seed.mjs";
@@ -38,6 +38,9 @@ function watch(nonce) {
       (main) => main + (/gl_Position/.test(text) ? `gl_PointSize=${nonce};` : `if(gl_FragCoord.x<-${nonce})return;`),
     ),
   ]);
+  // three.js shows its renderer to its own tools.
+  window.__THREE_DEVTOOLS__ = new EventTarget();
+  window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail }) => (window.memory ??= detail.info?.memory));
   let last;
   requestAnimationFrame(function step(now) {
     if (last) seen.longest = Math.max(seen.longest, now - last);
@@ -126,6 +129,16 @@ async function visit() {
     await page.reload();
     await drawn();
     await settled();
+    const held = () => page.evaluate(() => `${window.memory.geometries} shapes, ${window.memory.textures} pictures`);
+    const first = await held();
+    for (const key of ["aurelia", "spa"]) {
+      await click("venue-" + key, "garage");
+      await drawn();
+      await settled();
+    }
+    const second = await held();
+    rows.push({ name: "circuit comes back", shaders: 0, longest: 0, ...(first !== second && { trouble: `${first} at first, ${second} later` }) });
+
     const log = (action) => page.locator(`#history [data-log="${action}"]`).click();
     await step("history", () => click("history", "garage"), 400);
     await step("replay", async () => (await log("review"), await page.waitForSelector("#replay"), await drawn()), 900, false);
