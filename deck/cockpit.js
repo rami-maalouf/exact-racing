@@ -180,31 +180,30 @@ export function driverSeat() {
   const view = new T.PerspectiveCamera(70, 1, 28, 2200);
   const eye = view.position;
   const hidden = [];
-  function sit(camera, car, state, options, now, bounce, shake) {
+  function sit(camera, car, state, options, now, head, still) {
     const { formula, cars } = state;
     const c = cars[0];
     if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.texture));
     current = seats.get(formula);
     player = car;
     const { turn, update } = current;
-    const { body } = car.rig;
+    // a still camera stays with the road while the body of the car moves on its springs.
+    const body = still ? car.root : car.rig.body;
     const id = vehicleId(state);
     turn(c.wheel ?? 0);
     update(c, now, vehicle(id).rpm);
     eye.set(formula ? 0 : -350, formula ? 852 : 1044, formula ? 111 : 27);
-    eye.x -= clamp(c.ay * 0.48, -15, 15);
-    eye.y += bounce * 157;
-    eye.z += clamp(c.ax * 0.46, -19, 9);
+    eye.x += head.right * 1000;
+    eye.y += head.up * 1000;
+    eye.z -= head.ahead * 1000;
     // the detailed interior has its own fixed coordinates. translate its eye
     // into the seating position inside each exterior for the road view.
     const raise = id === "g63" ? 0.57 : id === "m3" ? 0.116 : 0;
     camera.userData.head = eye.y * 0.001 + raise;
     view.rotation.set(0, 0, 0);
-    view.rotateY(-(options.pan || 0) * 1.13);
-    view.rotateX(
-      (formula ? -0.115 : -0.127) - (options.tilt || 0) * 0.23 + clamp(c.ax * 0.00059, -0.02, 0.01),
-    );
-    view.rotateZ(clamp(c.ay * 0.00075, -0.028, 0.028) + shake * 0.012);
+    view.rotateY(-(options.pan || 0) * 1.13 - head.yaw);
+    view.rotateX((formula ? -0.115 : -0.127) - (options.tilt || 0) * 0.23 + head.pitch);
+    view.rotateZ(head.lean);
     camera.position.set(-eye.x, eye.y, -eye.z).multiplyScalar(0.001);
     camera.position.y += raise;
     body.localToWorld(camera.position);
