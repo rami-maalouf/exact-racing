@@ -189,8 +189,10 @@ export function createView(canvas, settings) {
     height = 0,
     average = 16.7,
     lastAdjust = 0;
-  const chase = follower(camera);
-  let lastPhase,
+  const chase = follower(camera),
+    calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let lastShot,
+    lastPhase,
     lastTime = 0,
     previewTime = 0;
   function fleet(id) {
@@ -247,6 +249,9 @@ export function createView(canvas, settings) {
     }
     const menu = state.phase === "menu";
     const id = vehicleId(menu ? options : state);
+    const back = state.time < lastTime || state.cut;
+    const shot = [track.key, id, menu || options.camera, options.behind].join();
+    if (shot !== lastShot || back) film.forget();
     const cars = fleet(id);
     if (cars[0].rig.paint.envMap !== reflections) {
       for (const car of cars) car.rig.reflect(reflections);
@@ -287,7 +292,7 @@ export function createView(canvas, settings) {
       );
       chase.reset();
     } else {
-      if (state.phase === "grid" || state.time < lastTime || state.cut) chase.reset();
+      if (state.phase === "grid" || back) chase.reset();
       camera.clearViewOffset();
       const player = placeCars(cars, state, dt, track);
       cockpit = chase.follow(player, state, options, dt, now, track, { width, height });
@@ -312,12 +317,14 @@ export function createView(canvas, settings) {
       }
     }
     camera.updateProjectionMatrix();
+    lastShot = shot;
     lastPhase = state.phase;
     lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
-    moveSky(menu ? previewTime : state.time);
-    environment?.(menu ? previewTime : state.time, camera, state);
+    const seconds = menu ? previewTime : state.time;
+    moveSky(calm.matches ? 0 : seconds);
+    environment?.(seconds, camera, state);
     const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
     for (const model of ghosts.values()) if (model.root.visible) moving.push(model.root);
     film.draw(
@@ -325,7 +332,6 @@ export function createView(canvas, settings) {
         if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
         else renderer.render(scene, camera);
       },
-      scene,
       camera,
       cockpit?.view,
       moving,

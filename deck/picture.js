@@ -353,7 +353,9 @@ export function picture(renderer) {
     }
   }
 
-  let drawnFrom, drawnBy;
+  let fresh = true;
+  // the last picture says nothing about the next one after a cut.
+  const forget = () => (fresh = true);
   function resize(width, height) {
     drawn.setSize(width, height);
     for (const target of history) target.setSize(width, height);
@@ -364,12 +366,12 @@ export function picture(renderer) {
       new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
       new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
     ];
-    drawnFrom = null;
+    forget();
   }
 
   // paint draws the world through the camera, and the seat in front of it. a
   // share below one draws fewer samples for the same picture.
-  function draw(paint, scene, camera, view, moving, share) {
+  function draw(paint, camera, view, moving, share) {
     const width = Math.round(drawn.width * share),
       height = Math.round(drawn.height * share);
     const k = ++turn.value & 1,
@@ -416,20 +418,18 @@ export function picture(renderer) {
     given.depth.value = depths[k];
     given.pastDepth.value = depths[1 - k];
     given.past.value = history[1 - k].texture;
-    // nothing to remember after a new circuit or another camera.
-    if (drawnFrom !== scene || drawnBy !== view) {
+    if (fresh) {
       renderer.setRenderTarget(history[1 - k]);
       renderer.setClearAlpha(0);
       renderer.clear();
       renderer.setClearAlpha(1);
+      fresh = false;
     }
-    drawnFrom = scene;
-    drawnBy = view;
     add(history[k]);
     shown.value = history[k].texture;
     catchLight(bright);
     veil(glow);
     finish(null);
   }
-  return { resize, draw };
+  return { resize, draw, forget };
 }
