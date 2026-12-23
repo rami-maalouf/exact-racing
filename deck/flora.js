@@ -45,7 +45,8 @@ const common = `
   // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
     float phase = root.x * .7 + root.z;
-    vec2 lean = bend(root.xz, up * height, 7. * height, phase);
+    // grass is soft, wood is stiff.
+    vec2 lean = bend(root.xz, up * height, height * mix(.8, 7., smoothstep(.6, 4., height)), phase);
     float shake = loose * sin(flutter * 5.3 + phase * 40. + up * 9.) * height * up * .0025;
     return vec3(lean.x + shake, shake, lean.y);
   }`;
@@ -70,6 +71,10 @@ const card = {
       vec2 s = normalize(sun.xz);
       // which two of the eight sides the eye sees.
       float side = atan(dot(eye, vec2(-s.y, s.x)), dot(eye, s)) / .7853982 * look.y;
+      // grass beside the road shows any side, takes its light from the ground, and is gone before its rows end.
+      bool low = look.z < 0.;
+      if (low) side -= look.z;
+      float tall = low ? plant.w * smoothstep(110., 80., far) : plant.w;
       float first = floor(side);
       float blend = far > ${FAR}. ? step(.5, side - first) : smoothstep(.3, .7, side - first);
       if (blend == 1.) { first += 1.; blend = 0.; }
@@ -78,9 +83,9 @@ const card = {
       float x = corner.x * cell.z + mix(a.z * a.w, b.z * b.w, blend);
       vec3 world = vec3(plant.x, plant.y, plant.z);
       vec2 right = vec2(eye.y, -eye.x) * look.y;
-      world.xz += right * x * plant.w;
-      world.y += (corner.y * (1. + 2. * cell.w) - cell.w) * plant.w;
-      world += sway(plant.xyz, plant.w, max(corner.y, 0.), 0.);
+      world.xz += right * x * tall;
+      world.y += (corner.y * (1. + 2. * cell.w) - cell.w) * tall;
+      world += sway(plant.xyz, tall, max(corner.y, 0.), 0.);
       vAt = vec4(vec2(x * a.w - a.z, x * b.w - b.z) / (2. * cell.z) + .5, corner.y, blend).xzyw;
       vCells = vec4(a.xy, b.xy);
       // close to the eye the leaves take over.
@@ -89,7 +94,7 @@ const card = {
       Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
       vec3 green = own(plant.xyz) * air.through;
       vSky = green * ambient(OPEN);
-      vSun = green * sunlight * (strong * cloudReach(plant.xyz));
+      vSun = green * sunlight * (strong * (low ? sunReach(plant.xyz) : cloudReach(plant.xyz)));
       vAdded = air.added;
       gl_Position = vHow.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
@@ -242,7 +247,8 @@ function slim(hull) {
   ];
 }
 
-export async function flora(scene, set, plants, turn) {
+// `low`: small plants that stand only around the eye. `fill(eye, put)` puts them in their places and counts them.
+export async function flora(scene, set, plants, turn, low) {
   const names = Object.keys(set.kinds);
   const [sheet, shine] = await Promise.all([
     picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
@@ -346,6 +352,24 @@ export async function flora(scene, set, plants, turn) {
     woods.push({ box, close, solid, afar });
   }
 
+  // plants that come and go with the eye.
+  const around = [];
+  function follow(geometry, look, { room, fill }) {
+    const parts = places(geometry, room);
+    for (const part of parts) part.setUsage(T.DynamicDrawUsage);
+    geometry.instanceCount = 0;
+    const mesh = new T.Mesh(geometry, look);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    around.push({ geometry, parts, fill });
+    return mesh;
+  }
+  if (low) {
+    const geometry = new T.InstancedBufferGeometry();
+    geometry.setAttribute("position", numbers);
+    follow(geometry.setIndex(fan), cards, low);
+  }
+
   // the leaves of each kind, drawn for the plants around the eye.
   const store = new T.InterleavedBuffer(new Int16Array(set.leaves), 6),
     bytes = new T.InterleavedBuffer(new Uint8Array(set.leaves), 12);
@@ -354,7 +378,6 @@ export async function flora(scene, set, plants, turn) {
     uv: new T.InterleavedBufferAttribute(bytes, 2, 6, true),
     how: new T.InterleavedBufferAttribute(bytes, 4, 8, true),
   };
-  const stands = [];
   for (const [kind, mine] of close.entries()) {
     if (!mine.length) continue;
     await turn();
@@ -365,16 +388,15 @@ export async function flora(scene, set, plants, turn) {
     for (let q = 0; q < count; q++)
       [0, 1, 2, 0, 2, 3].forEach((c, k) => (index[q * 6 + k] = (first + q) * 4 + c));
     geometry.setIndex(new T.BufferAttribute(index, 1));
-    const room = Math.min(mine.length, 64),
-      parts = places(geometry, room);
-    for (const part of parts) part.setUsage(T.DynamicDrawUsage);
-    geometry.instanceCount = 0;
-    const mesh = new T.Mesh(geometry, twigs);
-    mesh.frustumCulled = false;
+    const room = Math.min(mine.length, 64);
+    const fill = (eye, put) => {
+      let n = 0;
+      for (const row of mine)
+        if (n < room && Math.hypot(row[0] - eye.x, row[2] - eye.z) < NEAR + AGAIN) put(row, n++);
+      return n;
+    };
     // the leaves hide much of what stands behind them, so they go first.
-    mesh.renderOrder = -1;
-    scene.add(mesh);
-    stands.push({ mine, room, parts, geometry });
+    follow(geometry, twigs, { room, fill }).renderOrder = -1;
   }
 
   let x = Infinity,
@@ -386,12 +408,9 @@ export async function flora(scene, set, plants, turn) {
       solid.visible = afar.visible = box.distanceToPoint(eye) > FAR;
       close.visible = !afar.visible;
     }
-    for (const { mine, room, parts, geometry } of stands) {
-      let n = 0;
-      for (const row of mine)
-        if (n < room && Math.hypot(row[0] - x, row[2] - z) < NEAR + AGAIN) put(parts, row, n++);
-      geometry.instanceCount = n;
-      if (n) for (const part of parts) part.needsUpdate = true;
+    for (const { geometry, parts, fill } of around) {
+      geometry.instanceCount = fill(eye, (row, n) => put(parts, row, n));
+      for (const part of parts) part.needsUpdate = true;
     }
   };
 }

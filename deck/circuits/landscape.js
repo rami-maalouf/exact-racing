@@ -1,17 +1,19 @@
 import { flora } from "../flora.js";
 import { layLand } from "./land.js";
+import { tufts } from "./tufts.js";
 
 // a plant for every tree of the survey that somebody on the lap can see.
-async function vegetation({ scene, forest, shadow, turn }, trees, blocked) {
+async function vegetation(ctx, trees) {
+  const { scene, forest, shadow, turn, built } = ctx;
   const plants = [];
   for (const [i, tree] of trees.entries()) {
     if (i % 512 === 0) await turn();
     const [x, , z, height] = tree;
-    if (blocked(x, z)) continue;
+    if (built(x, z)) continue;
     plants.push(tree);
     if (height > 6) shadow({ x, z }, height * 0.48, height * 0.44, height * 0.49, 0.28, true);
   }
-  return flora(scene, forest, plants, turn);
+  return flora(scene, forest, plants, turn, tufts(ctx));
 }
 
 export async function landscape(ctx, build) {
@@ -25,7 +27,7 @@ export async function landscape(ctx, build) {
     taken.add(spot(x, z));
   }
   await build(land.ground, (x, z) => taken.has(spot(x, z)));
-  const grow = await vegetation(ctx, land.trees, ctx.built);
+  const grow = await vegetation(ctx, land.trees);
   return (camera) => {
     show(camera);
     grow(camera.position);
