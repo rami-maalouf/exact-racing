@@ -54,17 +54,24 @@ export function garage(lighting) {
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb };
+// licensed fan models whose liveries are baked into the paint textures:
+// no EXACT plate, and white paint so the finish stays true to the film.
+const film = new Set([
+  "mcqueen", "jackson-storm", "cruz-ramirez", "snot-rod", "dj",
+  "shu-todoroki", "bobby-swift", "tow-mater", "doc-hudson", "sally",
+  "sarge", "fillmore", "guido", "larry-rv", "leak-less-52", "rpm-64",
+]);
 function createCar(id, index, source, plate, lighting) {
   const formula = id === "formula";
   const root = new T.Group();
   const rig = motor(
     source,
-    formula || id === "mcqueen" ? null : plate.clone(),
+    formula || film.has(id) ? null : plate.clone(),
     formula || id === "vector" ? colours(index) : null,
   );
   if (rig.wing) rig.wing.visible = id !== "touring";
   // the film livery is baked into the paint texture; white keeps it true.
-  rig.paint.color.setHex(id === "mcqueen" ? 0xffffff : index === 0 && finishes[id] ? finishes[id] : palette[index]);
+  rig.paint.color.setHex(film.has(id) ? 0xffffff : index === 0 && finishes[id] ? finishes[id] : palette[index]);
   const brakes = brakeLights(source, rig);
   const offset = formula ? -0.196 : 0;
   const rear = rig.wheels[0].position;

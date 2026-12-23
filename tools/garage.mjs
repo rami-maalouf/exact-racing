@@ -56,7 +56,10 @@ try {
   await page.waitForSelector("#garage");
   assert.deepEqual(
     requests.filter((name) =>
-      ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb", "lightning-mcqueen.glb"].includes(name),
+      ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb", "lightning-mcqueen.glb",
+        "jackson-storm.glb", "cruz-ramirez.glb", "snot-rod.glb", "dj.glb", "shu-todoroki.glb",
+        "bobby-swift.glb", "tow-mater.glb", "doc-hudson.glb", "sally.glb", "sarge.glb",
+        "fillmore.glb", "guido.glb", "larry-rv.glb", "leak-less-52.glb", "rpm-64.glb"].includes(name),
     ),
     ["porsche-911-gt3.glb"],
   );
@@ -107,7 +110,10 @@ try {
   await click("models");
   await page.keyboard.press("Escape");
   await picker.waitFor({ state: "hidden" });
-  for (const model of ["m3", "touring", "g63", "gt3", "mcqueen", "formula"]) {
+  for (const model of ["m3", "touring", "g63", "gt3", "mcqueen",
+    "jackson-storm", "cruz-ramirez", "snot-rod", "dj", "shu-todoroki",
+    "bobby-swift", "tow-mater", "doc-hudson", "sally", "sarge", "fillmore",
+    "guido", "larry-rv", "leak-less-52", "rpm-64", "formula"]) {
     if (model === "formula") await click(model);
     else if (model !== "m3") {
       await click("models");

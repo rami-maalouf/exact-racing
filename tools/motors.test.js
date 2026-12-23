@@ -183,7 +183,12 @@ test("both sets of front wishbones and rods enter the painted Formula nose", asy
 test("new road events default to the GT3 while older ghosts retain their chassis", () => {
   expect(selectedCar(null)).toBe("gt3");
   for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("gt3");
-  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63", "mcqueen"].entries()) {
+  for (const [i, id] of [
+    "vector", "formula", "gt3", "touring", "m3", "g63", "mcqueen",
+    "jackson-storm", "cruz-ramirez", "snot-rod", "dj", "shu-todoroki",
+    "bobby-swift", "tow-mater", "doc-hudson", "sally", "sarge", "fillmore",
+    "guido", "larry-rv", "leak-less-52", "rpm-64",
+  ].entries()) {
     expect(vehicle(id).index).toBe(i);
     if (id !== "vector") expect(selectedCar(id)).toBe(id);
     expect(vehicleId({ model: id, formula: id === "formula" })).toBe(id);
@@ -198,9 +203,9 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
   const light = circuitLight();
   let total = 0;
   for (const car of roadCars) {
-    // the film car is a licensed fan model with painted textures, not
-    // a procedural shell. it answers to the same rig contract.
-    const textured = car.id === "mcqueen";
+    // the film cars are licensed fan models with painted textures, not
+    // procedural shells. they answer to the same rig contract.
+    const textured = !["gt3", "touring", "m3", "g63"].includes(car.id);
     if (!bodies.has(car.asset)) {
       const file = glb(car.asset);
       // a licensed film car still has to be kind to a connection.
@@ -242,10 +247,11 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
     const skin = ghost.root.children[0].children[1];
     ghosts.set(car.id, skin.geometry.index.count);
     expect(ghost.root.children).toHaveLength(5);
-    expect(ghosts.get(car.id)).toBeGreaterThan(10000);
+    // the low-poly warehouse characters ghost leaner than the scanned cars.
+    expect(ghosts.get(car.id)).toBeGreaterThan(textured ? 1000 : 10000);
   }
-  expect(bodies.size).toBe(4);
-  expect(total).toBeLessThan(8_000_000);
+  expect(bodies.size).toBe(19);
+  expect(total).toBeLessThan(24_000_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
 });
 

@@ -155,7 +155,7 @@ def bake():
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
             offset = trajectory(course["points"], model, cars)
-            output.append(f"    {model}: [")
+            output.append(f'    "{model}": [')
             for i in range(0, len(offset), 12):
                 output.append(
                     "      " + ", ".join(f"{d:.6f}" for d in offset[i : i + 12]) + ","

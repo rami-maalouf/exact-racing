@@ -4,7 +4,7 @@
 /dist.*
 /artifacts/
 __pycache__/
-/.exact/
+/.exact
 /.shells/
 /app.contract.d.ts
 /assets/
@@ -12,6 +12,7 @@ __pycache__/
 
 /node_modules/
 /tools/motors/mcqueen/
+/tools/motors/cars/
 /deck/three.js
 /deck/three-license.txt
 /deck/grid.wasm
