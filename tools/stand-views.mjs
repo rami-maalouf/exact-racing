@@ -11,6 +11,7 @@ async function capture(key) {
   const { trackTextures } = await import("/deck/drive.js");
   const { buildGrandPrix, prepareVenue } = await import("/deck/circuits/venue.js");
   const { daylight } = await import("/deck/light.js");
+  const { layGround } = await import("/deck/surface.js");
   const { sites } = await import("/deck/circuits/sites.js");
   const { local } = await import("/deck/circuits/kit.js");
   const track = circuits.find((t) => t.key === key);
@@ -25,9 +26,10 @@ async function capture(key) {
     manager.onLoad = resolve;
     manager.onError = reject;
   });
-  const { texture } = trackTextures(manager);
+  const { texture, textures } = trackTextures(manager);
   // start from sky reflections, so generation never reads its own output.
   daylight(scene, key, texture);
+  layGround(renderer, textures);
   const update = buildGrandPrix(scene, track, (name, repeat) =>
     texture(name.endsWith("-view") ? "clouds" : name, repeat),
   );

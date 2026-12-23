@@ -1,0 +1,215 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=2.2,<3", "pillow", "scipy>=1.14,<2"]
+# ///
+"""Read the wear of the real tarmac from open aerial photographs.
+
+New sections, joints, patches, the rubbered line and skid marks become one grey strip per circuit in deck/circuits.
+Half grey is the usual tone of that lap. The lap is folded into rows of 1360 m with three texels per metre along the
+road and four across. The road shader in deck/circuits/road.js reads it back. Costa Aurelia is not a real place, so its
+cars wear the road where the shortest bends and the braking zones are.
+
+uv run tools/tarmac.py <folder for the photographs>
+"""
+
+import json
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter, median_filter, uniform_filter1d
+
+Image.MAX_IMAGE_PIXELS = None
+ROOT = Path(__file__).resolve().parents[1]
+ALONG, ACROSS, SPAN, WIDTH = 3, 4, 1360, 4096
+SIDE = 16
+D = (np.arange(2 * SIDE * ACROSS) + 0.5) / ACROSS - SIDE
+# metres of the game to metres of the national grid, fitted to the painted edges of the road. shade lists the stations
+# where a bridge or a tree hides the tarmac.
+PLACES = {
+    "spa": {
+        "turn": -0.00013713618,
+        "scale": 1.001560585,
+        "move": (-263839.890764, 127260.991110),
+        "shade": [(146, 156), (798, 804), (813, 829), (3897, 3914), (4420, 4442), (5772, 5794)],
+    },
+    "spielberg": {
+        "turn": 0.00197404769,
+        "scale": 0.680858929325,
+        "move": (-1127245.709241, 4068031.513417),
+        "shade": [],
+    },
+}
+
+
+def fetch(url):
+    return urlopen(Request(url, headers={"User-Agent": "aerial-survey-client/1.0"}), timeout=120).read()
+
+
+def wallonia(low, high):
+    """spring 2026 at 0.2 m, without leaves on the trees."""
+    size, step = 4000, 0.2
+    tiles = [(x, y) for x in np.arange(low[0], high[0], size * step) for y in np.arange(low[1], high[1], size * step)]
+
+    def tile(at):
+        x, y = at
+        box = f"{x},{-y - size * step},{x + size * step},{-y}"
+        return fetch(
+            "https://geoservices.wallonie.be/arcgis/rest/services/IMAGERIE/ORTHO_2026_PRINTEMPS/MapServer/export"
+            f"?bbox={box}&bboxSR=31370&imageSR=31370&size={size},{size}&format=jpg&f=image"
+        )
+
+    return tiles, tile, size, step, low
+
+
+def austria(low, high):
+    """the open map of austria in web mercator tiles, about 0.2 m."""
+    world, level = 20037508.342789244, 19
+    side = 2 * world / 2**level
+    a, b = (np.floor((v + world) / side).astype(int) for v in (low, high))
+    tiles = [(x, y) for x in range(a[0], b[0] + 1) for y in range(a[1], b[1] + 1)]
+    url = "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857"
+    places = [(x * side - world, y * side - world) for x, y in tiles]
+    return places, lambda at: fetch(f"{url}/{level}/{round((at[1] + world) / side)}/{round((at[0] + world) / side)}.jpeg"), 256, side / 256, a * side - world
+
+
+def photograph(key, low, high, folder):
+    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria}[key](low, high)
+    file = folder / f"{key}-aerial.png"
+    if not file.exists():
+        at = np.rint((np.array(places) - corner) / step).astype(int)
+        sheet = Image.new("RGB", tuple((at.max(0) + size).tolist()))
+        with ThreadPoolExecutor(4) as pool:
+            for where, data in zip(at.tolist(), pool.map(tile, places)):
+                sheet.paste(Image.open(BytesIO(data)), tuple(where))
+        sheet.save(file, compress_level=1)
+    return np.asarray(Image.open(file)), corner, step
+
+
+def lines(light, d, half):
+    """how far the painted edge lines of the photograph lie from those of the game."""
+    calm = uniform_filter1d(light, 13, axis=0, mode="wrap")
+    ridge = calm - 0.5 * (np.roll(calm, 2, 1) + np.roll(calm, -2, 1))
+    found = []
+    for side in (-1, 1):
+        off = d[None] - side * (half[:, None] - 0.12)
+        score = np.where(abs(off) < 0.9, ridge - 0.03 * abs(off), -1)
+        best = off[np.arange(len(off)), score.argmax(1)]
+        found.append(uniform_filter1d(median_filter(best, 121, mode="wrap"), 60, mode="wrap"))
+    return found
+
+
+def fill(tone, good):
+    """close the holes with the tarmac around them, first from nearby and then from further along the road."""
+    done = np.where(good, tone, 0.0)
+    for reach in (1, 2, 4, 8, 16, 32):
+        size = (reach * ALONG, max(0.8, reach * ACROSS / 5))
+        weight = gaussian_filter(good.astype(float), size, mode=("wrap", "nearest"))
+        near = gaussian_filter(np.where(good, tone, 0.0), size, mode=("wrap", "nearest")) / np.maximum(weight, 1e-6)
+        hole = (done == 0) & (weight > 0.12)
+        done[hole] = near[hole]
+    return np.where(done == 0, 1.0, done)
+
+
+def photographed(key, points, folder):
+    """the tone of the road along the lap, on a grid of ALONG by ACROSS texels per metre, from the real circuit."""
+    place = PLACES[key]
+    n = len(points)
+    s = np.arange(n * 2 * ALONG) / ALONG
+    i = np.arange(-2, n + 2)
+    at = lambda name: np.interp(s, i * 2, [points[k % n][name] for k in i])
+    h = np.interp(s, np.arange(n + 1) * 2, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
+    half = at("half")
+    cs, sn = np.cos(place["turn"]), np.sin(place["turn"])
+    real = lambda x, z: np.stack(
+        [
+            (cs * (x - place["move"][0]) + sn * (z - place["move"][1])) / place["scale"],
+            (-sn * (x - place["move"][0]) + cs * (z - place["move"][1])) / place["scale"],
+        ],
+        -1,
+    )
+    road = real(at("x"), at("z"))
+    photo, corner, step = photograph(key, road.min(0) - 60, road.max(0) + 60, folder)
+
+    def look(across):
+        where = real(at("x")[:, None] + across * np.cos(h)[:, None], at("z")[:, None] + across * np.sin(h)[:, None])
+        u, v = np.moveaxis((where - corner) / step - 0.5, -1, 0)
+        colour = np.stack([map_coordinates(photo[..., c], [v, u], order=1) for c in range(3)], -1) / 255
+        return np.where(colour <= 0.04045, colour / 12.92, ((colour + 0.055) / 1.055) ** 2.4) @ [0.2126, 0.7152, 0.0722]
+
+    # stretch the photograph a little, so that its painted edges meet those of the game.
+    left, right = lines(look(np.broadcast_to(D, (len(s), len(D)))), D, half)
+    t = np.clip(0.5 + D[None] / (2 * half[:, None]), 0, 1)
+    light = look(D + left[:, None] * (1 - t) + right[:, None] * t)
+
+    # only the tarmac counts. leave out paint, cars and the shade of bridges and trees.
+    inside = abs(D)[None] < half[:, None] - 0.6
+    first, last = inside.argmax(1), len(D) - 1 - inside[:, ::-1].argmax(1)
+    light = np.take_along_axis(light, np.clip(np.arange(len(D))[None], first[:, None], last[:, None]), 1)
+    usual = median_filter(light, (14 * ALONG + 1, 4 * ACROSS + 1), mode="wrap")
+    odd = (light > 1.2 * usual) | (light < 0.7 * usual)
+    for a, b in place["shade"]:
+        odd[(s > a) & (s < b)] = True
+    good = ~maximum_filter(odd, (7, 5), mode=("wrap", "nearest"))
+    print(f"{good[inside].mean():.0%} of the road at {key} is visible")
+    return fill(light / np.median(light[good & inside]), good)
+
+
+def driven(points):
+    """the tone of a road that only exists in the game. rubber lies where the tyres work, and dust everywhere else."""
+    n, step = len(points), 2
+    bend, path = (np.array([p[name] for p in points]) for name in ("bend", "line"))
+    curve = abs(bend + (np.roll(path, 1) - 2 * path + np.roll(path, -1)) / step**2)
+    speed = np.minimum(74, np.sqrt(16 / np.maximum(gaussian_filter(curve, 2, mode="wrap"), 1e-5)))
+    for _ in range(2):
+        for i in range(2 * n, 0, -1):
+            speed[(i - 1) % n] = min(speed[(i - 1) % n], np.sqrt(speed[i % n] ** 2 + 2 * step * 13))
+        for i in range(2 * n):
+            speed[(i + 1) % n] = min(speed[(i + 1) % n], np.sqrt(speed[i % n] ** 2 + 2 * step * 5))
+    push = np.gradient(speed**2) / (2 * step)
+    work = np.hypot(np.maximum(-push / 13, push / 9), curve * speed**2 / 16)
+    s = np.arange(n * step * ALONG) / ALONG
+    along = lambda v: np.interp(s, np.arange(n + 1) * step, np.r_[v, v[0]])
+    off = abs(D[None] - along(path)[:, None])
+
+    dice = np.random.default_rng(7)
+    noise = lambda size: (lambda v: v / v.std())(gaussian_filter(dice.normal(size=off.shape), size, mode=("wrap", "nearest")))
+    rubber = np.exp(-((off / 2.3) ** 2)) * along(gaussian_filter(work, 6, mode="wrap"))[:, None] * (1 + 0.25 * noise((60, 0.7)))
+    dust = 1 + 0.04 * noise((40, 3)) + 0.03 * noise((9, 1)) + 0.08 * np.clip(off / 5 - 0.6, 0, 1)
+    # single cars that locked a wheel before a bend.
+    marks = np.zeros_like(off)
+    for start in dice.choice(np.flatnonzero(-push > 6), 60):
+        length, aside = dice.uniform(14, 46), dice.normal(0, 1.1)
+        near = ((s - start * step) % s[-1] < length)[:, None]
+        for wheel in (-0.8, 0.8):
+            marks += near * np.exp(-(((D[None] - along(path)[:, None] - aside - wheel) / 0.17) ** 2)) * dice.uniform(0.05, 0.22)
+    # patches of a later year, laid by hand between two straight cuts.
+    for start in dice.uniform(0, s[-1], 14):
+        a, b = np.sort(dice.uniform(-7, 7, 2))
+        dust[((s - start) % s[-1] < dice.uniform(3, 26))[:, None] & (D > a) & (D < b)] *= dice.uniform(0.76, 0.92)
+    return dust * (1 - 0.26 * np.clip(rubber, 0, 1)) * np.exp(-marks)
+
+
+def save(key, tone):
+    grey = np.clip(tone * 128, 0, 255).astype(np.uint8)
+    rows = int(np.ceil(len(grey) / ALONG / SPAN))
+    sheet = [grey[np.arange(k * SPAN * ALONG - 8, k * SPAN * ALONG - 8 + WIDTH) % len(grey)].T for k in range(rows)]
+    file = ROOT / f"deck/circuits/{key}-road.webp"
+    Image.fromarray(np.vstack(sheet)).save(file, quality=82, method=6)
+    print(f"{file.relative_to(ROOT)} {WIDTH} x {rows * len(D)}, {file.stat().st_size // 1000} kB")
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1])
+    folder.mkdir(parents=True, exist_ok=True)
+    survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
+    for track in survey:
+        save(track["key"], photographed(track["key"], track["points"], folder))
+    code = """import { track } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js";
+      await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
+    save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))

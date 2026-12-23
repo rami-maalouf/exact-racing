@@ -1,6 +1,7 @@
 import { vehicle, vehicleId, selectedCar } from "./models.js";
 import { carChoices, carPicker } from "./garage.js";
 import { createView } from "./drive.js";
+import { between } from "./between.js";
 import { circuits, circuit } from "./track.js";
 import { selector, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
@@ -843,6 +844,7 @@ async function boot() {
       set("#loading", "Unable to load the simulation. Check your connection and reload.");
     }
   }
+  const moment = between();
   let last = 0,
     started = performance.now(),
     lastDraw = 0;
@@ -871,8 +873,9 @@ async function boot() {
     } else if (state) {
       const resting = state.paused || state.phase === "finished";
       if (!resting || now - lastDraw > 120 || state !== previous) {
-        view.draw(state, options, dt, now, track, ghostCar);
-        engine.update(state, options.sound);
+        const shown = moment(state, ghostCar, dt, track);
+        view.draw(shown.state, options, dt, now, track, shown.ghost);
+        engine.update(shown.state, options.sound);
         lastDraw = now;
         previous = state;
       }

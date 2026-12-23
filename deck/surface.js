@@ -1,208 +1,178 @@
 import * as T from "./three.js";
-import { sun } from "./coast.js";
+import { sun } from "./light.js";
+import { shutter } from "./shutter.js";
 
-// bake the small slide and lock-up marks once. the shader moves this strip along
-// a smoothed line through each bend and fades it out on open straights.
-export function rubberMap() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 2048;
-  const c = canvas.getContext("2d");
-  let seed = 2716;
-  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
-  c.fillStyle = "#fff";
-  c.fillRect(0, 0, 512, 2048);
-  c.lineCap = "round";
-  for (let i = 0; i < 650; i++) {
-    const drift = (random() - 0.5) * 49;
-    const lane = (random() + random() - 1) * 135;
-    const y = random() * 2048;
-    const length = 42 + random() ** 2 * 1250;
-    const strength = random() ** 6 * 0.17 + 0.006;
-    const width = 1 + random() * 12;
-    c.strokeStyle = "rgba(0,0,0," + strength + ")";
-    c.lineWidth = width;
-    for (const side of [-1, 1]) {
-      const x = 256 + lane + side * 46;
-      for (const start of [y, y - 2048]) {
-        c.beginPath();
-        c.moveTo(x, start);
-        c.quadraticCurveTo(x, start + 0.6 * length, x + drift, start + length);
-        c.stroke();
-      }
-    }
-  }
-  // small clumps of rubber collect just outside the regular wheel paths.
-  c.fillStyle = "#00ffff";
-  for (let i = 0; i < 2800; i++) {
-    const x = (i % 2 ? 1 : -1) * (101 + random() * 137);
-    const w = 0.25 + random() ** 3 * 2.2;
-    c.fillRect(256 + x, random() * 2048, w, 0.52 + w * 0.82);
-  }
-  const map = new T.CanvasTexture(canvas);
-  map.wrapT = T.RepeatWrapping;
-  map.anisotropy = 4;
-  return map;
-}
+// the way that the eye travels over the ground, in metres per second.
+export const ground = { rush: { value: new T.Vector2() }, shutter };
 
-export function pavement(track, { texture, mesh, offset, shadows }) {
-  const pos = [],
-    indices = [],
-    road = [];
-  const n = track.points.length;
-  // local coordinates are metres. keeping longitudinal distance continuous
-  // through the lap seam stops texture motion as a car crosses the start line.
-  for (let i = 0; i <= n; i++) {
-    const p = track.points[i % n],
-      s = i * track.step;
-    const bend = (d) => track.at(s + d).bend;
-    const curve = (bend(-18) + bend(-9) + p.bend + bend(9) + bend(18)) * 0.2;
-    const future = (bend(34) + bend(54) + bend(70)) / 3;
-    const line = 4.75 * Math.tanh(curve * 101 - future * 75 - bend(-54) * 35);
-    const intensity = Math.min(1, 0.43 + Math.abs(curve) * 42 + Math.abs(future) * 27);
-    for (const x of [-12.45, 12.45]) {
-      const [a, b] = offset(p, x);
-      pos.push(a, 0, b);
-      road.push(x, (s * 2400) / track.length, line, intensity);
+const dice = `
+  vec4 dice(vec2 c) {
+    vec4 p=fract(c.xyxy*vec4(.1031,.103,.0973,.1099));
+    p+=dot(p,p.wzxy+33.33);
+    return fract((p.xxyz+p.yzzw)*p.zywx);
+  }`;
+
+// broken stones of about 11 millimetres, rolled into tar, on 2.56 m. red is their
+// height and green their tone. the highest stone wins. each row lies half a stone
+// beside the last one, so no grid shows. tar and sand fill the gaps.
+const bed = `
+  ${dice}
+  varying vec2 at;
+  void main() {
+    const float cells=224.;
+    vec2 p=at*cells;
+    vec4 sand=dice(mod(floor(p*4.),4.*cells)+13.);
+    vec2 best=vec2(.1*sand.x,.16+.3*sand.y*sand.y);
+    float row=floor(p.y);
+    for(int i=0;i<9;i++) {
+      float y=row+float(i/3)-1.,shift=.5*mod(y,2.);
+      vec2 c=vec2(floor(p.x-shift)+float(i%3)-1.,y);
+      vec4 r=dice(mod(c,cells)),k=dice(mod(c,cells)+131.);
+      vec2 to=p-c-vec2(shift,0.)-.5-(r.xy-.5)*.9,turn=vec2(cos(r.w*3.14),sin(r.w*3.14));
+      to=vec2(dot(to,turn),dot(to,vec2(-turn.y,turn.x))*(1.+.5*k.w));
+      // six sides, a flat top that leans, and a bevel between them.
+      float side=max(abs(to.x),max(abs(dot(to,vec2(.5,.87))),abs(dot(to,vec2(-.5,.87)))));
+      float height=min((1.-side/(.3+.36*r.z*r.z))*2.2,.55+.45*k.x)+dot(to,k.zw-.5)*.6;
+      float tone=.2+.17*k.y+.2*smoothstep(.76,1.,k.y)+.45*step(.988,k.z);
+      if(height>best.x) best=vec2(height,tone);
     }
-    const k = i * 2;
-    if (i) indices.push(k - 2, k - 1, k + 1, k - 2, k + 1, k);
+    gl_FragColor=vec4(best,0.,1.);
+  }`;
+
+// the same stones in the light of this hour. red and green lean the surface, blue
+// is its tone and alpha the sun that gets past the neighbours. a stone stands up
+// to 5 mm above the tar and one texel is 2.5 mm wide.
+const stones = `
+  varying vec2 at;
+  uniform sampler2D bed;
+  uniform vec3 sun;
+  float high(vec2 step) { return textureLod(bed,at+step/1024.,0.).r; }
+  void main() {
+    vec2 here=textureLod(bed,at,0.).rg;
+    vec2 tilt=vec2(high(vec2(1.,0.))-high(vec2(-1.,0.)),high(vec2(0.,1.))-high(vec2(0.,-1.)));
+    float lit=1.,steep=length(sun.xz);
+    for(float i=1.;i<7.;i++) lit=min(lit,1.-smoothstep(0.,.25,high(sun.xz/steep*i)-here.r-sun.y/steep*i*.5));
+    float open=clamp(1.-2.2*(textureLod(bed,at,2.5).r-here.r),.05,1.25);
+    gl_FragColor=vec4(clamp(tilt,-1.,1.)*.5+.5,here.g*open*1.82,lit);
+  }`;
+
+// the marks of many races on 10.24 m by 82 m around the racing line. red is the
+// rubber of single tyres, green the crumbs beside them, blue the tone of the
+// tarmac, which changes much faster across the road than along it.
+const wear = `
+  ${dice}
+  varying vec2 at;
+  // soft lumps between zero and one that repeat after n cells.
+  float lumps(vec2 p,vec2 n) {
+    vec2 c=floor(p),f=p-c;
+    f*=f*(3.-2.*f);
+    return mix(mix(dice(mod(c,n)+n).x,dice(mod(c+vec2(1.,0.),n)+n).x,f.x),
+               mix(dice(mod(c+vec2(0.,1.),n)+n).x,dice(mod(c+1.,n)+n).x,f.x),f.y);
   }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("road", new T.Float32BufferAttribute(road, 4));
-  geo.setIndex(indices);
-  const grain = texture("clean_asphalt_normal");
-  grain.colorSpace = T.NoColorSpace;
-  mesh(
-    geo,
-    new T.ShaderMaterial({
-      uniforms: {
-        gravel: { value: texture("gravel") },
-        base: { value: texture("clean_asphalt") },
-        aggregate: { value: texture("asphalt_track") },
-        grain: { value: grain },
-        wear: { value: rubberMap() },
-        shade: { value: shadows },
-        sun: { value: sun },
-      },
+  void main() {
+    vec2 p=vec2(at.x-.5,at.y)*vec2(10.24,82.);
+    float rubber=0.;
+    for(int i=0;i<56;i++) {
+      vec4 r=dice(vec2(i,3.)),k=dice(vec2(i,9.));
+      float along=mod(p.y-r.x*82.,82.),length=9.+66.*r.y*r.y;
+      float middle=p.x-(k.x+k.y-1.)*2.9-(r.w-.5)*.03*along;
+      float tyre=abs(abs(middle)-.8)/(.1+.05*k.w);
+      float ribs=.1+.9*lumps(vec2(middle*31.,along*.16+k.z*40.),vec2(997.));
+      rubber+=(1.-smoothstep(.72,1.,tyre))*ribs*smoothstep(0.,4.,along)*smoothstep(length,length*.55,along)*(.12+.9*pow(r.z,5.));
+    }
+    vec4 crumb=dice(floor(at*vec2(512.,1024.))+7.);
+    float loose=step(.965,crumb.x)*smoothstep(1.7,2.6,abs(p.x))*crumb.y;
+    // from the lanes of the paver down to the fine lines that show at speed.
+    float tone=.2*lumps(at*vec2(12.,5.),vec2(12.,5.))+.25*lumps(at*vec2(40.,9.),vec2(40.,9.))
+      +.15*lumps(at*vec2(128.,16.),vec2(128.,16.))+.2*lumps(at*vec2(400.,20.),vec2(400.,20.))
+      +.2*lumps(at*vec2(24.,170.),vec2(24.,170.));
+    gl_FragColor=vec4(1.-exp(-rubber),loose,tone,1.);
+  }`;
+
+// the graphics card draws both pictures itself, so that nobody has to download
+// them. the stones throw their shadows along the sun of the circuit.
+export function layGround(renderer, textures) {
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  const before = renderer.getRenderTarget();
+  const draw = (fragmentShader, width, height, uniforms = {}) => {
+    const picture = new T.WebGLRenderTarget(width, height, {
+      wrapS: T.RepeatWrapping,
+      wrapT: T.RepeatWrapping,
+      minFilter: T.LinearMipmapLinearFilter,
+      generateMipmaps: true,
+      depthBuffer: false,
+      anisotropy: 8,
+    });
+    quad.material = new T.ShaderMaterial({
+      uniforms,
+      depthTest: false,
+      blending: T.NoBlending,
       vertexShader: `
-      attribute vec4 road;
-      varying vec4 pavement;
-      varying vec3 world;
-      void main() {
-        pavement = road;
-        world = position;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position,1.);
-      }`,
-      fragmentShader: `
-      varying vec4 pavement;
-      varying vec3 world;
-      uniform sampler2D base, aggregate, grain, wear, shade, gravel;
-      uniform vec3 sun;
-      void main() {
-        vec2 p = pavement.xy;
-        float x = abs(p.x);
-        vec3 view = normalize(cameraPosition-world);
-        vec3 grit = texture2D(aggregate,p/3.).rgb;
-        vec3 stone = texture2D(base,p/8.).rgb;
-        vec2 relief = texture2D(grain,p/3.).rg-.5;
-        float coarse = texture2D(base,p/32.).r;
-        float fine = clamp(grit.r*39.+.15,.49,1.56);
-        vec3 tarmac = stone*vec3(1.37,1.34,1.35) * fine * (coarse*4.+.76);
-        float joint = abs(fract((p.x+.03*fine)/5.)-.5);
-        tarmac *= 1.-.16*(1.-smoothstep(.001,.007,joint));
-
-        vec2 groove = vec2((p.x-pavement.z)/10.+.5,p.y/80.);
-        vec2 marks = texture2D(wear,groove).rg;
-        float worn = 1.-marks.g;
-        float rubber = worn * pavement.w;
-        tarmac *= 1.-.76*rubber;
-        tarmac *= 1.-.82*max(0.,marks.g-marks.r)*pavement.w;
-        float edge = x+.024*(fine-1.);
-        float aa = clamp(fwidth(edge),.01,.15);
-        float paint = smoothstep(7.27-aa,7.27+aa,edge) * (1.-smoothstep(7.47-aa,7.47+aa,edge));
-        tarmac = mix(tarmac,vec3(.72,.71,.67)*fine,paint*(1.-.32*rubber));
-        if(x>=7.5) {
-          float chips = smoothstep(.7,1.15,fine);
-          vec3 shoulder = mix(vec3(.145,.15,.137),vec3(.08,.177,.133),smoothstep(8.6,8.85,x));
-
-          shoulder *= .28+stone.g*8.+chips*.28;
-
-          vec3 stones = texture2D(gravel,p/3.).rgb*vec3(2.26,2.60,3.);
-          shoulder = mix(shoulder,stones,smoothstep(9.48,9.55,x+.12*fine));
-          shoulder *= 1.-.48*smoothstep(11.07,12.,x);
-          float stripe = smoothstep(8.85-aa,8.85+aa,edge)*(1.-smoothstep(8.95-aa,8.95+aa,edge));
-          tarmac = mix(shoulder,vec3(.68,.68,.62)*fine,stripe);
-        }
-        float grazing = pow(1.-clamp(view.y+.26*relief.x,0.,1.),4.);
-        float highlight = pow(max(.0,dot(normalize(view+sun),vec3(relief.x*.44,1.,relief.y*.44))),10.);
-        tarmac += vec3(.042,.059,.074)*grazing*(1.-.54*rubber) + vec3(.148,.12,.087)*highlight;
-        float cover = 1.-texture2D(shade,(world.xz+vec2(100.,400.))/800.).r;
-        tarmac *= 1.-cover*vec3(1.74,1.50,1.12);
-        float fog = 1.-exp(-dot(cameraPosition-world,cameraPosition-world)*.0000065);
-        gl_FragColor=vec4(mix(tarmac,vec3(.565,.646,.694),fog),1.);
-        #include <colorspace_fragment>
-      }`,
-    }),
-  );
+      varying vec2 at;
+      void main() { at=uv; gl_Position=vec4(position,1.); }`,
+      fragmentShader,
+    });
+    renderer.setRenderTarget(picture);
+    renderer.render(quad, new T.Camera());
+    quad.material.dispose();
+    return picture;
+  };
+  const rough = draw(bed, 1024, 1024);
+  textures.get("stones:1")?.renderTarget.dispose();
+  textures.set("stones:1", draw(stones, 1024, 1024, { bed: { value: rough.texture }, sun: { value: sun } }).texture);
+  if (!textures.has("wear:1")) textures.set("wear:1", draw(wear, 1024, 1024).texture);
+  rough.dispose();
+  quad.geometry.dispose();
+  renderer.setRenderTarget(before);
 }
 
-// a sloping concrete lip meets the tarmac. bevels catch the sun on each slab.
-export function kerbs(track, { mesh, offset, texture, groundMaterial }) {
-  const positions = [],
-    uv = [],
-    colours = [],
-    faces = [];
-  const n = track.points.length;
-  for (let i = 0; i < n; i++) {
-    const p = track.points[i],
-      q = track.points[(i + 1) % n];
-    const painted = Math.abs(p.bend) >= 0.004 || Math.abs(track.at(i * track.step + 21).bend) >= 0.007;
-    for (const side of [-1, 1]) {
-      const colour = new T.Color(painted ? (i % 2 ? 0xe2e1dd : 0xc53624) : 0x949393);
-      const base = positions.length / 3;
-      const profile = [
-        [7.5, 0.006],
-        [7.69, 0.021],
-        [8.56, 0.067],
-        [8.74, 0.065],
-        [8.8, 0.003],
-      ];
-      for (const [j, t] of [0, 0.07, 0.94, 1].entries()) {
-        for (const [k, [x, y]] of profile.entries()) {
-          const a = offset(p, x * side),
-            b = offset(q, x * side);
-          positions.push(
-            a[0] + t * (b[0] - a[0]),
-            y * (j === 0 ? 0.16 : 1) * (painted ? 1 : 0.46),
-            a[1] + t * (b[1] - a[1]),
-          );
-          uv.push((x - 7.5) * 0.55, (i + t) * 0.43);
-          const fade = (j === 0 ? 0.52 : 1) * (k === 0 ? 0.62 : 1);
-          colours.push(colour.r * fade, colour.g * fade, colour.b * fade);
-          const h = base + j * profile.length + k;
-          const previous = h - profile.length;
-          if (j && k) faces.push(previous - 1, previous, h, previous - 1, h, h - 1);
-        }
-      }
-    }
+T.ShaderChunk.ground = `
+  uniform sampler2D stones, wear;
+  uniform vec2 rush;
+  uniform float shutter;
+
+  // the share of a pixel of width w that a stripe covers. r is half the stripe.
+  float stripe(float d, float r, float w) {
+    return clamp((r + .5 * w - abs(d)) / min(w, 2. * r), 0., 1.) * min(1., 2. * r / w);
   }
-  const geo = new T.BufferGeometry();
-  for (const [name, data, size] of [
-    ["position", positions, 3],
-    ["color", colours, 3],
-    ["uv", uv, 2],
-  ])
-    geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
-  geo.setIndex(faces);
-  geo.computeVertexNormals();
-  mesh(
-    geo,
-    groundMaterial({
-      map: texture("concrete_wall_004_Diffuse"),
-      color: new T.Color(3.3, 3.4, 3.55),
-      vertexColors: true,
-    }),
-  );
-}
+
+  // stretch a pixel on the ground along the way of the eye while the shutter is open.
+  // single stones melt away at speed, and that keeps the road calm.
+  void streak(inout vec2 dx, inout vec2 dy) {
+    vec2 way = rush * shutter;
+    float x = dot(dx, way), y = dot(dy, way);
+    if (abs(x) > abs(y)) dx += way * sign(x);
+    else dy += way * sign(y);
+  }
+
+  // one pixel of stones: how far they lean, their tone, and the sun that gets past
+  // their neighbours. the picture is this many metres wide, so gravel can be larger.
+  vec4 stone(vec2 at, vec2 dx, vec2 dy, float size) {
+    vec4 t = textureGrad(stones, at / size, dx / size, dy / size);
+    return vec4(t.xy * 2. - 1., t.z * 2., t.w);
+  }
+  // relief that is too small to see in a pixel of this size turns into roughness.
+  float unseen(vec2 dx, vec2 dy, float size) {
+    float small = max(dot(dx, dx), dot(dy, dy)) / (size * size * .00001);
+    return .1 * small / (1. + small);
+  }
+
+  // rough ground is brighter with the sun behind you, because its stones hide
+  // their own shadows. it shines when the sun stands ahead. rough is the square
+  // of the width of that shine, and only the tops of the stones take part in it.
+  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world) {
+    vec3 view = normalize(cameraPosition - world), middle = normalize(view + sun);
+    float nl = max(0., dot(normal, sun)), nv = max(.01, dot(normal, view)), nh = dot(normal, middle);
+    float facing = dot(sun, view) - nl * nv;
+    facing /= facing > 0. ? max(nl, nv) : 1.;
+    vec3 beam = sunlight * nl * lit * sunReach(world);
+    float spread = nh * nh * (rough - 1.) + 1.;
+    float edge = .04 + .96 * pow(1. - max(0., dot(view, middle)), 5.);
+    float glint = edge * .36 * rough / (spread * spread)
+      / (nl * sqrt(nv * nv * (1. - rough) + rough) + nv * sqrt(nl * nl * (1. - rough) + rough));
+    vec4 q = sqrt(sqrt(rough)) * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04);
+    float thin = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+    float sheen = .998 * thin + .04 * q.z + q.w;
+    return colour * (ambient(normal) + beam * (1. + .3 * facing)) + top * (beam * glint + skyAbove * sheen);
+  }`;

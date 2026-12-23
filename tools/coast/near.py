@@ -1,0 +1,86 @@
+# the land that the circuit stands on, on a grid of one metre: real ground in the north, a flat cape under the road.
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage as nd
+from scipy.spatial import cKDTree
+from geo import fetch
+from place import SEA, road, smooth, town
+
+WEST, NORTH, EAST, SOUTH = -280, -1000, 1000, 460
+# where the land ends. the west side is the promenade, then the harbour, then the lower town.
+shore = [(-26, 150), (-26, -247), (-96, -250), (-118, -262), (-150, -262), (-172, -300), (-166, -360), (-150, -430), (-140, -520), (-160, -700), (-220, -1000),
+    (1000, -1000), (1000, -470), (900, -400), (800, -322), (722, -236), (650, -182), (606, -156), (562, -152), (541, -136)]
+def beside(first, last, step, side):
+    """points beside the road, `side` metres to the right of its middle."""
+    line = road()
+    pick = line[(line[:, 0] >= first) & (line[:, 0] <= last)][::step]
+    return [(float(x + side * np.cos(h)), float(z + side * np.sin(h))) for _, x, z, h, *_ in pick]
+# from the fifth corner to the harbour the sea starts right behind the barrier.
+shore += beside(1294, 1800, 22, -19.5) + [(340, 326), (334, 372), (310, 406), (274, 410), (250, 384)] + beside(1905, 2262, 22, -19.5)
+# the quay wall below the old town. the street on it stands 4.3 metres above the road.
+quay = [(-118, -262), (-96, -272), (-66, -282), (-30, -286), (0, -289), (30, -293), (60, -301), (100, -305), (160, -311), (235, -310), (262, -299)]
+quay += [p for p in beside(985, 1100, 18, -20.5) if p[0] > 275]
+STREET = 4.3
+
+def grid():
+    return np.meshgrid(np.arange(WEST, EAST) + 0.5, np.arange(NORTH, SOUTH) + 0.5)
+
+def filled(points):
+    im = Image.new("1", (EAST - WEST, SOUTH - NORTH))
+    ImageDraw.Draw(im).polygon([(x - WEST, z - NORTH) for x, z in points], fill=1)
+    return np.asarray(im)
+
+def ahead(points):
+    """metres to the edge of a shape, positive inside it."""
+    m = filled(points)
+    return nd.distance_transform_edt(m) - nd.distance_transform_edt(~m)
+
+def land():
+    """heights over the road, metres to the middle of the road, and where the real ground is."""
+    x, z = grid()
+    line = road()
+    away = cKDTree(line[:, 1:3]).query(np.column_stack([x.ravel(), z.ravel()]))[0].reshape(x.shape)
+    ground = fetch("ground", 1062000, 6307200, 1063200, 6308900, 0.5)
+    e, n = town.source(x, z)
+    real = nd.map_coordinates(ground, [(6308900 - n) / 0.5 - 0.5, (e - 1062000) / 0.5 - 0.5], order=1, mode="nearest") + SEA
+    north = ahead(quay + beside(1112, 1180, 18, -20.5) + [(640, -110), (1000, -110), (1000, -1000), (-280, -1000), (-280, -262)])
+    # the street on the wall stays level, and the hill begins behind it.
+    h = np.where(north > 0, np.maximum(real, np.minimum(STREET, 0.4 + north * 2.0)), 0.0)
+    # a cut through the hill keeps the road free, with a steep face of rock.
+    h = np.minimum(h, np.maximum(0.0, (away - 17.0) * 3.4))
+    edge = ahead(shore)
+    # the shore: low rocks along the cape, and high cliffs where the hill reaches the sea.
+    h = np.where(edge > 0, np.minimum(h, 0.0 + np.maximum(edge - 1.5, 0) * 2.6), np.maximum(SEA - 6.0, np.minimum(0.0, 0.6 + edge * 0.62)))
+    return h.astype(np.float32), away.astype(np.float32), north.astype(np.float32), edge.astype(np.float32)
+
+def eyes():
+    """the places that see the coast: the chase camera every fifteen metres, and the garage."""
+    line = road()[::15]
+    back = np.stack([line[:, 1] - np.sin(line[:, 3]) * 7, line[:, 2] + np.cos(line[:, 3]) * 7], 1)
+    return np.concatenate([back, [[6.0, 47.0]]])
+
+class Views:
+    """what every eye sees over a grid of heights: for each bearing, how high the land in front reaches."""
+    def __init__(self, top, height=1.9, reach=1300, rays=4096):
+        self.eye, self.height, self.reach, self.rays = eyes(), height, reach, rays
+        bearing = (np.arange(rays) + 0.5) / rays * 2 * np.pi
+        way = np.arange(2, reach) + 0.5
+        self.horizon = np.empty((len(self.eye), rays, len(way)), np.float16)
+        for k, (ex, ez) in enumerate(self.eye):
+            c = np.clip((ex + np.sin(bearing)[:, None] * way - WEST).astype(np.int32), 0, EAST - WEST - 1)
+            r = np.clip((ez - np.cos(bearing)[:, None] * way - NORTH).astype(np.int32), 0, SOUTH - NORTH - 1)
+            self.horizon[k] = np.maximum.accumulate((top[r, c] - height) / way, 1)
+    def sees(self, x, y, z, facing=None, slack=0.002, near=2.0):
+        """how many eyes see each point. `facing` is the outward normal of its wall."""
+        count = np.zeros(len(x), np.int32)
+        nearest = np.full(len(x), 1e9, np.float32)
+        for k, (ex, ez) in enumerate(self.eye):
+            dx, dz = x - ex, z - ez
+            far = np.hypot(dx, dz)
+            ray = ((np.arctan2(dx, -dz) / (2 * np.pi)) % 1 * self.rays).astype(np.int32) % self.rays
+            step = np.clip(far - near - 2.5, 0, self.reach - 3).astype(np.int32)
+            ok = ((y - self.height) / np.maximum(far, 1) >= self.horizon[k][ray, step] - slack) & (far < self.reach)
+            if facing is not None: ok &= dx * facing[0] + dz * facing[1] < 0
+            count += ok
+            nearest = np.where(ok, np.minimum(nearest, far), nearest)
+        return count, nearest

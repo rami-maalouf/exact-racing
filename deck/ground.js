@@ -1,3 +1,4 @@
+import { kerbRise } from "./relief.js";
 import { position } from "./track.js";
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -33,3 +34,30 @@ export function roadContact(track, s, offset) {
   }
   return p;
 }
+
+// what one tyre stands on, weighed like Surface::at in logic/src/vehicle.rs. each
+// share runs from 0 to 1 across the width of a contact patch, and ground is the
+// height above the plane of the road. the caller keeps out, so a frame makes no garbage.
+export function underTyre(track, s, offset, out) {
+  const { points, step, length } = track;
+  const at = (((s % length) + length) % length) / step;
+  const i = Math.floor(at) % points.length, t = at - Math.floor(at);
+  const a = points[i], b = points[(i + 1) % points.length];
+  const from = offset < 0 ? a.left : a.right, to = offset < 0 ? b.left : b.right;
+  const blend = (x, y) => x + (y - x) * t;
+  const half = blend(a.half, b.half);
+  verge.kerb = blend(from.kerb, to.kerb);
+  verge.rise = blend(from.rise, to.rise);
+  const edge = Math.abs(offset) - half;
+  const past = (d) => clamp((edge - d) / 0.22 + 0.5, 0, 1);
+  const beyond = past(verge.kerb);
+  const strip = beyond - past(verge.kerb + blend(from.strip, to.strip));
+  const outside = past(blend(from.paved, to.paved) - half);
+  const gravel = t < 0.5 ? from.gravel : to.gravel;
+  out.kerb = past(0) - beyond;
+  out.gravel = strip + outside * gravel;
+  out.grass = outside * (1 - gravel);
+  out.ground = kerbRise(track, a.bend, verge, edge);
+  return out;
+}
+const verge = { kerb: 0, rise: 0 };
