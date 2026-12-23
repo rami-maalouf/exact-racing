@@ -30,10 +30,22 @@ const shapes = {
   },
 };
 
+// trees, stands and clouds are far away, so the corners know their shade well enough.
+const outside = `
+  #include <light>
+  varying vec3 vSeat, vGrain;
+  varying float vReach;
+  uniform mat4 seatWorld;
+  void takeSeat(vec3 seat) {
+    vSeat = seat;
+    vReach = sunReach((seatWorld * vec4(seat, 1.)).xyz, seat.y * .001);
+  }
+`;
+
 const shade = `
   #include <light>
   varying vec3 vSeat, vGrain;
-  uniform mat4 seatWorld;
+  varying float vReach;
   uniform vec3 seatSun;
   uniform vec4 bars[10], roof, edge;
   uniform sampler2D stones;
@@ -50,14 +62,14 @@ const shade = `
     if (aside > 0.) lit *= smoothstep(-soft, soft, p.y + aside * seatSun.y - edge.y);
     if (ahead > 0. && ahead < way) lit *= smoothstep(-soft, soft, p.y + ahead * seatSun.y - edge.z);
     lit *= smoothstep(150., 0., p.z + way * seatSun.z - roof.w);
-    for (int i = 0; i < 10; i += 2) {
+    for (int i = 0; i < 10 && lit > .01; i += 2) {
       vec3 a = bars[i].xyz - p, b = bars[i + 1].xyz - bars[i].xyz;
       vec3 from = a - seatSun * dot(a, seatSun), along = b - seatSun * dot(b, seatSun);
       float t = clamp(-dot(from, along) / dot(along, along), 0., 1.), away = dot(a + t * b, seatSun);
       float wide = 1.5 + .006 * max(away, 0.);
       lit *= max(step(away, 0.), smoothstep(bars[i].w - wide, bars[i].w + wide, length(from + t * along)));
     }
-    return lit * sunReach((seatWorld * vec4(p, 1.)).xyz, p.y * .001);
+    return lit;
   }
 `;
 
@@ -65,14 +77,15 @@ const shade = `
 // throw their shade on it. the wiper has cleaned a part and left its fine arcs there.
 const dust = `
   void main() {
-    vec3 way = normalize(vSeat - cameraPosition);
+    float near = max(0., dot(normalize(vSeat - cameraPosition), seatSun)), sees = vReach * (.02 * pow(near, 3.) + .12 * pow(near, 14.));
+    gl_FragColor = vec4(0.);
+    if (sees < .0015) return;
     vec2 at = (vSeat.xy - vec2(-60., 740.)) * vec2(1., 1.25);
     float swept = length(at), clean = smoothstep(612., 600., swept);
     float arcs = texture(stones, vec2(.1 * atan(at.y, at.x), swept / 330.), 1.).b, speck = texture2D(stones, vSeat.xy / 420.).b;
     float film = mix(1., .3 + .9 * smoothstep(.4, .65, arcs), clean) + smoothstep(12., 2., abs(swept - 604.));
     film += 1.6 * smoothstep(.62, .8, speck) * (1.2 - clean);
-    float near = max(0., dot(way, seatSun)), sees = .02 * pow(near, 3.) + .12 * pow(near, 14.);
-    gl_FragColor = vec4(sunlight * film * sees * sunReach((seatWorld * vec4(vSeat, 1.)).xyz, vSeat.y * .001), 1.);
+    gl_FragColor = vec4(sunlight * film * sees, 1.);
   }
 `;
 
@@ -90,11 +103,9 @@ const grain = `
 const inside = `
   #include <lights_fragment_maps>
   float open = mix(.2, .8, smoothstep(edge.y - 330., edge.y + 60., vSeat.y));
-  if (dot(geometryNormal, directLight.direction) > 0.) {
-    float lit = sunInside(vSeat);
-    reflectedLight.directDiffuse *= lit;
-    reflectedLight.directSpecular *= lit;
-  }
+  float lit = vReach > .01 && dot(geometryNormal, directLight.direction) > 0. ? vReach * sunInside(vSeat) : 0.;
+  reflectedLight.directDiffuse *= lit;
+  reflectedLight.directSpecular *= lit;
   irradiance *= open;
   radiance *= open;
 `;
@@ -113,12 +124,12 @@ export function cabinLight(materials) {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vSeat, vGrain;")
+        .replace("#include <common>", "#include <common>" + outside)
         .replace(
           "#include <project_vertex>",
           `#include <project_vertex>
           vGrain = position;
-          vSeat = (modelMatrix * vec4(position, 1.)).xyz;`,
+          takeSeat((modelMatrix * vec4(position, 1.)).xyz);`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <envmap_physical_pars_fragment>", "#include <envmap_physical_pars_fragment>\nuniform mat3 normalMatrix;" + shade)
@@ -127,8 +138,12 @@ export function cabinLight(materials) {
     };
     material.customProgramCacheKey = () => "cabin";
   }
-  const screen = new T.PlaneGeometry(1560, 1);
-  screen.attributes.position.array.set([-615, 1140, -215, 615, 1140, -215, -781, 801, -915, 781, 801, -915]);
+  // the windscreen, from its lower edge to the roof.
+  const screen = new T.PlaneGeometry(2, 1, 12, 8), { position } = screen.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const up = position.getY(i) + 0.5;
+    position.setXYZ(i, position.getX(i) * (781 - 166 * up), 801 + 339 * up, 700 * up - 915);
+  }
   const pane = new T.Mesh(
     screen,
     new T.ShaderMaterial({
@@ -136,9 +151,7 @@ export function cabinLight(materials) {
       blending: T.AdditiveBlending,
       depthWrite: false,
       transparent: true,
-      vertexShader: `
-        varying vec3 vSeat;
-        void main() { vSeat = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      vertexShader: outside + "void main() { takeSeat(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       fragmentShader: shade + dust,
     }),
   );
