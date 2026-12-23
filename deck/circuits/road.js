@@ -486,6 +486,8 @@ export function barriers(ctx) {
   const net = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
     transparent: true,
+    // no light work for the air between the wires.
+    alphaTest: 0.01,
     side: T.DoubleSide,
     depthWrite: false,
   });

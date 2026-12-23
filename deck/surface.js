@@ -115,7 +115,7 @@ export function layGround(renderer, textures) {
       minFilter: T.LinearMipmapLinearFilter,
       generateMipmaps: true,
       depthBuffer: false,
-      anisotropy: 8,
+      anisotropy: 4,
     });
     quad.material = new T.ShaderMaterial({
       uniforms,
