@@ -1,4 +1,6 @@
 import * as T from "./three.js";
+import { tyre } from "./tyre.js";
+import { whirl } from "./whirl.js";
 
 // the decoder is bundled with three, including its wasm. the garage makes
 // no decoder request and the same models also work offline.
@@ -13,7 +15,8 @@ const distant = new WeakMap();
 // one small linear texture per compound for the whole grid. a slightly
 // uneven rolling band on the slicks makes the speed visible from the nose.
 // angled cuts on street tyres continue around the shoulders. use mip levels
-// so these features fade smoothly at racing speed and across the grid.
+// so these features fade smoothly across the grid. alpha holds the mean of
+// each ring, which is all that the eye can see of a tread at speed.
 const compounds = new Map();
 
 function tyreTexture(slick) {
@@ -31,6 +34,7 @@ function tyreTexture(slick) {
     const edge = Math.abs(x);
     const belt = Math.min(1, Math.max(0, (0.4 - edge) * 16));
     const grain = noise() * 0.21;
+    let ring = 0;
     for (let j = 0; j < height; j++) {
       const angle = (j / height) * Math.PI * 2;
       const wear = grain + 0.094 * Math.sin(3 * angle + 7 * x) + 0.072 * Math.sin(8 * angle - 13 * x);
@@ -43,8 +47,9 @@ function tyreTexture(slick) {
       const k = (i + j * width) * 4;
       const grey = Math.round(255 * Math.min(1, intensity));
       data[k] = data[k + 1] = data[k + 2] = grey;
-      data[k + 3] = 255;
+      ring += grey / height;
     }
+    for (let j = 0; j < height; j++) data[(i + j * width) * 4 + 3] = Math.round(ring);
   }
   const texture = new T.DataTexture(data, width, height);
   texture.generateMipmaps = true;
@@ -131,12 +136,18 @@ export function motor(source, tag, lettering) {
         }
         rubber.color.setRGB(1.46, 1.46, 1.46);
       }
+      if (mesh.material.name === "Rubber") {
+        const tread = tyre(mesh.material);
+        mesh.material = tread.material;
+        pivot.userData.stand = tread.set;
+      }
       if (mesh.material.name === "Lettering") mesh.material = lettering.side[pivot.position.x > 0 ? 1 : 0];
       hub.add(mesh);
     }
     pivot.userData.hub = hub;
     // keep the caliper on the upright.
     pivot.add(hub);
+    pivot.userData.whirl = whirl(pivot, radius);
     return pivot;
   });
   const tyres = simpleWheels(source, wheels, radius);
