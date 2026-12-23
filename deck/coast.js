@@ -4,7 +4,7 @@ import { farCoast } from "./aurelia/far.js";
 import { sea } from "./aurelia/sea.js";
 import { town } from "./aurelia/town.js";
 import { land } from "./aurelia/land.js";
-import { breeze, flora, loadFlora } from "./flora.js";
+import { flora, loadFlora } from "./flora.js";
 
 // the shaders of the road still take the sun from here.
 export { sun };
@@ -33,11 +33,10 @@ export function coast(scene) {
   land(scene, ground);
   const updateSea = sea(scene, town(scene, { ...built, ...ground }));
   const updatePlants = flora(scene, plants, garden);
-  // who asks for less motion gets a still garden and a slow sea.
+  // who asks for less motion gets a slow sea.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   return (time, eye) => {
-    breeze.wind.value = calm.matches ? 0 : 0.07;
     updateSea(calm.matches ? time * 0.15 : time);
-    updatePlants(time, eye);
+    updatePlants(eye);
   };
 }

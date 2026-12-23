@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
+import { wind } from "./wind.js";
 import { layers } from "./layers.js";
 
 // the plants of a circuit. tools/flora drew each kind from eight sides in the sun
@@ -13,9 +14,6 @@ const BLOCK = 160; // metres. the camera skips a block that it does not see.
 const NEAR = 58; // from here to the eye a plant has leaves.
 const AGAIN = 5; // choose the near plants again after so many metres.
 
-// one breeze for all plants: metres that the top of a ten metre tree moves, and seconds.
-export const breeze = { wind: { value: 0.07 }, clock: { value: 0 } };
-
 export async function loadFlora(folder) {
   const [table, leaves] = await Promise.all([
     fetch(new URL("flora.json", folder)).then((answer) => answer.json()),
@@ -26,15 +24,22 @@ export async function loadFlora(folder) {
 
 const common = `
   #include <light>
-  uniform float wind, clock;
+  #include <wind>
   // the picture has the light of the open sky. the sun comes on top.
   const vec3 OPEN = vec3(0., .25, 0.);
+  // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
-    float s = root.x * .13 + root.z * .09;
-    vec2 gust = vec2(sin(clock * 1.1 + s) + .5 * sin(clock * 2.7 + s * 3.), .6 * cos(clock * .9 + s * 1.7));
-    float flutter = loose * sin(clock * 5.3 + s * 40. + up * 9.);
-    return vec3(gust.x + flutter * .6, flutter * .5, gust.y) * (wind * height * .1 * up * up);
-  }`;
+    float phase = root.x * .7 + root.z;
+    vec2 lean = bend(root.xz, up * height, 7. * height, phase);
+    float shake = loose * sin(flutter * 5.3 + phase * 40. + up * 9.) * height * up * .0025;
+    return vec3(lean.x + shake, shake, lean.y);
+  }
+`;
+
+// which of two pictures a pixel shows while they change. the frames add up to both.
+const mixed = `
+  ${common}
+  float dice() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }`;
 
 const card = {
   vertexShader: `
@@ -76,7 +81,7 @@ const card = {
       gl_Position = vHow.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
-    ${common}
+    ${mixed}
     uniform sampler2D sheet, shine;
     uniform float strong;
     varying vec4 vAt;
@@ -86,7 +91,8 @@ const card = {
     void main() {
       vec2 size = vHow.xy;
       float down = clamp(1. - vAt.y, 0., 1.);
-      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size, dx = dFdx(vAt.xy) * size, dy = dFdy(vAt.xy) * size;
+      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size;
+      vec2 dx = dFdx(vAt.xy) * size * exp2(lodShift), dy = dFdy(vAt.xy) * size * exp2(lodShift);
       vec4 c = textureGrad(sheet, at, dx, dy);
       float lit = textureGrad(shine, at, dx, dy).r;
       if (vAt.w > 0.) {
@@ -98,11 +104,10 @@ const card = {
       vec2 texel = vec2(textureSize(sheet, 0));
       float small = max(0., .5 * log2(max(dot(dx * texel, dx * texel), dot(dy * texel, dy * texel))));
       float cover = c.a * (1. + small * .3);
-      cover = clamp((cover - .5) / max(fwidth(cover), .06) + .5, 0., 1.) * vHow.w;
-      if (cover < .08) discard;
+      if (cover < .5 || dice() >= vHow.w) discard;
       float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
       vec3 glow = ambient(OPEN) + sunlight * (lit * lit * strong * reach);
-      gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, cover);
+      gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -131,20 +136,19 @@ const leafy = {
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
-    ${common}
+    ${mixed}
     precision highp sampler2DArray;
     uniform sampler2DArray leaves;
     varying vec3 vCoord;
     varying vec4 vGlow;
     varying vec3 vWorld;
     void main() {
-      vec4 c = texture(leaves, vCoord);
+      vec4 c = texture(leaves, vCoord, lodShift);
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
       float small = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * float(textureSize(leaves, 0).x * textureSize(leaves, 0).x)));
       float cover = c.a * (1. + small * .3);
-      cover = clamp((cover - .36) / max(fwidth(cover), .06) + .5, 0., 1.) * vGlow.w;
-      if (cover < .08) discard;
-      gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), cover);
+      if (cover < .36 || dice() < 1. - vGlow.w) discard;
+      gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -168,14 +172,14 @@ export function flora(scene, set, plants) {
   const leaves = layers(new URL("leaves.webp", set.folder).href, set.leaf, set.layers, T.SRGBColorSpace);
   const uniforms = {
     ...light,
-    ...breeze,
+    ...wind,
     kinds: { value: kinds },
     sheet: { value: picture("flora.webp", null, T.SRGBColorSpace) },
     shine: { value: picture("flora-sun.webp", T.RedFormat, T.NoColorSpace) },
     strong: { value: set.sun },
     leaves: { value: leaves },
   };
-  const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide, alphaToCoverage: true });
+  const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide });
   const cards = material(card);
   const shape = new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3));
   const fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7];
@@ -231,8 +235,7 @@ export function flora(scene, set, plants) {
   });
 
   let x = Infinity, z = Infinity;
-  return (seconds, eye) => {
-    breeze.clock.value = seconds;
+  return (eye) => {
     if (!eye || Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
     for (const { mine, room, plant, look, mesh, geometry } of close) {
