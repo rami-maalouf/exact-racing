@@ -37,8 +37,9 @@ function move(current, buttons, direction) {
 }
 
 export function navigation(root) {
-  let selected, scope, controller, screen;
+  let selected, scope, controller, screen, early;
   function mark(button) {
+    early = false;
     if (selected === button) return;
     selected?.removeAttribute("data-pad-focus");
     selected = button;
@@ -75,10 +76,15 @@ export function navigation(root) {
       mark(null);
       return;
     }
-    if (selected && !selected.disabled && selected.isConnected && !selected.closest("[hidden]")) return selected;
+    const main = '[data-room="ready"], [data-room="quick"], .primary, [data-log="toggle"]';
+    const kept = selected && !selected.disabled && selected.isConnected && !selected.closest("[hidden]");
+    // a rematch opens only after the last driver finishes. its button then
+    // takes the focus, unless the player has already moved it.
+    if (kept && !(early && [...scope.querySelectorAll(main)].some(visible))) return selected;
     const buttons = choices(remote);
-    const primary = buttons.find(b => b.matches('[data-room="ready"], [data-room="quick"], .primary, [data-log="toggle"]'));
+    const primary = buttons.find(b => b.matches(main));
     mark(primary || buttons.find(b => b.getAttribute("aria-pressed") === "true") || buttons[0]);
+    early = !primary;
     return selected;
   }
   function label() {
