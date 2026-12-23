@@ -53,7 +53,6 @@ export function follower(camera) {
     }
     if (options.camera === "cockpit" && !options.behind) {
       chase.reset();
-      cockpit ??= driverSeat();
       cockpit.sit(camera, player, state, options, now, head, still);
       return cockpit;
     }
@@ -122,5 +121,10 @@ export function follower(camera) {
     );
     camera.rotateZ((onBoard ? bank * 0.82 : 0) + lean);
   }
-  return { follow, reset };
+  // the first call builds the seat for this class of car, before anybody looks from it.
+  function seat(formula) {
+    cockpit ??= driverSeat();
+    return cockpit.prepare(formula);
+  }
+  return { follow, seat, reset };
 }

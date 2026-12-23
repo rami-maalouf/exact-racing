@@ -1,4 +1,4 @@
-import { wheels } from "./chassis.js";
+import { hands } from "./hands.js";
 
 // standard browser positions match the controls in open city streets.
 const menuKeys = { 0: "select", 1: "back", 8: "controls", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" };
@@ -35,18 +35,21 @@ export function axes(pad, gears = false) {
   return { x, y, gas, brake, lookX, lookY, rear: pressed(pad, gears ? 13 : 4) };
 }
 
-function rumble(pad, strength, duration) {
+// each picture renews the effect before the last one ends. milliseconds.
+const refresh = 30, hold = 60;
+function rumble(pad, { heavy, light, brake, gas }) {
   const motor = pad?.vibrationActuator;
   if (!motor?.playEffect) return;
+  const effect = { duration: hold, startDelay: 0, strongMagnitude: heavy, weakMagnitude: light };
+  const triggers = motor.effects?.includes("trigger-rumble");
+  if (triggers) Object.assign(effect, { leftTrigger: brake, rightTrigger: gas });
   try {
-    motor.playEffect("dual-rumble", {
-      duration, startDelay: 0, weakMagnitude: Math.min(1, strength * 1.35), strongMagnitude: strength,
-    })?.catch(() => {});
+    motor.playEffect(triggers ? "trigger-rumble" : "dual-rumble", effect)?.catch(() => {});
   } catch {}
 }
 
 export function gamepad(read = () => navigator.getGamepads?.()) {
-  let current, previous = [], direction, lastPulse = 0, hits, steerBlocked, pedalBlocked;
+  let current, previous = [], direction, lastPulse = 0, last = 0, feel = hands(), steerBlocked, pedalBlocked;
   function sample(mode, gears = false) {
     let devices;
     try {
@@ -82,7 +85,7 @@ export function gamepad(read = () => navigator.getGamepads?.()) {
     if (mode === "menu" && !fresh && !direction) action ??= next;
     direction = next;
     if (fresh) {
-      hits = undefined;
+      feel = hands();
       steerBlocked = pedalBlocked = false;
     }
     if (!input.x || mode !== "drive") steerBlocked = !!input.x;
@@ -95,24 +98,15 @@ export function gamepad(read = () => navigator.getGamepads?.()) {
     };
   }
 
+  // after a picture, when the ride of its wheels is known.
   function feedback(now, car, enabled) {
-    const impact = hits != null && car?.hits > hits;
-    hits = car?.hits;
-    if (!current || !enabled || !car) return;
-    if (impact) {
-      rumble(current, Math.min(1, 0.2 + car.impact / 14), 125);
-      lastPulse = now;
-    } else if (car.kerb > 0.05 && Math.abs(car.speed) > 6 && now - lastPulse > 140) {
-      rumble(current, Math.min(0.38, car.kerb * Math.abs(car.speed) / 120), 60);
-      lastPulse = now;
-    } else if (now - lastPulse > 70) {
-      // a locked or spinning tyre shudders. the controllers pulse against it.
-      const slide = wheels.reduce((most, wheel) => Math.max(most, Math.abs(car["slide" + wheel] ?? 0)), 0);
-      const strength = Math.max(0.3 * Math.min(1, (slide - 1.2) / 3), 0.16 * (car.abs > 0.05), 0.1 * (car.tc > 0.05));
-      if (Math.abs(car.speed) < 3 || strength < 0.04) return;
-      rumble(current, strength, 45);
-      lastPulse = now;
-    }
+    if (!car) return;
+    const felt = feel(car, Math.min(0.1, (now - last) / 1000));
+    last = now;
+    if (!current || !enabled || now - lastPulse < refresh) return;
+    if (Math.max(felt.heavy, felt.light, felt.brake, felt.gas) < 0.04) return;
+    rumble(current, felt);
+    lastPulse = now;
   }
   return { sample, feedback };
 }

@@ -7,12 +7,6 @@ https://polyhaven.com/a/grass_path_2
 Concrete Wall 004
 https://polyhaven.com/a/concrete_wall_004
 
-Tree Small 02 by Rico Cilliers
-Island Tree 02 by Rico Cilliers and Rob Tuytel
-The tree images are orthographic renders of the high resolution models.
-https://polyhaven.com/a/tree_small_02
-https://polyhaven.com/a/island_tree_02
-
 Marble Cliff 06 by Amal Kumar
 https://polyhaven.com/a/marble_cliff_06
 
@@ -22,6 +16,13 @@ https://polyhaven.com/a/aerial_grass_rock
 Dry Ground Rocks by Rob Tuytel
 https://polyhaven.com/a/dry_ground_rocks
 The three scans are packed as tone, light and tint for the rock and the ground.
+
+Pine Bark by Dimitrios Savva
+https://polyhaven.com/a/pine_bark
+
+Palm Tree Bark by Dimitrios Savva and Rico Cilliers
+https://polyhaven.com/a/palm_tree_bark
+The plants themselves grow and are drawn by tools/flora.
 
 The land, the old town and the hills beyond
 Laser heights, ground plans, air photographs and land cover of IGN France,

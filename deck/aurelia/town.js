@@ -1,7 +1,9 @@
 import * as T from "../three.js";
 import { light } from "../light.js";
-import { layers } from "./layers.js";
+import { layers } from "../layers.js";
 import { lay } from "./plan.js";
+
+const here = (name) => new URL(name, import.meta.url).href;
 
 // one material for all that is built: it picks a cell of the sheet for each bay
 // of each storey, paints it, and lights it with the picture of the light.
@@ -12,8 +14,8 @@ function plaster(size) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
-      fronts: { value: layers("fronts.webp", 128, 60, T.SRGBColorSpace) },
-      relief: { value: layers("relief.webp", 128, 60) },
+      fronts: { value: layers(here("fronts.webp"), 128, 60, T.SRGBColorSpace) },
+      relief: { value: layers(here("relief.webp"), 128, 60) },
       lamp: { value: lamp },
       lampSize: { value: new T.Vector2(...size) },
     },
@@ -120,8 +122,11 @@ function plaster(size) {
   });
 }
 
-export function town(scene, lists) {
-  const built = lay(lists).finish(512);
+export async function town(scene, lists, turn) {
+  const plan = lay(lists);
+  await turn();
+  const built = plan.finish(512);
+  await turn();
   const shape = new T.BufferGeometry();
   const put = (name, array, size, normalized = false) => shape.setAttribute(name, new T.BufferAttribute(array, size, normalized));
   put("position", built.position, 3);

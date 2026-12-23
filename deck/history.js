@@ -315,7 +315,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
         loading = run;
         startAudio();
         try {
-          const [frames] = await Promise.all([book.read(run), prepare(vehicleId(run))]);
+          const [frames] = await Promise.all([book.read(run), prepare(vehicleId(run), run.circuit)]);
           const drive = playback(run, frames);
           if (loading !== run || run !== selected || !dialog.open) return;
           if (button.dataset.log === "review") watch(drive);
@@ -365,15 +365,18 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     const { time: elapsed, camera, paused, cut } = review;
     review.cut = false;
     const { cars, place } = drive.at(elapsed);
-    const c = cars[0];
-    const lap = elapsed < lapTime(run.sectors, 0) ? 1 : 2;
-    scrub.value = elapsed;
-    scrub.style.setProperty("--played", (100 * elapsed) / run.time + "%");
-    $(".playback-clock").textContent = time(elapsed) + "  /  " + time(run.time);
-    $(".readout span").textContent =
-      (run.trial ? "Solo" : "P" + place + " / " + cars.length) + "   ·   Lap " + lap + " / 2";
-    $(".readout b").textContent =
-      Math.round(3.6 * Math.hypot(c.speed, c.lateral)) + " km/h   ·   " + (c.gear || "R");
+    if (review.shown !== elapsed) {
+      review.shown = elapsed;
+      const c = cars[0];
+      const lap = elapsed < lapTime(run.sectors, 0) ? 1 : 2;
+      scrub.value = elapsed;
+      scrub.style.setProperty("--played", (100 * elapsed) / run.time + "%");
+      $(".playback-clock").textContent = time(elapsed) + "  /  " + time(run.time);
+      $(".readout span").textContent =
+        (run.trial ? "Solo" : "P" + place + " / " + cars.length) + "   ·   Lap " + lap + " / 2";
+      $(".readout b").textContent =
+        Math.round(3.6 * Math.hypot(c.speed, c.lateral)) + " km/h   ·   " + (c.gear || "R");
+    }
     return {
       state: { phase: "racing", time: elapsed, formula: run.formula, model: vehicleId(run), paused, cars, cut, replay: true },
       options: { line: "off", camera },

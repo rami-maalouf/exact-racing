@@ -41,7 +41,7 @@ export function tooth(x) {
 }
 
 // where one resurfaced section meets the next, read from the aerial pictures.
-const seams = {
+export const seams = {
   spa: [1627, 1655, 1848, 3655, 4182, 5310, 5435, 6422],
   spielberg: [803, 1149, 1361],
   aurelia: [],

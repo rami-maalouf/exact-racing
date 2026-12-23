@@ -8,12 +8,12 @@
 #   COAST_DATA=<folder> uv run tools/coast/ground.py earth    rock, grass and soil from scans, to deck/aurelia/earth.webp
 import json, os, pathlib, sys, time
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay
 from geo import data
-from near import EAST, NORTH, SOUTH, WEST, Views, eyes, grid, land
+from near import EAST, NORTH, SOUTH, STREET, WEST, Views, beside, eyes, grid, land, quay
 from place import SEA, SUN
 
 start = time.time()
@@ -44,16 +44,33 @@ def surface():
     q = np.where((north < -4) & (edge > 6), terraces(away), 0)
     step = np.floor(q) + np.clip((q - np.floor(q)) * 9, 0, 1) * (q > 0.02)
     h = np.where((north < 0) & (edge > 0), np.maximum(h, step * STEP), h)
-    # behind the arches of the quay the ground stays low, so it never shows between the piers.
-    h = np.where((north > 0) & (north < 3.4) & (h <= 4.4), np.minimum(h, 0.1), h)
+    # the street behind the quay is level, and below its arches the ground stays low.
+    pic = Image.new("1", (EAST - WEST, SOUTH - NORTH), 1)
+    ImageDraw.Draw(pic).line([(x - WEST, z - NORTH) for x, z in quay], fill=0)
+    wall = nd.distance_transform_edt(np.asarray(pic))
+    h = np.where((north > 0) & (wall < 8), np.minimum(h, STREET), h)
+    h = np.where((north > 0) & (wall < 3.4), 0.1, h)
     return h.astype(np.float32), q.astype(np.float32), away, north, edge
 
-def net(h, want, tries=16, most=3600):
+def fixed(north):
+    """corners along the road and along the foot and the edge of the street, so that no long triangle cuts through them."""
+    spots = [(x - WEST, z - NORTH) for side in (-15.0, 15.0) for x, z in beside(0, 2396, 9, side)]
+    for deep in (2.4, 4.4):
+        r, c = np.nonzero((np.abs(north - deep) < 0.5) & (north > 0))
+        order = np.random.default_rng(4).permutation(len(r)); kept = []
+        for i in order:
+            if all((c[i] - a) ** 2 + (r[i] - b) ** 2 > 22 for a, b in kept): kept.append((c[i], r[i]))
+        spots += kept
+    return np.array(spots).round().astype(int)
+
+def net(h, want, spots, tries=24, most=4200):
     """put corners where the plain triangles miss the ground by more than `want` metres."""
     rows, cols = h.shape
     r, c = np.meshgrid(np.r_[np.arange(0, rows, 60), rows - 1], np.r_[np.arange(0, cols, 60), cols - 1], indexing="ij")
-    points = np.unique(np.column_stack([c.ravel(), r.ravel()]), axis=0)
+    points = np.unique(np.concatenate([np.column_stack([c.ravel(), r.ravel()]), spots]), axis=0)
     yy, xx = np.mgrid[0:rows, 0:cols]
+    # on a steep face the height is wrong by metres when the face stands a little too far left or right. nobody sees that.
+    want = want * np.sqrt(1 + nd.maximum_filter(np.hypot(*np.gradient(h)), 3) ** 2)
     for k in range(tries):
         fit = LinearNDInterpolator(Delaunay(points), h[points[:, 1], points[:, 0]])
         miss = np.abs(fit(xx, yy) - h) / want
@@ -95,7 +112,7 @@ def shape():
     want = np.clip(away * 0.008, 0.14, 3)
     want = np.where(seen, want, want * 6 + 2)
     want = np.where((edge < -3) | (z < -540), 60, want)
-    points = net(h, want)
+    points = net(h, want, fixed(np.where(z > -480, north, -1)))
     tri = Delaunay(points).simplices
     # drop what lies under the sea or far behind the hills.
     keep = (edge[points[:, 1], points[:, 0]] > -5) & (z[points[:, 1], 0] > -620) & (x[0, points[:, 0]] > -240)
