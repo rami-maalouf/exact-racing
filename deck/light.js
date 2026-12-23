@@ -10,13 +10,13 @@ const hours = {
   // beside them on kemmel, and mist stays low in the valley.
   spa: {
     bearing: 248,
-    height: 36,
-    sunlight: [1.1, 0.985, 0.82],
+    height: 27,
+    sunlight: [1.18, 0.98, 0.72],
     haze: [0.00016, 0.0002, 0.00027],
     floor: 370,
     depth: 260,
     exposure: 1.05,
-    usual: -2.48,
+    usual: -2.61,
   },
   // two hours past noon in high summer. the climb to turn three and the peaks behind it face the sun.
   spielberg: {
@@ -27,7 +27,7 @@ const hours = {
     floor: 670,
     depth: 700,
     exposure: 1,
-    usual: -2.26,
+    usual: -2.27,
   },
   // evening, with the sun low over the open sea and never ahead on the main straight.
   aurelia: {
@@ -53,6 +53,7 @@ export const light = {
   sunlight: { value: new T.Vector3() },
   sunShade: { value: null },
   sunAtlas: { value: new T.Vector4() },
+  skyPart: { value: new T.Vector2() },
   skySoft: { value: null },
   skyPicture: { value: null },
   skyGlow: { value: [new T.Vector3(), new T.Vector3()] },
@@ -84,6 +85,7 @@ T.ShaderChunk.light = `
   uniform samplerCube skySoft;
   uniform sampler2D skyPicture, cloudCover, sunShade;
   uniform vec4 sunAtlas, skyTurn, airLayer;
+  uniform vec2 skyPart;
   uniform mat3 lightFrame;
   #ifdef gl_FragDepthEXT
     uniform float lodShift;
@@ -112,13 +114,15 @@ T.ShaderChunk.light = `
   // the share of the sun that the clouds let through.
   float cloudReach(vec3 world) { return 1. - .7 * texture2D(cloudCover, world.xz / 2048. + skyTurn.zw).r; }
 
-  // the share of the sun that reaches a point on the ground, or a point that
-  // stands above it. that one looks down the sun ray to its shade.
-  float sunReach(vec3 world, float height) {
-    vec2 ground = world.xz - sun.xz * height / sun.y;
-    float seen = texture2D(sunShade, (ground - sunAtlas.xy) * sunAtlas.zw).r;
-    return smoothstep(.42, 1., seen) * cloudReach(world);
+  // the share of the sun, and of the open sky, that reaches a point on the ground. the picture has one number
+  // for both: the sky fills its lower part, and the sun the rest.
+  vec2 reach(vec3 world) {
+    float all = texture2D(sunShade, (world.xz - sunAtlas.xy) * sunAtlas.zw).r;
+    all *= all;
+    return vec2(max(0., all - skyPart.x) / (1. - skyPart.x) * cloudReach(world), 1. - max(0., skyPart.x - all) * skyPart.y);
   }
+  // the share of the sun for a point that stands above the ground. it looks down the sun ray to its shade.
+  float sunReach(vec3 world, float height) { return reach(world - sun * (height / sun.y)).x; }
   float sunReach(vec3 world) { return sunReach(world, 0.); }
 
   // the air between the eye and a point thins with height. it takes a part of
@@ -252,6 +256,9 @@ export function daylight(scene, key, texture) {
   light.airLayer.value.set(floor, 1 / depth, sun.x / flat, sun.z / flat);
   light.exposure.value = exposure;
   light.usual.value = usual;
+  // aurelia has no sky in this picture yet.
+  if (key === "aurelia") light.skyPart.value.set(0.42 ** 2, 0);
+  else light.skyPart.value.set(0.3, 1 / 0.3);
   light.skyGlow.value.forEach((lobe, i) => lobe.set(...glow[i]));
   light.skySoft.value?.dispose();
   light.skySoft.value = softSky(soft);
@@ -304,6 +311,7 @@ export function daylight(scene, key, texture) {
       }`,
     }),
   );
+  sky.name = "sky";
   sky.renderOrder = 1;
   sky.frustumCulled = false;
   scene.add(sky);

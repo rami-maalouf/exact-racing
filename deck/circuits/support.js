@@ -11,7 +11,7 @@ const teams = [white, 0x17476c, 0x8c1321, 0x37393d, 0xe98323, 0xa9b1b8, 0x202531
 // rolling-stock and workshop positions use the adjacent service yard height.
 // the trucks share the scenery's instanced meshes and never enter the race.
 function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
-  const { block, clear, shadow, random } = ctx;
+  const { block, clear, random } = ctx;
   const p = { x, z, h, y: 0 };
   clear(p, spacing * count, 23);
   for (let i = 0; i < count; i++) {
@@ -20,7 +20,6 @@ function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
     q.y = ground(q.x, q.z);
     const body = teams[Math.floor(i / 3) % teams.length],
       cab = i % 3 ? white : body;
-    shadow(q, 2.7, 15.9, 2.9, 0.63);
     block(q, 0, 0, -0.29, 2.26, 1.14, 15.7, black);
     block(q, 0, -1.55, 0.74, 2.51, 3.31, 12.95, body);
     block(q, 0, -1.55, 4.04, 2.51, 0.075, 12.91, white);
@@ -33,10 +32,9 @@ function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
 }
 
 function hall(ctx, ground, x, z, h, length, depth, height) {
-  const { block, clear, shadow, facade, glass } = ctx;
+  const { block, clear, facade, glass } = ctx;
   const p = { x, z, y: ground(x, z), h };
   clear(p, depth + 2, length + 2);
-  shadow(p, depth, length, height, 0.74);
   block(p, 0, 0, -5, depth, 5 + height, length, 0x7c8082);
   block(p, 0, 0, height, depth + 1.3, 0.48, length + 0.92, white);
   for (const edge of [-depth / 2, depth / 2]) {
@@ -53,14 +51,13 @@ function hall(ctx, ground, x, z, h, length, depth, height) {
 function marshalPost(ctx, ground, s, boards, slot) {
   const side = Math.sign(s);
   s = Math.abs(s);
-  const { track, block, shadow, clear, beam, solid, stone, random } = ctx;
+  const { track, block, clear, beam, solid, stone, random } = ctx;
   const r = track.at(s);
   const offset = side * ((side < 0 ? r.left : r.right).wall + 3.68);
   const p = anchor(r, offset);
   if (side > 0) p.h += Math.PI;
   p.y = Math.max(ground(p.x, p.z), p.y - 0.16);
   clear(p, 5, 7);
-  shadow(p, 3.42, 5.89, 2.68, 0.56);
   block(p, 0, 0, -4, 3, 4.53, 5.44, alloy);
   block(p, -1.2, 0, 0.52, 0.24, 2.68, 5.4, steel);
   block(p, 0, 0, 3.16, 3.42, 0.32, 5.88, white);
@@ -98,7 +95,7 @@ function marshalPost(ctx, ground, s, boards, slot) {
 // a low frequency update is enough for the spectator screens. share the
 // texture across both sides of the circuit and leave the rest of the scene static.
 function screens(ctx, ground, sites) {
-  const { track, block, clear, shadow, sign, beam } = ctx;
+  const { track, block, clear, sign, beam } = ctx;
   const map = panel(512, 288, () => {});
   const screen = new T.MeshBasicMaterial({ map, side: T.DoubleSide });
   const c = map.image.getContext("2d");
@@ -117,7 +114,6 @@ function screens(ctx, ground, sites) {
   for (const [x, z, h] of sites) {
     const p = { x, z, y: ground(x, z), h };
     clear(p, 16, 7);
-    shadow(p, 15, 5, 10.4, 0.61);
     for (const i of [-1, 1]) {
       block(p, 5.98 * i, 0, -4, 0.83, 17, 0.83, steel);
       beam(local(p, 5.98 * i, 0, 4.2), local(p, 5.98 * i, 9.1, 0), 0.34, alloy);
