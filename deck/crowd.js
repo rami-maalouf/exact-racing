@@ -449,6 +449,8 @@ function views(set) {
       await paint(material, target, undefined, geometry);
       geometry.dispose();
       material.dispose();
+      // a circuit without people only keeps the two pictures.
+      if (!set.busy) for (const { value } of Object.values(set.uniforms)) if (value?.isTexture) value.dispose();
     },
   };
 }
@@ -459,6 +461,7 @@ export async function portraits(paint) {
 }
 
 export async function crowd(scene, set, people, turn) {
+  set.busy = true;
   set.views ??= views(set);
   const uniforms = {
     ...set.uniforms,
