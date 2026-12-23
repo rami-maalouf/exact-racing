@@ -59,22 +59,29 @@ function shape(rim, brake, lettering, radius) {
   const inner = Math.round(lip / cell), rings = cover ? Math.round(lettered / cell) : inner;
   const wheel = look(rim, inner), still = look(brake ?? { geometry: new T.BufferGeometry().setIndex([]) }, inner);
   const yellow = new T.Color(0xf9cf45);
-  const place = [], colour = [], index = [], mean = [0, 0, 0];
+  const place = [], normal = [], colour = [], inside = [], index = [], mean = [0, 0, 0];
   for (let ring = 0; ring < rings; ring++) {
     const r = ((ring + 0.5) * cell * lip) / (inner * cell), from = ring * sectors;
     const out = ring < inner ? Math.max(face - 0.05, ...wheel.near.subarray(from, from + sectors)) : face + 0.002;
     for (let j = 0; j < sectors; j += 2) {
+      let disc = 0, dark = 0;
       const angle = (j / sectors) * 2 * Math.PI;
       place.push(out, r * Math.cos(angle), r * Math.sin(angle));
+      normal.push(1, 0, 0);
       if (ring < inner) {
         // what passes in front of this place, and the brake in the gaps.
         mean.fill(0);
         for (let i = from; i < from + sectors; i++) {
           const [layer, at] = wheel.near[i] > still.near[from + j] ? [wheel, i] : [still, from + j];
+          const depth = face - layer.near[at];
           for (let k = 0; k < 3; k++) mean[k] += layer.tint[at * 3 + k] / sectors;
+          // the disc glows, and little light comes in behind the spokes.
+          if (layer === wheel && r > 0.105 && r < 0.205 && depth > 0.055 && depth < 0.085) disc += 1 / sectors;
+          dark += T.MathUtils.smoothstep(depth, 0.02, 0.12) / sectors;
         }
       } else yellow.toArray(mean);
       colour.push(...mean, ring < inner ? 1 : cover(r));
+      inside.push(disc, dark);
       if (!ring) continue;
       const wide = sectors / 2, here = ring * wide + j / 2, next = ring * wide + ((j / 2 + 1) % wide);
       index.push(here - wide, here, next, here - wide, next, next - wide);
@@ -82,9 +89,10 @@ function shape(rim, brake, lettering, radius) {
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.Float32BufferAttribute(place, 3));
+  geometry.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
   geometry.setAttribute("color", new T.Float32BufferAttribute(colour, 4));
+  geometry.setAttribute("inside", new T.Float32BufferAttribute(inside, 2));
   geometry.setIndex(index);
-  geometry.computeVertexNormals();
   return geometry;
 }
 
@@ -95,7 +103,8 @@ export function whirl(pivot, radius) {
   const part = (group, name) => group.children.find((mesh) => mesh.name.startsWith(name));
   const rim = part(hub, "Rim"), lettering = part(hub, "Lettering");
   if (!shapes.has(rim.geometry)) shapes.set(rim.geometry, shape(rim, part(pivot, "Calliper"), lettering, radius));
-  const material = new T.MeshStandardMaterial({ vertexColors: true, transparent: true, metalness: 0.45, roughness: 0.42 });
+  const { metalness, roughness } = rim.material;
+  const material = new T.MeshStandardMaterial({ vertexColors: true, transparent: true, metalness, roughness });
   const rings = new T.Mesh(shapes.get(rim.geometry), material);
   rings.visible = false;
   pivot.add(rings);

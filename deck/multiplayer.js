@@ -264,7 +264,7 @@ export function multiplayer(root, identity, icon, callbacks) {
         const info = JSON.parse(event.data);
         prepared = callbacks.prepare(vehicleId(info), info.circuit);
         prepared.catch(() => {
-          if (ws === socket) fail("Couldn’t load the room’s car. Check your connection and try again.");
+          if (ws === socket) fail("Couldn’t load the room’s car or circuit. Check your connection and try again.");
         });
       }
       prepared.then(() => {

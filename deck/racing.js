@@ -13,7 +13,8 @@ import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
-import { driverSetup } from "./setup.js";
+import { driverSetup, exposures } from "./setup.js";
+import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
 import { soloGame } from "./solo.js";
@@ -68,7 +69,7 @@ root.innerHTML = `
       <div class="settings">
         ${carChoices}
         <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
-        <div class="details"></div>
+        <div class="details" role="status"></div>
         ${action("launch", "Start race")}
         <div class="secondary">
           <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
@@ -108,6 +109,7 @@ root.innerHTML = `
       <h2>Paused</h2>
       <div class="tuning"><button data-action="camera">Camera <b></b></button><button data-action="line">Racing line <b></b></button>
       <button data-action="audio">Sound <b></b></button>
+      <button data-action="blur">Motion blur <b></b></button>
       <button data-action="ghost">Ghost <b></b></button>
       <button data-action="aids">Aids <b></b></button><button data-action="gears">Gears <b></b></button>
       <button data-action="live">Live tyres <b></b></button>
@@ -189,7 +191,8 @@ const picker = carPicker(root, options, prepare, choices);
 const booted = () => ready;
 const able = () => ready && (raw || solo) && !picker.loading && prepared === track.key + "/" + options.model;
 const needs = { launch: able, watch: able, online: booted, account: booted, history: booted };
-let wish;
+let wish,
+  failed = "";
 
 const set = (selector, value) => {
   const node = $(selector);
@@ -203,6 +206,7 @@ function record() {
 function selectTrack(next) {
   if (track === next) return;
   track = next;
+  failed = "";
   showCircuit(root, track, dots);
   show(false);
   const url = new URL(location.href);
@@ -305,7 +309,7 @@ function choices() {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
   const mode = options.trial ? "Solo" : "4 drivers";
-  set(".details", mode + "   /   2 laps");
+  set(".details", failed || mode + "   /   2 laps");
   set(".primary span", wish === "launch" ? "Preparing circuit" : options.trial ? "Start time trial" : "Start race");
   for (const id of Object.keys(needs)) $('#garage [data-action="' + id + '"]').setAttribute("aria-busy", wish === id);
   const best = record();
@@ -343,6 +347,7 @@ function choices() {
     line: options.line,
     audio: options.sound ? "on" : "off",
     live: options.setup.live ? "on" : "off",
+    blur: options.setup.blur,
   })) {
     set('#pause [data-action="' + id + '"] b', value);
   }
@@ -461,7 +466,7 @@ function act(id) {
       return;
     }
     if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
-    if (!["camera", "audio", "line", "live"].includes(id)) return;
+    if (!["camera", "audio", "line", "live", "blur"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
@@ -525,6 +530,9 @@ function act(id) {
       break;
     case "live":
       options.setup.toggleLive();
+      break;
+    case "blur":
+      options.setup.cycleBlur();
       break;
     case "shift-up":
     case "shift-down":
@@ -913,19 +921,28 @@ function tick(now) {
   }
   if (wish && needs[wish]()) act(wish);
   const replay = log?.frame(dt);
+  shutter.value = state.paused && !replay ? 0 : exposures[options.setup.blur];
   if (replay) {
     show(!!view?.draw(replay.state, replay.options, replay.dt, now, replay.track));
-    engine.update(replay.state, options.sound);
+    engine.update(options.sound, replay.state, replay.options, replay.track, now);
     lastDraw = 0;
     return;
   }
   const id = vehicleId(state.phase === "menu" ? options : state);
-  if (asked !== track.key + "/" + id && !root.querySelector("dialog[open]")) prepare(id).catch(() => {});
+  if (asked !== track.key + "/" + id && !root.querySelector("dialog[open]")) {
+    const message = "Couldn’t load " + track.name + ". Trying again…";
+    prepare(id).then(() => "", () => message).then((text) => {
+      if (failed === text) return;
+      failed = text;
+      choices();
+    });
+  }
   const resting = state.paused || state.phase === "finished";
   if (!resting || now - lastDraw > 120 || state !== previous) {
     const shown = moment(state, ghostCar, dt, track);
     show(!!view?.draw(shown.state, options, dt, now, track, shown.ghost));
-    if (state.cars.length) engine.update(shown.state, options.sound);
+    engine.update(options.sound, shown.state, options, track, now);
+    inputs.feel(now, shown.state);
     lastDraw = now;
     previous = state;
   }

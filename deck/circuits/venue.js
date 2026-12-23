@@ -1,7 +1,8 @@
 import { kit } from "./kit.js";
+import { loadLand } from "./land.js";
 import { landscape } from "./landscape.js";
 import { asphalt, barriers } from "./road.js";
-import { grandstands, loadGrandstand } from "./grandstands.js";
+import { grandstands, loadStand } from "./grandstands.js";
 import { paddock } from "./paddock.js";
 import { signals } from "./signals.js";
 import { landmarks } from "./landmarks.js";
@@ -10,14 +11,14 @@ import { banks } from "./banks.js";
 
 // a builder waits for its turn between two blocks, so that the page never stops.
 export async function buildGrandPrix(scene, track, texture, turn = async () => {}) {
-  const stand = loadGrandstand(track.key);
-  stand.catch(() => {});
+  const parts = Promise.all([loadLand(track.key), loadStand(track.key)]);
+  parts.catch(() => {});
   const ctx = kit(scene, track, texture);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
-  let screens, flags;
-  await landscape(ctx, async (ground, trees) => {
-    await stand;
-    await turn();
+  let screens;
+  [ctx.land] = await parts;
+  await turn();
+  const show = await landscape(ctx, async (ground, trees) => {
     const crowd = grandstands(ctx);
     await turn();
     paddock(ctx);
@@ -26,7 +27,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
     await turn();
     screens = support(ctx, ground);
     await turn();
-    flags = banks(ctx, crowd, ground, trees);
+    banks(ctx, crowd, ground, trees);
     await turn();
   });
   await turn();
@@ -39,9 +40,9 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   ctx.finish();
   return (time, camera, state) => {
     ctx.cull(camera);
+    show(camera);
     roll(state);
     update(state);
     screens(state);
-    flags(time);
   };
 }

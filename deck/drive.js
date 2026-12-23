@@ -9,6 +9,7 @@ import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { picture } from "./picture.js";
 import { layGround } from "./surface.js";
+import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position } from "./track.js";
 import { framing } from "./framing.js";
@@ -138,7 +139,7 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (name === "firs" || /-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
+  if (/^(firs|lawn)$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
   if (name.endsWith("-view")) return "./circuits/" + name + ".jpg";
   return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
 }
@@ -228,7 +229,8 @@ export function createView(canvas, settings) {
   const { build: buildCar, prepare: loadCar } = garage(lighting);
   const { texture, textures, reload } = trackTextures();
   const line = racingLine(fleetGroup, camera),
-    traces = tyreTraces(fleetGroup);
+    traces = tyreTraces(fleetGroup),
+    alive = life(fleetGroup);
   const teams = new Map(),
     ghosts = new Map();
   let scale = 1,
@@ -277,8 +279,8 @@ export function createView(canvas, settings) {
     // keep the actual valley in view as far as the corners of each survey.
     camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
     daylight(scene, track.key, texture);
-    lighting.bind(track, texture);
     const ground = layGround(warm.paint, textures);
+    lighting.bind(track, texture);
     chase.reset();
     previewTime = 0;
     own.standing = (async () => {
@@ -406,7 +408,6 @@ export function createView(canvas, settings) {
       m.root.rotateY(options.previewAngle ?? 0);
       m.stand(pos, track.start - 41, -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
-      m.stand(pos, track.start - 41, -1.1);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
       const { distance, span, x, y } = framing(width, height, panelEdge);
@@ -452,6 +453,8 @@ export function createView(canvas, settings) {
     lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
+    // the garage opens before the simulation has put its cars on the road.
+    if (state.cars.length) alive(state, track, dt);
     const seconds = menu ? previewTime : state.time;
     moveSky(calm.matches ? 0 : seconds);
     stage.update(seconds, camera, state);

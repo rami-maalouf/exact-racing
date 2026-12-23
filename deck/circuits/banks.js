@@ -1,24 +1,27 @@
 import * as T from "../three.js";
+import { wind } from "../wind.js";
 import { local, anchor } from "./kit.js";
 
 // a few strips of cloth can share one material across the hills and roofs.
-// the pole edge stays fixed. the loose edge folds in the prevailing wind.
+// the pole edge stays fixed. the loose edge folds in the wind, and hangs in a lull.
 function flags(ctx) {
-  const clock = { value: 0 };
   const cloth = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { clock },
+    uniforms: { ...wind },
     vertexShader: `
-      uniform float clock;
+      #include <wind>
       varying vec2 cloth;
       varying float light;
       void main() {
         vec3 p=position;
-        float end=uv.x, t=clock*5.-8.*end+.24*p.x+.12*p.z;
-        float gust=.75+.22*sin(clock*3.+.07*p.z);
-        p.xz+=vec2(-.14,.18)*end*gust*sin(t);
-        p.y+=end*(.09*cos(t*1.24)-.22*end);
-        light=.76+.19*cos(t)*gust;
+        // a passing car pulls at the cloth as well.
+        float push=length(breeze*gust(p.xz)+.1*wake(p.xz,220.))*2.3;
+        float end=uv.x, t=flutter*7.6-7.*end+.24*p.x+.12*p.z;
+        float fold=sin(t)+.4*sin(1.9*t-flutter*2.3+4.*uv.y), taut=smoothstep(.2,1.3,push);
+        p.xz+=vec2(-.14,.18)*end*fold*min(1.4,.35+.6*push);
+        p.xz-=vec2(.32,.26)*end*end*(1.-taut);
+        p.y+=end*(.09*cos(t*1.24)-(.75-.6*taut)*end);
+        light=.76+.19*cos(t)*min(1.,.3+.6*push);
         cloth=uv;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
@@ -45,12 +48,7 @@ function flags(ctx) {
       ctx.quad(cloth, point(a, 0), point(b, 0), point(b, 1), point(a, 1), a, offset, 0.1, 1, 425);
     }
   }
-  return {
-    place,
-    update(time) {
-      clock.value = time;
-    },
-  };
+  return place;
 }
 
 export function banks(ctx, crowd, ground, trees) {
@@ -77,7 +75,7 @@ export function banks(ctx, crowd, ground, trees) {
           crowd.seat(base, -j * 0.9, d - length / 2, base.y + rise, 1.52 + 0.3 * random());
         }
       }
-      if (s % 24 === 7) flag.place({ ...local(base, -3.8, 1.4), h: base.h }, 4.35, 1.11, s === 991);
+      if (s % 24 === 7) flag({ ...local(base, -3.8, 1.4), h: base.h }, 4.35, 1.11, s === 991);
     }
     crowd.finish(520);
   }
@@ -112,7 +110,7 @@ export function banks(ctx, crowd, ground, trees) {
         crowd.seat(q, 0, 0, q.y - 0.05, 1.48 + 0.32 * random());
         count++;
         if (s - last > 24 && k < inner + 10) {
-          flag.place(q, 3.7 + random(), 1.35, random() < 0.36);
+          flag(q, 3.7 + random(), 1.35, random() < 0.36);
           last = s;
         }
       }
@@ -123,8 +121,7 @@ export function banks(ctx, crowd, ground, trees) {
     for (let i = 0; i < 7; i++) {
       const p = track.at(-12 + 43.4 * i);
       const roof = anchor(p, 22.12, (p.right.wall - 22.12) * p.bank + (i < 3 ? 10.85 : 12.87));
-      flag.place(roof, 5.3, 1.5);
+      flag(roof, 5.3, 1.5);
     }
   }
-  return flag.update;
 }

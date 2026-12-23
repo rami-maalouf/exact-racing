@@ -48,7 +48,7 @@ def flowers(dice, colour):
     bloom, pink = leaves(base, way, across(way, dice), 0.13, 0.13, np.array(colour) * dice.uniform(0.7, 1.2, (count, 1)))
     return np.concatenate([green, bloom]), np.concatenate([tint, pink])
 
-def frond(dice, droop, dry=False, count=52):
+def frond(dice, droop, dry=False, count=52, wide=0.016):
     t = np.tile(np.linspace(0.10, 1, count), 2)
     turn = np.repeat([1.0, -1.0], count)
     base = np.stack([0 * t, t * (1 - 0.18 * droop * t), -droop * 0.55 * t**2], 1)
@@ -56,7 +56,7 @@ def frond(dice, droop, dry=False, count=52):
     way = unit(along * 0.75 + np.stack([turn * 0.8, 0 * t, -0.22 - 0.25 * t], 1) + dice.normal(0, 0.05, (2 * count, 3)))
     long = 0.20 * np.sin(np.pi * np.clip(t * 0.86 + 0.10, 0, 1)) ** 0.6 + 0.03
     green = np.array([0.30, 0.20, 0.10] if dry else [0.082, 0.118, 0.034]) * dice.uniform(0.75, 1.3, (2 * count, 1))
-    a, b = leaves(base, way, unit(np.cross(way, along) + 1e-6), long, 0.016, green)
+    a, b = leaves(base, way, unit(np.cross(way, along) + 1e-6), long, wide, green)
     # the stalk in the middle is what catches the light.
     k = np.linspace(0, 1, 9)
     line = np.stack([0 * k, k * (1 - 0.18 * droop * k), -droop * 0.55 * k**2], 1)
@@ -262,3 +262,102 @@ def faces(plant):
     grown = Plant(1, 1); grown.dice, grown.tufts = plant.dice, [t for t in plant.tufts if t[0] is not None]
     if grown.tufts: made.append(grown.foliage())
     return np.concatenate([f for f, _ in made]), np.concatenate([t for _, t in made])
+
+# --- what a plant wears when it stands beside the road: a few flat pictures of clumps.
+class Dress:
+    def __init__(self):
+        self.corners, self.coords, self.layers, self.tubes = [], [], [], []
+    def card(self, layer, low, way, side, high, wide, v=(0, 1)):
+        """pictures that stand on `low`, the middle of their lower edge."""
+        high, wide = np.asarray(high)[..., None], np.asarray(wide)[..., None] / 2
+        self.corners.append(np.stack([low - side * wide, low + side * wide, low + way * high + side * wide, low + way * high - side * wide], 1))
+        self.coords.append(np.tile([[0, v[0]], [1, v[0]], [1, v[1]], [0, v[1]]], (len(low), 1, 1)))
+        self.layers += [layer] * len(low)
+
+def clumps_on(plant, layer, each, size, lift=0.6, under=-0.2):
+    d, dice = Dress(), np.random.default_rng(5)
+    for x, y, z, wide, high in plant.pads:
+        k = np.arange(each)
+        u = under + (1 - under) * (k + dice.random(each)) / each
+        a = k * GOLDEN + dice.uniform(0, 6.28)
+        r = np.sqrt(1 - np.clip(u, -1, 1) ** 2)
+        out = np.stack([np.cos(a) * r, np.sin(a) * r, u], 1)
+        way = unit(out + [0, 0, lift] + dice.normal(0, 0.22, (each, 3)))
+        tall = 2 * wide * size * dice.uniform(0.85, 1.15, each)
+        d.card(layer, np.array([x, y, z]) + out * [wide, wide, high] * 0.62 - way * tall[:, None] * 0.52, way, across(way, dice), tall, tall)
+    return d
+
+def flame(plant, layer, count, wide):
+    d, dice = Dress(), np.random.default_rng(6)
+    k, h = np.arange(count), plant.height
+    t = ((k + 0.5) / count) ** 0.92 * 0.90 + 0.01
+    a = k * GOLDEN
+    r = h * wide * np.minimum(1, t / 0.10) ** 0.5 * np.clip(1 - t, 0, 1) ** 0.58
+    out = np.stack([np.cos(a), np.sin(a), 0 * a], 1)
+    turn = dice.normal(0, 0.35, count)[:, None]
+    side = unit(np.stack([-np.sin(a), np.cos(a), 0 * a], 1) + out * turn)
+    size = h * 0.125 * (1.15 - 0.45 * t)
+    d.card(layer, out * (r * 0.62)[:, None] + [0, 0, 1] * (t * h - size * 0.25)[:, None], unit(out * 0.10 + [0, 0, 1]), side, size, np.minimum(size * 0.95, r * 1.5 + 0.35))
+    return d
+
+def fountain(plant, layer, steps=3):
+    d = Dress()
+    for root, way, side, out, size, droop in plant.fronds:
+        t = np.linspace(0, 1, steps + 1)
+        line = root + size * ((t * (1 - 0.18 * droop * t))[:, None] * way - (droop * 0.55 * t**2)[:, None] * out)
+        for i in range(steps):
+            run = line[i + 1] - line[i]
+            long = np.linalg.norm(run)
+            d.card(layer, line[i][None], (run / long)[None], side[None], np.array([long]), np.array([size * 0.42]), (t[i], t[i + 1]))
+    return d
+
+def rosette(plant, layer):
+    d, k, h = Dress(), np.arange(30), plant.height
+    up, a = np.radians(82 - 72 * (k / 30) ** 0.8), k * GOLDEN
+    way = np.stack([np.cos(a) * np.cos(up), np.sin(a) * np.cos(up), np.sin(up)], 1)
+    d.card(layer, np.tile([0, 0, 0.04], (30, 1)), way, np.stack([-np.sin(a), np.cos(a), 0 * a], 1), np.full(30, h * 0.95), np.full(30, h * 0.30))
+    return d
+
+# how each kind dresses, and how round its wood is: sides and steps of the trunk, the limbs and the twigs.
+dresses = {
+    "umbrella": lambda p: clumps_on(p, "pine", 9, 0.86, lift=0.7), "umbrella-tall": lambda p: clumps_on(p, "pine", 9, 0.86, lift=0.7), "cypress": lambda p: flame(p, "flame", 110, 0.070), "cypress-young": lambda p: flame(p, "flame", 80, 0.095),
+    "palm": lambda p: fountain(p, "frond"), "olive": lambda p: clumps_on(p, "olive", 6, 1.05, under=-0.8), "bush": lambda p: clumps_on(p, "broad", 6, 1.0, under=-0.3),
+    "oleander": lambda p: clumps_on(p, "rose", 6, 1.0, under=-0.3), "oleander-white": lambda p: clumps_on(p, "snow", 6, 1.0, under=-0.3), "agave": lambda p: rosette(p, "blade"),
+}
+
+# --- the pictures on those cards. each fills a square of one metre, with its root at the lower edge.
+def clump(twig, count, size, spread=1.7, seed=2):
+    p = Plant(seed, 1.0); dice = p.dice
+    x, z = dice.uniform(-0.30, 0.30, count), dice.uniform(0.0, 0.52, count)
+    p.tuft(twig, np.stack([x, dice.uniform(-0.15, 0.15, count), z], 1), np.stack([x * spread, dice.normal(0, 0.25, count), 0.55 + 0.6 * z], 1), size * dice.uniform(0.8, 1.15, count))
+    return p
+
+def one_frond():
+    # a card has few pixels for a leaflet, so there are fewer and wider ones.
+    p = Plant(3, 1.0)
+    face, tint = frond(p.dice, 0.0, count=30, wide=0.036)
+    p.tufts.append((None, np.stack([face[..., 0] / 0.42, -face[..., 2], face[..., 1]], -1), tint, None))
+    return p
+
+def one_blade():
+    p = Plant(4, 1.0)
+    t = np.linspace(0, 1, 13)
+    half = 0.40 * (0.62 + 1.5 * t - 2.12 * t**2)
+    for sign, tone in ((-1, 0.9), (1, 1.12)):
+        line, edge = np.stack([0 * t, 0 * t + 0.02, t], 1), np.stack([sign * half, 0 * t, t], 1)
+        p.tufts.append((None, np.stack([line[:-1], line[1:], edge[1:], edge[:-1]], 1), np.tile(np.array([0.155, 0.215, 0.175]) * tone, (12, 1)), None))
+    return p
+
+clumps = {
+    "pine": lambda: clump(needles, 40, 0.50), "flame": lambda: clump(spray, 60, 0.50, 0.45), "olive": lambda: clump(silver, 40, 0.42), "broad": lambda: clump(broad, 34, 0.34),
+    "rose": lambda: clump(rose, 26, 0.40), "snow": lambda: clump(snow, 26, 0.40), "frond": one_frond, "blade": one_blade,
+}
+
+# --- what each circuit asks for: its sun, and for each kind the number of views and the height of its picture.
+# a kind that is nearly round needs five views, the other side is their mirror.
+sets = {
+    "aurelia": {
+        "deck": "aurelia", "sun": (243, 16), "leaf": 160,
+        "kinds": {"umbrella": (8, 168), "umbrella-tall": (8, 176), "cypress": (5, 184), "cypress-young": (5, 128), "palm": (5, 168), "olive": (5, 104), "oak": (5, 120), "bush": (5, 60), "oleander": (5, 80), "oleander-white": (5, 80), "agave": (5, 48)},
+    },
+}

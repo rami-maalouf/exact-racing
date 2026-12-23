@@ -5,16 +5,17 @@ import { panel, weather, wires, zinc } from "../armco.js";
 import { paths } from "../survey/apex.js";
 import { seams } from "../relief.js";
 import { onRoad } from "./kit.js";
+import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
 const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31] };
 
-function surface({ track, texture }) {
+function surface({ track, texture, land }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
       ...ground,
-      grass: { value: texture("grass_path_2_Diffuse") },
+      ...turf(texture, land),
       past: { value: texture(track.key + "-road") },
       stones: { value: texture("stones") },
       wear: { value: texture("wear") },
@@ -39,11 +40,12 @@ function surface({ track, texture }) {
     fragmentShader: `
       #include <light>
       #include <ground>
+      #include <turf>
       varying vec4 strip,verge;
       varying vec3 finish;
       flat varying float seam;
       varying vec3 world,up;
-      uniform sampler2D grass,past;
+      uniform sampler2D past;
       uniform float start,lap,turns;
       uniform vec3 gravel;
       const vec3 white=vec3(.8,.79,.75);
@@ -245,11 +247,14 @@ function surface({ track, texture }) {
         relief*=1.-.5*paint;
         if(edge>-wide) {
           float cover=beyond(edge);
+          // grass creeps over the edge of the pavement and dies back from it.
+          float rim=x-verge.x;
+          if(abs(rim)<.4) rim+=.5*textureGrad(lawn,world.xz*.8,dx*.8,dy*.8).g-.125;
           vec3 lit=colour,concrete=vec3(.3,.285,.26);
           // paint on concrete chips off in small plates, and tyres leave rubber on it.
           vec4 plate=vec4(0.);
           float chip=0.,scuff=0.;
-          if(!loose&&x<=verge.x) {
+          if(!loose&&rim<=0.) {
             plate=stone(vec2(d,s),px.yx,py.yx,23.);
             chip=smoothstep(.62,.4,plate.z+.25*used.b);
             scuff=max(skid,.8*textureGrad(wear,vec2(edge/10.24+.64,s*scale.x+.4),px.yx*scale.yx,py.yx*scale.yx).r);
@@ -292,7 +297,7 @@ function surface({ track, texture }) {
           } else if(outside<bed&&bed>0.) {
             lit=bedding(vec2(s,outside),rock.z*(.62+.4*used.b),lean);
             relief=1.2;polish=.5;
-          } else if(x<=verge.x) {
+          } else if(rim<=0.) {
             vec3 runoff=vec3(.17,.16,.147)*rock.z*(.6+.4*used.b);
             #ifdef SPA
               runoff=spaApron(runoff,s,d,edge,kerb);
@@ -324,9 +329,15 @@ function surface({ track, texture }) {
             lit=mix(runoff,concrete*.6,.8*smoothstep(.95,.35,plate.z+.5*used.b-.25))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
             polish=.3;
           } else {
-            vec3 turf=textureGrad(grass,world.xz/12.,dx/12.,dy/12.).rgb*vec3(.42,.66,.27);
-            turf*=.5+used.b;
-            lit=turf;relief=.5;polish=.6;
+            float room=verge.y-verge.x;
+            vec3 tips=blades(world.xz,dx,dy);
+            vec3 grass=sward(meadow(world.xz)*tips*.54,world);
+            // the mower goes up and down the road, and each way lays the blades over.
+            float way=sin(rim*3.14159*floor(room/1.6)/max(1.6,room));
+            grass*=1.+.11*clamp(way*1.6/max(wide,.2),-1.,1.);
+            // roots, dry stalks and soil show where the grass ends.
+            grass=mix(grass,vec3(.15,.112,.06)*(.45+.55*tips.g),.85-.85*smoothstep(0.,.22,rim));
+            lit=grass;relief=.5;polish=.6;
             if(verge.w>.5) {
               lit=bedding(vec2(s,x-verge.x),rock.z*(.62+.4*used.b),lean);
               relief=1.2;

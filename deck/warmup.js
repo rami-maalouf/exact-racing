@@ -135,6 +135,7 @@ export function warmup(renderer, target) {
       for (let parent = object; parent; parent = parent.parent) set(parent, "visible", true);
       set(object, "frustumCulled", false);
       if (object.count === 0) set(object, "count", 1);
+      if (object.geometry.instanceCount === 0) set(object.geometry, "instanceCount", 1);
       if (!object.geometry.drawRange.count) set(object.geometry.drawRange, "count", 3);
       for (const material of materialsOf(object)) {
         set(material, "depthTest", true);
