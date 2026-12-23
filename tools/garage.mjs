@@ -3,6 +3,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { roadCars, vehicle } from "../deck/models.js";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { started } from "./started.mjs";
 
 const base = process.argv[2] || "http://127.0.0.1:8794/";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -54,6 +55,7 @@ try {
   });
   await page.goto(new URL("?track=spa", base).href);
   await page.waitForSelector("#racing.drawn");
+  await started(page);
   assert.deepEqual(
     requests.filter((name) =>
       ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb"].includes(name),

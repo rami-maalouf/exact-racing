@@ -4,13 +4,17 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { seed } from "./seed.mjs";
+import { started } from "./started.mjs";
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
-const garage = () => page.waitForSelector("#garage", { timeout: 35000 });
+const garage = async () => {
+  await page.waitForSelector("#garage", { timeout: 35000 });
+  await started(page);
+};
 const click = (action, parent = "garage") => page.locator(`#${parent} [data-action="${action}"]`).click();
 const log = (action) => page.locator(`#history [data-log="${action}"]`).click();
 const key = (name) => page.keyboard.press(name);

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { circuits } from "../deck/track.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
+import { started } from "./started.mjs";
 
 const base = process.argv[2] || "http://127.0.0.1:8794/";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -329,6 +330,7 @@ async function finish(t, formula) {
 try {
   const [original, spa, ring] = circuits;
   await page.goto(new URL("?track=unknown", base).href);
+  await started(page);
   await select(original);
   await page.keyboard.press("ArrowLeft");
   await select(ring);
@@ -337,6 +339,7 @@ try {
   await page.keyboard.press("ArrowRight");
   await select(spa);
   await page.reload();
+  await started(page);
   await select(spa);
   for (const t of [spa, ring]) {
     checkWarnings(t);
