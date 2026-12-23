@@ -178,6 +178,8 @@ export function trackTextures() {
     known = new Set();
   function load(name) {
     const picture = pictures.get(name);
+    // after a lost context the size of the old picture must not pass for the picture.
+    picture.source.data = null;
     // the browser still has the file of a circuit that comes back.
     picture.loaded = unpack(name, known.has(name) ? "force-cache" : "default").then((image) => {
       known.add(name);
