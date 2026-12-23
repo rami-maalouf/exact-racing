@@ -2,6 +2,7 @@ import { vehicle, vehicleId } from "./models.js";
 import * as T from "./three.js";
 import { fittings, finishes, black, charcoal, steel, ivory } from "./cockpit-kit.js";
 import { light } from "./light.js";
+import { cabinLight } from "./cabin-light.js";
 import { steering } from "./wheel.js";
 import { rearView, glass } from "./mirrors.js";
 import { instruments } from "./instruments.js";
@@ -132,7 +133,7 @@ function cabin({ box, tube, knob }) {
   );
   box([0, 685, -771], [1520, 286, 502], 0x191e27, 54);
   box([0, 740, -652], [1452, 163, 257], 0x35383d, 18, undefined, "carbon");
-  box([0, 807, -520], [1448, 4, 8], 0xbb240d, 1);
+  for (let x = -716; x < 720; x += 15) box([x, 807, -519], [9, 3, 5], 0xbb240d, 0);
   box([-350, 835, -702], [394, 257, 209], charcoal, 30);
   box([-350, 898, -628], [341, 154, 82], 0x333840, 19, [-0.18, 0, 0], "carbon");
   box([-350, 898, -588], [307, 108, 37], black, 14, [-0.18, 0, 0]);
@@ -154,15 +155,18 @@ function cabin({ box, tube, knob }) {
   }
 }
 
-function model(materials, formula, reflection) {
+function model(materials, formula, reflection, pane) {
   const root = new T.Scene();
   root.name = formula ? "Formula seat" : "GT seat";
-  const sun = new T.DirectionalLight(0xfff1de, formula ? 2.45 : 0.92);
+  const sun = new T.DirectionalLight(0xffffff, 3);
   const sky = new T.HemisphereLight(0xffffff, 0x7f7069, 1.65);
   root.add(sun, sky);
   const dash = fittings(root, materials);
   if (formula) tub(root, dash);
-  else cabin(dash);
+  else {
+    cabin(dash);
+    root.add(pane);
+  }
   const mirrors = glass(root, dash, reflection, formula);
   dash.build();
   const { wheel, turn } = steering(root, materials, formula);
@@ -174,16 +178,19 @@ export function driverSeat() {
   // the first visit creates one mirror target and a steering assembly for
   // that class. a second driver, a replay or a track change reuses them.
   const materials = finishes();
+  const shine = cabinLight(Object.values(materials));
   const reflection = rearView();
   const seats = new Map();
   let current, player;
   const local = new T.Quaternion(),
-    frame = new T.Matrix4();
+    frame = new T.Matrix4(),
+    seat = new T.Matrix4(),
+    beam = new T.Vector3();
   const view = new T.PerspectiveCamera(70, 1, 28, 2200);
   const eye = view.position;
   const hidden = [];
   function prepare(formula) {
-    if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.target.texture));
+    if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.target.texture, shine.pane));
     return seats.get(formula).root;
   }
   function sit(camera, car, state, options, now, head, still) {
@@ -215,6 +222,8 @@ export function driverSeat() {
     body.getWorldQuaternion(camera.quaternion);
     camera.rotateY(Math.PI);
     local.copy(camera.quaternion).invert();
+    seat.makeScale(-0.001, 0.001, -0.001).setPosition(0, raise, 0).premultiply(body.matrixWorld);
+    shine.sit(formula ? "formula" : "gt", seat, beam.copy(light.sun.value).applyQuaternion(local));
     camera.quaternion.multiply(view.quaternion);
 
     camera.fov = head.wide + clamp(

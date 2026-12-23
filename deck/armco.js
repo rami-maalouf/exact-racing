@@ -77,14 +77,22 @@ export function wires(c) {
 export function weather(material, wear) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wear = { value: wear };
+    // where a car has hit the wall changes slowly, so the corners of a panel know it.
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <uv_pars_vertex>", "#include <uv_pars_vertex>\nuniform sampler2D wear;\nvarying float vHit;")
+      .replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nvHit = smoothstep(.42, .52, textureLod(wear, vec2(.13, vMapUv.x * .031), 4.).b);",
+      );
+    // one soft read is enough for marks on a wall that the eye sees from the side.
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <map_pars_fragment>", "#include <map_pars_fragment>\nuniform sampler2D wear;")
+      .replace("#include <map_pars_fragment>", "#include <map_pars_fragment>\nuniform sampler2D wear;\nvarying float vHit;")
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
-        vec3 mark = texture2D(wear, vec2(.42 + .16 * vMapUv.y, vMapUv.x * .43)).rgb;
-        float hit = smoothstep(.42, .52, texture(wear, vec2(.13, vMapUv.x * .031), 4.).b);
-        float scrape = hit * smoothstep(.1, .5, mark.r) * smoothstep(0., .25, vMapUv.y) * smoothstep(1., .7, vMapUv.y);
+        vec2 at = vec2(.42 + .16 * vMapUv.y, vMapUv.x * .43), dx = 1024. * dFdx(at), dy = 1024. * dFdy(at);
+        vec3 mark = textureLod(wear, at, .25 * log2(max(dot(dx, dx) * dot(dy, dy), 1.))).rgb;
+        float scrape = vHit * smoothstep(.1, .5, mark.r) * smoothstep(0., .25, vMapUv.y) * smoothstep(1., .7, vMapUv.y);
         float dirt = smoothstep(.6, 0., vMapUv.y) * (.3 + mark.b);
         diffuseColor.rgb *= (.75 + .5 * mark.b) * (1. - .8 * scrape);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11, .09, .062), min(.85, dirt));`,
@@ -139,6 +147,8 @@ export function guardrails(track, { scene, offset, mesh, block, shadow, texture,
   const wire = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
     transparent: true,
+    // no light work for the air between the wires.
+    alphaTest: 0.01,
     depthWrite: false,
     side: T.DoubleSide,
   });
