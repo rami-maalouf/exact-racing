@@ -49,7 +49,9 @@ export function neck() {
     head.ahead = firm * along.at;
     head.up = firm * up.at - 0.3 * teeth;
     head.yaw = turn.at;
-    head.pitch = rise.at - 0.3 * head.ahead - 0.45 * body.nose - 0.4 * shake.nose - 0.12 * teeth;
+    // most of a head is in front of its neck. it nods at the first bite of the brakes and at each new gear, not while they last.
+    const nod = firm * soft(0.15 * along.rate, 0.05);
+    head.pitch = rise.at - nod - 0.3 * head.ahead - 0.45 * body.nose - 0.4 * shake.nose - 0.12 * teeth;
     head.lean = -0.25 * head.right - 0.5 * body.right - 0.35 * shake.right - 0.1 * tip;
     return head;
   }
