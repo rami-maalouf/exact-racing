@@ -39,7 +39,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
     banks(ctx, people, ground, wood);
     await turn();
   });
-  const watch = await crowd(scene, bodies, people.rows, turn);
+  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
   await turn();
   const roll = asphalt(ctx);
   await turn();
