@@ -153,6 +153,38 @@ function plaster(size) {
   return { material, mirror };
 }
 
+// the triangles in eight groups that lie together, so that the graphics card skips the houses beside and behind the eye.
+// three times each group falls apart in the middle of its longer side.
+async function quarters(index, position, turn) {
+  const count = index.length / 3;
+  const middle = [0, 2].map((axis) => Float32Array.from({ length: count }, (_, i) => {
+    const at = (k) => position[index[i * 3 + k] * 3 + axis];
+    return (at(0) + at(1) + at(2)) / 3;
+  }));
+  let groups = [Uint32Array.from({ length: count }, (_, i) => i)];
+  for (let round = 0; round < 3; round++) {
+    await turn();
+    groups = groups.flatMap((group) => {
+      const sides = middle.map((values) => Float32Array.from(group, (i) => values[i]).sort());
+      const width = sides.map((values) => values.at(-1) - values[0]);
+      const axis = width[0] > width[1] ? 0 : 1;
+      const edge = sides[axis][group.length >> 1];
+      return [group.filter((i) => middle[axis][i] < edge), group.filter((i) => middle[axis][i] >= edge)];
+    });
+  }
+  const sorted = new index.constructor(index.length), spot = new T.Vector3();
+  let to = 0;
+  return groups.map((group) => {
+    const box = new T.Box3(), start = to;
+    for (const i of group)
+      for (let k = 0; k < 3; k++, to++) {
+        sorted[to] = index[i * 3 + k];
+        box.expandByPoint(spot.fromArray(position, sorted[to] * 3));
+      }
+    return { sorted, start, count: to - start, ball: box.getBoundingSphere(new T.Sphere()) };
+  });
+}
+
 export async function town(scene, lists, turn) {
   const mason = lay(lists);
   await turn();
@@ -166,12 +198,18 @@ export async function town(scene, lists, turn) {
   put("spot", built.spot, 2);
   put("paint", built.paint, 4, true);
   put("skin", built.skin, 4, true);
-  shape.setIndex(new T.BufferAttribute(built.index, 1));
   const { material, mirror } = plaster(built.size);
-  const mesh = new T.Mesh(shape, material);
-  mesh.name = "town";
-  mesh.frustumCulled = false;
-  scene.add(mesh);
+  let order;
+  for (const { sorted, start, count, ball } of await quarters(built.index, built.position, turn)) {
+    order ??= new T.BufferAttribute(sorted, 1);
+    const group = new T.BufferGeometry();
+    for (const name in shape.attributes) group.setAttribute(name, shape.attributes[name]);
+    group.setIndex(order).setDrawRange(start, count);
+    group.boundingSphere = ball;
+    const mesh = new T.Mesh(group, material);
+    mesh.name = "town";
+    scene.add(mesh);
+  }
   tubes(scene, [...mason.tubes, ...mason.flock]);
   // the same faces and birds once more, upside down in the salt pans.
   const upturned = ([x, y, z, r]) => [x, 2 * PAN - Math.max(y, PAN), z, r];
