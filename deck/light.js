@@ -16,7 +16,7 @@ const hours = {
     floor: 370,
     depth: 260,
     exposure: 1.05,
-    usual: -2.54,
+    usual: -2.48,
   },
   // two hours past noon in high summer. the climb to turn three and the peaks behind it face the sun.
   spielberg: {
@@ -27,7 +27,7 @@ const hours = {
     floor: 670,
     depth: 700,
     exposure: 1,
-    usual: -2.69,
+    usual: -2.26,
   },
   // evening, with the sun low over the open sea and never ahead on the main straight.
   aurelia: {
@@ -38,7 +38,7 @@ const hours = {
     floor: 0,
     depth: 900,
     exposure: 1.2,
-    usual: -2.49,
+    usual: -2.05,
   },
 };
 
