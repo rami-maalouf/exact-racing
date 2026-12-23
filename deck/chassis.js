@@ -10,7 +10,7 @@ export const words = [
   // newtons per kilogram of car, then degrees celsius and worn tread.
   ...each("load"), ...each("surface"), ...each("core"), ...each("disc"), ...each("wear"),
   "pitch", "pitchRate", "roll", "rollRate", "heave", "heaveRate",
-  "side", "rack", "line", "hold", "abs", "tc", "esc", "tow", "wash",
+  "side", "rack", "line", "hold", "abs", "tc", "esc", "tow", "wash", "urge",
 ];
 
 export function readChassis(car, values, from = 0) {
@@ -34,3 +34,22 @@ export const aids = [
   { id: "off", label: "Off", hint: "Wheels lock and spin. Every slide is yours" },
 ];
 export const aidIndex = (id) => Math.max(0, aids.findIndex((aid) => aid.id === id));
+
+// tread temperatures in degrees celsius where each compound gives all of its
+// grip. these mirror Spec::window in logic/src/chassis.rs.
+export function tyreWindow(model) {
+  if (model === "formula") return [82, 112];
+  return ["gt3", "vector"].includes(model) ? [72, 106] : [58, 98];
+}
+export const tread = (car, wheel) => 0.6 * car["surface" + wheel] + 0.4 * car["core" + wheel];
+
+// slip on one axle over the slip at peak grip, weighted by load. an unloaded
+// inside wheel can slide a long way without mattering to the car.
+export function axleSlip(car, axle, read = (wheel) => Math.hypot(car["angle" + wheel], car["slide" + wheel])) {
+  let total = 0, load = 0;
+  for (const wheel of [axle + "L", axle + "R"]) {
+    total += read(wheel) * car["load" + wheel];
+    load += car["load" + wheel];
+  }
+  return load ? total / load : 0;
+}

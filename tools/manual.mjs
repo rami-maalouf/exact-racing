@@ -51,7 +51,11 @@ async function drive(car) {
       () => {
         const state = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
         const [driver, , rival] = state.cars;
-        const alongside = rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5;
+        // the pack squeezes a gt before it draws level, so aim at the corner
+        // of the car ahead as soon as there is an angle to it.
+        const alongside = state.formula
+          ? rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5
+          : rival.s - driver.s < 7.2 && rival.offset < driver.offset - 1.2;
         return state.phase === "racing" && alongside && state;
       },
       null,
@@ -95,7 +99,9 @@ async function drive(car) {
     assert.ok(driver.speed < before.cars[0].speed);
     assert.ok(other.speed > before.cars[rival].speed);
     assert.ok(Math.abs(driver.yaw - before.cars[0].yaw) > 0.1);
-    assert.ok(Math.abs(other.yaw - before.cars[rival].yaw) > 0.1);
+    // a push along the length of the other car moves it without turning it much.
+    const endOn = Math.abs(driver.s - other.s) > 4.4;
+    assert.ok(endOn || Math.abs(other.yaw - before.cars[rival].yaw) > 0.1);
     const after = await wait(hit.time + 0.65);
     assert.equal(after.cars[0].steer, 0);
     assert.ok(Math.abs(after.cars[0].h - before.cars[0].h) > 0.03);

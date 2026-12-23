@@ -223,6 +223,11 @@ impl Car {
 
     fn gearbox(&mut self, spec: Spec, c: Controls, dt: f32) {
         self.shifting = (self.shifting - dt).max(0.);
+        // braking and a loaded corner both mean the driver wants the engine
+        // ready. only a relaxed cruise lets it settle into a higher gear.
+        let busy = self.brake > 0. || self.ay.abs() > 0.3 * spec.grip;
+        let relax = if busy { 0.04 } else { 0.3 };
+        self.chassis.urge = self.throttle.max(self.chassis.urge - relax * dt);
         let previous = self.gear;
         if self.speed.abs() < 1.5 {
             self.gear = if c.reverse { 0 } else { 1 };
@@ -239,7 +244,7 @@ impl Car {
                 }
             } else if let Some(vehicle) = spec.road_car {
                 self.gear =
-                    (vehicle.gears_at(i, self.speed, self.throttle, self.brake > 0.) + 1) as u8;
+                    (vehicle.gears_at(i, self.speed, self.chassis.urge, self.brake > 0.) + 1) as u8;
             } else if self.speed > spec.gear_limits[i] * UPSHIFT && i + 1 < spec.gear_limits.len() {
                 self.gear += 1;
             } else if i > 0 && self.speed < spec.gear_limits[i - 1] * 0.84 {

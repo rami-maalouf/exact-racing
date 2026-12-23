@@ -109,6 +109,9 @@ pub struct Chassis {
     // share of drag and downforce lost behind another car.
     pub tow: f32,
     pub wash: f32,
+    // the most throttle used recently. an automatic gearbox reads this, so
+    // easing off in a corner does not make it change up and straight back.
+    pub(crate) urge: f32,
 }
 
 // everything the driver, engine and road impose on the wheels in one step.
@@ -238,7 +241,7 @@ impl Chassis {
 
     // one list drives both directions of the network snapshot, the published
     // frame and the names in deck/chassis.js. add new values at the end.
-    pub(crate) const WORDS: usize = 8 * 4 + 3 * 2 + 9;
+    pub(crate) const WORDS: usize = 8 * 4 + 3 * 2 + 10;
     pub(crate) fn words(&mut self) -> [&mut f32; Self::WORDS] {
         let [a0, a1, a2, a3] = &mut self.spin;
         let [b0, b1, b2, b3] = &mut self.angle;
@@ -299,6 +302,7 @@ impl Chassis {
             &mut self.esc,
             &mut self.tow,
             &mut self.wash,
+            &mut self.urge,
         ]
     }
 
