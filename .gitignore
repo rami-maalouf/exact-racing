@@ -11,6 +11,7 @@ __pycache__/
 /.baked-assets.json
 
 /node_modules/
+/tools/motors/mcqueen/
 /deck/three.js
 /deck/three-license.txt
 /deck/grid.wasm

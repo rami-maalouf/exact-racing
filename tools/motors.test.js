@@ -183,7 +183,7 @@ test("both sets of front wishbones and rods enter the painted Formula nose", asy
 test("new road events default to the GT3 while older ghosts retain their chassis", () => {
   expect(selectedCar(null)).toBe("gt3");
   for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("gt3");
-  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63"].entries()) {
+  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63", "mcqueen"].entries()) {
     expect(vehicle(id).index).toBe(i);
     if (id !== "vector") expect(selectedCar(id)).toBe(id);
     expect(vehicleId({ model: id, formula: id === "formula" })).toBe(id);
@@ -192,14 +192,19 @@ test("new road events default to the GT3 while older ghosts retain their chassis
   expect(vehicleId({ formula: true })).toBe("formula");
 });
 
-test("the four road cars fit their contact geometry and share three compressed shells", async () => {
+test("the road cars fit their contact geometry, sharing compressed shells where procedural", async () => {
   const bodies = new Map();
   const ghosts = new Map();
   const light = circuitLight();
   let total = 0;
   for (const car of roadCars) {
+    // the film car is a licensed fan model with painted textures, not
+    // a procedural shell. it answers to the same rig contract.
+    const textured = car.id === "mcqueen";
     if (!bodies.has(car.asset)) {
       const file = glb(car.asset);
+      // a licensed film car still has to be kind to a connection.
+      expect(file.size).toBeLessThan(textured ? 8_000_000 : 750_000);
       total += file.size;
       const { scene, parser } = await loader.parseAsync(await file.arrayBuffer(), "");
       expect(parser.json.extensionsRequired).toContain("EXT_meshopt_compression");
@@ -208,21 +213,23 @@ test("the four road cars fit their contact geometry and share three compressed s
         if (!node.isMesh) return;
         faces += node.geometry.index.count / 3;
         expect(node.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
-        expect(node.material.map).toBeNull();
+        if (!textured) expect(node.material.map).toBeNull();
       });
-      expect(faces).toBeLessThan(55000);
+      expect(faces).toBeLessThan(textured ? 340000 : 55000);
       bodies.set(car.asset, scene);
     }
     const source = bodies.get(car.asset);
     const rig = motor(source);
     const { wheels, body, radius } = rig;
     body.traverse(light.coat);
-    const glass = body.getObjectByName("Glass").material;
-    expect(glass.depthWrite).toBe(true);
-    const rival = motor(source);
-    rival.body.traverse(light.coat);
-    // a second rig shares the glass and must not expose the line through the first.
-    expect(glass.depthWrite).toBe(true);
+    const glass = body.getObjectByName("Glass")?.material;
+    if (glass) {
+      expect(glass.depthWrite).toBe(true);
+      const rival = motor(source);
+      rival.body.traverse(light.coat);
+      // a second rig shares the glass and must not expose the line through the first.
+      expect(glass.depthWrite).toBe(true);
+    }
     expect(body.getObjectByName("Paint").geometry).toBe(source.getObjectByName("Paint").geometry);
     expect(wheels[2].position.z - wheels[0].position.z).toBeCloseTo(car.axle, 4);
     for (const wheel of wheels) expect(wheel.position.y).toBeCloseTo(radius, 4);
@@ -237,8 +244,8 @@ test("the four road cars fit their contact geometry and share three compressed s
     expect(ghost.root.children).toHaveLength(5);
     expect(ghosts.get(car.id)).toBeGreaterThan(10000);
   }
-  expect(bodies.size).toBe(3);
-  expect(total).toBeLessThan(2_000_000);
+  expect(bodies.size).toBe(4);
+  expect(total).toBeLessThan(8_000_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
 });
 

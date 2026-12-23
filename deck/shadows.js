@@ -17,7 +17,7 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
         value: new T.Vector3(
           halfWidth,
           halfLength,
-          tall ? 1.97 : id === "m3" ? 1.43 : id === "formula" ? 1.04 : 1.28,
+          tall ? 1.97 : id === "mcqueen" ? 1.59 : id === "m3" ? 1.43 : id === "formula" ? 1.04 : 1.28,
         ),
       },
       radius: { value: body.userData.radius },

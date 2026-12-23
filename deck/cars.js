@@ -59,11 +59,12 @@ function createCar(id, index, source, plate, lighting) {
   const root = new T.Group();
   const rig = motor(
     source,
-    formula ? null : plate.clone(),
+    formula || id === "mcqueen" ? null : plate.clone(),
     formula || id === "vector" ? colours(index) : null,
   );
   if (rig.wing) rig.wing.visible = id !== "touring";
-  rig.paint.color.setHex(index === 0 && finishes[id] ? finishes[id] : palette[index]);
+  // the film livery is baked into the paint texture; white keeps it true.
+  rig.paint.color.setHex(id === "mcqueen" ? 0xffffff : index === 0 && finishes[id] ? finishes[id] : palette[index]);
   const brakes = brakeLights(source, rig);
   const offset = formula ? -0.196 : 0;
   const rear = rig.wheels[0].position;

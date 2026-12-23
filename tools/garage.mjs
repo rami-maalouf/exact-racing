@@ -56,7 +56,7 @@ try {
   await page.waitForSelector("#garage");
   assert.deepEqual(
     requests.filter((name) =>
-      ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb"].includes(name),
+      ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb", "lightning-mcqueen.glb"].includes(name),
     ),
     ["porsche-911-gt3.glb"],
   );
@@ -77,7 +77,13 @@ try {
         const blocked = [];
         for (const x of [-0.28, 0, 0.28]) {
           ray.setFromCamera(new T.Vector2(x, 0), camera);
-          const hits = ray.intersectObject(car, true).filter((h) => h.object.visible && h.distance < 3);
+          const hits = ray
+            .intersectObject(car, true)
+            .filter((h) => {
+              // a hidden parent (Glass, Driver) takes its children with it.
+              for (let o = h.object; o && o !== car; o = o.parent) if (!o.visible) return false;
+              return h.distance < 3;
+            });
           if (hits.length) blocked.push(hits[0].object.name);
         }
         window.windshield = blocked;
@@ -101,7 +107,7 @@ try {
   await click("models");
   await page.keyboard.press("Escape");
   await picker.waitFor({ state: "hidden" });
-  for (const model of ["m3", "touring", "g63", "gt3", "formula"]) {
+  for (const model of ["m3", "touring", "g63", "gt3", "mcqueen", "formula"]) {
     if (model === "formula") await click(model);
     else if (model !== "m3") {
       await click("models");

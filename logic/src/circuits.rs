@@ -219,7 +219,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
 fn production_grids_can_finish_without_cutting_corners_or_contact() {
     let mut failures = 0;
     for track in crate::track::CIRCUITS {
-        for model in [Model::Gt3, Model::Touring, Model::M3, Model::G63] {
+        for model in [Model::Gt3, Model::Touring, Model::M3, Model::G63, Model::Mcqueen] {
             for trial in [true, false] {
                 let mut o = grand_prix(track.key, false, trial);
                 o.vehicle = model.id().into();
