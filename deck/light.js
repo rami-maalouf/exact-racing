@@ -16,6 +16,7 @@ const hours = {
     floor: 370,
     depth: 260,
     exposure: 1.05,
+    usual: -2.54,
   },
   // two hours past noon in high summer. the climb to turn three and the peaks behind it face the sun.
   spielberg: {
@@ -26,6 +27,7 @@ const hours = {
     floor: 670,
     depth: 700,
     exposure: 1,
+    usual: -2.69,
   },
   // evening, with the sun low over the open sea and never ahead on the main straight.
   aurelia: {
@@ -36,6 +38,7 @@ const hours = {
     floor: 0,
     depth: 900,
     exposure: 1.2,
+    usual: -2.49,
   },
 };
 
@@ -64,7 +67,13 @@ export const light = {
   airCool: { value: new T.Vector3() },
   airWarm: { value: new T.Vector3() },
   airLayer: { value: new T.Vector4() },
+  // the brightness that needs this exposure, in stops, for the middle of the picture.
   exposure: { value: 1 },
+  usual: { value: 0 },
+  // the picture before this one, small, and where a point of the world was in it. for a
+  // mirror that looks ahead. right after a cut there is none, and the place has w = 0.
+  lastPicture: { value: null },
+  lastPlace: { value: new T.Matrix4() },
   lodShift: { value: 0 },
 };
 
@@ -231,7 +240,7 @@ function cover() {
 
 // set the hour before the circuit is built.
 export function daylight(scene, key, texture) {
-  const { bearing, height, sunlight, haze, floor, depth, exposure } = hours[key];
+  const { bearing, height, sunlight, haze, floor, depth, exposure, usual } = hours[key];
   const { air, warm, glow, shape, soft } = skies[key];
   const { degToRad } = T.MathUtils;
   sun.setFromSphericalCoords(1, degToRad(90 - height), degToRad(180 - bearing));
@@ -242,6 +251,7 @@ export function daylight(scene, key, texture) {
   light.airWarm.value.set(...warm);
   light.airLayer.value.set(floor, 1 / depth, sun.x / flat, sun.z / flat);
   light.exposure.value = exposure;
+  light.usual.value = usual;
   light.skyGlow.value.forEach((lobe, i) => lobe.set(...glow[i]));
   light.skySoft.value?.dispose();
   light.skySoft.value = softSky(soft);
