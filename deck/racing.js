@@ -1,5 +1,6 @@
 import { vehicle, vehicleId, selectedCar } from "./models.js";
 import { carChoices, carPicker } from "./garage.js";
+import { between } from "./between.js";
 import { circuits, circuit } from "./track.js";
 import { framing, reach } from "./framing.js";
 import { selector, showCircuit, location as trackLocation } from "./venues.js";
@@ -887,6 +888,7 @@ window.addEventListener("resize", () => {
   if (!drawn && !garage.hidden) lay();
 });
 
+const moment = between();
 let last = 0,
   lastDraw = 0;
 const started = performance.now();
@@ -920,8 +922,9 @@ function tick(now) {
   if (asked !== track.key + "/" + id && !root.querySelector("dialog[open]")) prepare(id).catch(() => {});
   const resting = state.paused || state.phase === "finished";
   if (!resting || now - lastDraw > 120 || state !== previous || view?.busy) {
-    show(!!view?.draw(state, options, dt, now, track, ghostCar));
-    if (state.cars.length) engine.update(state, options.sound);
+    const shown = moment(state, ghostCar, dt, track);
+    show(!!view?.draw(shown.state, options, dt, now, track, shown.ghost));
+    if (state.cars.length) engine.update(shown.state, options.sound);
     lastDraw = now;
     previous = state;
   }

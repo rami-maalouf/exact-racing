@@ -11,6 +11,8 @@ async function capture(key) {
   const { trackTextures } = await import("/deck/drive.js");
   const { buildGrandPrix } = await import("/deck/circuits/venue.js");
   const { daylight } = await import("/deck/light.js");
+  const { layGround } = await import("/deck/surface.js");
+  const { warmup } = await import("/deck/warmup.js");
   const { sites } = await import("/deck/circuits/sites.js");
   const { local } = await import("/deck/circuits/kit.js");
   const track = circuits.find((t) => t.key === key);
@@ -19,9 +21,10 @@ async function capture(key) {
   const probe = new T.CubeCamera(0.1, 32000, new T.WebGLCubeRenderTarget(512, { type: T.HalfFloatType }));
   const spa = key === "spa";
   probe.position.copy(local(sites[key], spa ? 4.2 : 1.27, spa ? 5.9 : 21.1));
-  const { texture, loaded } = trackTextures();
+  const { texture, textures, loaded } = trackTextures();
   // start from sky reflections, so generation never reads its own output.
   daylight(scene, key, texture);
+  await layGround(warmup(renderer).paint, textures);
   const update = await buildGrandPrix(scene, track, (name, repeat) =>
     texture(name.endsWith("-view") ? "clouds" : name, repeat),
   );

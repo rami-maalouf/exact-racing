@@ -1,5 +1,5 @@
 import { guardrails } from "./armco.js";
-import { pavement, kerbs } from "./surface.js";
+import { asphalt } from "./circuits/road.js";
 import * as T from "./three.js";
 import { coast } from "./coast.js";
 import { light, sun } from "./light.js";
@@ -143,9 +143,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
     steel = 0x676d6d,
     black = 0x171f25,
     blue = 0x22333d;
-  pavement(track, { texture, mesh, offset, shadows });
-  await turn();
-  kerbs(track, { mesh, offset, texture, groundMaterial });
+  const roll = asphalt({ track, texture, mesh });
   await turn();
   // continuous safety rail and braking distance boards.
   guardrails(track, { offset, mesh, block, shadow, steel, red, white, black });
@@ -198,6 +196,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
   return (time, _camera, state) => {
     updateSea(time);
     updateLights(state);
+    roll(state);
   };
 }
 
@@ -379,18 +378,6 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
     sign(start, 23.2, s, 10, 15.8, 1.8, -Math.PI / 2, [marque, circuitName, sponsor][i % 3]);
     sign(track.at(s), 11.85, 0, 0.43, 15.8, 0.97, -Math.PI / 2, [circuitName, sponsor, marque][i % 3]);
   }
-
-  // two staggered files of painted grid boxes and a checked timing stripe.
-  for (let i = 0; i < 14; i++) {
-    const x = i % 2 ? 2.8 : -2.8,
-      s = -3 - i * 6;
-    block(track.at(s), x, 0, 0.021, 3, 0.016, 0.16, white);
-    for (const side of [-1, 1]) block(track.at(s), x + 1.42 * side, -0.8, 0.021, 0.16, 0.016, 1.6, white);
-    block(track.at(s), x, -0.4, 0.02, 1.1, 0.015, 0.11, 0xffbf3e);
-  }
-  for (let i = 0; i < 36; i++)
-    for (let j = 0; j < 2; j++)
-      block(start, (i - 17.5) * 0.4, j * 0.4, 0.021, 0.401, 0.018, 0.401, (i + j) % 2 ? black : white);
 
   for (const [s, material] of [
     [0, marque],

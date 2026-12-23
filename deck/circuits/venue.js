@@ -30,7 +30,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
     await turn();
   });
   await turn();
-  asphalt(ctx);
+  const roll = asphalt(ctx);
   await turn();
   barriers(ctx);
   await turn();
@@ -39,6 +39,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   ctx.finish();
   return (time, camera, state) => {
     ctx.cull(camera);
+    roll(state);
     update(state);
     screens(state);
     flags(time);

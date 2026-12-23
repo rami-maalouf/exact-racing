@@ -181,6 +181,20 @@ export function warmup(renderer) {
     }
   }
 
+  // fills a picture that the game makes by itself. the shader starts at once, the drawing can wait for another picture.
+  const sheet = new T.PlaneGeometry(2, 2);
+  async function paint(material, target, after) {
+    const mesh = new T.Mesh(sheet, material);
+    mesh.frustumCulled = false;
+    mesh.layers.set(spare);
+    on(target, () => renderer.compile(mesh, eye));
+    while (!shadersOf(material).every((shader) => shader.isReady())) await later();
+    await after;
+    await turn();
+    on(target, () => renderer.render(mesh, eye));
+    await drained();
+  }
+
   // shiny things mirror a copy of a picture that is blurred for each roughness. three.js makes it inside of a draw, and
   // stands still until its two shaders are built. so they start here, beside all the others.
   const filter = new T.PMREMGenerator(renderer);
@@ -206,5 +220,5 @@ export function warmup(renderer) {
     sent = new WeakSet();
   }
 
-  return { add, beat, drop, forget, mirror, turn, get busy() { return busy; } };
+  return { add, beat, drop, forget, mirror, paint, turn, get busy() { return busy; } };
 }

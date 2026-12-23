@@ -7,6 +7,7 @@ import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
 import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
+import { layGround } from "./surface.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position } from "./track.js";
 import { framing } from "./framing.js";
@@ -31,7 +32,7 @@ export function placeCars(fleet, state, dt, track) {
     const road = roadContact(track, car.s, car.offset);
     pose(model.root, road, car.h);
     model.root.translateZ(model.offset);
-    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road);
+    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road, track);
   }
   return player;
 }
@@ -131,12 +132,13 @@ function disposeCircuit(scene, textures) {
 // a picture is unpacked beside the game, so that its first draw only has to copy it. a game without one of its
 // pictures is better than none, so after some tries it goes on.
 async function unpack(name) {
-  const tree = name.includes("tree") || name === "firs";
-  const dir = name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
+  const road = name.endsWith("-road");
+  const dir = road || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
+  const type = road || name.includes("tree") || name === "firs" ? ".webp" : ".jpg";
   for (const pause of [0, 1, 3, 9]) {
     await new Promise((next) => setTimeout(next, pause * 1000));
     try {
-      const file = await fetch(new URL(dir + name + (tree ? ".webp" : ".jpg"), import.meta.url));
+      const file = await fetch(new URL(dir + name + type, import.meta.url));
       if (file.ok)
         return await createImageBitmap(await file.blob(), {
           imageOrientation: "flipY",
@@ -169,12 +171,14 @@ export function trackTextures() {
         load(name);
       }
       const { source, uses } = pictures.get(name);
+      const road = name.endsWith("-road");
       const tex = new T.Texture();
       tex.source = source;
       tex.flipY = false;
       if (!name.includes("tree") && name !== "firs") tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.colorSpace = name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
+      if (road) tex.format = T.RedFormat;
+      tex.anisotropy = road ? 8 : 4;
       tex.repeat.setScalar(repeat);
       // the graphics chip has its own copy after the first draw.
       tex.onUpdate = () => source.data.close?.();
@@ -237,6 +241,7 @@ export function createView(canvas, settings) {
     // keep the actual valley in view as far as the corners of each survey.
     camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
     daylight(scene, track.key, texture);
+    const ground = layGround(warm.paint, textures);
     chase.reset();
     previewTime = 0;
     async function mirror(picture) {
@@ -259,7 +264,7 @@ export function createView(canvas, settings) {
       bindShade(scene.userData.projection);
       lighting.bind(scene.userData.projection);
       await warm.add(scenery(own), scene, target);
-      await Promise.all(own.mirrors.map((copy) => copy.drawn));
+      await Promise.all([ground, ...own.mirrors.map((copy) => copy.drawn)]);
       still(own);
       for (const material of own.spent.splice(0)) material.dispose();
       own.ready = true;
