@@ -17,12 +17,17 @@ official width of 78 in (1.981 m); his stylised proportions then give
 about 4.0 m long and 1.6 m tall.
 """
 
+import sys
 from pathlib import Path
 
 import bpy
 from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from lenses import add_lenses
+
 ROOT = HERE.parents[1]
 SRC = HERE / "mcqueen"
 SCALE = 1.981 / 3.265  # official 78 in width over the model's raw span
@@ -50,7 +55,6 @@ FINISH = {  # roughness, metallic, coat
     "Metal": (0.235, 0.72, 0),
     "Rubber": (0.75, 0.02, 0),
     "Rim": (0.31, 0.61, 0),
-    "Brakelight": (0.19, 0.23, 0),
     "Cockpit": (0.51, 0.09, 0),
 }
 TYRE = {"Material.009": "Rim", "Material.012": "Metal"}  # the rest are Rubber
@@ -228,7 +232,7 @@ def build():
     shells = [
         o
         for o in chassis.children
-        if o.type == "MESH" and o.name not in ("Driver", "Cockpit", "Brakelight")
+        if o.type == "MESH" and o.name not in ("Driver", "Cockpit")
     ]
     glass = None
     picked = 0
@@ -308,34 +312,15 @@ def build():
             twin.matrix_basis = child.matrix_basis.copy()
             keep.add(twin)
 
-    # the rear lamps live in the paint texture at the decklid corners; the
-    # game wants a real mesh to clone for the brake glow. two small patches
-    # pulled onto the rounded rear fascia sit on the painted pair - not a
-    # full-width bar.
-    z0, z1 = 0.60, 0.92
-    shell = [o for o in chassis.children if o.name in ("Paint", "Trim", "Metal")]
-    verts, faces = [], []
-    for xa, xb in ((-0.88, -0.48), (0.48, 0.88)):
-        steps, ring = 8, len(verts)
-        for i in range(steps + 1):
-            x = xa + (xb - xa) * i / steps
-            rear_y = max(
-                ((o.matrix_world @ v.co).y for o in shell for v in o.data.vertices
-                 if abs((o.matrix_world @ v.co).x - x) < 0.12 and z0 - 0.15 < (o.matrix_world @ v.co).z < z1 + 0.15),
-                default=None,
-            )
-            if rear_y is None:
-                rear_y = max(v.co.y for o in shell for v in o.data.vertices)
-            verts += [(x, rear_y + 0.004, z0), (x, rear_y + 0.004, z1)]
-        for i in range(steps):
-            faces.append((ring + 2 * i, ring + 2 * i + 1, ring + 2 * i + 3, ring + 2 * i + 2))
-    mesh = bpy.data.meshes.new("Brakelight")
-    mesh.from_pydata(verts, [], faces)
-    lamp = bpy.data.objects.new("Brakelight", mesh)
-    bpy.context.collection.objects.link(lamp)
-    keep_world(lamp, chassis)
-    keep.add(lamp)
-    mesh.materials.append(canon_material("Brakelight"))
+    # his lamps are painted into the livery. light the red chamber, between
+    # the amber end and the clear reversing lamp.
+    bpy.context.view_layer.update()
+    paint = [o for o in chassis.children if o.name.startswith("Paint")]
+    keep.add(add_lenses(paint, chassis, polys=[[
+        (-0.708, 0.838), (-0.708, 1.050), (-0.660, 1.055), (-0.600, 1.052), (-0.550, 1.043),
+        (-0.500, 1.030), (-0.460, 1.015), (-0.430, 1.003), (-0.400, 0.990), (-0.395, 0.972),
+        (-0.460, 0.972), (-0.466, 0.930), (-0.463, 0.880), (-0.455, 0.855), (-0.390, 0.853),
+        (-0.395, 0.842), (-0.420, 0.838)]]))
 
     for o in list(bpy.context.scene.objects):
         if o not in keep:

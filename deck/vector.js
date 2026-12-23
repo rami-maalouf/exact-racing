@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { leds, lens } from "./lamps.js";
 
 // the decoder is bundled with three, including its wasm. the garage makes
 // no decoder request and the same models also work offline.
@@ -82,10 +83,9 @@ export function motor(source, tag, lettering) {
   const paint = (paintPanel.material = paintPanel.material.clone());
   paint.envMapIntensity = 1.45;
   const driver = body.getObjectByName("Driver");
+  // painted cars light the lens their own skin carries, if it has one.
   const rear = body.getObjectByName("Brakelight");
-  const lights = (rear.material = rear.material.clone());
-  lights.color.setHex(0x720602);
-  lights.emissive.setHex(0xff0a01);
+  const lights = rear ? (rear.material = body.userData.lens ? lens(rear.material, body.userData.lens) : leds(rear.material)) : null;
   const glass = body.getObjectByName("Glass")?.material;
   if (glass && body.getObjectByName("Headlight")) {
     glass.transparent = true;
@@ -129,7 +129,9 @@ export function motor(source, tag, lettering) {
           rubber.roughnessMap = rubber.map;
           rubber.roughness = 1;
         }
-        rubber.color.setRGB(1.46, 1.46, 1.46);
+        // the procedural tyres carry their black in vertex colours.
+        const black = mesh.geometry.attributes.color ? 1 : 0.032;
+        rubber.color.setScalar(1.46 * black);
       }
       if (mesh.material.name === "Lettering") mesh.material = lettering.side[pivot.position.x > 0 ? 1 : 0];
       hub.add(mesh);

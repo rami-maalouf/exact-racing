@@ -255,6 +255,44 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
 });
 
+test("painted cars light only the lamps their own skin carries", async () => {
+  const bare = [];
+  for (const car of roadCars.filter((c) => !["gt3", "touring", "m3", "g63"].includes(c.id))) {
+    const { scene } = await loader.parseAsync(await glb(car.asset).arrayBuffer(), "");
+    const rig = motor(scene);
+    const lamp = rig.body.getObjectByName("Brakelight");
+    if (!lamp) {
+      expect(rig.lights).toBeNull();
+      bare.push(car.id);
+      continue;
+    }
+    expect(rig.body.userData.lens).toBeGreaterThan(0);
+    // every lens point lies on the body it was cut from. a panel would not.
+    const skin = [];
+    rig.body.updateWorldMatrix(true, true);
+    rig.body.traverse((o) => {
+      if (!o.isMesh || o === lamp) return;
+      const part = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide }));
+      part.matrixWorld.copy(o.matrixWorld);
+      skin.push(part);
+    });
+    const { position, index } = Object.assign({ index: lamp.geometry.index }, lamp.geometry.attributes);
+    const ray = new T.Raycaster();
+    const at = new T.Vector3(), v = new T.Vector3();
+    const step = Math.max(3, Math.floor(index.count / 3 / 12) * 3);
+    for (let i = 0; i < index.count; i += step) {
+      at.set(0, 0, 0);
+      for (let j = i; j < i + 3; j++) at.add(v.fromBufferAttribute(position, index.getX(j)));
+      at.divideScalar(3).applyMatrix4(lamp.matrixWorld);
+      ray.set(at.clone().setZ(at.z - 0.02), new T.Vector3(0, 0, 1));
+      ray.far = 0.04;
+      expect(ray.intersectObjects(skin, false).length).toBeGreaterThan(0);
+    }
+  }
+  // their sources model no tail lamp at all, so nothing is invented.
+  expect(bare.sort()).toEqual(["guido", "larry-rv"]);
+});
+
 test("the shadow surface follows the bank under both axles at La Source", () => {
   const track = circuits.find((t) => t.key === "spa");
   const offset = 6.37;
