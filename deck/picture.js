@@ -121,11 +121,40 @@ const gather = `
 
   // a sample of the seat or of the car that you follow.
   bool rides(ivec2 p) {
+    vec2 xy = (vec2(p) + .5 - frame.zw) / frame.xy * 2. - 1.;
+    bool beside = bodies < 1 || any(lessThan(xy, area[0].xy)) || any(greaterThan(xy, area[0].zw));
+    if (beside && seat <= 0.) return false;
     float n = nearness(texelFetch(depth, p, 0).r);
-    if (n > 1. - seat || bodies < 1) return n > 1. - seat;
-    vec4 b = toBody[0] * vec4((vec2(p) + .5 - frame.zw) / frame.xy * 2. - 1., clipDepth(n / (1. - seat)), 1.);
-    vec3 off = abs(b.xyz / b.w - .5 * (low[0] + high[0])) - .5 * (high[0] - low[0]);
-    return max(off.x, max(off.y, off.z)) < 0.;
+    if (beside || n > 1. - seat) return n > 1. - seat;
+    vec4 b = toBody[0] * vec4(xy, clipDepth(n / (1. - seat)), 1.);
+    b /= b.w;
+    return all(greaterThan(b.xyz, low[0])) && all(lessThan(b.xyz, high[0]));
+  }
+
+  // while the shutter is open the eye moves on, and a point draws a line through the samples.
+  // the four pixels of a square begin at four places, and the last pass adds them up. what
+  // travels with the eye stays sharp and must not run into the line.
+  vec3 streak(vec2 here, vec2 way, vec2 uv) {
+    vec2 odd = mod(floor(gl_FragCoord.xy), 2.);
+    float start = (odd.x + 2. * abs(odd.x - odd.y) + .5) / 4.;
+    vec4 found = texelFetch(light, clamp(ivec2(here), ivec2(0), edge), 0);
+    vec3 c = tame(found.rgb), least = c, top = c;
+    vec4 line = vec4(c, 1.) * .5;
+    float still = found.a;
+    for (float i = 0.; i < 3.; i++) {
+      ivec2 p = clamp(ivec2(here + way * ((i + start) / 3. - .5)), ivec2(0), edge);
+      if (rides(p)) continue;
+      found = texelFetch(light, p, 0);
+      c = tame(found.rgb);
+      line += vec4(c, 1.);
+      least = min(least, c);
+      top = max(top, c);
+      still = min(still, found.a);
+    }
+    c = line.rgb / line.a;
+    if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return c;
+    vec3 old = textureLod(past, uv, 0.).rgb;
+    return mix(c, clamp(old * old, least, top), .5 * still);
   }
 
   void main() {
@@ -142,58 +171,35 @@ const gather = `
     vec4 was = before(spot, near);
     vec2 last = was.xy / was.w * .5 + .5;
     vec2 uv = at + last - spot;
+    float noise = grain(gl_FragCoord.xy + 5.588238 * turn);
 
-    // while the shutter is open the eye moves on, and a point draws a line through the samples.
-    // the four pixels of a square begin at four places and share what they find. what travels
-    // with the eye stays sharp and must not run into the line.
     vec2 way = was.w > 0. && near > 0. && !mine ? (spot - last) * open * frame.xy : vec2(0.);
-    vec2 odd = mod(floor(gl_FragCoord.xy), 2.);
-    float far = length(way), count = 5.;
-    bool fast = far > 1.2;
-    vec4 line = vec4(0.);
-    look(mid, here);
-    if (fast) {
-      way *= min(1., .05 * frame.y / far);
-      float start = (odd.x + 2. * abs(odd.x - odd.y) + .5) / 4.;
-      line = vec4(mean, 1.) * .5;
-      // only a line that comes near the car has to ask.
-      vec2 side = abs(way) / frame.xy, middle = at * 2. - 1.;
-      bool ask = seat > 0. || (bodies > 0 && all(greaterThan(middle + side, area[0].xy)) && all(lessThan(middle - side, area[0].zw)));
-      count = 1.;
-      for (float i = 0.; i < 3.; i++) {
-        ivec2 p = clamp(ivec2(here + way * ((i + start) / 3. - .5)), ivec2(0), edge);
-        if (ask && rides(p)) continue;
-        vec4 found = texelFetch(light, p, 0);
-        vec3 c = split(tame(found.rgb));
-        line += vec4(c, 1.);
-        mean += c;
-        square += c * c;
-        still = min(still, found.a);
-        count++;
-      }
-    } else {
-      look(mid + ivec2(1, 0), here);
-      look(mid - ivec2(1, 0), here);
-      look(mid + ivec2(0, 1), here);
-      look(mid - ivec2(0, 1), here);
+    float far = length(way);
+    if (far > 1.2) {
+      // no count of frames: a line leaves no past where it was.
+      vec3 line = streak(here, way * min(1., .05 * frame.y / far), uv);
+      gl_FragColor = vec4(sqrt(line) + noise / 1023., 0.);
+      return;
     }
+
+    look(mid, here);
+    look(mid + ivec2(1, 0), here);
+    look(mid - ivec2(1, 0), here);
+    look(mid + ivec2(0, 1), here);
+    look(mid - ivec2(0, 1), here);
     colour /= total;
-    vec4 whole = line;
-    whole += dFdx(whole) * (.5 - odd.x) * dFdx(odd.x);
-    whole += dFdy(whole) * (.5 - odd.y) * dFdy(odd.y);
-    if (fast) colour = whole.rgb / whole.a;
-    mean /= count;
-    vec3 spread = sqrt(max(square / count - mean * mean, 0.));
+    mean /= 5.;
+    vec3 spread = sqrt(max(square / 5. - mean * mean, 0.));
     vec3 old = colour;
     float kept = 0.;
     // nobody knows the way of smoke. behind it the past counts for two frames, and in every
     // pixel alike, or the grid of the samples would show.
     float clear = smoothstep(.75, 1., still);
-    trust = fast ? 1. : mix(.6, trust, clear);
+    trust = mix(.6, trust, clear);
     if (was.w > 0. && all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)))) {
-      vec4 found = fast ? textureLod(past, uv, 0.) : remember(uv);
+      vec4 found = remember(uv);
       float moved = length((uv - at) * vec2(textureSize(past, 0)));
-      kept = fast ? 1. : min(found.a * memory, mix(memory, moving, clamp(moved * 2., 0., 1.)));
+      kept = min(found.a * memory, mix(memory, moving, clamp(moved * 2., 0., 1.)));
       kept = min(kept, mix(2., memory, clear)) * still;
       // what something nearer covered in the last frame has no past.
       float z = was.z / was.w, share = clipDepth(0.) > .5 ? (1. - z) * .5 : z;
@@ -201,16 +207,16 @@ const gather = `
       ivec2 q = clamp(ivec2(last * pastFrame.xy + pastFrame.zw), ivec2(0), ivec2(pastFrame.xy) - 1);
       if (nearness(texelFetch(pastDepth, q, 0).r) > expected * 1.12 + 2e-6) kept = 0.;
       // keep only what the samples around the pixel allow, and less of it behind smoke.
-      old = split(fast ? found.rgb * found.rgb : found.rgb);
+      old = split(found.rgb);
       vec3 over = abs(old - mean) / (spread * slack + mix(.002, reserve, clear));
       float most = max(over.x, max(over.y, over.z));
       if (most > 1.) old = mean + (old - mean) / most;
     }
     float weight = kept + trust;
-    // a line, a stone or a spark leaves no past where it was.
-    count = fast ? 0. : mix(.5 * smoothstep(.2, .5, still), min(weight / memory, 1.), clear);
+    // a stone or a spark leaves no past where it was.
+    float count = mix(.5 * smoothstep(.2, .5, still), min(weight / memory, 1.), clear);
     vec4 sum = vec4(sqrt(max(join(mix(old, colour, trust / weight)), 0.)), count);
-    gl_FragColor = sum + grain(gl_FragCoord.xy + 5.588238 * turn) / vec4(1023., 1023., 1023., 3.);
+    gl_FragColor = sum + noise / vec4(1023., 1023., 1023., 3.);
   }`;
 
 // bright light spreads in the lens and in the eye: first the average of four by
@@ -261,6 +267,13 @@ const develop = `
       vec3 e = texelFetch(picture, ivec2(min(p.x + 1, end.x), p.y), 0).rgb, w = texelFetch(picture, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
       vec3 least = min(c, min(min(n, s), min(e, w))), top = max(c, max(max(n, s), max(e, w)));
       c = clamp(c + (c - .25 * (n + s + e + w)) * sharp, least, top);
+    } else {
+      float parts = 1.;
+      for (int i = 1; i < 4; i++) {
+        vec4 part = texelFetch(picture, min(p + ivec2(i & 1, i >> 1), end), 0);
+        if (part.a < .1) c += part.rgb, parts++;
+      }
+      c /= parts;
     }
     c = mix(free(c * c), textureLod(glow, at, 0.).rgb, .03) * exposure;
     // what is brighter than white loses its colour, as on film.
