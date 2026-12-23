@@ -38,20 +38,10 @@ export function buildCircuit(scene, track, texture) {
     return result;
   }
 
-  // batch repeated solids by shape, tinting per instance. smaller batches of
-  // foliage disappear at the fog limit or when the camera turns away.
+  // batch repeated solids, tinting per instance. a batch disappears when the
+  // camera turns away.
   const batches = new Map();
   const unit = new T.BoxGeometry(1, 1, 1);
-  const leaves = new T.PlaneGeometry(1, 1);
-  const brush = new T.PlaneGeometry(1, 1);
-  function canopy(name) {
-    const map = texture(name);
-    return new T.MeshBasicMaterial({ map, alphaTest: 0.37, side: T.DoubleSide, alphaToCoverage: true });
-  }
-  const foliage = new Map([
-    [leaves, canopy("tree_small_02")],
-    [brush, canopy("island_tree_02")],
-  ]);
   const transform = new T.Object3D();
   const paint = new T.MeshLambertMaterial();
   function solid(shape, x, y, z, w, h, d, colour, heading = 0, roll = 0) {
@@ -73,7 +63,7 @@ export function buildCircuit(scene, track, texture) {
   }
   function finish() {
     for (const { shape, group } of batches.values()) {
-      const batch = new T.InstancedMesh(shape, foliage.get(shape) ?? paint, group.length);
+      const batch = new T.InstancedMesh(shape, paint, group.length);
       group.forEach(([matrix, colour], i) => {
         batch.setMatrixAt(i, matrix);
         batch.setColorAt(i, colour);
@@ -128,7 +118,7 @@ export function buildCircuit(scene, track, texture) {
     return mat;
   }
 
-  const updateSea = coast(scene);
+  const updateCoast = coast(scene);
   const white = 0xe3dfd6,
     red = 0xb63121,
     steel = 0x676d6d,
@@ -173,15 +163,13 @@ export function buildCircuit(scene, track, texture) {
     steel,
     blue,
     black,
-    leaves,
-    brush,
   };
   const updateLights = paddock(track, kit);
   landscape(track, kit);
   finish();
   shadows.needsUpdate = true;
-  return (time, _camera, state) => {
-    updateSea(time);
+  return (time, camera, state) => {
+    updateCoast(time, camera.position);
     updateLights(state);
     roll(state);
   };
@@ -441,85 +429,8 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   return lights.update;
 }
 
-function landscape(track, { random, solid, box, block, ink, leaves, brush, red, white, blue, steel }) {
-  // protect every part of the real circuit, including adjacent return straights.
-  const borders = new Map();
-  const cell = (x, z) => Math.floor(x / 20) * 1000 + Math.floor(z / 20);
-  for (const p of track.points) {
-    const k = cell(p.x, p.z);
-    if (!borders.has(k)) borders.set(k, []);
-    borders.get(k).push(p);
-  }
-  function clear(x, z) {
-    if (x < -26 || x > 563 || z < -332 || z > 387) return false;
-    if (x < 48 && z > -120 && z < 75) return false;
-    for (const [s, w] of [
-      [368, 52],
-      [677, 46],
-      [998, 48],
-      [1360, 59],
-      [2065, 49],
-    ]) {
-      const p = track.at(s);
-      if ((x - p.x) ** 2 + (z - p.z) ** 2 < w * w) return false;
-    }
-    const key = cell(x, z);
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++) {
-        const group = borders.get(key + i * 1000 + j);
-        if (group?.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 20 * 20)) return false;
-      }
-    return true;
-  }
-
-  // two intersecting cuts from a shaded high-resolution tree. keep the planes
-  // fixed in world space so the trunk never pivots with the driver's head.
-  function tree(x, z) {
-    if (!clear(x, z)) return;
-    const scrub = random() < 0.33;
-    const height = scrub ? 3.5 + random() * 6 : 8 + random() * 11;
-    const width = height * (scrub ? 1.21 : 0.67) * (0.91 + random() * 0.23);
-    const angle = random() * Math.PI;
-    const tint = new T.Color(0.93 + random() * 0.34, 0.98 + random() * 0.29, 0.87 + random() * 0.23);
-    for (let i = 0; i < 2; i++)
-      solid(
-        scrub ? brush : leaves,
-        x,
-        height * 0.5 - 0.16,
-        z,
-        width,
-        height,
-        1,
-        tint,
-        angle + i * Math.PI * 0.5,
-      );
-    ink.save();
-    ink.translate(x, z);
-    ink.rotate(Math.atan2(-sun.z, -sun.x));
-    const length = (height * Math.hypot(sun.x, sun.z)) / sun.y;
-    ink.beginPath();
-    ink.ellipse(0, 0, width * 0.24, width * 0.22, 0, 0, Math.PI * 2);
-    ink.fill();
-    ink.fillRect(0, -0.22, length * 0.61, 0.44);
-    ink.beginPath();
-    for (let i = 0; i <= 21; i++) {
-      const theta = (i / 21) * Math.PI * 2;
-      const r = 0.93 + 0.13 * Math.sin(i * 8.3 + x);
-      ink.lineTo(length * (0.71 + 0.32 * r * Math.cos(theta)), width * 0.48 * r * Math.sin(theta));
-    }
-    ink.fill();
-    ink.restore();
-  }
-  for (let s = 0; s < track.length; s += 12 + random() * 16) {
-    const p = track.at(s);
-    if (s < 90 || s > 1230) continue;
-    for (const side of [-1, 1]) {
-      if (random() < 0.25) continue;
-      tree(...offset(p, side * (21 + random() * 4)));
-    }
-  }
-
-  // cast the masts across the verge with the same sun vector as the trees.
+function landscape(track, { box, block, ink, red, white, blue, steel }) {
+  // cast the masts across the verge along the sun.
   function lampShadow(p, side) {
     const [x, z] = offset(p, side * 13.17);
     ink.save();
