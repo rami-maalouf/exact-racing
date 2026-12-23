@@ -13,7 +13,8 @@ import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
-import { driverSetup } from "./setup.js";
+import { driverSetup, exposures } from "./setup.js";
+import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
 import { soloGame } from "./solo.js";
@@ -107,6 +108,7 @@ root.innerHTML = `
       <h2>Paused</h2>
       <div class="tuning"><button data-action="camera">Camera <b></b></button><button data-action="line">Racing line <b></b></button>
       <button data-action="audio">Sound <b></b></button>
+      <button data-action="blur">Motion blur <b></b></button>
       <button data-action="ghost">Ghost <b></b></button>
       <button data-action="aids">Aids <b></b></button><button data-action="gears">Gears <b></b></button>
       <button data-action="live">Live tyres <b></b></button>
@@ -316,6 +318,7 @@ function choices() {
     line: options.line,
     audio: options.sound ? "on" : "off",
     live: options.setup.live ? "on" : "off",
+    blur: options.setup.blur,
   })) {
     set('#pause [data-action="' + id + '"] b', value);
   }
@@ -429,7 +432,7 @@ function act(id) {
       return;
     }
     if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
-    if (!["camera", "audio", "line", "live"].includes(id)) return;
+    if (!["camera", "audio", "line", "live", "blur"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
   if (picker.loading && ["launch", "watch", "online"].includes(id)) return;
@@ -494,6 +497,9 @@ function act(id) {
       break;
     case "live":
       options.setup.toggleLive();
+      break;
+    case "blur":
+      options.setup.cycleBlur();
       break;
     case "shift-up":
     case "shift-down":
@@ -847,16 +853,18 @@ async function boot() {
       if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
     }
     const replay = log.frame(dt);
+    shutter.value = state?.paused && !replay ? 0 : exposures[options.setup.blur];
     if (replay) {
       view.draw(replay.state, replay.options, replay.dt, now, replay.track);
-      engine.update(replay.state, options.sound);
+      engine.update(options.sound, replay.state, replay.options, replay.track, now);
       lastDraw = 0;
     } else if (state) {
       const resting = state.paused || state.phase === "finished";
       if (!resting || now - lastDraw > 120 || state !== previous) {
         const shown = moment(state, ghostCar, dt, track);
         view.draw(shown.state, options, dt, now, track, shown.ghost);
-        engine.update(shown.state, options.sound);
+        engine.update(options.sound, shown.state, options, track, now);
+        inputs.feel(now, shown.state);
         lastDraw = now;
         previous = state;
       }

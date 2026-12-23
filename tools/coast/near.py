@@ -7,6 +7,8 @@ from geo import fetch
 from place import SEA, road, smooth, town
 
 WEST, NORTH, EAST, SOUTH = -280, -1000, 1000, 460
+# the laser scans of the old town: west, south, east, north, and the size of a cell.
+LASER = 1062000, 6307200, 1063200, 6308900, 0.5
 # where the land ends. the west side is the promenade, then the harbour, then the lower town.
 shore = [(-26, 150), (-26, -247), (-96, -250), (-118, -262), (-150, -262), (-172, -300), (-166, -360), (-150, -430), (-140, -520), (-160, -700), (-220, -1000),
     (1000, -1000), (1000, -470), (900, -400), (800, -322), (722, -236), (650, -182), (606, -156), (562, -152), (541, -136)]
@@ -35,14 +37,21 @@ def ahead(points):
     m = filled(points)
     return nd.distance_transform_edt(m) - nd.distance_transform_edt(~m)
 
+def scanned(x, z):
+    """rows and columns of some points in the laser scans."""
+    e, n = town.source(x, z)
+    return [(LASER[3] - n) / LASER[4] - 0.5, (e - LASER[0]) / LASER[4] - 0.5]
+
+def outline(x, z, w, d, turn):
+    c, s = np.cos(turn), np.sin(turn)
+    return [(x + u * c - v * s, z + u * s + v * c) for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]
+
 def land():
     """heights over the road, metres to the middle of the road, and where the real ground is."""
     x, z = grid()
     line = road()
     away = cKDTree(line[:, 1:3]).query(np.column_stack([x.ravel(), z.ravel()]))[0].reshape(x.shape)
-    ground = fetch("ground", 1062000, 6307200, 1063200, 6308900, 0.5)
-    e, n = town.source(x, z)
-    real = nd.map_coordinates(ground, [(6308900 - n) / 0.5 - 0.5, (e - 1062000) / 0.5 - 0.5], order=1, mode="nearest") + SEA
+    real = nd.map_coordinates(fetch("ground", *LASER), scanned(x, z), order=1, mode="nearest") + SEA
     north = ahead(quay + beside(1112, 1180, 18, -20.5) + [(640, -110), (1000, -110), (1000, -1000), (-280, -1000), (-280, -262)])
     # the street on the wall stays level, and the hill begins behind it.
     h = np.where(north > 0, np.maximum(real, np.minimum(STREET, 0.4 + north * 2.0)), 0.0)

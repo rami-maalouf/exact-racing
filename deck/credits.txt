@@ -72,3 +72,13 @@ from Rock Face 03 by Dario Barresi and Rico Cilliers (Poly Haven, CC0 1.0).
 https://polyhaven.com/a/rock_face_03
 https://polyhaven.com/license
 The window reflections are views captured in Exact Racing.
+
+Sound
+
+The engines, tyres, kerbs, gravel and wind are computed while the game runs.
+The voices of the crowd are mixed from two recordings, both CC0 1.0:
+"Crowd talking / murmur" by trezz77
+https://freesound.org/people/trezz77/sounds/546676/
+"Milan Derby (Milan/Inter) - Goal - Ultras - San Siro" by neilraouf
+https://freesound.org/people/neilraouf/sounds/424354/
+https://creativecommons.org/publicdomain/zero/1.0/

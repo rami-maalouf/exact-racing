@@ -46,11 +46,15 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
 
-Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed. With reduced motion the lens stays fixed. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
+Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed. With reduced motion the lens stays fixed. **Motion blur** in the pause menu can be off, low or full. It starts low on a computer and off on a phone or with reduced motion. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 
 ## PlayStation, Xbox and touch controls
 
-Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback on or off. It covers kerbs, impacts, locked or spinning wheels and the ABS.
+Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback on or off. It follows the wheels that you see: a kerb on the left shakes the left hand, first for the front wheel and then for the rear one. Gravel, impacts, gear changes and sliding tyres have their own feel. A controller with motors in its triggers also pulses the brake when a wheel locks and the throttle when one spins.
+
+## Sound
+
+The browser computes the sound while you drive, in its audio thread. Each engine has its own firing order, pipes, intake and gears. Each tyre has its own voice: it sings before it slides, rattles over the teeth of a kerb at their true rate and throws stones against the floor. The front axle meets a kerb first and the rear axle follows a wheelbase later. Pit walls, bridges, woods and the crowd change what you hear, and a rival passes with distance, direction and Doppler. The [mix](deck/sound/mix.js) reads one row of numbers per picture. Only the [voices of the crowd](deck/credits.txt) are recordings.
 
 | Action | PlayStation | Xbox |
 | --- | --- | --- |
@@ -117,7 +121,7 @@ On Costa Aurelia the [planner](logic/src/line.rs) compares five candidate paths.
 
 From 200 km/h, Formula stops in 67.27 m on asphalt. The original Vector GT takes 100.10 m on asphalt and 142.79 m on uniform gravel. These figures cover the two original fictional cars. See the [road car reference runs](docs/handling.md#road-cars) for the four real-world models. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
 
-Cars follow the road surface. Gradient and crossfall affect acceleration, and crests and compressions change normal load. Contacts use rigid rectangles in plan view. The body pitches, rolls and heaves on its springs, but each wheel follows the road without its own suspension travel. Individual wheel impacts, rollovers, deformation, tyre pressure, fuel, weather and damage are outside this model. The [coastal road](deck/surface.js), [Grand Prix roads](deck/circuits/road.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
+Cars follow the road surface. Gradient and crossfall affect acceleration, and crests and compressions change normal load. Contacts use rigid rectangles in plan view. The body pitches, rolls and heaves on its springs. The simulation has no suspension travel for a single wheel. The picture derives it from the kerbs, seams and stones under each tyre ([ride](deck/ride.js)). Individual wheel impacts, rollovers, deformation, tyre pressure, fuel, weather and damage are outside this model. The [coastal road](deck/surface.js), [Grand Prix roads](deck/circuits/road.js), [smoke, dust and tyre marks](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
 
 ### Reference notes
 
@@ -129,7 +133,7 @@ Useful technical background includes [planar vehicle motion](https://www.mathwor
 
 Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On this Mac, source `/Volumes/Exact/env.sh` first to select the SDK toolchain and SSD caches. On a fresh checkout run `bun install --frozen-lockfile` and `bun exact.mjs --help` before building.
 
-[Track stations](deck/track.js) are shared between scenery and physics. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to regenerate the Rust tables. [Three.js](deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. Rendering resolution decreases when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
+[Track stations](deck/track.js) are shared between scenery and physics. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to regenerate the Rust tables. [Three.js](deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. [One last pass](deck/picture.js) adds up the frames, spreads bright light and turns linear light into display colours. The world is drawn with fewer samples when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
 
 | Command | What it checks or runs |
 | --- | --- |
@@ -168,4 +172,4 @@ The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](p
 
 The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](deck/solo.js) runs the same Rust game from [the grid module](grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
-See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library. The [meshoptimizer decoder](deck/meshopt-license.txt) is bundled for offline use.
+See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [scenery credits](deck/coast/credits.txt), [sky credits](deck/sky/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library. The [meshoptimizer decoder](deck/meshopt-license.txt) is bundled for offline use.

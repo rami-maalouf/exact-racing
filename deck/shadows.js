@@ -140,8 +140,8 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
           float rim = length(vec2(side*sideScale,tread.y/span));
           occlusion = max(occlusion,1.-smoothstep(radius-.055,radius+.05,rim));
         }
-        float cover = (1.-(1.-contact)*(1.-.51*occlusion*daylight))*strength;
-        gl_FragColor = vec4(.0025,.004,.009,cover);
+        float cover = 1.-pow((1.-contact)*(1.-.51*occlusion*daylight),2.2);
+        gl_FragColor = vec4(.0025,.004,.009,cover*strength);
         #include <colorspace_fragment>
       }
     `,
