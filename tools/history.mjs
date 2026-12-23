@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { seed } from "./seed.mjs";
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
@@ -36,56 +37,16 @@ try {
   assert.equal(await page.getAttribute("#racing", "data-venue"), "aurelia");
   await key("Escape");
 
-  // seed known timings through the production recorder and indexeddb stores.
-  // neither the simulation nor the rendering code is patched for this check.
-  await page.evaluate(async () => {
-    const { raceBook } = await import("./deck/runs.js");
-    const { recorder } = await import("./deck/recording.js");
-    const { circuit } = await import("./deck/track.js");
-    const book = raceBook();
-    const origin = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
-    const date = Date.now();
-    const fixtures = [
-      ["aurelia", true, false, 120, false],
-      ["spa", false, true, 325, false],
-      ["spa", false, true, 302, false],
-      ["spielberg", true, true, 160, true],
-      ["spa", false, true, 312, false, "gt3"],
-      ["spa", false, true, 315, false, "gt3"],
-    ];
-    for (const [index, [name, formula, trial, total, assisted, model]] of fixtures.entries()) {
-      const track = circuit(name);
-      const capture = recorder();
-      const start = track.start ? track.start - 3 : -15;
-      let sample;
-      for (let i = 0; i <= 120; i++) {
-        const s = start + ((2 * track.length - start) * i) / 120;
-        const cars = origin.cars.slice(0, trial ? 1 : 4).map((car, j) => ({
-          ...car,
-          s: s + j * 5,
-          h: track.at(s + j * 5).h,
-          speed: 40,
-        }));
-        sample = {
-          ...origin,
-          circuit: name,
-          model,
-          formula,
-          trial,
-          assisted,
-          time: (total * i) / 120,
-          phase: i === 120 ? "finished" : i ? "racing" : "grid",
-          cars,
-          sectors: Array(6).fill(total / 6),
-        };
-        capture.sample(sample);
-      }
-      const result = capture.finish(sample, track);
-      result.run.date = date - index * 60000;
-      if (!(await book.save(result))) throw Error("unable to seed race");
-    }
-    localStorage.setItem("exact-racing:aurelia2:1:0:v2", "119");
-  });
+  // seed known timings. neither the simulation nor the rendering code is patched for this check.
+  await page.evaluate(seed, [
+    ["aurelia", true, false, 120, false],
+    ["spa", false, true, 325, false],
+    ["spa", false, true, 302, false],
+    ["spielberg", true, true, 160, true],
+    ["spa", false, true, 312, false, "gt3"],
+    ["spa", false, true, 315, false, "gt3"],
+  ]);
+  await page.evaluate(() => localStorage.setItem("exact-racing:aurelia2:1:0:v2", "119"));
   await page.reload();
   await garage();
   assert.equal(await page.textContent("#record"), "", "a formula time must never count for a gt3");

@@ -18,11 +18,22 @@ const AGAIN = 5; // choose the near plants again after so many metres.
 export const breeze = { wind: { value: 0.07 }, clock: { value: 0 } };
 
 export async function loadFlora(folder) {
-  const [table, leaves] = await Promise.all([
-    fetch(new URL("flora.json", folder)).then((answer) => answer.json()),
-    fetch(new URL("flora.bin", folder)).then((answer) => answer.arrayBuffer()),
+  const get = async (name, how) => (await fetch(new URL(name, folder)))[how]();
+  const [table, leaves, sheet, shine] = await Promise.all([
+    get("flora.json", "json"),
+    get("flora.bin", "arrayBuffer"),
+    get("flora.webp", "blob"),
+    get("flora-sun.webp", "blob"),
   ]);
-  return { ...table, folder, leaves };
+  return { ...table, folder, leaves, sheet, shine };
+}
+
+// a picture is unpacked beside the game, and the graphics chip has its own copy after the first draw.
+async function picture(file, format, colorSpace) {
+  const image = await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const map = new T.Texture(image);
+  const onUpdate = () => image.close();
+  return Object.assign(map, { flipY: false, anisotropy: 2, format, colorSpace, onUpdate, needsUpdate: true });
 }
 
 const common = `
@@ -45,7 +56,6 @@ const card = {
   vertexShader: `
     ${common}
     uniform sampler2D kinds;
-    uniform float nearest;
     attribute vec4 plant;
     attribute vec3 look;
     varying vec4 vAt;
@@ -75,7 +85,7 @@ const card = {
       vAt = vec4(vec2(x * a.w - a.z, x * b.w - b.z) / (2. * cell.z) + .5, corner.y, blend).xzyw;
       vCells = vec4(a.xy, b.xy);
       // close to the eye the leaves take over.
-      vHow = vec4(cell.xy, look.z, nearest > 0. && fract(look.x) < .25 ? smoothstep(nearest - 11., nearest - 7., far) : 1.);
+      vHow = vec4(cell.xy, look.z, fract(look.x) < .25 ? smoothstep(${NEAR - 11}., ${NEAR - 7}., far) : 1.);
       Air air = airTo(world);
       vThrough = air.through;
       vAdded = air.added;
@@ -154,108 +164,133 @@ const leafy = {
     }`,
 };
 
-export function flora(scene, set, plants) {
+export async function flora(scene, set, plants, turn) {
   const names = Object.keys(set.kinds);
-  const picture = (name, format, colorSpace) => {
-    const map = new T.TextureLoader().load(new URL(name, set.folder).href);
-    Object.assign(map, { flipY: false, anisotropy: 2, colorSpace });
-    if (format) map.format = format;
-    return map;
-  };
+  const [sheet, shine] = await Promise.all([
+    picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
+    picture(set.shine, T.RedFormat, T.NoColorSpace),
+  ]);
   // one row for each kind: eight views, the size of the picture, and eight corners around it.
   const rows = new Float32Array(names.length * 17 * 4);
   names.forEach((name, i) => {
     const { views, cell, hull } = set.kinds[name];
-    [...views, cell, ...hull.map(([x, y]) => [x, y, 0, 0])].forEach((row, k) => rows.set(row, (i * 17 + k) * 4));
+    [...views, cell, ...hull.map(([x, y]) => [x, y, 0, 0])].forEach((row, k) =>
+      rows.set(row, (i * 17 + k) * 4),
+    );
   });
   const kinds = new T.DataTexture(rows, 17, names.length, T.RGBAFormat, T.FloatType);
   kinds.needsUpdate = true;
-  const leaves = layers(new URL("leaves.webp", set.folder).href, set.leaf, set.layers, T.SRGBColorSpace);
+  const bearing = T.MathUtils.degToRad(set.bearing);
   const uniforms = {
     ...light,
     ...breeze,
     kinds: { value: kinds },
-    sheet: { value: picture("flora.webp", null, T.SRGBColorSpace) },
-    shine: { value: picture("flora-sun.webp", T.RedFormat, T.NoColorSpace) },
+    sheet: { value: sheet },
+    shine: { value: shine },
     strong: { value: set.sun },
-    leaves: { value: leaves },
-    drawn: { value: new T.Vector2(Math.sin(T.MathUtils.degToRad(set.bearing)), -Math.cos(T.MathUtils.degToRad(set.bearing))) },
+    leaves: {
+      value: layers(new URL("leaves.webp", set.folder).href, set.leaf, set.layers, T.SRGBColorSpace),
+    },
+    drawn: { value: new T.Vector2(Math.sin(bearing), -Math.cos(bearing)) },
   };
-  const material = (shader, more) =>
-    new T.ShaderMaterial({ ...shader, uniforms: { ...uniforms, ...more }, side: T.DoubleSide });
+  const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide });
+  const cards = material(card),
+    twigs = material(leafy);
 
-  // a view that only stands still far away asks for no leaves.
-  const far = material(card, { nearest: { value: 0 } });
-  const mixed = material(card, { nearest: { value: NEAR } });
-  const shape = new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3));
-  const fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7];
-  const blocks = new Map();
-  for (const row of plants) {
-    const key = `${Math.floor(row[0] / BLOCK)} ${Math.floor(row[2] / BLOCK)}`;
+  // the plants of each block, and those of each kind that get leaves beside the road.
+  const blocks = new Map(),
+    close = names.map(() => []);
+  for (const [i, row] of plants.entries()) {
+    if (i % 2048 === 0) await turn();
+    const key = Math.floor(row[0] / BLOCK) * 4096 + Math.floor(row[2] / BLOCK);
     if (!blocks.has(key)) blocks.set(key, []);
     blocks.get(key).push(row);
+    if (set.kinds[names[row[4]]]?.near) close[row[4]].push(row);
   }
+  const shape = new T.BufferAttribute(
+    new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3)),
+    3,
+  );
+  const fan = new T.BufferAttribute(
+    new Uint16Array([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]),
+    1,
+  );
+  // the two attributes of a plant: where it stands with its height, and how it looks.
+  const places = (geometry, room) =>
+    [
+      ["plant", 4],
+      ["look", 3],
+    ].map(([name, size]) => {
+      const part = new T.InstancedBufferAttribute(new Float32Array(room * size), size);
+      geometry.setAttribute(name, part);
+      return part;
+    });
+  const put = ([plant, look], row, n) => {
+    for (let k = 0; k < 4; k++) plant.array[n * 4 + k] = row[k];
+    for (let k = 0; k < 3; k++) look.array[n * 3 + k] = row[k + 4];
+  };
   for (const block of blocks.values()) {
+    await turn();
     const geometry = new T.InstancedBufferGeometry();
-    geometry.setAttribute("position", new T.BufferAttribute(shape, 3));
+    geometry.setAttribute("position", shape);
     geometry.setIndex(fan);
-    geometry.setAttribute("plant", new T.InstancedBufferAttribute(new Float32Array(block.flatMap((p) => p.slice(0, 4))), 4));
-    geometry.setAttribute("look", new T.InstancedBufferAttribute(new Float32Array(block.flatMap((p) => p.slice(4, 7))), 3));
-    geometry.instanceCount = block.length;
-    const box = new T.Box3();
-    for (const [x, y, z, height] of block) {
-      box.expandByPoint(new T.Vector3(x - height * 0.6, y, z - height * 0.6));
-      box.expandByPoint(new T.Vector3(x + height * 0.6, y + height, z + height * 0.6));
+    const parts = places(geometry, block.length);
+    const box = new T.Box3(),
+      spot = new T.Vector3();
+    for (const [i, row] of block.entries()) {
+      put(parts, row, i);
+      const [x, y, z, height] = row,
+        half = height * 0.6;
+      box.expandByPoint(spot.set(x - half, y, z - half));
+      box.expandByPoint(spot.set(x + half, y + height, z + half));
     }
+    geometry.instanceCount = block.length;
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    scene.add(new T.Mesh(geometry, mixed));
+    scene.add(new T.Mesh(geometry, cards));
   }
-  void far;
 
   // the leaves of each kind, drawn for the plants around the eye.
-  const store = new T.InterleavedBuffer(new Int16Array(set.leaves), 6);
-  const bytes = new T.InterleavedBuffer(new Uint8Array(set.leaves), 12);
-  const material2 = material(leafy);
-  const close = names.flatMap((name, kind) => {
-    const { near } = set.kinds[name];
-    const mine = plants.filter((p) => p[4] === kind);
-    if (!near || !mine.length) return [];
-    const [first, count] = near;
+  const store = new T.InterleavedBuffer(new Int16Array(set.leaves), 6),
+    bytes = new T.InterleavedBuffer(new Uint8Array(set.leaves), 12);
+  const corners = {
+    position: new T.InterleavedBufferAttribute(store, 3, 0, true),
+    uv: new T.InterleavedBufferAttribute(bytes, 2, 6, true),
+    how: new T.InterleavedBufferAttribute(bytes, 4, 8, true),
+  };
+  const stands = [];
+  for (const [kind, mine] of close.entries()) {
+    if (!mine.length) continue;
+    await turn();
+    const [first, count] = set.kinds[names[kind]].near;
     const geometry = new T.InstancedBufferGeometry();
-    geometry.setAttribute("position", new T.InterleavedBufferAttribute(store, 3, 0, true));
-    geometry.setAttribute("uv", new T.InterleavedBufferAttribute(bytes, 2, 6, true));
-    geometry.setAttribute("how", new T.InterleavedBufferAttribute(bytes, 4, 8, true));
+    for (const [name, part] of Object.entries(corners)) geometry.setAttribute(name, part);
     const index = new Uint16Array(count * 6);
-    for (let q = 0; q < count; q++) [0, 1, 2, 0, 2, 3].forEach((c, k) => (index[q * 6 + k] = (first + q) * 4 + c));
+    for (let q = 0; q < count; q++)
+      [0, 1, 2, 0, 2, 3].forEach((c, k) => (index[q * 6 + k] = (first + q) * 4 + c));
     geometry.setIndex(new T.BufferAttribute(index, 1));
-    const room = Math.min(mine.length, 64);
-    const plant = new T.InstancedBufferAttribute(new Float32Array(room * 4), 4).setUsage(T.DynamicDrawUsage);
-    const look = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3).setUsage(T.DynamicDrawUsage);
-    geometry.setAttribute("plant", plant);
-    geometry.setAttribute("look", look);
-    const mesh = new T.Mesh(geometry, material2);
+    const room = Math.min(mine.length, 64),
+      parts = places(geometry, room);
+    for (const part of parts) part.setUsage(T.DynamicDrawUsage);
+    geometry.instanceCount = 0;
+    const mesh = new T.Mesh(geometry, twigs);
     mesh.frustumCulled = false;
-    mesh.visible = false;
     scene.add(mesh);
-    return { mine, room, plant, look, mesh, geometry };
-  });
+    stands.push({ mine, room, parts, geometry });
+  }
 
-  let x = Infinity, z = Infinity;
+  let x = Infinity,
+    z = Infinity;
   return (seconds, eye) => {
     breeze.clock.value = seconds;
     if (!eye || Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
-    for (const { mine, room, plant, look, mesh, geometry } of close) {
+    for (const { mine, room, parts, geometry } of stands) {
       let n = 0;
-      for (const row of mine) {
-        if (n === room || Math.hypot(row[0] - x, row[2] - z) > NEAR + AGAIN) continue;
-        plant.array.set(row.slice(0, 4), n * 4);
-        look.array.set(row.slice(4, 7), n++ * 3);
-      }
+      for (const row of mine)
+        if (n < room && Math.hypot(row[0] - x, row[2] - z) < NEAR + AGAIN) put(parts, row, n++);
       geometry.instanceCount = n;
-      mesh.visible = n > 0;
-      if (n) plant.needsUpdate = look.needsUpdate = true;
+      if (n) for (const part of parts) part.needsUpdate = true;
     }
   };
 }

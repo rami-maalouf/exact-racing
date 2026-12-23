@@ -41,7 +41,7 @@ async function picture(name) {
 
 // two triangles cover the whole square. a triangle with a set bit splits at the middle of its
 // longest side. it is named by the two ends of that side and then its right angle.
-export function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds, low, high } }) {
+export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds, low, high } }, turn) {
   const total = kinds.length;
   const col = new Uint16Array(total),
     row = new Uint16Array(total),
@@ -99,7 +99,9 @@ export function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds,
     }
   }
   const stack = [d, a, b, 1, a, d, c, 1];
+  let steps = 0;
   while (stack.length) {
+    if (steps++ % 4096 === 0) await turn();
     const level = stack.pop(),
       c = stack.pop(),
       b = stack.pop(),
@@ -161,31 +163,32 @@ export function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds,
 }
 
 // where every plant of the survey stands, as deck/flora.js wants it.
-function grow({ grove: [x, y, z], parts: { trees } }) {
+async function grow({ grove: [x, y, z], parts: { trees } }, turn) {
   const count = trees.length / 9;
   const out = [];
   let i = 0,
     j = 0,
     up = 0;
   for (let n = 0; n < count; n++) {
+    if (n % 4096 === 0) await turn();
     const byte = (row) => trees[row * count + n],
       step = (row) => byte(row) + 256 * byte(row + 3);
     i = (i + step(0)) & 65535;
     up = (up + step(1)) & 65535;
     j = (j + step(2)) & 65535;
-    const turn = (i ^ j) & 1 ? 1 : -1;
-    out.push([x + i / 4, y + up / 8, z + j / 4, byte(6) / 5, byte(7) / 2, turn, byte(8) / 200]);
+    const side = (i ^ j) & 1 ? 1 : -1;
+    out.push([x + i / 4, y + up / 8, z + j / 4, byte(6) / 5, byte(7) / 2, side, byte(8) / 200]);
   }
   return out;
 }
 
-export async function loadLand(key) {
+export async function loadLand(key, turn) {
   const [head, near, far] = await Promise.all([
     shape(key),
     picture(key + "-near.webp"),
     picture(key + "-far.webp"),
   ]);
-  return { ...head, ...unfold(head), trees: grow(head), pictures: { near, far } };
+  return { ...head, ...(await unfold(head, turn)), trees: await grow(head, turn), pictures: { near, far } };
 }
 
 const vertexShader = `
