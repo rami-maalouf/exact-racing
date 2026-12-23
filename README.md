@@ -40,7 +40,8 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Show or hide your ghost | H, or the Ghost button in the garage or pause menu |
 | Gear up, gear down | E, F with **Gears** set to Manual. Touch screens show two paddles |
 | Show or hide live tyres | T |
-| Open telemetry on the finish screen | T, or the Telemetry button |
+| Open telemetry in the garage or on the finish screen | T, or the Telemetry button |
+| Open the leaderboard in the garage or on the finish screen | L, or the Leaderboard button |
 
 **Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
 
@@ -79,7 +80,7 @@ Finish a manual race or time trial without using **Recover car**. The next time 
 
 Open [Race history](docs/history.jpg) from the garage or the finish screen. Each model has separate records and ghosts. Earlier GT recordings still use the Vector GT. Choose **Race this ghost** to challenge a particular result, including a slower one. Retries keep that choice until you return to the garage. **Replay** plays the saved field at half, normal or double speed. Drag the timeline or press the left and right arrows to move five seconds at a time. Press C to change cameras and Escape to return to the results.
 
-The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Earlier personal bests appear as time-only entries. Recovery and taking over a running demo save results without a replay. Watching a demo, restarting or leaving early creates no result.
+The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Earlier personal bests appear as time-only entries. A run with **Recover car** keeps its replay and telemetry, but it sets no record, takes no place on the leaderboard and cannot be a ghost. Taking over a running demo saves the times only. Watching a demo, restarting or leaving early creates no result.
 
 Guest recordings stay in this browser at this game address. Clearing site data removes them. To move earlier races from the Mac build, open **Profile** then **Move races between devices** and **Save file**. On the racing site sign in and use **Import file** in the same panel. This carries the replays as well as the results. Check the backup status before clearing browser storage.
 
@@ -87,9 +88,23 @@ Guest recordings stay in this browser at this game address. Clearing site data r
 
 ![Two laps of Spa compared against the reference driver](docs/telemetry.jpg)
 
-Press **T** on the finish screen, or select a run in Race history and choose **Telemetry**. The screen compares one of your laps with a second lap over the same metres of track. The second lap is the **Reference driver** by default. That is a full simulated lap in the same car on the same circuit, so it has pedals, slip and tyre temperatures, not only a speed. You can also choose your other lap or your personal best.
+The finish screen shows the analysis of your best lap for every car, circuit and session: a map of time gained and lost, the three corners that cost the most, and the time gap and speed around the lap. Choose a corner to study it, or choose **Open full telemetry**.
+
+![The finish screen with the lap analysis](docs/finish.jpg)
+
+Press **T** in the garage or on the finish screen, or select a run in Race history and choose **Telemetry**. Before your first run, the garage button shows the reference driver's lap. The screen compares one of your laps with a second lap over the same metres of track. The second lap is the **Reference driver** by default. That is a full simulated lap in the same car on the same circuit, so it has pedals, slip and tyre temperatures, not only a speed. You can also choose your other lap or your personal best.
 
 The map shows where you gain and lose time. **Where the time goes** names the most expensive corners and gives the cause of each loss. Choose a corner to zoom the map and the charts to it and see both driving lines. [The telemetry notes](docs/telemetry.md) describe every channel, the controls and the CSV export.
+
+## Leaderboard
+
+![The leaderboard for one sector of Spa](docs/leaderboard.jpg)
+
+Press **L** in the garage or on the finish screen. Each circuit has five rankings: the full race, the best lap and the three sectors. The map marks the part of the road that you selected. Filter by car and by session. Select a row to open that lap in telemetry at the same sector.
+
+The leaderboard ranks the runs saved in this browser, or in your account when you are signed in. It is not shared between drivers. The reference driver has one row for each car, so there is always a time to beat. Runs with **Recover car**, demo starts and runs from an earlier car model get no place. The leaderboard shows how many it left out.
+
+The reference times are in [deck/pace.js](deck/pace.js). Run `bun run pace` after a change to the physics, the cars or the circuits. `bun run test` fails when these times are stale.
 
 ### Personal development sync
 
@@ -144,6 +159,7 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run test` | Track consistency, ghost timing and playback, Rust gameplay, determinism and Contract diagnostics |
 | `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |
 | `bun run test:laps` | On the running game, drive and open the telemetry screen, then check every view, corner zoom, comparison, playback, CSV export and four screen sizes |
+| `bun run test:results` | On the running game, finish a demo, a recovered run and a clean run, then check the lap analysis, the leaderboard sections, the filters and five screen sizes. Set `CAR` and `TRACK` to change the combination |
 | `bun run test:garage` | Check all five selectable models, steering-wheel and road visibility, retries and small screens in the running game |
 | `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
 | `FULL=1 bun run test:circuits` | Also complete four two-lap runs across the two Grand Prix tracks and check timing, results and frame intervals |

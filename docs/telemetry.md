@@ -6,11 +6,18 @@ The telemetry screen answers one question: where did the time go, and why? It pu
 
 ## Open it
 
-Finish a race or a time trial and press **T**, or choose **Telemetry**. You can also open it for any recorded run in **Race history**. A run needs a recording, so a run with a recovery has no telemetry.
+| From | How |
+| --- | --- |
+| Garage | Press **T** or choose **Telemetry**. It opens your latest run for the selected car and circuit. Before your first run it opens the reference driver's lap |
+| Finish screen | The analysis of your best lap is already there. Choose a corner to study it. Press **T** or choose **Open full telemetry** for all channels |
+| Leaderboard | Select a row. A sector ranking opens the lap at that sector |
+| Race history | Select a run and choose **Telemetry** |
+
+It works for each car, circuit and session, multiplayer races included. A run with **Recover car** keeps its telemetry. A demo is not recorded, and a run that you took over from a demo has no beginning. For those two, the finish screen shows the reference driver's lap and tells you so.
 
 ## Choose what to compare
 
-**Your lap** selects a lap of this run. **Compared with** selects the second lap. It can be the **Reference driver**, your other lap, or any recorded run on the same circuit, in any car. When you have a faster run in the same car and session, the screen starts with that one.
+**Your lap** selects a lap of this run. **Compared with** selects the second lap. It can be the **Reference driver**, your other lap, or any recorded run on the same circuit, in any car. When you have a faster run in the same car and session, the screen starts with that one. The first menu also has your other runs and **Open the reference lap**.
 
 The reference driver is the game's own driver, alone on a clear track, with Standard aids. The browser simulates its laps when you open the screen. Its lap therefore has every channel that yours has, including tyre temperature.
 
