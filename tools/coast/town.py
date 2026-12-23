@@ -12,7 +12,7 @@ from scipy import ndimage as nd
 from shapely.geometry import shape, box as rectangle
 from shapely import affinity
 from geo import buildings, data, fetch
-from near import EAST, NORTH, SOUTH, WEST, Views, land
+from near import EAST, NORTH, SOUTH, WEST, Views, land, quay
 from place import SEA, town
 
 W, S, E, N, STEP = 1062000, 6307200, 1063200, 6308900, 0.5
@@ -150,7 +150,7 @@ def write():
         sides = sum(1 << k for k in range(4) if seen[q, k])
         if not sides: continue
         near = close[q].min()
-        fine = 2 if near < 150 else 1 if near < 400 else 0.5
+        fine = 1.6 if near < 80 else 1 if near < 280 else 0.5
         # the ground floor opens where the street in front is level with the foot of the wall.
         street = 0
         for k, (a, b) in enumerate(SIDES):
@@ -160,9 +160,9 @@ def write():
             if seen[q, k] and abs(h[i, j] - low) < 1.6: street |= 1 << k
         paint = paints[int(np.searchsorted(shares, dice.random()))][0]
         shade = dice.uniform(0.93, 1.04)
-        out.append([*(round(float(v), 1) for v in (x, z, w, d)), round(float(turn) % (2 * np.pi), 3), round(float(low) - 0.6, 1), round(float(high), 1), int(kind), round(float(slope), 2), sides, fine, int(dice.integers(1, 256)), int(dice.integers(0, 4)) * 8, [min(255, round(v * shade)) for v in paint], int(dice.integers(0, 8)), street])
+        out.append([*(round(float(v), 1) for v in (x, z, w, d)), round(float(turn) % (2 * np.pi), 3), round(float(low) - 0.6, 1), round(float(high), 1), int(kind), round(float(slope), 2), sides, fine, int(dice.integers(1, 256)), int(dice.integers(0, 4)) * 8, [min(255, round(v * shade)) for v in paint], int(dice.choice(8, p=[0.27, 0.23, 0.15, 0.10, 0.06, 0.09, 0.07, 0.03])), street])
     path = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia/town.json"
-    path.write_text(json.dumps({"houses": out}, separators=(",", ":")))
+    path.write_text(json.dumps({"houses": out, "quay": [[round(x, 1), round(z, 1)] for x, z in quay]}, separators=(",", ":")))
     say(len(out), "houses with", sum(bin(o[9]).count("1") for o in out), "walls,", path.stat().st_size, "bytes")
 
 if __name__ == "__main__":

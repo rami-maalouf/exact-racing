@@ -14,6 +14,7 @@ export const cell = {
   shop: 40,
   portal: 43,
   door: 44,
+  garage: 45,
   arch: 46,
   rubble: 48,
   ashlar: 49,
@@ -45,6 +46,31 @@ export class Mason {
   // [x, y, z, across, up], the last two in metres along the face.
   face(corners, look) {
     this.faces.push({ paint: [255, 255, 255], shutter: 0, dice: 0, street: 0, bay: BAY, storey: STOREY, fine: 2, ...look, corners });
+  }
+
+  // the same for corners in any order around the face, turned so that it looks `way`.
+  toward(corners, way, look) {
+    const n = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
+    this.face(n[0] * way[0] + n[1] * way[1] + n[2] * way[2] < 0 ? corners.toReversed() : corners, look);
+  }
+
+  // a round thing on an upright axis: rings of a radius at a height, from the ground up.
+  turned({ x, z, turn = 0, sides, rings, ...look }) {
+    let up = 0;
+    for (let i = 0; i + 1 < rings.length; i++) {
+      const [[r, y], [q, top]] = [rings[i], rings[i + 1]],
+        rise = Math.hypot(q - r, top - y);
+      const wide = (2 * Math.PI * Math.max(r, q)) / sides;
+      for (let k = 0; k < sides; k++) {
+        const at = (n, radius, height) => {
+          const a = turn - ((n + 0.5) / sides) * 2 * Math.PI;
+          return [x + radius * Math.sin(a), height, z + radius * Math.cos(a)];
+        };
+        const [u, v] = [k * wide, up];
+        this.face([[...at(k + 1, r, y), u, v], [...at(k, r, y), u + wide, v], [...at(k, q, top), u + wide, v + rise], [...at(k + 1, q, top), u, v + rise]].reverse(), look);
+      }
+      up += rise;
+    }
   }
 
   // a box around its middle, with any of its four sides, a top, and a paint.

@@ -1,39 +1,21 @@
 import * as T from "../three.js";
 import { light } from "../light.js";
-import { Mason } from "./built.js";
-
-const here = (name) => new URL(name, import.meta.url).href;
-
-// a tall strip of square cells becomes the layers of one texture. each cell
-// repeats on its own, so neither a wall nor a far mip level sees its neighbour.
-function layers(name, colorSpace = T.NoColorSpace) {
-  const side = 128;
-  const map = new T.DataArrayTexture(null, side, side, 60);
-  map.colorSpace = colorSpace;
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.magFilter = T.LinearFilter;
-  map.minFilter = T.LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.anisotropy = 4;
-  new T.ImageBitmapLoader().setOptions({ colorSpaceConversion: "none" }).load(here(name), (picture) => {
-    map.image.data = picture;
-    map.needsUpdate = true;
-  });
-  return map;
-}
+import { layers } from "./layers.js";
+import { lay } from "./plan.js";
 
 // one material for all that is built: it picks a cell of the sheet for each bay
 // of each storey, paints it, and lights it with the picture of the light.
-function plaster() {
-  const lamp = new T.DataTexture(new Uint8Array([255, 128, 40, 255]), 1, 1);
-  lamp.needsUpdate = true;
+function plaster(size) {
+  const lamp = new T.TextureLoader().load(new URL("lamp.webp", import.meta.url).href);
+  lamp.flipY = lamp.generateMipmaps = false;
+  lamp.minFilter = T.LinearFilter;
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
-      fronts: { value: layers("fronts.webp", T.SRGBColorSpace) },
-      relief: { value: layers("relief.webp") },
+      fronts: { value: layers("fronts.webp", 128, 60, T.SRGBColorSpace) },
+      relief: { value: layers("relief.webp", 128, 60) },
       lamp: { value: lamp },
-      lampSize: { value: new T.Vector2(1, 1) },
+      lampSize: { value: new T.Vector2(...size) },
     },
     vertexShader: `
       #include <light>
@@ -43,7 +25,7 @@ function plaster() {
       varying vec2 bay, lampAt;
       varying vec3 world, through, added;
       flat varying vec4 look;
-      flat varying vec3 colour, sky, beam, facing;
+      flat varying vec3 colour, beam, facing;
       flat varying float shutter, turned, ahead;
       vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
       void main() {
@@ -55,7 +37,6 @@ function plaster() {
         colour = linear(paint.rgb) * 1.25;
         shutter = paint.a * 255.;
         facing = normalize(normal);
-        sky = ambient(facing);
         beam = sunlight * max(dot(facing, sun), 0.);
         // the sheet knows the sun from the left and from straight ahead. from the right is the left in a mirror.
         vec3 right = abs(facing.y) > .9 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), facing));
@@ -72,13 +53,14 @@ function plaster() {
       varying vec2 bay, lampAt;
       varying vec3 world, through, added;
       flat varying vec4 look;
-      flat varying vec3 colour, sky, beam, facing;
+      flat varying vec3 colour, beam, facing;
       flat varying float shutter, turned, ahead;
       uniform sampler2DArray fronts, relief;
       uniform sampler2D lamp;
 
-      const vec3 tones[8] = vec3[8](vec3(.075, .135, .095), vec3(.16, .27, .22), vec3(.24, .38, .39), vec3(.24, .13, .07),
-        vec3(.48, .45, .38), vec3(.10, .19, .28), vec3(.26, .33, .22), vec3(.60, .58, .53));
+      // the paint of shutters: greens of this coast first, then brown, cream, blue, olive and white.
+      const vec3 tones[8] = vec3[8](vec3(.07, .25, .13), vec3(.13, .36, .27), vec3(.22, .45, .46), vec3(.33, .15, .08),
+        vec3(.70, .64, .52), vec3(.10, .24, .42), vec3(.27, .36, .18), vec3(.90, .87, .80));
       const int windows[32] = int[32](0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 5, 5, 6, 6, 7, 7);
 
       uint dice(uint a, uint b, uint c) {
@@ -112,9 +94,14 @@ function plaster() {
         vec3 l = texture2D(lamp, lampAt).rgb;
         float wall = smoothstep(.74, .92, r.b);
         float leaf = 1. - smoothstep(.1, .18, abs(r.b - .66));
-        c *= mix(vec3(1.), colour, wall) * mix(vec3(1.), tones[int(shutter + .5) & 7] * 1.25, leaf);
+        // the ground floor is darker where hands and rain reach it, with a course of stone above.
+        vec3 plaster = colour;
+        if (look.x < 31.5) plaster *= which.y == 0 ? .74 : 1. - .16 * smoothstep(.5, 0., bay.y - 1.);
+        if (look.x < 31.5 && abs(bay.y - 1.02) < .035) plaster = vec3(.95, .86, .70);
+        c *= mix(vec3(1.), plaster, wall) * mix(vec3(1.), tones[int(shutter + .5) & 7] * 1.7, leaf);
         float share = mix(r.r, r.g, ahead) * 2.;
-        vec3 lit = c * (sky * l.g * 2. + beam * share * l.r);
+        float open = l.g * l.g;
+        vec3 lit = c * (skyAbove * open + beam * share * l.r + sunlight * vec3(1., .82, .62) * l.b * l.b * .5);
         float glass = 1. - smoothstep(.06, .26, r.b);
         if (glass > 0.) {
           // no two panes hang quite straight, so each shows another piece of the sky.
@@ -125,7 +112,7 @@ function plaster() {
           vec3 ray = reflect(way, n);
           float mirror = .06 + .94 * pow(1. - max(dot(-way, n), 0.), 5.);
           float blaze = pow(max(dot(ray, sun), 0.), 900.) * 30.;
-          lit += glass * mirror * (skyLight(ray, .1) + sunlight * blaze * l.r) * min(1., l.g * 2.);
+          lit += glass * mirror * (skyLight(ray, .1) + sunlight * blaze * l.r) * min(1., open * 2.);
         }
         gl_FragColor = vec4(lit * through + added, 1.);
         #include <colorspace_fragment>
@@ -133,10 +120,8 @@ function plaster() {
   });
 }
 
-export function town(scene, { houses }) {
-  const mason = new Mason();
-  for (const house of houses) mason.house(house);
-  const built = mason.finish(512);
+export function town(scene, lists) {
+  const built = lay(lists).finish(512);
   const shape = new T.BufferGeometry();
   const put = (name, array, size, normalized = false) => shape.setAttribute(name, new T.BufferAttribute(array, size, normalized));
   put("position", built.position, 3);
@@ -146,7 +131,7 @@ export function town(scene, { houses }) {
   put("paint", built.paint, 4, true);
   put("skin", built.skin, 4, true);
   shape.setIndex(new T.BufferAttribute(built.index, 1));
-  const mesh = new T.Mesh(shape, plaster());
+  const mesh = new T.Mesh(shape, plaster(built.size));
   mesh.frustumCulled = false;
   scene.add(mesh);
 }

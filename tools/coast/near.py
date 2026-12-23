@@ -9,10 +9,17 @@ from place import SEA, road, smooth, town
 WEST, NORTH, EAST, SOUTH = -280, -1000, 1000, 460
 # where the land ends. the west side is the promenade, then the harbour, then the lower town.
 shore = [(-26, 150), (-26, -247), (-96, -250), (-118, -262), (-150, -262), (-172, -300), (-166, -360), (-150, -430), (-140, -520), (-160, -700), (-220, -1000),
-    (1000, -1000), (1000, -470), (900, -400), (800, -322), (722, -236), (650, -176), (600, -146), (574, -128), (564, -100), (566, -40), (566, 30), (556, 84), (530, 132), (492, 172), (440, 196), (385, 222), (356, 262),
-    (352, 320), (345, 372), (310, 404), (250, 412), (190, 402), (140, 372), (128, 330), (136, 300), (134, 262), (128, 236), (108, 214), (62, 203), (20, 205), (-14, 186)]
+    (1000, -1000), (1000, -470), (900, -400), (800, -322), (722, -236), (650, -182), (606, -156), (562, -152), (541, -136)]
+def beside(first, last, step, side):
+    """points beside the road, `side` metres to the right of its middle."""
+    line = road()
+    pick = line[(line[:, 0] >= first) & (line[:, 0] <= last)][::step]
+    return [(float(x + side * np.cos(h)), float(z + side * np.sin(h))) for _, x, z, h, *_ in pick]
+# from the fifth corner to the harbour the sea starts right behind the barrier.
+shore += beside(1294, 1800, 22, -19.5) + [(340, 326), (334, 372), (310, 406), (274, 410), (250, 384)] + beside(1905, 2262, 22, -19.5)
 # the quay wall below the old town. the street on it stands 4.3 metres above the road.
-quay = [(-118, -262), (-96, -272), (-66, -282), (-30, -286), (0, -289), (30, -293), (60, -301), (100, -305), (160, -311), (235, -310), (262, -299), (300, -262), (340, -221), (366, -196), (420, -176)]
+quay = [(-118, -262), (-96, -272), (-66, -282), (-30, -286), (0, -289), (30, -293), (60, -301), (100, -305), (160, -311), (235, -310), (262, -299)]
+quay += [p for p in beside(985, 1100, 18, -20.5) if p[0] > 275]
 STREET = 4.3
 
 def grid():
@@ -36,7 +43,7 @@ def land():
     ground = fetch("ground", 1062000, 6307200, 1063200, 6308900, 0.5)
     e, n = town.source(x, z)
     real = nd.map_coordinates(ground, [(6308900 - n) / 0.5 - 0.5, (e - 1062000) / 0.5 - 0.5], order=1, mode="nearest") + SEA
-    north = ahead(quay + [(640, -110), (1000, -110), (1000, -1000), (-280, -1000), (-280, -262)])
+    north = ahead(quay + beside(1112, 1180, 18, -20.5) + [(640, -110), (1000, -110), (1000, -1000), (-280, -1000), (-280, -262)])
     # the street on the wall stays level, and the hill begins behind it.
     h = np.where(north > 0, np.maximum(real, np.minimum(STREET, 0.4 + north * 2.0)), 0.0)
     # a cut through the hill keeps the road free, with a steep face of rock.
