@@ -40,8 +40,7 @@ const card = {
   vertexShader: `
     ${common}
     uniform sampler2D kinds;
-    uniform float nearest;
-    attribute vec4 plant;
+        attribute vec4 plant;
     attribute vec3 look;
     varying vec4 vAt;
     varying vec3 vThrough, vAdded;
@@ -70,7 +69,7 @@ const card = {
       vAt = vec4(vec2(x * a.w - a.z, x * b.w - b.z) / (2. * cell.z) + .5, corner.y, blend).xzyw;
       vCells = vec4(a.xy, b.xy);
       // close to the eye the leaves take over.
-      vHow = vec4(cell.xy, look.z, nearest > 0. ? smoothstep(nearest - 11., nearest - 7., far) : 1.);
+      vHow = vec4(cell.xy, look.z, smoothstep(${NEAR - 11}., ${NEAR - 7}., far));
       Air air = airTo(world);
       vThrough = air.through;
       vAdded = air.added;
@@ -176,12 +175,8 @@ export function flora(scene, set, plants) {
     strong: { value: set.sun },
     leaves: { value: leaves },
   };
-  const material = (shader, more) =>
-    new T.ShaderMaterial({ ...shader, uniforms: { ...uniforms, ...more }, side: T.DoubleSide, alphaToCoverage: true });
-
-  // a view that only stands still far away asks for no leaves.
-  const far = material(card, { nearest: { value: 0 } });
-  const mixed = material(card, { nearest: { value: NEAR } });
+  const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide, alphaToCoverage: true });
+  const cards = material(card);
   const shape = new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3));
   const fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7];
   const blocks = new Map();
@@ -204,14 +199,13 @@ export function flora(scene, set, plants) {
     }
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    scene.add(new T.Mesh(geometry, mixed));
+    scene.add(new T.Mesh(geometry, cards));
   }
-  void far;
 
   // the leaves of each kind, drawn for the plants around the eye.
   const store = new T.InterleavedBuffer(new Int16Array(set.leaves), 6);
   const bytes = new T.InterleavedBuffer(new Uint8Array(set.leaves), 12);
-  const material2 = material(leafy);
+  const leaved = material(leafy);
   const close = names.flatMap((name, kind) => {
     const { near } = set.kinds[name];
     const mine = plants.filter((p) => p[4] === kind);
@@ -229,7 +223,7 @@ export function flora(scene, set, plants) {
     const look = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3).setUsage(T.DynamicDrawUsage);
     geometry.setAttribute("plant", plant);
     geometry.setAttribute("look", look);
-    const mesh = new T.Mesh(geometry, material2);
+    const mesh = new T.Mesh(geometry, leaved);
     mesh.frustumCulled = false;
     mesh.visible = false;
     scene.add(mesh);

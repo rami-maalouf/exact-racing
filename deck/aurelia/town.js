@@ -104,6 +104,8 @@ function plaster(size) {
         float share = mix(r.r, r.g, ahead) * 2.;
         float open = l.g * l.g;
         vec3 lit = c * (skyAbove * open + beam * share * l.r + sunlight * vec3(1., .82, .62) * l.b * l.b * .5);
+        // awnings, parasols and flags let a part of the sun through.
+        lit += c * sunlight * (look.w / 255.);
         float glass = 1. - smoothstep(.06, .26, r.b);
         if (glass > 0.) {
           // no two panes hang quite straight, so each shows another piece of the sky.
@@ -123,7 +125,8 @@ function plaster(size) {
 }
 
 export function town(scene, lists) {
-  const built = lay(lists).finish(512);
+  const mason = lay(lists),
+    built = mason.finish(512);
   const shape = new T.BufferGeometry();
   const put = (name, array, size, normalized = false) => shape.setAttribute(name, new T.BufferAttribute(array, size, normalized));
   put("position", built.position, 3);
@@ -136,4 +139,5 @@ export function town(scene, lists) {
   const mesh = new T.Mesh(shape, plaster(built.size));
   mesh.frustumCulled = false;
   scene.add(mesh);
+  return mason.afloat;
 }

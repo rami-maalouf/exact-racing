@@ -164,7 +164,6 @@ export function buildCircuit(scene, track, texture) {
     black,
   };
   const updateLights = paddock(track, kit);
-  landscape(track, kit);
   finish();
   shadows.needsUpdate = true;
   return (time, camera, state) => {
@@ -307,6 +306,7 @@ export function startLights() {
 }
 
 // the paddock sits on the inside of the main straight, under a long ribbon of glass.
+// the lights, the names of the event and two stands. what is built around them is in aurelia/roadside.js.
 function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, black }) {
   const ink = "#141e28",
     chalk = "#fff8e7",
@@ -323,54 +323,23 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   const lights = startLights();
   block(start, 0, -0.35, 5.72, 4.5, 0.9, 0.33, black);
   sign(start, 0, -0.54, 5.72, 4.48, 0.89, 0, lights.material);
-  block(start, 19, 24, 0.005, 13.2, 0.035, 164, 0x3f4344);
-  block(start, 13.4, 24, 0.037, 0.18, 0.02, 164, white);
-  block(start, 22, 24, 0.043, 0.1, 0.024, 164, 0xe9ae22);
-  block(start, 32, 24, 2.8, 14, 5.8, 168, 0x414447);
-  block(start, 31.8, 24, 6, 15, 0.83, 170, white);
-  block(start, 32, 24, 8, 14, 3.6, 168, 0x405561);
-  block(start, 31.3, 24, 10.2, 16, 0.82, 171, white);
-  block(start, 23.8, 24, 7.03, 2.8, 0.17, 169, steel);
-  block(start, 22.45, 24, 7.96, 0.09, 0.12, 169, white);
-  for (let i = 0; i < 21; i++) {
-    const s = -56 + i * 8;
-    block(start, 24.93, s, 2.4, 0.27, 4.7, 7.3, 0x141922);
-    block(start, 24.69, s, 4.92, 0.2, 0.57, 7.55, [red, white, blue][i % 3]);
-    block(start, 24.41, s - 4, 3, 1.26, 6, 0.48, white);
-    for (const k of [-4, -2, 0, 2]) {
-      block(start, 24.96, s + k, 8, 0.21, 3.88, 0.11, steel);
-      block(start, 22.43, s + k, 7.53, 0.11, 0.84, 0.06, steel);
-    }
-    block(start, 23, s, 2.3, 1, 0.7, 0.18, red);
-    block(start, 23.6, s, 1.14, 0.14, 2.3, 0.12, steel);
-  }
   const circuitName = banner("COSTA   AURELIA", ink, chalk, 9);
   const marque = banner("EXACT   /   RACING", flame, chalk, 9);
   const sponsor = banner("V E L A    SPORT", chalk, ink, 8);
-  for (let i = 0; i < 10; i++) {
-    const s = -48 + i * 16;
-    sign(start, 23.2, s, 10, 15.8, 1.8, -Math.PI / 2, [marque, circuitName, sponsor][i % 3]);
-    sign(track.at(s), 11.85, 0, 0.43, 15.8, 0.97, -Math.PI / 2, [circuitName, sponsor, marque][i % 3]);
-  }
+  const names = [marque, circuitName, sponsor];
+  // on the pits, and along the barrier of the straight.
+  for (let i = 0; i < 3; i++) sign(start, 22.62, -13.6 - i * 22.4, 5.72, 14.6, 0.96, -Math.PI / 2, names[(i + 1) % 3]);
+  for (let i = 0; i < 10; i++) sign(track.at(i * 16 - 48), 11.85, 0, 0.43, 15.8, 0.97, -Math.PI / 2, names[(i + 1) % 3]);
 
-  for (const [s, material] of [
-    [0, marque],
-    [659, circuitName],
-    [1004, sponsor],
-    [1372, marque],
-    [2064, circuitName],
-  ]) {
-    const p = track.at(s);
-    for (const side of [-1, 1]) {
-      block(p, side * 12.96, 0, 3.8, 0.7, 7.7, 1.07, black);
-      block(p, side * 12.96, -0.59, 3.9, 0.52, 6.6, 0.1, red);
-      block(p, side * 12.96, 0, 0.5, 1.4, 1.14, 1.55, white);
-    }
-    block(p, 0, 0, 7.47, 26.8, 2.7, 0.88, black);
-    block(p, 0, 0, 6.15, 26.8, 0.1, 1, white);
-    sign(p, 0, -0.46, 7.47, 26.38, 2.31, 0, material);
-    shadow(p, 0, 0, 26.8, 4.7, 7.5);
+  for (const side of [-1, 1]) {
+    block(start, side * 12.96, 0, 3.8, 0.7, 7.7, 1.07, black);
+    block(start, side * 12.96, -0.59, 3.9, 0.52, 6.6, 0.1, red);
+    block(start, side * 12.96, 0, 0.5, 1.4, 1.14, 1.55, white);
   }
+  block(start, 0, 0, 7.47, 26.8, 2.7, 0.88, black);
+  block(start, 0, 0, 6.15, 26.8, 0.1, 1, white);
+  sign(start, 0, -0.46, 7.47, 26.38, 2.31, 0, marque);
+  shadow(start, 0, 0, 26.8, 4.7, 7.5);
 
   const audience = spectators(mesh, random);
   function terrace(s, side, width) {
@@ -401,47 +370,4 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
   terrace(998, 1, 46);
   audience.finish();
   return lights.update;
-}
-
-function landscape(track, { box, block, ink, red, white, blue, steel }) {
-  // cast the masts across the verge along the sun.
-  function lampShadow(p, side) {
-    const [x, z] = offset(p, side * 13.17);
-    ink.save();
-    ink.beginPath();
-    ink.moveTo(x, z);
-    ink.lineTo(x - (10.4 * sun.x) / sun.y, z - (10.4 * sun.z) / sun.y);
-    ink.strokeStyle = "#aeffff";
-    ink.lineWidth = 0.36;
-    ink.stroke();
-    ink.restore();
-  }
-  // lean advertising pennants and isolated light masts punctuate the fast sections.
-  for (let s = 0; s < track.length; s += 49) {
-    const p = track.at(s);
-    for (const side of [-1, 1]) {
-      if (s > 1440 && s < 2080 && side === -1) continue;
-      lampShadow(p, side);
-      block(p, side * 13.17, 0, 5.15, 0.16, 10.5, 0.16, steel);
-      block(p, side * 12.3, 0, 10.4, 1.94, 0.12, 0.14, steel);
-      block(p, side * 11.4, 0, 10.25, 0.89, 0.33, 0.86, 0x374046);
-      block(p, side * 11.4, 0, 10.06, 0.86, 0.06, 0.82, white);
-    }
-  }
-  for (const [s, side] of [
-    [86, -1],
-    [435, -1],
-    [846, 1],
-    [1167, -1],
-    [1552, 1],
-    [2020, -1],
-    [2170, 1],
-  ]) {
-    for (let i = 0; i < 6; i++) {
-      const p = track.at(s + i * 8);
-      block(p, side * 13.65, 0, 3.67, 0.11, 7.5, 0.11, steel);
-      const [x, z] = offset(p, side * 13.65);
-      box(x + 0.89, 6.8, z + 0.31, 1.85, 1.18, 0.036, [red, white, blue][i % 3], 0.36);
-    }
-  }
 }

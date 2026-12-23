@@ -29,6 +29,8 @@ export const cell = {
   balcony: 58,
   modern: 59,
 };
+// paints that more than one building needs.
+export const tone = { stone: [255, 246, 228], iron: [38, 44, 48], cream: [240, 222, 186], white: [246, 241, 230] };
 // one bay of one storey, in metres.
 export const BAY = 2.8,
   STOREY = 3.1;
@@ -40,18 +42,38 @@ const unit = (a) => {
   return a.map((v) => v / n);
 };
 
+// walk along a line with the open side on the right hand. `at` places a point
+// by metres along, metres into the wall, and height.
+export function along(line, tell) {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i],
+      [bx, bz] = line[i + 1],
+      long = Math.hypot(bx - ax, bz - az),
+      [tx, tz] = [(bx - ax) / long, (bz - az) / long];
+    tell(long, (u, deep, y) => [ax + tx * u + tz * deep, y, az + tz * u - tx * deep]);
+  }
+}
+
 export class Mason {
   faces = [];
+  // what the sea mirrors: boats and lights, each with its size and its paint.
+  afloat = [];
   // corners run around the face, counter-clockwise from outside. each is
   // [x, y, z, across, up], the last two in metres along the face.
   face(corners, look) {
-    this.faces.push({ paint: [255, 255, 255], shutter: 0, dice: 0, street: 0, bay: BAY, storey: STOREY, fine: 2, ...look, corners });
+    this.faces.push({ paint: [255, 255, 255], shutter: 0, dice: 0, street: 0, glow: 0, bay: BAY, storey: STOREY, fine: 2, ...look, corners });
   }
 
   // the same for corners in any order around the face, turned so that it looks `way`.
   toward(corners, way, look) {
     const n = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
     this.face(n[0] * way[0] + n[1] * way[1] + n[2] * way[2] < 0 ? corners.toReversed() : corners, look);
+  }
+
+  // a strip along a wall, `deep` metres into it, with a top if somebody can see it.
+  band(at, long, deep, low, high, look, top = true) {
+    this.face([[...at(0, deep, low), 0, 0], [...at(long, deep, low), long, 0], [...at(long, deep, high), long, high - low], [...at(0, deep, high), 0, high - low]], look);
+    if (top) this.face([[...at(0, deep, high), 0, 0], [...at(long, deep, high), long, 0], [...at(long, 0.5, high), long, 0.5 - deep], [...at(0, 0.5, high), 0, 0.5 - deep]], look);
   }
 
   // a round thing on an upright axis: rings of a radius at a height, from the ground up.
@@ -278,7 +300,7 @@ export class Mason {
           mesh.spot[i * 2 + k] = f.spot[k] + 0.5 + t * (f.chart[k] - 1);
         }
         mesh.paint.set([...f.paint, f.shutter], i * 4);
-        mesh.skin.set([f.skin, f.dice & 255, f.street, 0], i * 4);
+        mesh.skin.set([f.skin, f.dice & 255, f.street, f.glow], i * 4);
         i++;
       }
     }

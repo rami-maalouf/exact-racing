@@ -44,7 +44,7 @@ def octagon(points):
 
 # --- the plants from all sides
 PAD, WIDE = 3, 1024
-cells, table, mean = [], {}, {}
+cells, table, mean, outline = [], {}, {}, {}
 for kind, (views, tall) in spec["kinds"].items():
     half, high, _ = np.load(folder / f"{kind}.npy")
     shots, bounds = [], []
@@ -55,6 +55,10 @@ for kind, (views, tall) in spec["kinds"].items():
     scale = shots[0][0].shape[0] / high  # pixels to a metre
     middle = shots[0][0].shape[1] / 2
     reach = max(b - a for a, b in bounds) / 2 / scale
+    outline[kind] = []
+    for _, _, alpha in shots:
+        row, column = np.nonzero(alpha > 0.5)
+        outline[kind].append(np.stack([(column + 0.5 - middle) / scale, high - (row + 0.5) / scale], 1))
     size = (round(reach * 2 * tall / high) + 2 * PAD, tall + 2 * PAD)
     rows, points = [], []
     total = [np.zeros(3), np.zeros(3), 0]
@@ -139,16 +143,37 @@ def light(faces, place, rays=40, beams=10):
     for k in range(beams): bright += through(place + dice.normal(0, 0.12, place.shape), np.tile(sun, (len(place), 1)))
     return open_ / rays / 0.65, bright / beams
 
+def fitted(corners, coords, look, views, h):
+    """the same leaves, moved so that they cover the sky as in the pictures of the plant."""
+    s = (np.arange(9) + 0.5) / 9
+    u, v = (g.ravel() for g in np.meshgrid(s, s))
+    share = np.stack([(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v], 1)
+    at = (np.einsum("pc,qcd->qpd", share, coords) % 1 * side).astype(int)
+    shown = np.stack([s[..., 3] for s in strip])[look[:, None], at[..., 1], at[..., 0]] > 90
+    place = np.einsum("pc,qcd->qpd", share, corners)[shown]
+    foot = np.percentile(place[:, 2], 1)
+    def spread(points):
+        """the middle and the width of the covered squares, a fortieth of the plant each."""
+        covered = np.unique(np.floor(points[points[:, 1] > foot] / h * 40), axis=0) * h / 40
+        return *covered.mean(0), *covered.std(0)
+    mine = np.array([spread(np.stack([place[:, :2] @ [np.cos(a), np.sin(a)], place[:, 2]], 1)) for a in np.arange(8) * np.pi / 4]).mean(0)
+    asked = np.array([spread(view) for view in views]).mean(0)
+    grown = asked[[2, 2, 3]] / mine[[2, 2, 3]]
+    return corners * grown + [0, 0, asked[1] - mine[1] * grown[2]], grown
+
 data, kinds, crowns = [], {}, {}
 first = 0
 for kind in spec["kinds"]:
     plant = grow.kinds[kind]()
-    h = plant.height
+    # the same height as in the pictures, from the ground to the highest leaf.
+    h = float(np.load(folder / f"{kind}.npy")[1])
     crowns[kind] = [[round(float(v / h), 4) for v in pad] for pad in plant.pads]
     if kind not in grow.dresses: continue
     dress = grow.dresses[kind](plant)
     corners, coords = np.concatenate(dress.corners), np.concatenate(dress.coords)
     look = np.array([layers.index(l) for l in dress.layers])
+    corners, grown = fitted(corners, coords, look, outline[kind], h)
+    print(f"{kind}: the crown grows by {grown[0]:.2f} across and {grown[2]:.2f} up")
     # wood: a round trunk, four sides for limbs, and a cross of ribbons for what is thinner than a hand.
     wood = [], [], []
     for line, radius, _ in plant.tubes:
@@ -169,6 +194,8 @@ for kind in spec["kinds"]:
     # as bright on the whole as the picture of the same plant from afar.
     own = tone[dress.layers[0]] @ luma
     sky *= (mean[kind][0] @ luma) / (own * sky.mean()); bright *= (mean[kind][1] @ luma) / (own * bright.mean())
+    # an open crown loses more light between its leaves than the pictures of the leaves know.
+    if kind == "palm": sky, bright = sky * 1.2, bright * 1.45
     if len(trunk):
         n = grow.unit(np.cross(trunk[:, 1] - trunk[:, 0], trunk[:, 3] - trunk[:, 0]))
         out = np.repeat(n[:, None], 4, 1).reshape(-1, 3)

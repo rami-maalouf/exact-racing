@@ -58,8 +58,13 @@ def land():
     # a cut through the hill keeps the road free, with a steep face of rock.
     h = np.minimum(h, np.maximum(0.0, (away - 17.0) * 3.4))
     edge = ahead(shore)
-    # the shore: low rocks along the cape, and high cliffs where the hill reaches the sea.
-    h = np.where(edge > 0, np.minimum(h, 0.0 + np.maximum(edge - 1.5, 0) * 2.6), np.maximum(SEA - 6.0, np.minimum(0.0, 0.6 + edge * 0.62)))
+    # the shore: a wall of stone holds the promenade and the harbour, low rocks lie along the cape, and high cliffs
+    # stand where the hill reaches the sea.
+    pic = Image.new("1", (EAST - WEST, SOUTH - NORTH), 1)
+    for line in ([(-26, 150), (-26, -247)], beside(2084, 2262, 4, -19.5)):
+        ImageDraw.Draw(pic).line([(a - WEST, b - NORTH) for a, b in line], fill=0)
+    walled = nd.distance_transform_edt(np.asarray(pic)) < 9
+    h = np.where(edge > 0, np.minimum(h, np.maximum(edge - 1.5, 0) * 2.6), np.maximum(SEA - 6.0, np.minimum(0.0, np.where(walled, edge * 6, 0.6 + edge * 0.62))))
     return h.astype(np.float32), away.astype(np.float32), north.astype(np.float32), edge.astype(np.float32)
 
 def eyes():

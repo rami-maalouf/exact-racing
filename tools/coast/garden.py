@@ -24,6 +24,8 @@ town = json.loads((out / "town.json").read_text())
 pic = Image.new("1", (EAST - WEST, SOUTH - NORTH))
 for x, z, w, d, turn, *_ in town["houses"]:
     ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in outline(x, z, w + 1.2, d + 1.2, turn)], fill=1)
+for ring in ([(12, -4), (40, -4), (40, 104), (12, 104)], beside(742, 802, 5, 15) + beside(742, 802, 5, 32)[::-1], beside(1074, 1084, 2, -30) + beside(1074, 1084, 2, 31)[::-1], beside(2084, 2262, 8, 13) + beside(2084, 2262, 8, 15.8)[::-1]):
+    ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in ring], fill=1)
 built = np.asarray(pic)
 rows = []
 
@@ -50,6 +52,9 @@ def group(kinds_, x, z, wide, count, low, high, **more):
 for z in np.arange(128, -240, -16.0):
     if -2 < z < 14: continue
     plant("palm", -19.4, z, dice.uniform(8.6, 10.6), foot=-0.05)
+    # the other side of the road has its own row, from the pits to the first corner.
+    if z < -20: plant("palm", 19.6, z + 8, dice.uniform(8.0, 9.8), foot=-0.05)
+for x, z in beside(2100, 2256, 17, 16.6): plant("palm", x, z, dice.uniform(6.2, 7.4), foot=0.0)
 # palms and oleander on the street above the quay wall.
 quay = np.array(town["quay"])
 run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(quay, axis=0).T))])
@@ -66,7 +71,9 @@ for k, s in enumerate(np.arange(6, run[-1] - 8, 9.0)):
 along("umbrella", 1484, 1706, 13, -15.9, 10.5, 13.5, loose=0.5, gaps=0.22)
 along("umbrella-tall", 1478, 1690, 15, 17.0, 12, 15, loose=1.2, gaps=0.15)
 along("umbrella", 1470, 1700, 14, 25.0, 9, 13, loose=2.5, gaps=0.2)
-group(["umbrella", "umbrella-tall"], 146, 12, 18, 9, 10, 14)
+# behind the cafe, so that their crowns stand over its roof.
+for x, z in beside(738, 806, 9, 35): plant(str(dice.choice(["umbrella", "umbrella-tall"])), x + dice.normal(0, 1.5), z + dice.normal(0, 1.5), dice.uniform(12, 15.5))
+for x, z in beside(730, 742, 6, 20): plant("cypress", x, z, dice.uniform(8, 11), gap=0.4)
 group(["umbrella", "umbrella-tall"], 404, 22, 34, 12, 9, 13)
 group(["umbrella"], 294, 372, 26, 6, 8, 11)
 along("umbrella-tall", 930, 1010, 16, 18.0, 11, 14, gaps=0.15)

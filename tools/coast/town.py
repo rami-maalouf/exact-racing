@@ -12,8 +12,8 @@ from scipy import ndimage as nd
 from shapely.geometry import shape, box as rectangle
 from shapely import affinity
 from geo import buildings, data, fetch
-from near import EAST, LASER, NORTH, SOUTH, WEST, Views, land, outline, quay
-from place import SEA, town
+from near import EAST, LASER, NORTH, SOUTH, WEST, Views, beside, land, outline, quay
+from place import SEA, road, town
 
 W, S, E, N, STEP = LASER
 start = time.time()
@@ -116,6 +116,26 @@ def surface(h, rows):
         draw.polygon([(a - WEST, b - NORTH) for a, b in outline(x, z, w, d, turn)], fill=float(high - (0.6 if kind else 0)))
     return np.maximum(h, np.asarray(pic))
 
+def waterfront():
+    """the row of houses on the harbour of the last corners, with their fronts to the road and to the evening sun."""
+    paints = [(236, 146, 98), (246, 214, 150), (222, 112, 92), (244, 232, 200), (238, 184, 104), (206, 96, 72), (240, 170, 140), (250, 222, 168), (198, 206, 190)]
+    line = np.array([(x, z, h) for (x, z), h in zip(beside(2094, 2262, 1, 21.2), road()[2094:2263, 3])])
+    run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))])
+    dice, at, rows, last = np.random.default_rng(23), 0.0, [], -1
+    while at < run[-1] - 8:
+        w = float(dice.uniform(6.4, 9.6))
+        x, z = (np.interp(at + w / 2, run, line[:, k]) for k in (0, 1))
+        h = float(np.interp(at + w / 2, run, np.unwrap(line[:, 2])))
+        d, storeys = float(dice.uniform(8.5, 10.5)), int(dice.choice([3, 3, 4, 4, 5]))
+        paint = int(dice.choice([k for k in range(len(paints)) if k != last])); last = paint
+        kind = int(dice.choice([1, 1, 1, 0, 2]))
+        high = storeys * 3.1 + 0.6 + (0 if kind == 0 else (d if kind == 1 else w) / 2 * 0.4)
+        # the front stands on the line, the house behind it.
+        rows.append([round(float(v), 1) for v in (x + np.cos(h) * d / 2, z + np.sin(h) * d / 2, w, d)] + [round((h - np.pi / 2) % (2 * np.pi), 3), -0.3, round(high, 1), kind, 0.4, 15, 1.4, int(dice.integers(1, 256)), int(dice.integers(0, 4)) * 8, list(paints[paint]), int(dice.choice(8, p=[0.27, 0.23, 0.15, 0.10, 0.06, 0.09, 0.07, 0.03])), 1])
+        # now and then an alley leads to the back.
+        at += w + (2.4 if dice.random() < 0.22 else 0.0)
+    return rows
+
 def write():
     rows = np.load(data / "houses.npy")
     h, away, north, edge = land()
@@ -157,6 +177,7 @@ def write():
         paint = paints[int(np.searchsorted(shares, dice.random()))][0]
         shade = dice.uniform(0.93, 1.04)
         out.append([*(round(float(v), 1) for v in (x, z, w, d)), round(float(turn) % (2 * np.pi), 3), round(float(low) - 0.6, 1), round(float(high), 1), int(kind), round(float(slope), 2), sides, fine, int(dice.integers(1, 256)), int(dice.integers(0, 4)) * 8, [min(255, round(v * shade)) for v in paint], int(dice.choice(8, p=[0.27, 0.23, 0.15, 0.10, 0.06, 0.09, 0.07, 0.03])), street])
+    out += waterfront()
     path = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia/town.json"
     path.write_text(json.dumps({"houses": out, "quay": [[round(x, 1), round(z, 1)] for x, z in quay]}, separators=(",", ":")))
     say(len(out), "houses with", sum(bin(o[9]).count("1") for o in out), "walls,", path.stat().st_size, "bytes")

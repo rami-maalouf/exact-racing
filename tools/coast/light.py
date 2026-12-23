@@ -37,8 +37,6 @@ def solids():
     for x, z, w, d, turn, low, high, kind, *_ in np.load(data / "houses.npy"):
         if (round(float(x), 1), round(float(z), 1)) in shown or z < -640 or z > -290 or x < -220 or x > 760: continue
         shapes.append(box(x, z, w, d, turn, low - 1, high - (0.8 if kind else 0))); pale.append(np.full(10, 0.4))
-    for extra in ((32, -24, 14, 168, 0, 0, 10.6),):
-        shapes.append(box(*extra)); pale.append(np.full(10, 0.4))
     return np.concatenate(shapes).astype(np.float32), np.concatenate(pale)
 
 def plants():
@@ -178,6 +176,8 @@ def ground():
     lush = np.where(q > 0.05, lush - 0.16, lush)  # tilled earth under the olives
     lush = np.where(north > 0, 0.55 + soft(5, 3) * 0.2, lush)
     lush = np.where(edge < 7, lush * np.clip(edge / 7, 0, 1), lush)
+    # over the sea the same number tells how near the shore is: 1 there, and a third of it every fourteen metres.
+    lush = np.where(edge < 0, np.exp(np.minimum(edge, 0) / 14), lush)
     if "--plain" in sys.argv: reach[:] = 1
     save("shade.webp", [0.42 + 0.58 * reach, np.sqrt(np.clip(sky, 0, 1)), np.clip(lush, 0, 1)], 78)
 
