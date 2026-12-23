@@ -1,5 +1,5 @@
 // hot air bends the light: behind the pipes of a car, and over the far road on a hot day. there the last pass of
-// the picture looks a little beside the pixel.
+// the picture runs once more, and looks a little beside the pixel.
 import * as T from "./three.js";
 import { position } from "./track.js";
 import { wind } from "./wind.js";
@@ -30,7 +30,7 @@ function heat(state, track) {
     place.sn = sn;
     place.cs = cs;
     // it rises behind a car that stands or crawls. the wind of the drive tears it away.
-    place.power = (0.35 + 0.65 * c.fire.warm) / (1 + (c.speed / 9) ** 2);
+    place.power = Math.max(0, (0.35 + 0.65 * c.fire.warm) / (1 + (c.speed / 9) ** 2) - 0.05);
   });
   const road = places[most - 1], p = position(track, state.cars[0].s + 290, 0);
   road.at.set(p.x, p.y + 0.7, p.z);
@@ -39,9 +39,15 @@ function heat(state, track) {
   road.power = noon[track.key];
 }
 
-// where that is on the screen.
+// one sheet over each hot place, on the screen.
+const shape = new T.BufferGeometry(), corners = new T.Float32BufferAttribute(new Float32Array(most * 12), 3);
+shape.setAttribute("position", corners.setUsage(T.DynamicDrawUsage));
+shape.setIndex(places.flatMap((_, i) => [0, 1, 2, 2, 1, 3].map((n) => 4 * i + n)));
+
+// where that is on the screen, and whether there is any.
 function look(camera) {
   const { elements: lens } = camera.projectionMatrix;
+  let count = 0;
   places.forEach(({ at, wide, high, power, sn, cs }, i) => {
     bends.value[i] = 0;
     if (!power) return;
@@ -54,7 +60,13 @@ function look(camera) {
     if (behind < 0.3) return;
     warm.value[i].set(0.5 + (0.5 * lens[0] * seen.x) / far, 0.5 + (0.5 * lens[5] * seen.y) / far, (2 * far) / (lens[0] * wide), 1 / tall);
     bends.value[i] = power * (road ? 0.0011 : 0.014 * tall) * Math.min(1, 2 * behind - 0.6);
+    const { x, y, z, w } = warm.value[i];
+    for (let n = 0; n < 4; n++) corners.setXY(4 * count + n, 2 * (x + (n & 1 ? 1 : -1) / z) - 1, 2 * (y + (n & 2 ? 1 : -1) / w) - 1);
+    count++;
   });
+  shape.setDrawRange(0, 6 * count);
+  corners.needsUpdate = count > 0;
+  return count > 0;
 }
 
 const shader = `
@@ -72,4 +84,4 @@ const shader = `
     return sum;
   }`;
 
-export const haze = { heat, look, shader, uniforms: { warm, bends, flutter: wind.flutter } };
+export const haze = { heat, look, shape, shader, uniforms: { warm, bends, flutter: wind.flutter } };
