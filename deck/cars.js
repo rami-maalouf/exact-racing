@@ -71,32 +71,39 @@ function createCar(id, index, source, plate, lighting) {
   const roll = id === "g63" ? 0.0064 : id === "m3" ? 0.0038 : formula ? 0.0006 : 0.0028;
   const contact = {
     rear: -rear.z - offset,
+    front: rig.wheels[2].position.z + offset,
     halfTrack: Math.abs(rear.x),
     width: rig.body.userData.widths[0] / 2,
   };
   rig.body.traverse(lighting.coat);
   const shadow = vehicleShadow(spec, rig, lighting.uniforms);
   root.add(shadow, rig.body, rig.tyres, ...rig.wheels);
-  let spin = 0;
+  const spin = rig.wheels.map(() => 0);
   function update(car, dt, distance, road) {
     const relative = road ? car.h - road.h : 0;
     shadow.material.uniforms.roadCurve.value.set(Math.sin(relative), Math.cos(relative), road?.curve ?? 0);
     rig.distance(distance);
-    spin = (spin + (car.speed * dt) / rig.radius) % (2 * Math.PI);
-    for (const wheel of rig.wheels) {
-      wheel.rotation.y = wheel.position.z > 0 ? -frontAngle(wheel.position.x, car.wheel ?? 0, spec.axle) : 0;
-      wheel.userData.hub.rotation.x = spin;
-    }
+    rig.wheels.forEach((wheel, i) => {
+      const { x, z } = wheel.position;
+      wheel.rotation.y = z > 0 ? -frontAngle(x, car.wheel ?? 0, spec.axle) : 0;
+      // each tread turns at its own speed, so a locked wheel stands still.
+      const tread = car["spin" + (z > 0 ? "F" : "R") + (x > 0 ? "L" : "R")] ?? car.speed;
+      spin[i] = (spin[i] + (tread * dt) / rig.radius) % (2 * Math.PI);
+      wheel.userData.hub.rotation.x = spin[i];
+    });
+    // the simulation springs the body itself. older recordings hold only the
+    // acceleration, which needs smoothing here.
+    const sprung = car.pitch !== undefined;
     rig.body.rotation.x = T.MathUtils.damp(
       rig.body.rotation.x,
-      T.MathUtils.clamp(-(car.ax ?? 0) * (roll * 0.76), -0.035, 0.052),
-      12,
+      T.MathUtils.clamp(-(car.pitch ?? car.ax ?? 0) * (roll * 0.76), -0.035, 0.052),
+      sprung ? 45 : 12,
       dt,
     );
     rig.body.rotation.z = T.MathUtils.damp(
       rig.body.rotation.z,
-      T.MathUtils.clamp(-(car.ay ?? 0) * roll, -0.066, 0.066),
-      10,
+      T.MathUtils.clamp(-(car.roll ?? car.ay ?? 0) * roll, -0.066, 0.066),
+      sprung ? 45 : 10,
       dt,
     );
     brakes(car.brake);

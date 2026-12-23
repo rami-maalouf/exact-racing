@@ -1,6 +1,6 @@
 import { wheelLink, wheelEndpoint } from "./wheel-link.js";
 
-const guide = [
+const normal = [
   ["Left stick", "Left stick", "Steer"],
   ["RT / LT", "R2 / L2", "Gas / brake"],
   ["Right stick", "Right stick", "Look around"],
@@ -12,6 +12,10 @@ const guide = [
   ["D-pad", "D-pad", "Move in menus"],
   ["A / B", "Cross / Circle", "Select / back"],
 ];
+
+const manual = normal.map((row) =>
+  row[2] === "Hold to look back" ? ["RB / LB", "R1 / L1", "Gear up / down"]
+    : row[2] === "Change camera" ? ["D-pad", "D-pad", "Up: camera, down: look back"] : row);
 
 function key(layout, xbox, playstation) {
   return layout === "Xbox" || xbox === playstation ? xbox : layout === "PlayStation" ? playstation : xbox + " · " + playstation;
@@ -69,9 +73,9 @@ export function controllerPanel(root, icon, touch, notify, onPhone) {
   const $ = s => dialog.querySelector(s);
   const status = root.querySelector('#garage [data-action="controls"]');
   const keyboard = root.querySelector("#garage .keys");
-  const normal = keyboard.innerHTML;
+  const shortcutsAtRest = keyboard.innerHTML;
   const meters = [...dialog.querySelectorAll("#pad-meters i")];
-  let name, issue, haptics, pairing = false, connected = false, request;
+  let name, issue, haptics, shifting, pairing = false, connected = false, request;
   let rumble = true;
   try {
     rumble = localStorage.getItem("exact-racing:rumble") !== "off";
@@ -87,21 +91,22 @@ export function controllerPanel(root, icon, touch, notify, onPhone) {
     const shortcuts = connected ? [["Phone", "Controller connected"], ["K", "Controls"]]
       : [["D-pad", "Move"], [key(name, "A", "Cross"), "Select"], [key(name, "B", "Circle"), "Back"],
         [key(name, "RT / LT", "R2 / L2"), "Pedals"], ["K", "Controls"]];
-    keyboard.innerHTML = device ? shortcuts.map(([k, action]) => `<span><kbd>${k}</kbd> ${action}</span>`).join("") : normal;
+    keyboard.innerHTML = device ? shortcuts.map(([k, action]) => `<span><kbd>${k}</kbd> ${action}</span>`).join("") : shortcutsAtRest;
   }
 
-  function padInfo(pad) {
-    if (pad.name !== name || pad.issue !== issue || !!pad.haptics !== haptics) {
+  function padInfo(pad, gears) {
+    if (gears !== shifting || pad.name !== name || pad.issue !== issue || !!pad.haptics !== haptics) {
       if (name && !pad.name) notify(name + " disconnected");
       else if (pad.name && !dialog.open) notify(pad.name + " connected");
       name = pad.name;
       issue = pad.issue;
+      shifting = gears;
       haptics = !!pad.haptics;
       badge();
       $("#pad-name").textContent = name ? name + " connected" : "PlayStation or Xbox";
       $("#pad-help").textContent = issue || (name ? "Move the sticks and squeeze the triggers to test your controls."
         : "Connect with USB or Bluetooth in device settings, then press a button with the game in front.");
-      $(".pad-guide").innerHTML = guide.map(([a, b, hint]) => `<div><b>${key(name, a, b)}</b>${hint}</div>`).join("");
+      $(".pad-guide").innerHTML = (gears ? manual : normal).map(([a, b, hint]) => `<div><b>${key(name, a, b)}</b>${hint}</div>`).join("");
       $("#rumble").hidden = !haptics;
       $("#pad-meters").hidden = !name;
     }

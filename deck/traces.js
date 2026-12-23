@@ -179,15 +179,17 @@ export function tyreTraces(scene) {
     }
     if (state.paused || state.phase !== "racing" || dt <= 0) return;
     // use the visible tread centres and widths, including the chassis offset.
-    const { rear, halfTrack, width } = contact;
+    const { rear, front, halfTrack, width } = contact;
     for (let i = 0; i < state.cars.length; i++) {
       const c = state.cars[i];
       const history = (cars[i] ??= {
         hits: 0,
         slide: 0,
         wheels: [
-          { side: -1, rate: 0 },
-          { side: 1, rate: 0 },
+          { side: -1, rate: 0, key: "slideRL" },
+          { side: 1, rate: 0, key: "slideRR" },
+          { side: -1, rate: 0, key: "slideFL", front: true },
+          { side: 1, rate: 0, key: "slideFR", front: true },
         ],
       });
       const p = track.at(c.s);
@@ -197,7 +199,8 @@ export function tyreTraces(scene) {
         z = p.z + c.offset * Math.sin(p.h);
       const relative = c.h - p.h;
       const speed = Math.abs(c.speed);
-      // only the rear contacts can leave the pair of marks behind the car.
+      // a drift marks the road with the rear pair. a locked or spinning tyre
+      // leaves its own line, at either end of the car.
       const sideways = Math.abs(c.lateral - c.yaw * rear);
       const slip = c.rearSlip;
       const sliding = slip > 1.1 && sideways > 2.3 && speed > 5 && dt < 0.16;
@@ -223,14 +226,17 @@ export function tyreTraces(scene) {
       history.hits = c.hits;
       for (const w of history.wheels) {
         const lateral = w.side * halfTrack;
-        const a = x - sn * rear + cs * lateral,
-          b = z + cs * rear + sn * lateral;
-        const side = c.offset - rear * Math.sin(relative) + lateral * Math.cos(relative);
+        const behind = w.front ? -front : rear;
+        const skid = dt < 0.16 && (speed > 4 || c.throttle > 0.3) ? Math.abs(c[w.key] ?? 0) : 0;
+        const trail = Math.max(w.front ? 0 : strength, skid > 1.5 ? clamp((skid - 1.5) * 0.45, 0.14, 1) : 0);
+        const a = x - sn * behind + cs * lateral,
+          b = z + cs * behind + sn * lateral;
+        const side = c.offset - behind * Math.sin(relative) + lateral * Math.cos(relative);
         const edge = Math.abs(side);
         const y =
-          p.y + side * p.bank - p.grade * (rear * Math.cos(relative) + lateral * Math.sin(relative)) + 0.012;
+          p.y + side * p.bank - p.grade * (behind * Math.cos(relative) + lateral * Math.sin(relative)) + 0.012;
         const dy = width * (p.bank * Math.cos(relative) - p.grade * Math.sin(relative));
-        const alpha = edge < p.half - 0.02 ? strength * 0.61 : 0;
+        const alpha = edge < p.half - 0.02 ? trail * 0.61 : 0;
         const distance = w.x == null ? 0 : Math.hypot(a - w.x, b - w.z);
         if (
           (w.alpha || alpha) &&
@@ -249,7 +255,7 @@ export function tyreTraces(scene) {
 
         const verge = side < 0 ? p.left : p.right;
         const past = edge - p.half - verge.kerb;
-        const dirt = speed > 5 && (edge > verge.paved || (past > 0 && past < verge.strip));
+        const dirt = !w.front && speed > 5 && (edge > verge.paved || (past > 0 && past < verge.strip));
         const rate = dirt ? Math.min(36, speed * 1.38) : alpha * 55;
         if (!near || !rate) {
           w.rate = 0;

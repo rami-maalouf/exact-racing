@@ -10,6 +10,11 @@ import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
+import { physics as handling } from "./grid.js";
+import { aids, aidIndex, readFrame } from "./chassis.js";
+import { driverSetup } from "./setup.js";
+import { livePanel } from "./live.js";
+import { telemetryScreen } from "./telemetry.js";
 import { soloGame } from "./solo.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
@@ -31,6 +36,7 @@ const glyphs = {
   ghost: '<path d="M4 21V10a8 8 0 1 1 16 0v11l-4-2.5-4 2.5-4-2.5zM9 9v4m6-4v4"/>',
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  traces: '<path d="M3 4v16h18"/><path d="m6 15 4-7 4 4 6-8"/>',
   back: '<path d="M22 12H3m7-7-7 7 7 7"/>',
   driver: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
 };
@@ -66,6 +72,10 @@ root.innerHTML = `
           <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
           <button data-action="ghost">${icon("ghost")}Ghost <b></b></button>
         </div>
+        <div class="secondary tweaks">
+          <button data-action="aids">Aids <b></b></button>
+          <button data-action="gears">Gears <b></b></button>
+        </div>
       </div>
     </div>
     <footer><div class="keys">${controls}</div><div id="record"></div></footer>
@@ -82,7 +92,9 @@ root.innerHTML = `
     <div class="buttons"><button class="round" data-action="camera" aria-label="Switch camera">${icon("camera")}</button><button class="round" data-action="pause" aria-label="Pause">${icon("pause")}</button></div>
     <div id="minimap"></div>
     <div id="dash"><small id="target" hidden></small><div class="revs"><i></i></div><div class="numbers"><b id="speed">0</b><small>km/h</small><b id="gear">1</b></div>
-    <div class="pedals"><i></i><i></i></div></div>
+    <div class="pedals"><i></i><i></i></div><div class="lamps" aria-hidden="true"><i>ABS</i><i>TC</i><i>ESC</i></div></div>
+    <canvas id="live" role="img" aria-label="Live tyre temperature, slip, brakes and cornering force" hidden></canvas>
+    <div class="paddles" hidden><button data-shift="-1" aria-label="Gear down">−</button><button data-shift="1" aria-label="Gear up">+</button></div>
     <button id="direction" data-action="reverse" hidden></button>
     <button id="takeover" data-action="auto" hidden>Take control</button>
     <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
@@ -95,9 +107,11 @@ root.innerHTML = `
       <div class="tuning"><button data-action="camera">Camera <b></b></button><button data-action="line">Racing line <b></b></button>
       <button data-action="audio">Sound <b></b></button>
       <button data-action="ghost">Ghost <b></b></button>
+      <button data-action="aids">Aids <b></b></button><button data-action="gears">Gears <b></b></button>
+      <button data-action="live">Live tyres <b></b></button>
       <button data-action="recover">Recover car</button><button data-action="controls">Controls ${icon("controls")}</button></div>
       <div class="ghost-info"></div>
-      <div class="keys">${controls}<span><kbd>H</kbd> Ghost</span></div>
+      <div class="keys">${controls}<span><kbd>H</kbd> Ghost</span><span><kbd>T</kbd> Live tyres</span><span class="shift-keys"><kbd>E F</kbd> Gear up, down</span></div>
       ${action("pause", "Resume")}
       <div class="other"><button data-action="restart">Restart</button><button data-action="menu">Exit to garage</button></div>
     </div>
@@ -112,6 +126,7 @@ root.innerHTML = `
       <div class="save-state" role="status"></div>
       ${action("restart", "Race again")}
       <div class="other"><button data-action="history">${icon("history")}Race history</button>
+        <button data-action="telemetry">${icon("traces")}Telemetry</button>
         <button data-action="menu">Exit to garage</button></div>
     </div>
   </section>
@@ -121,11 +136,13 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let book, account, identity, log, online, solo, picker;
+let book, account, identity, log, scope, online, solo, picker;
 const options = {
   model: selectedCar(new URL(location.href).searchParams.get("car")),
   get formula() { return this.model === "formula"; },
   trial: false,
+  physics: handling,
+  setup: driverSetup(),
   camera: "chase",
   line: "full",
   behind: false,
@@ -137,6 +154,7 @@ try {
   options.ghost = localStorage.getItem("exact-racing:ghost") !== "off";
 } catch {}
 const engine = powerUnit();
+const live = livePanel($("#live"));
 const inputs = driverControls(root, icon, act);
 let attempt, pinned, ghostCar, finishedRun;
 let state,
@@ -259,7 +277,7 @@ function choices() {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
   const mode = options.trial ? "Solo" : "4 drivers";
-  set(".details", mode + "   /   2 laps   /   Manual steering");
+  set(".details", mode + "   /   2 laps");
   set(".primary span", options.trial ? "Start time trial" : "Start race");
   const best = record();
   set("#record", best ? "Personal best   " + time(best) : "");
@@ -271,6 +289,23 @@ function choices() {
       ? "H · Show the selected run"
       : "H · Show your fastest recorded run for this car, circuit and session";
   }
+  const { aids: level, manual, gears } = options.setup;
+  const shared = !!state?.online;
+  for (const [id, value] of [
+    ["aids", aids[aidIndex(level)]],
+    ["gears", { label: manual ? "Manual" : "Automatic", hint: "E shifts up and F shifts down. On a gamepad, use the shoulder buttons" }],
+  ]) {
+    for (const node of root.querySelectorAll('[data-action="' + id + '"]')) {
+      node.querySelector("b").textContent = value.label;
+      node.title = value.hint;
+      // every car on a shared grid has the same aids and an automatic gearbox.
+      node.hidden = shared;
+    }
+  }
+  for (const id of ["ghost", "recover"]) $('#pause [data-action="' + id + '"]').hidden = shared;
+  $(".shift-keys").hidden = shared || !gears;
+  $(".paddles").hidden = shared || !gears;
+  $("#live").hidden = !options.setup.live;
   $(".audio").innerHTML = icon(options.sound ? "sound" : "mute");
   $(".audio").setAttribute("aria-pressed", options.sound);
   $("#hud").dataset.camera = options.camera;
@@ -279,6 +314,7 @@ function choices() {
     camera: options.camera,
     line: options.line,
     audio: options.sound ? "on" : "off",
+    live: options.setup.live ? "on" : "off",
   })) {
     set('#pause [data-action="' + id + '"] b', value);
   }
@@ -302,6 +338,8 @@ function results(s) {
   const type = vehicle(vehicleId(s)).label;
   set("#finish .eyebrow", type + " / " + track.name);
   finishedRun = undefined;
+  const lapScreen = $('#finish [data-action="telemetry"]');
+  lapScreen.hidden = true;
   $("#finish .primary").disabled = false;
   if (s.retired) {
     set("#finish h2", "Did not finish");
@@ -362,6 +400,7 @@ function results(s) {
       );
     });
   }
+  lapScreen.hidden = !finishedRun?.recorded;
 }
 function send(id) {
   if (solo) {
@@ -389,7 +428,7 @@ function act(id) {
       return;
     }
     if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
-    if (!["camera", "audio", "line"].includes(id)) return;
+    if (!["camera", "audio", "line", "live"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
   if (picker.loading && ["launch", "watch", "online"].includes(id)) return;
@@ -408,6 +447,10 @@ function act(id) {
     case "history":
       picker.cancel();
       log.open(state.phase === "finished" ? finishedRun : undefined);
+      return;
+    case "telemetry":
+      if (state.phase === "finished" && finishedRun?.recorded)
+        scope.open(finishedRun).catch(() => set(".save-state", "The recording could not be opened."));
       return;
     case "ghost":
       setGhost(!options.ghost);
@@ -442,6 +485,19 @@ function act(id) {
       options.sound = !options.sound;
       if (options.sound) engine.start();
       break;
+    case "aids":
+      options.setup.cycleAids();
+      break;
+    case "gears":
+      options.setup.toggleGears();
+      break;
+    case "live":
+      options.setup.toggleLive();
+      break;
+    case "shift-up":
+    case "shift-down":
+      options.setup.shift(id === "shift-up" ? 1 : -1);
+      return;
     case "line":
       options.line = { full: "corners", corners: "off", off: "full" }[options.line];
       break;
@@ -465,6 +521,11 @@ root.addEventListener("click", (event) => {
   const id = event.target.closest("[data-action]")?.dataset.action;
   if (id) act(id);
 });
+// a second finger on the glass never makes a click, so shift on contact.
+$(".paddles").addEventListener("pointerdown", (event) => {
+  const step = event.target.closest("[data-shift]")?.dataset.shift;
+  if (step) act(step > 0 ? "shift-up" : "shift-down");
+});
 // use only the empty area of the garage. a swipe that starts over a menu
 // control must never turn the car, even when it finishes over the asphalt.
 const garage = $("#garage");
@@ -483,9 +544,9 @@ garage.addEventListener("pointermove", (event) => {
 garage.addEventListener("lostpointercapture", (event) => {
   if (turning?.id === event.pointerId) turning = undefined;
 });
-function analog([x, y]) {
+function analog(held) {
   const field = test("analog");
-  const value = "web:" + x.toFixed(4) + "," + y.toFixed(4);
+  const value = options.setup.packet(held);
   if (!field || field.value === value) return;
   field.value = value;
   field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -542,12 +603,14 @@ window.addEventListener(
         act("auto");
       if (!online.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
       if (e.code === "KeyQ") inputs.rear(true);
-      const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse" }[e.code];
+      const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse", KeyT: "live", KeyE: "shift-up", KeyF: "shift-down" }[e.code];
       if (id) {
         e.preventDefault();
         act(id);
       }
-    } else if (e.code === "KeyR" && state.phase === "finished") act("restart");
+    } else if (state.phase === "finished" && ["KeyR", "KeyT"].includes(e.code)) {
+      act(e.code === "KeyR" ? "restart" : "telemetry");
+    }
   },
   true,
 );
@@ -640,6 +703,8 @@ function status(s) {
   $("#direction").hidden = s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5;
   set("#direction", c.gear === 0 ? "Drive" : "Reverse");
   $(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
+  $(".lamps").childNodes.forEach((lamp, i) => lamp.classList.toggle("on", c[["abs", "tc", "esc"][i]] > 0.04));
+  if (options.setup.live) live(c, vehicleId(s), performance.now());
   $(".pedals i").style.transform = "scaleX(" + c.brake + ")";
   $(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
   set("#lights", s.countdown || (s.time < 0.85 ? "Go" : ""));
@@ -661,7 +726,7 @@ function syncState() {
   const incoming = solo?.frame ?? test("race-state")?.textContent;
   if (incoming && incoming !== raw) {
     previous = state;
-    state = JSON.parse(incoming);
+    state = readFrame(incoming);
     raw = incoming;
     status(state);
   }
@@ -722,7 +787,8 @@ async function boot() {
   });
   log = raceHistory(root, book, icon, challenge, () => {
     if (options.sound) engine.start();
-  }, view.prepare);
+  }, view.prepare, (run) => scope.open(run));
+  scope = telemetryScreen(root, book, icon);
   if (book.number) {
     book.sync();
     window.addEventListener("online", () => book.sync());
@@ -752,7 +818,7 @@ async function boot() {
   let fallback;
   async function startSolo() {
     try {
-      solo = soloGame(await physics());
+      solo = soloGame(await physics(), options.setup);
       document.querySelector("#exact-root")?.setAttribute("inert", "");
     } catch {
       set("#loading", "Unable to load the simulation. Check your connection and reload.");

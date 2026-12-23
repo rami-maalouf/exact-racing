@@ -1,3 +1,4 @@
+import { aids } from "./chassis.js";
 import { vehicle } from "./models.js";
 
 // a length-prefixed summary followed by the original float32 recording.
@@ -23,6 +24,11 @@ export function summary(input) {
     if (formula !== (id === "formula")) throw Error("Invalid class");
     base.model = id;
   }
+  // runs from before the four tyre model carry none of these.
+  if (input.physics !== undefined) {
+    if (!integer(input.physics, 1, 1000)) throw Error("Invalid physics");
+    base.physics = input.physics;
+  }
   if (input.legacy === true && !recorded && !assisted && !online) {
     return { ...base, legacy: true, date: null };
   }
@@ -35,6 +41,15 @@ export function summary(input) {
     (assisted && recorded) ||
     (online && (trial || !integer(input.drivers, 2, 4) || !integer(input.slot, 0, input.drivers - 1)))
   ) throw Error("Invalid splits or classification");
+  if (input.aids !== undefined) {
+    if (!aids.some((aid) => aid.id === input.aids) || typeof input.manual !== "boolean") throw Error("Invalid setup");
+    base.aids = input.aids;
+    base.manual = input.manual;
+  }
+  if (input.detail !== undefined) {
+    if (!recorded || !integer(input.detail, 1, 1000)) throw Error("Invalid recording");
+    base.detail = input.detail;
+  }
   return {
     ...base, date, place, hits, peak, sectors,
     ...(online ? { online, drivers: input.drivers, slot: input.slot } : {}),
