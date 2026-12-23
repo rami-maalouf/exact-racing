@@ -19,12 +19,13 @@ export function buildGrandPrix(scene, track, texture) {
     screens = support(ctx, ground);
     flags = banks(ctx, crowd, ground, trees);
   });
-  asphalt(ctx);
+  const roll = asphalt(ctx);
   barriers(ctx);
   const update = signals(ctx);
   ctx.finish();
   return (time, camera, state) => {
     ctx.cull(camera);
+    roll(state);
     update(state);
     screens(state);
     flags(time);

@@ -1,0 +1,158 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy", "scipy", "pillow", "scikit-image"]
+# ///
+# the ground that a driver can see beside the road, as a net of triangles that is
+# fine where the lap passes and coarse behind it.
+#   COAST_DATA=<folder> uv run tools/coast/ground.py shape    the net and the terrace walls, to deck/aurelia/ground.json
+#   COAST_DATA=<folder> uv run tools/coast/ground.py earth    rock, grass and soil from scans, to deck/aurelia/earth.webp
+import json, os, pathlib, sys, time
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+from scipy.interpolate import LinearNDInterpolator
+from scipy.spatial import Delaunay
+from geo import data
+from near import EAST, NORTH, SOUTH, WEST, Views, eyes, grid, land
+from place import SEA, SUN
+
+start = time.time()
+say = lambda *words: print(f"{time.time() - start:6.1f}s", *words, flush=True)
+out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
+
+STEP = 1.25  # metres from one terrace to the next
+# the low hills between the arms of the road: middle, half width along x and z, terraces.
+knolls = [(100, -178, 46, 40, 3), (404, 22, 58, 62, 5), (247, 172, 62, 52, 3), (424, -108, 30, 24, 2)]
+
+def noise(shape, size, seed):
+    """soft noise between -1 and 1 with features of about `size` metres."""
+    raw = nd.gaussian_filter(np.random.default_rng(seed).standard_normal(shape), size / 2.4, mode="wrap")
+    return raw / np.abs(raw).max()
+
+def terraces(away):
+    """how many terraces lie under each point, as a smooth number."""
+    x, z = grid()
+    wave = noise(x.shape, 34, 3) * 0.22 + noise(x.shape, 12, 4) * 0.05
+    q = np.zeros(x.shape)
+    for cx, cz, rx, rz, count in knolls:
+        d = np.hypot((x - cx) / rx, (z - cz) / rz) + wave
+        q = np.maximum(q, (count + 0.6) * np.clip((1 - d) / 0.72, 0, 1) ** 0.9)
+    return q * np.clip((away - 23) / 11, 0, 1)
+
+def surface():
+    h, away, north, edge = land()
+    q = np.where((north < -4) & (edge > 6), terraces(away), 0)
+    step = np.floor(q) + np.clip((q - np.floor(q)) * 9, 0, 1) * (q > 0.02)
+    h = np.where((north < 0) & (edge > 0), np.maximum(h, step * STEP), h)
+    # behind the arches of the quay the ground stays low, so it never shows between the piers.
+    h = np.where((north > 0) & (north < 3.4) & (h <= 4.4), np.minimum(h, 0.1), h)
+    return h.astype(np.float32), q.astype(np.float32), away, north, edge
+
+def net(h, want, tries=16, most=3600):
+    """put corners where the plain triangles miss the ground by more than `want` metres."""
+    rows, cols = h.shape
+    r, c = np.meshgrid(np.r_[np.arange(0, rows, 60), rows - 1], np.r_[np.arange(0, cols, 60), cols - 1], indexing="ij")
+    points = np.unique(np.column_stack([c.ravel(), r.ravel()]), axis=0)
+    yy, xx = np.mgrid[0:rows, 0:cols]
+    for k in range(tries):
+        fit = LinearNDInterpolator(Delaunay(points), h[points[:, 1], points[:, 0]])
+        miss = np.abs(fit(xx, yy) - h) / want
+        # the worst place of each patch, with smaller patches in later rounds.
+        size = max(5, 40 // (k + 1))
+        peak = (miss == nd.maximum_filter(miss, size=size)) & (miss > 1)
+        found = np.column_stack(np.nonzero(peak)[::-1])
+        if not len(found) or len(points) > most: break
+        points = np.unique(np.concatenate([points, found]), axis=0)
+        say("round", k, len(points), "corners, worst", round(float(miss.max()), 1))
+    return points
+
+def walls(q):
+    """the edge of each terrace as a line of dry stone."""
+    from skimage.measure import approximate_polygon, find_contours
+    lines = []
+    for k in range(int(q.max()) + 1):
+        for line in find_contours(q, k + 0.03):
+            if len(line) < 14: continue
+            line = approximate_polygon(line, 0.45)
+            # the open side lies on the right hand: east of a line that runs north.
+            (r0, c0), (r1, c1) = line[0], line[1]
+            long = max(np.hypot(r1 - r0, c1 - c0), 1e-6)
+            r, c = (r0 + r1) / 2 + (c1 - c0) / long * 2, (c0 + c1) / 2 - (r1 - r0) / long * 2
+            if q[int(np.clip(r, 0, q.shape[0] - 1)), int(np.clip(c, 0, q.shape[1] - 1))] > k + 0.03: line = line[::-1]
+            points = [(round(float(c + WEST + 0.5), 1), round(float(r + NORTH + 0.5), 1)) for r, c in line]
+            lines.append([k, *(v for p in points for v in p)])
+    return lines
+
+def shape():
+    h, q, away, north, edge = surface()
+    np.savez(data / "surface.npz", h=h, q=q, away=away, north=north, edge=edge)
+    x, z = grid()
+    rows = np.load(data / "houses.npy")
+    seen_far = nd.zoom(Views(nd.maximum_filter(h, 3)).sees(x[::4, ::4].ravel(), h[::4, ::4].ravel() + 0.5, z[::4, ::4].ravel())[0].reshape(x[::4, ::4].shape).astype(np.float32), 4, order=0)[: h.shape[0], : h.shape[1]]
+    seen = nd.maximum_filter(seen_far > 0, 13)
+    say("seen", int(seen.sum()), "square metres")
+    # an error of one unit is about a pixel and a half for the nearest eye.
+    want = np.clip(away * 0.008, 0.14, 3)
+    want = np.where(seen, want, want * 6 + 2)
+    want = np.where((edge < -3) | (z < -540), 60, want)
+    points = net(h, want)
+    tri = Delaunay(points).simplices
+    # drop what lies under the sea or far behind the hills.
+    keep = (edge[points[:, 1], points[:, 0]] > -5) & (z[points[:, 1], 0] > -620) & (x[0, points[:, 0]] > -240)
+    tri = tri[keep[tri].all(1)]
+    # counter-clockwise from above: x east, z south.
+    p = points[tri]
+    turn = (p[:, 1, 0] - p[:, 0, 0]) * (p[:, 2, 1] - p[:, 0, 1]) - (p[:, 1, 1] - p[:, 0, 1]) * (p[:, 2, 0] - p[:, 0, 0])
+    tri[turn > 0] = tri[turn > 0][:, ::-1]
+    # corners in the order of their first use, so the steps between two numbers stay small.
+    order, index = np.unique(tri[np.lexsort((points[tri[:, 0]][:, 0] // 40, points[tri[:, 0]][:, 1] // 40))].ravel(), return_inverse=True)
+    points = points[order]
+    y = h[points[:, 1], points[:, 0]]
+    y = np.where(np.abs(y) < 0.03, -0.074, y)
+    steps = lambda v: np.diff(np.concatenate([[0], np.asarray(v)])).astype(int).tolist()
+    lines = walls(q)
+    shape = {"x": steps(points[:, 0]), "z": steps(points[:, 1]), "y": steps(np.round(y * 20)), "face": steps(index.ravel()), "origin": [WEST + 0.5, NORTH + 0.5], "terraces": lines}
+    path = out / "ground.json"
+    path.write_text(json.dumps(shape, separators=(",", ":")))
+    say(len(points), "corners", len(tri), "triangles", len(lines), "walls", sum(len(l) // 2 for l in lines), "corners in walls", path.stat().st_size, "bytes")
+    np.savez(data / "ground-net.npz", points=np.column_stack([points[:, 0] + WEST + 0.5, y, points[:, 1] + NORTH + 0.5]), face=index.reshape(-1, 3))
+
+def earth():
+    """three scans as tone, sun share and tint, so the game owns the colours."""
+    folder = pathlib.Path(os.environ.get("SCANS", "/Volumes/Exact/cache/realism/coast/polyhaven"))
+    side, strips = 256, []
+    linear = lambda v: np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    # name, size of the scan in metres, depth of its relief, where the sun stands over the picture: right, up, out of it.
+    low = np.array([SUN[0], -SUN[2], SUN[1]])  # the ground seen from above, north on top
+    steep = np.array([-0.80, 0.27, 0.53])  # a wall with the sun from the left
+    for name, size, depth, sun in (("marble_cliff_06", 8.0, 0.9, steep), ("aerial_grass_rock", 15.0, 0.5, low), ("dry_ground_rocks", 4.0, 0.16, low)):
+        read = lambda kind, mode: np.asarray(Image.open(folder / name / f"{kind}.jpg").convert(mode).resize((side * 2, side * 2), Image.LANCZOS), np.float32) / 255
+        colour, height = linear(read("colour", "RGB")), read("height", "L") * depth
+        tone = colour @ [0.2126, 0.7152, 0.0722]
+        # even out large patches, or the repeat shows.
+        tone /= nd.gaussian_filter(tone, side / 3, mode="wrap") * 1.0
+        warm = colour[..., 0] / np.maximum(colour[..., 2], 1e-3)
+        warm = np.clip((np.log(warm) - np.log(np.median(warm))) / 1.6 + 0.5, 0, 1)
+        px = size / (side * 2)
+        gy, gx = np.gradient(np.pad(height, 1, mode="wrap"), px)
+        gx, gy = gx[1:-1, 1:-1], gy[1:-1, 1:-1]
+        n = np.stack([-gx, gy, np.ones_like(gx)], -1)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        lit = np.clip(n @ sun, 0, None) / sun[2]
+        # walk towards the sun over the relief and see if something stands in the way.
+        flat, clear = np.hypot(sun[0], sun[1]), np.ones_like(height)
+        for k in np.unique(np.round(np.geomspace(1, depth / sun[2] * flat / px, 48))).astype(int):
+            dx, dy = round(-sun[0] / flat * k), round(sun[1] / flat * k)
+            over = np.roll(height, (dy, dx), (0, 1)) - height - k * px * sun[2] / flat
+            clear = np.minimum(clear, np.clip(1 - over / 0.03, 0, 1))
+        cell = np.stack([np.clip(tone / 2, 0, 1), np.clip(lit * clear / 2, 0, 1), warm], -1)
+        cell = cell.reshape(side, 2, side, 2, 3).mean((1, 3))
+        cell[..., 1] *= 0.5 / cell[..., 1].mean()
+        strips.append(cell)
+        say(name, "tone", cell[..., 0].mean().round(2), "share", cell[..., 1].std().round(2), "colour", colour.mean((0, 1)).round(3))
+    path = out / "earth.webp"
+    Image.fromarray((np.clip(np.concatenate(strips), 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, quality=70, method=6, use_sharp_yuv=True)
+    say("earth", path.stat().st_size, "bytes")
+
+if __name__ == "__main__":
+    {"shape": shape, "earth": earth}[sys.argv[1]]()

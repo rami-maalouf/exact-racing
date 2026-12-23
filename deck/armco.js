@@ -122,15 +122,8 @@ export function guardrails(track, { offset, mesh, block, shadow, steel, red, whi
       }
       block(centre, -side * 0.23, 0, 0.94, 0.12, 0.055, length + 0.025, padded ? white : 0x969b99);
       shadow(centre, 0, 0, 1.12, length + 0.1, 0.46);
-      // put the high mesh at the stands and on the outside of fast bends.
-      const guarded =
-        s < 145 ||
-        s > 2353 ||
-        (s > 277 && s < 480 && side < 0) ||
-        (s > 555 && s < 1080 && side > 0) ||
-        (s > 1130 && s < 1450 && side < 0) ||
-        (s > 1940 && s < 2120 && side > 0) ||
-        (s > 2160 && s < 2280 && side < 0);
+      // the high mesh protects people, so it only stands before the paddock and the stands. elsewhere the view stays open.
+      const guarded = side > 0 && (s < 145 || s > 2353 || (s > 640 && s < 715) || (s > 960 && s < 1035));
       if (guarded) {
         net.add(offset(a, side * 12.44), offset(b, side * 12.44), 0.91, 3.94);
         block(centre, side * 0.24, 0, 3.93, 0.066, 0.064, length + 0.05, 0x434951);
