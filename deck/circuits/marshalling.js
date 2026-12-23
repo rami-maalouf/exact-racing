@@ -15,8 +15,7 @@ export const panels = {
 
 // local information only. the screen before a stopped or crashing car shows
 // yellow. the next one shows clear unless there is another incident ahead.
-export function advisories(track, state, lamps) {
-  const sites = panels[track.key];
+export function advisories(track, state, lamps, sites = panels[track.key]) {
   lamps.fill(0);
   if (state.phase !== "racing") return;
   for (const car of state.cars) {
@@ -31,7 +30,7 @@ export function advisories(track, state, lamps) {
     lamps[yellow] = 2;
     if (lamps[green] === 0) lamps[green] = 1;
   }
-  if (track.key === "spa") {
+  if (sites === panels.spa) {
     // warn drivers before the blind crest. panel 01 is just before the
     // control line, so panel 06 is at index 4 in distance order.
     if (lamps[4] === 2) lamps[3] = 2;

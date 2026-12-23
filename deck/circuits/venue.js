@@ -6,6 +6,7 @@ import { asphalt, barriers } from "./road.js";
 import { grandstands, loadStand } from "./grandstands.js";
 import { paddock } from "./paddock.js";
 import { signals } from "./signals.js";
+import { flags } from "./flags.js";
 import { landmarks } from "./landmarks.js";
 import { support } from "./support.js";
 import { banks } from "./banks.js";
@@ -31,6 +32,7 @@ export const venueReady = (key) => ready.has(key);
 
 export function buildGrandPrix(scene, track, texture) {
   const ctx = kit(scene, track, texture);
+  ctx.flags = flags(ctx);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens;
   ctx.land = ready.get(track.key);
@@ -52,5 +54,6 @@ export function buildGrandPrix(scene, track, texture) {
     roll(state);
     update(state);
     screens(state);
+    ctx.flags.update(state);
   };
 }
