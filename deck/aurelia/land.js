@@ -56,7 +56,7 @@ export function land(scene, shape) {
         // it sees one row of that picture from its foot to its top, so soft shadows look better there than sharp ones.
         float upright = smoothstep(.12, .5, 1. - n.y);
         vec2 front = world.xz + n.xz * upright * 5.;
-        vec3 plan = texture2D(sunShade, (front - sunAtlas.xy) * sunAtlas.zw, upright * 3.5).rgb;
+        vec3 plan = texture(sunShade, (front - sunAtlas.xy) * sunAtlas.zw, upright * 3.5).rgb;
         vec3 grass = texture(earth, vec3(world.xz / 15., 1.)).rgb;
         vec3 soil = texture(earth, vec3(world.xz / 4.3, 2.)).rgb;
         // dry earth, then straw, then green.
