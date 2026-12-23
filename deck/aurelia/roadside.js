@@ -332,7 +332,12 @@ function harbour(mason, dice) {
     const [a, b, c, d] = [inner[i], inner[i + 1], outer[i + 1], outer[i]];
     mason.toward([[a[0], 0.04, a[1], 0, i * 8], [b[0], 0.04, b[1], 0, i * 8 + 8], [c[0], 0.04, c[1], 4.2, i * 8 + 8], [d[0], 0.04, d[1], 4.2, i * 8]], [0, 1, 0], paved);
   }
-  for (let z = -246; z < 149; z += 79) mason.toward([[-19.4, 0.04, z, 0, 0], [-13.2, 0.04, z, 6.2, 0], [-13.2, 0.04, z + 79, 6.2, 79], [-19.4, 0.04, z + 79, 0, 79]], [0, 1, 0], paved);
+  // the promenade follows the barrier on one side and the straight edge of the water on the other.
+  const walk = row(2262, track.length + 246, 26, -13.2).map(([x, z], i) => [x, i ? z : 149]);
+  for (let i = 0; i + 1 < walk.length; i++) {
+    const [[ax, az], [bx, bz]] = [walk[i], walk[i + 1]];
+    mason.toward([[-19.4, 0.04, az, 0, 149 - az], [ax, 0.04, az, ax + 19.4, 149 - az], [bx, 0.04, bz, bx + 19.4, 149 - bz], [-19.4, 0.04, bz, 0, 149 - bz]], [0, 1, 0], paved);
+  }
   for (let s = 2078; s < 2258; s += 4.2 + dice() * 1.2) {
     // the small boats of the fishermen lie between the yachts, close to the wall.
     const small = dice() < 0.55,

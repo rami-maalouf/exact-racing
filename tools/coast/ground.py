@@ -50,6 +50,8 @@ def surface():
     wall = nd.distance_transform_edt(np.asarray(pic))
     h = np.where((north > 0) & (wall < 8), np.minimum(h, STREET), h)
     h = np.where((north > 0) & (wall < 3.4), 0.1, h)
+    # the road and its verge lie on top of the land, also where the quay comes close.
+    h = np.where(away < 14.8, np.minimum(h, 0), h)
     return h.astype(np.float32), q.astype(np.float32), away, north, edge
 
 def fixed(north):
