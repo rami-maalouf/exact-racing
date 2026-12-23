@@ -1,0 +1,132 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy", "scipy", "pillow"]
+# ///
+# plants the near coast: palms on the promenade, umbrella pines over the road, olives
+# on the terraces, and in the old town a tree where the laser saw one.
+#   COAST_DATA=<folder> uv run tools/coast/garden.py <folder of tools/flora>
+# garden.json: rows of [x, foot, z, height, kind, turn, lit]. light.py fills in `lit`.
+import json, pathlib, sys
+import numpy as np
+from scipy import ndimage as nd
+from geo import data, fetch
+from PIL import Image, ImageDraw
+from near import EAST, LASER, NORTH, SOUTH, STREET, WEST, Views, beside, grid, outline, scanned
+
+out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
+kinds = list(json.loads((out / "flora.json").read_text())["kinds"])
+near = np.load(data / "surface.npz")
+h, q, away, north, edge = (near[k] for k in ("h", "q", "away", "north", "edge"))
+dice = np.random.default_rng(12)
+
+at = lambda plane, x, z: float(plane[int(np.clip(z - NORTH, 0, plane.shape[0] - 1)), int(np.clip(x - WEST, 0, plane.shape[1] - 1))])
+town = json.loads((out / "town.json").read_text())
+pic = Image.new("1", (EAST - WEST, SOUTH - NORTH))
+for x, z, w, d, turn, *_ in town["houses"]:
+    ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in outline(x, z, w + 1.2, d + 1.2, turn)], fill=1)
+built = np.asarray(pic)
+rows = []
+
+def plant(kind, x, z, height, foot=None, gap=1.0, clear=14.6):
+    """one plant, if nothing else stands there."""
+    if at(away, x, z) < clear or at(built, x, z) > 0: return
+    if any((x - r[0]) ** 2 + (z - r[2]) ** 2 < (gap * (height + r[3]) * 0.16) ** 2 for r in rows): return
+    y = at(h, x, z) - 0.12 if foot is None else foot
+    if foot is None and at(edge, x, z) < 1.2: return
+    rows.append([x, y, z, height, kinds.index(kind), int(dice.choice([-1, 1])), 0])
+
+def along(kind, first, last, step, side, low, high, loose=1.0, gaps=0.0, **more):
+    """a row beside the road, with a plant every `step` metres. a negative side is on the left."""
+    for x, z in beside(first, last, step, side):
+        if dice.random() < gaps: continue
+        plant(kind, x + dice.normal(0, loose), z + dice.normal(0, loose), dice.uniform(low, high), **more)
+
+def group(kinds_, x, z, wide, count, low, high, **more):
+    for k in range(count):
+        a, r = k * 2.399963, wide * np.sqrt((k + 0.5) / count)
+        plant(str(dice.choice(kinds_)), x + r * np.cos(a) + dice.normal(0, 0.6), z + r * np.sin(a) + dice.normal(0, 0.6), dice.uniform(low, high), **more)
+
+# --- the promenade: a row of palms between the road and the sea, with a gap where the start lights hang.
+for z in np.arange(128, -240, -16.0):
+    if -2 < z < 14: continue
+    plant("palm", -19.4, z, dice.uniform(8.6, 10.6), foot=-0.05)
+# palms and oleander on the street above the quay wall.
+quay = np.array(town["quay"])
+run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(quay, axis=0).T))])
+for k, s in enumerate(np.arange(6, run[-1] - 8, 9.0)):
+    x, z = np.interp(s, run, quay[:, 0]), np.interp(s, run, quay[:, 1])
+    ahead = np.array([np.interp(s + 1, run, quay[:, 0]) - x, np.interp(s + 1, run, quay[:, 1]) - z]); ahead /= np.hypot(*ahead)
+    inward = np.array([ahead[1], -ahead[0]])
+    for deep in ((3.2,) if k % 3 == 0 else (1.5,)):
+        px, pz = np.array([x, z]) + inward * deep
+        if k % 3 == 0: plant("palm", px, pz, dice.uniform(6.5, 8.5), foot=STREET - 0.05)
+        elif dice.random() < 0.55: plant(str(dice.choice(["oleander", "oleander-white"])), px, pz, dice.uniform(1.4, 2.0), foot=STREET - 0.05, gap=0.5)
+
+# --- the pines: over the road from the bay to the lighthouse, and around the hairpin. the sea shows between the trunks.
+along("umbrella", 1484, 1706, 13, -15.9, 10.5, 13.5, loose=0.5, gaps=0.22)
+along("umbrella-tall", 1478, 1690, 15, 17.0, 12, 15, loose=1.2, gaps=0.15)
+along("umbrella", 1470, 1700, 14, 25.0, 9, 13, loose=2.5, gaps=0.2)
+group(["umbrella", "umbrella-tall"], 146, 12, 18, 9, 10, 14)
+group(["umbrella", "umbrella-tall"], 404, 22, 34, 12, 9, 13)
+group(["umbrella"], 294, 372, 26, 6, 8, 11)
+along("umbrella-tall", 930, 1010, 16, 18.0, 11, 14, gaps=0.15)
+along("umbrella", 1185, 1290, 18, 19, 9, 12, gaps=0.2)
+along("umbrella", 285, 440, 26, 22, 9, 12, loose=3, gaps=0.2)
+
+# --- the terraces: olives in rows along the walls, and a line of cypresses on top.
+zz, xx = np.nonzero((q > 0.25) & (np.abs(q - np.floor(q) - 0.55) < 0.05))
+order = dice.permutation(len(zz))
+taken = []
+for i in order:
+    x, z = xx[i] + WEST + 0.5, zz[i] + NORTH + 0.5
+    if taken and min((x - a) ** 2 + (z - b) ** 2 for a, b in taken) < 5.6**2: continue
+    taken.append((x, z))
+    level = q[zz[i], xx[i]]
+    if level > 2.2 and dice.random() < 0.3: plant("cypress", x, z, dice.uniform(8, 12), gap=0.4)
+    else: plant("olive", x, z, dice.uniform(3.6, 5.2), gap=0.6)
+
+# --- the old town: a tree where the laser saw one between the houses.
+x, z = grid()
+tall = fetch("top", *LASER) - fetch("ground", *LASER)
+crown = nd.map_coordinates(nd.maximum_filter(tall, 3), scanned(x, z), order=1, mode="constant")
+crown = np.where((north > 7) & ~nd.binary_dilation(built, iterations=2) & (edge > 5) & (away > 19), crown, 0)
+crown = nd.gaussian_filter(crown, 0.8)
+peak = (crown == nd.maximum_filter(crown, 9)) & (crown > 2.2)
+found = np.column_stack(np.nonzero(peak))
+views = Views(h)
+seen, close = views.sees(found[:, 1] + WEST + 0.5, h[peak] + crown[peak] * 0.9, found[:, 0] + NORTH + 0.5)
+for (r, c), n, far in sorted(zip(found.tolist(), seen, close), key=lambda v: v[2]):
+    size = float(np.clip(crown[r, c], 2.4, 15))
+    if n < 3 or far > 460: continue
+    x0, z0 = c + WEST + 0.5, r + NORTH + 0.5
+    if size < 3.4: plant(str(dice.choice(["bush", "oleander", "olive", "oleander-white"], p=[0.45, 0.2, 0.25, 0.1])), x0, z0, size * 0.8, gap=0.5)
+    else: plant(str(dice.choice(["umbrella", "cypress", "olive", "oak", "palm", "cypress-young"], p=[0.2, 0.26, 0.1, 0.26, 0.08, 0.1])), x0, z0, size if size > 5 else size + 1.5, gap=0.7)
+
+# --- scrub on slopes that face the road, agaves on the rocks above the sea, oleander along the walls.
+slope = np.hypot(*np.gradient(nd.gaussian_filter(h, 1.5)))
+wild = (north > 6) & (away > 17) & (slope > 0.35) & (slope < 1.5) & ~nd.binary_dilation(built, iterations=3)
+spots = np.column_stack(np.nonzero(wild)); spots = spots[dice.permutation(len(spots))[:6000]]
+seen, close = views.sees(spots[:, 1] + WEST + 0.5, h[spots[:, 0], spots[:, 1]] + 0.8, spots[:, 0] + NORTH + 0.5)
+left = 420
+for (r, c), n, far in zip(spots.tolist(), seen, close):
+    if n < 2 or far > 220 or left == 0: continue
+    before = len(rows)
+    plant(str(dice.choice(["bush", "agave", "olive"], p=[0.8, 0.12, 0.08])), c + WEST + 0.5, r + NORTH + 0.5, dice.uniform(1.0, 2.6), gap=0.9)
+    left -= len(rows) - before
+for first, last, side in ((1300, 1470, -16.2), (1712, 1800, -16.4), (1905, 2075, -16.4)):
+    along("agave", first, last, 7, side, 0.9, 1.5, loose=0.8, gaps=0.3, gap=0.6)
+for first, last, side in ((62, 190, 15.6), (300, 470, 15.8), (850, 960, 15.8), (1190, 1300, 15.8), (1960, 2060, 15.8)):
+    along("oleander", first, last, 3, side, 1.7, 2.5, loose=0.3, gaps=0.12, gap=0.5)
+for first, last, side in ((520, 600, 15.8), (1010, 1090, 15.8), (1400, 1470, 15.8)):
+    along("oleander-white", first, last, 3, side, 1.6, 2.4, loose=0.3, gaps=0.15, gap=0.5)
+
+crowns = json.loads((pathlib.Path(sys.argv[1]) / "crowns.json").read_text())
+balls = []
+for x, y, z, tall, kind, turn, _ in rows:
+    for cx, cy, cz, wide, half in crowns[kinds[kind]]:
+        balls.append([round(v, 2) for v in (x + cx * tall, y + cz * tall, z - cy * tall, wide * tall, half * tall)])
+(data / "plants.json").write_text(json.dumps(balls, separators=(",", ":")))
+rows = [[round(r[0], 1), round(r[1], 1), round(r[2], 1), round(r[3], 1), *r[4:]] for r in rows]
+(out / "garden.json").write_text(json.dumps(rows, separators=(",", ":")))
+names = np.array([kinds[r[4]] for r in rows])
+print(len(rows), "plants", {str(k): int(n) for k, n in zip(*np.unique(names, return_counts=True))}, len(balls), "balls", (out / "garden.json").stat().st_size, "bytes")
