@@ -8,7 +8,7 @@
 # flora-sun.webp: how much more light the sun of this circuit brings to each point.
 # leaves.webp: the clumps for the plants beside the road, one square under the other.
 # flora.bin and flora.json: those plants as cards with their light, and a table of the kinds.
-import json, pathlib, sys
+import itertools, json, pathlib, sys
 import numpy as np, OpenEXR
 from PIL import Image
 from scipy import ndimage as nd
@@ -45,6 +45,32 @@ def octagon(points):
 
 # --- the plants from all sides
 PAD, WIDE = 3, 1024
+
+def core(alpha):
+    """the largest shape full of leaves: four levels from the ground up, each with a left and a right end."""
+    full = nd.gaussian_filter(alpha[PAD:-PAD, PAD:-PAD], 5)[::-1] > 0.36
+    high, wide = full.shape
+    left, right = np.full(high, wide / 2), np.full(high, wide / 2)
+    for y in np.nonzero(full.any(1))[0]:
+        x = np.nonzero(full[y])[0]
+        run = max(np.split(x, np.nonzero(np.diff(x) > 1)[0] + 1), key=len)
+        left[y], right[y] = run[0], run[-1] + 1
+    rows = np.nonzero(full.any(1))[0]
+    if len(rows) < 6: return np.zeros((8, 2))
+    left, right = nd.maximum_filter1d(left, 3), nd.minimum_filter1d(right, 3)
+    best, most = None, 0
+    for levels in itertools.combinations(np.unique(np.linspace(rows[0], rows[-1], 15).astype(int)), 4):
+        levels = list(levels)
+        y = np.arange(levels[0], levels[3] + 1)
+        # both sides move in until no point of them looks out.
+        a = left[levels] + max(0, (left[y] - np.interp(y, levels, left[levels])).max())
+        b = right[levels] - max(0, (np.interp(y, levels, right[levels]) - right[y]).max())
+        area = np.maximum(np.interp(y, levels, b - a), 0).sum()
+        if area > most: best, most = (np.array(levels), a, np.maximum(a, b)), area
+    levels, a, b = best
+    x = (np.stack([a, b], 1).ravel() / wide * 2 - 1) * wide / alpha.shape[1]
+    return np.stack([x, (np.repeat(levels, 2) + 0.5 + PAD) / alpha.shape[0]], 1)
+
 cells, table, mean, outline = [], {}, {}, {}
 for kind, (views, tall) in spec["kinds"].items():
     half, high, _ = np.load(folder / f"{kind}.npy")
@@ -220,7 +246,7 @@ rows = {}
 for kind, t in table.items():
     views = t["views"]
     if len(views) == 5: views = views + [[views[8 - k][0], views[8 - k][1], -1] for k in (5, 6, 7)]
-    rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "hull": [[round(x * (t["size"][0] - 2 * PAD) / t["size"][0], 3), y] for x, y in t["hull"]], "near": kinds.get(kind)}
+    rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "hull": [[round(x * (t["size"][0] - 2 * PAD) / t["size"][0], 3), y] for x, y in t["hull"]], "near": kinds.get(kind), "core": [np.round(core(cells[i][3]), 3).tolist() for i, *_ in views]}
 # light that comes through a leaf is yellower than light that it sends back.
 warm = np.sum([mean[k][1] for k in kinds], 0) / np.sum([mean[k][0] for k in kinds], 0)
 (deck / "flora.json").write_text(json.dumps({"sun": round(strong, 3), "warm": np.round(warm / (warm @ luma), 3).tolist(), "bearing": spec["sun"][0], "leaf": side, "layers": len(layers), "kinds": rows}, separators=(",", ":")))
