@@ -48,7 +48,10 @@ const mirrors = `
     vec2 size = vec2(textureSize(roadside, 0));
     vec2 uv = vec2((s - row * 2040.) * 2. + 8., row * 128. + clamp(texel.y, .5, 127.5)) / size;
     vec4 beside = textureGrad(roadside, uv, clamp(dFdx(texel), -16., 16.) / size, clamp(dFdy(texel), -16., 16.) / size);
-    vec3 far = mix(skyLight(ray), beside.rgb, beside.a);
+    float near = max(dot(ray, sun), 0.), bent = dot(fwidth(ray), fwidth(ray));
+    float hard = 4000. / (1. + 1000. * bent);
+    vec3 glare = vec3(1., .9, .75) * (.01 * hard * pow(near, hard) + .6 * pow(near, 24.)) * sunReach(world, p.y);
+    vec3 far = mix(skyLight(ray) * (1. + exp(-7. * max(ray.y, 0.))) + glare, beside.rgb, beside.a);
 
     float fall = p.y / max(-r.y, .004);
     vec2 hit = p.xz + r.xz * fall;
@@ -78,17 +81,28 @@ const lights = `
   #endif
 `;
 
-// small metal flakes lean every way below the clear coat. from far away their picture
-// fades to its mean, so they never flicker. dust dulls the lower third of the body.
+// dark and grey paint carries small metal flakes that lean every way, a strong light colour
+// is solid. from far away the picture of the flakes fades to its mean, so they never flicker.
+// dust dulls the lower third of the body.
 const flakes = `
   #include <normal_fragment_maps>
   vec3 facet = abs(cross(dFdx(vPanel), dFdy(vPanel)));
   vec2 skin = facet.y > max(facet.x, facet.z) ? vPanel.xz : facet.x > facet.z ? vPanel.zy : vPanel.xy;
   normal = normalize(normal + vec3(texture2D(stones, skin * 9.).rg * 2. - 1., 0.) * .3);
   float dust = smoothstep(.62, .12, vPanel.y) * (.35 + .7 * texture2D(stones, skin * .6, 2.).b);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .15, .125), .55 * dust);
-  metalnessFactor *= 1. - dust;
+  diffuseColor.rgb = mix(pow(diffuseColor.rgb, vec3(1.2)), vec3(.15, .14, .128), .3 * dust);
+  metalnessFactor *= (1. - dust) * smoothstep(.9, .5, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
   roughnessFactor = mix(roughnessFactor, .8, dust);
+`;
+
+// the flakes send their colour back like a soft mirror, and the coat lies over them. it
+// mirrors less on solid paint, which would turn pale.
+const layers = `
+  material.specularColor = mix(vec3(.04), min(diffuseColor.rgb * 2.5, vec3(.9)), metalnessFactor);
+  material.clearcoat *= 1. - .8 * dust;
+  material.clearcoatF0 = vec3(.08 + .2 * metalnessFactor);
+  material.clearcoatF90 = .8;
+  #include <lights_fragment_begin>
 `;
 
 export function circuitLight() {
@@ -118,7 +132,7 @@ export function circuitLight() {
       if (paint) {
         text = text
           .replace("#include <normal_fragment_maps>", flakes)
-          .replace("#include <lights_fragment_begin>", "material.clearcoat *= 1. - .8 * dust;\n#include <lights_fragment_begin>");
+          .replace("#include <lights_fragment_begin>", layers);
       }
       shader.fragmentShader = text;
     };
