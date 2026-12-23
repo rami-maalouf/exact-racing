@@ -109,7 +109,7 @@ Both buildings are original Blender models. Their [positions](../deck/circuits/s
 
 ### Maintaining the circuits
 
-Run `uv run tools/survey.py` to fetch the open survey data for the land, about 500 MB, and `uv run tools/land.py` to build the three files of each circuit in `deck/survey/`. Set `LAND` to keep the data in another folder than `artifacts/land`. Build the land again after a change of the road or its barriers, because the ground meets their foot. Each file starts with one line of JSON that names its parts, and the [reader](../deck/circuits/land.js) unfolds them in about 40 ms.
+Run `uv run tools/survey.py` to fetch the open survey data for the land, about 500 MB, and `uv run tools/land.py` to build the three files of each circuit in `deck/survey/`. `blender -b -P tools/flora/lawn.py` grows a square of mown lawn and draws it from above, for the blades of every verge and meadow. Set `LAND` to keep the data in another folder than `artifacts/land`. Build the land again after a change of the road or its barriers, because the ground meets their foot. Each file starts with one line of JSON that names its parts, and the [reader](../deck/circuits/land.js) unfolds them in about 40 ms.
 
 Run `uv run tools/stands.py` to regenerate both buildings with Blender 5.3. Set `BLENDER` to the executable path if needed. This starts an empty background process, saves editable copies in `artifacts/stands/` and writes the game models in `deck/circuits/`. Save hand edits separately before regenerating. The [Blender script](../tools/stands.py) links repeated bays, bakes shade into the surface colours and stores one bit of sunlight per seat. The browser uses the same row dimensions and shadow pattern when it places spectators.
 

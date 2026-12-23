@@ -91,8 +91,9 @@ function vegetation(ctx, trees, blocked) {
   }
 }
 
-export function landscape(ctx, land, build) {
-  const show = layLand(ctx, land);
+export function landscape(ctx, build) {
+  const { land } = ctx,
+    show = layLand(ctx, land);
   // people keep out of the trees.
   const spot = (x, z) => Math.floor(x / 4) + ":" + Math.floor(z / 4);
   const taken = new Set(land.trees.map(([x, , z]) => spot(x, z)));

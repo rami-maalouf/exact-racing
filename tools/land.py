@@ -468,8 +468,9 @@ def heal(colour, good):
 
 
 def lively(reflectance, leaf):
-    """a camera shows leaves with more green and less blue than the narrow bands of the satellite."""
-    return reflectance * (1 + leaf[..., None] * [0.08, 0.3, -0.5])
+    """a camera shows leaves warmer than the narrow bands of the satellite do, and all lawns of a photograph share one hue."""
+    lawn = (reflectance @ [0.21, 0.72, 0.07])[..., None] * [0.9, 1.38, 0.27]
+    return reflectance + 0.75 * leaf[..., None] * (lawn - reflectance)
 
 
 def store(file, reflectance, quality):
@@ -682,8 +683,17 @@ class Land:
         bare, green = (np.stack([np.interp(np.log(around.mean(-1)), light, band) for band in gain.T], -1) for light, gain in self.curves)
         colour = lively(seen * np.exp(bare + (green - bare) * leaf[..., None]), leaf)
         # what stands on the ground hides it, and so does its shade.
-        good = (near(self.lit) > 0.99) & inside & (near(self.under) < 0.01) & (around.mean(-1) > self.gloom)
-        ground = heal(colour, good)
+        good, away = (near(self.lit) > 0.99) & inside & (around.mean(-1) > self.gloom), near(self.away)
+        # what the grass of this place looks like, also where something hides it.
+        red, green, blue = np.moveaxis(colour, -1, 0)
+        living = good & (leaf > 0.7) & (green > 1.15 * red) & (red > 1.1 * blue)
+        living &= seen.mean(-1) < 1.6 * np.median(seen.mean(-1)[living])
+        lawn = heal(colour, living)
+        # the road of the game brings its own tarmac, gravel and paint, and the paint of the real one reaches farther.
+        kept = good & (away > 0.01) & (red < 1.3 * green)
+        ground = heal(colour, kept)
+        hidden = 1 - np.clip(3 * nd.gaussian_filter(kept.astype(np.float32), 2), 0, 1)
+        ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(self.depth)[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)
@@ -704,7 +714,7 @@ class Land:
         x, z = x + sitting[0], z + sitting[1]
         colour, _ = self.ground_colour(x, z, pixel)
         at = lambda layer: nd.map_coordinates(layer.astype(np.float32), [(z - self.z) / CELL, (x - self.x) / CELL], order=0, mode="nearest") > 0.5
-        store(folder / f"{key}-near.webp", heal(colour, at(visible) & ~at(nd.binary_erosion(self.under, iterations=3))), 62)
+        store(folder / f"{key}-near.webp", heal(colour, at(visible)), 62)
 
         # the country beyond: once around the horizon, with rows that grow with the distance.
         wide, high = 4096, 1024

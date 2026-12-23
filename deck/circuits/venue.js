@@ -33,9 +33,9 @@ export function buildGrandPrix(scene, track, texture) {
   const ctx = kit(scene, track, texture);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens, flags;
-  const land = ready.get(track.key);
+  ctx.land = ready.get(track.key);
   ready.delete(track.key);
-  const show = landscape(ctx, land, (ground, trees) => {
+  const show = landscape(ctx, (ground, trees) => {
     const crowd = grandstands(ctx);
     paddock(ctx);
     landmarks(ctx, ground);

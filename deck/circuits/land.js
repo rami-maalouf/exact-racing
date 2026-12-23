@@ -1,5 +1,6 @@
 import * as T from "../three.js";
 import { light } from "../light.js";
+import { turf } from "./turf.js";
 
 // tools/land.py writes the land of a circuit: its shape and its trees in one file, a picture
 // of the circuit from above, and a picture that goes once around the horizon.
@@ -201,8 +202,9 @@ const vertexShader = `
 
 const fragmentShader = `
   #include <light>
-  uniform sampler2D near, far, grass;
-  uniform vec4 nearBox, farRing;
+  #include <turf>
+  uniform sampler2D far;
+  uniform vec4 farRing;
   varying vec3 world;
   varying vec3 facing;
   varying float roof;
@@ -211,24 +213,22 @@ const fragmentShader = `
   vec3 survey(vec2 p) {
     vec2 at = (p - nearBox.xy) * nearBox.zw;
     vec2 edge = min(at, 1. - at) / nearBox.zw;
-    vec3 close = texture2D(near, at).rgb;
     // its two sides meet in the north, so the size of a pixel comes from the ground.
     vec2 way = p - farRing.xy, u = dFdx(p), v = dFdy(p), turn = vec2(-way.y, way.x) / 6.283185;
     float r = dot(way, way);
     mat2 spread = mat2(turn, way * farRing.w) / r;
     vec2 ring = vec2(atan(way.x, -way.y) / 6.283185, .5 * log(r / (farRing.z * farRing.z)) * farRing.w);
     vec3 wide = textureGrad(far, ring, u * spread, v * spread).rgb;
-    return mix(wide, close, smoothstep(0., 60., min(edge.x, edge.y)));
+    return mix(wide, meadow(p), smoothstep(0., 60., min(edge.x, edge.y)));
   }
 
   void main() {
-    vec3 colour = survey(world.xz) * mix(.52, .35, min(1., roof * 5.));
-    float blades = texture2D(grass, world.xz / 5.3).g, clumps = texture2D(grass, world.zx / 41.).g;
-    colour *= .35 + 1.9 * blades + 1.5 * clumps;
+    vec3 across = dFdx(world), down = dFdy(world), tone = survey(world.xz);
+    vec3 open = sward(tone * .52 * blades(world.xz, across.xz, down.xz), world);
     // between the tops of a forest the eye falls into its shade, and even more under its edge.
-    float crowns = texture2D(grass, world.xz / 63.).g * 2.6 + texture2D(grass, world.zx / 210.).g;
-    float steep = 1. - smoothstep(.35, .8, abs(normalize(cross(dFdx(world), dFdy(world))).y));
-    colour *= mix(1., crowns * (1. - .85 * steep), min(1., roof * 5.));
+    float crowns = texture2D(lawn, world.xz / 63.).g * 2.4 + texture2D(lawn, world.zx / 210.).g;
+    float steep = 1. - smoothstep(.35, .8, abs(normalize(cross(across, down)).y));
+    vec3 colour = mix(open, tone * .35 * crowns * (1. - .85 * steep), min(1., roof * 5.));
     vec3 n = normalize(facing);
     vec3 shine = ambient(n) + sunlight * max(0., dot(n, sun)) * sunReach(world);
     gl_FragColor = vec4(air(colour * shine, world), 1.);
@@ -236,18 +236,15 @@ const fragmentShader = `
   }`;
 
 export function layLand(ctx, land) {
-  const { x, z, cell, corners, normals, index, blocks, near, far, pictures, station, parts } = land;
-  const { width, height } = pictures.near.image;
+  const { x, z, cell, corners, normals, index, blocks, far, pictures, station, parts } = land;
   const material = new T.ShaderMaterial({
     uniforms: {
       ...light,
+      ...turf(ctx.texture, land),
       origin: { value: new T.Vector3(x, 0, z) },
       cell: { value: cell },
-      near: { value: pictures.near },
       far: { value: pictures.far },
-      nearBox: { value: new T.Vector4(near[0], near[1], 1 / width / near[2], 1 / height / near[2]) },
       farRing: { value: new T.Vector4(far[0], far[1], far[2], 1 / Math.log(far[3] / far[2])) },
-      grass: { value: ctx.texture("grass_path_2_Diffuse") },
     },
     vertexShader,
     fragmentShader,

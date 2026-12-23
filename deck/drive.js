@@ -137,9 +137,10 @@ export function trackTextures(manager) {
     const key = name + ":" + repeat;
     if (!textures.has(key)) {
       const tree = name.includes("tree") || name === "firs",
-        road = name.endsWith("-road");
-      const dir = road || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
-      const src = dir + name + (tree || road ? ".webp" : ".jpg");
+        road = name.endsWith("-road"),
+        lawn = name === "lawn";
+      const dir = road || lawn || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
+      const src = dir + name + (tree || road || lawn ? ".webp" : ".jpg");
       const tex = loader.load(new URL(src, import.meta.url).href);
       if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
