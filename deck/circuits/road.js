@@ -1,7 +1,7 @@
 import * as T from "../three.js";
 import { light, sun } from "../light.js";
 import { ground } from "../surface.js";
-import { panel, wires, zinc } from "../armco.js";
+import { panel, weather, wires, zinc } from "../armco.js";
 import { paths } from "../survey/apex.js";
 import { seams } from "../relief.js";
 import { onRoad } from "./kit.js";
@@ -472,8 +472,10 @@ function wallTexture(padded) {
 }
 
 export function barriers(ctx) {
-  const { track, spa, beam, quad, paint, shadow } = ctx;
-  const steel = new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide });
+  const { track, spa, beam, quad, paint, shadow, texture } = ctx;
+  const worn = (map, color = 0xffffff) =>
+    weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
+  const steel = worn(panel(864, 144, zinc));
   const net = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
     transparent: true,
@@ -483,12 +485,12 @@ export function barriers(ctx) {
   net.forceSinglePass = true;
   const map = wallTexture(true);
   const cushions = [spa ? 0xf8c325 : 0xf6f4f0, 0xbf231f].map((color) => ({
-    face: new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }),
+    face: worn(map, color),
     lid: paint(color),
   }));
   const base = paint(0x444a43),
     cap = paint(0x9c9fa3),
-    pit = new T.MeshLambertMaterial({ color: 0xb7b6b0, map: wallTexture(false), side: T.DoubleSide });
+    pit = worn(wallTexture(false), 0xb7b6b0);
   const p = track.points;
   const up = new T.Vector3(0, 1, 0);
   for (let i = 0; i < p.length; i++) {
