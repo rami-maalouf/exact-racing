@@ -13,8 +13,8 @@ const airAhead = `
   }`;
 
 // a card for every tree of the survey that somebody on the lap can see.
-function vegetation(ctx, trees, blocked) {
-  const { mesh, texture, random, shadow } = ctx;
+async function vegetation(ctx, trees, blocked) {
+  const { mesh, texture, random, shadow, turn } = ctx;
   const groups = new Map();
   const firs = texture("firs");
   const mats = [firs, texture("tree_small_02"), texture("island_tree_02")].map(
@@ -73,9 +73,12 @@ function vegetation(ctx, trees, blocked) {
     );
     if (height > 6) shadow({ x: px, z: pz }, height * 0.48, height * 0.44, height * 0.49, 0.28, true);
   }
-  for (const [x, y, z, height, leafy] of trees)
+  for (const [i, [x, y, z, height, leafy]] of trees.entries()) {
+    if (i % 256 === 0) await turn();
     if (!blocked(x, z)) plant(x, y, z, height, leafy ? (random() < 0.55 ? 1 : 2) : 0);
+  }
   for (const { pos, leaf, type, box } of groups.values()) {
+    await turn();
     const g = new T.InstancedBufferGeometry();
     g.setAttribute(
       "position",
@@ -91,13 +94,13 @@ function vegetation(ctx, trees, blocked) {
   }
 }
 
-export function landscape(ctx, build) {
+export async function landscape(ctx, build) {
   const { land } = ctx,
     show = layLand(ctx, land);
   // people keep out of the trees.
   const spot = (x, z) => Math.floor(x / 4) + ":" + Math.floor(z / 4);
   const taken = new Set(land.trees.map(([x, , z]) => spot(x, z)));
-  build(land.ground, (x, z) => (taken.has(spot(x, z)) ? 9 : 0));
-  vegetation(ctx, land.trees, ctx.built);
+  await build(land.ground, (x, z) => (taken.has(spot(x, z)) ? 9 : 0));
+  await vegetation(ctx, land.trees, ctx.built);
   return show;
 }

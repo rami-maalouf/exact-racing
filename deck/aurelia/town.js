@@ -122,8 +122,11 @@ function plaster(size) {
   });
 }
 
-export function town(scene, lists) {
-  const built = lay(lists).finish(512);
+export async function town(scene, lists, turn) {
+  const plan = lay(lists);
+  await turn();
+  const built = plan.finish(512);
+  await turn();
   const shape = new T.BufferGeometry();
   const put = (name, array, size, normalized = false) => shape.setAttribute(name, new T.BufferAttribute(array, size, normalized));
   put("position", built.position, 3);

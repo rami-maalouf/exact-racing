@@ -113,7 +113,7 @@ Run `uv run tools/survey.py` to fetch the open survey data for the land, about 5
 
 Run `uv run tools/stands.py` to regenerate both buildings with Blender 5.3. Set `BLENDER` to the executable path if needed. This starts an empty background process, saves editable copies in `artifacts/stands/` and writes the game models in `deck/circuits/`. Save hand edits separately before regenerating. The [Blender script](../tools/stands.py) links repeated bays, bakes shade into the surface colours and stores one bit of sunlight per seat. The browser uses the same row dimensions and shadow pattern when it places spectators.
 
-When the scenery changes, run `bun run vendor`, then `bun tools/stand-views.mjs` and `bun run build`. The [reflection capture](../tools/stand-views.mjs) renders the view from each facade using the local game files. The glass responds to the driving camera, but the captured surroundings stay fixed. Passing cars do not appear in the reflection.
+When the scenery or the light of a garage changes, run `bun run stills`. It takes a small, soft picture of each garage, which a player sees until the scene is ready. The glass of the stands mirrors the sky of the circuit.
 
 After changing the road or verges, run `uv run tools/apex.py`, then `bun tools/track.mjs`. The [generator](../tools/track.mjs) checks both boundaries for intersections and refuses stale paths. `bun run test` checks geometry, grip over crests, lap timing, both cars in both sessions, resets and traffic passing a stationary player.
 

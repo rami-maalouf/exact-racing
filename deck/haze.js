@@ -18,7 +18,7 @@ const seen = new T.Vector3();
 // where the air is hot in this frame.
 function heat(state, track) {
   for (const place of places) place.power = 0;
-  if (state.phase === "menu" || !state.cars.length || calm.matches) return;
+  if (state.phase === "menu" || calm.matches) return;
   state.cars.forEach((c, i) => {
     // pipes that end at the side blow under the car.
     const [[right, up, along]] = c.fire?.ends ?? [[1]];

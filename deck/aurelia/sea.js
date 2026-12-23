@@ -6,7 +6,7 @@ export const SEA = -2.8;
 
 // a tile of small waves: two slopes and their squares. a mip level blurs the
 // slopes away but keeps their mean square, so far water stays exactly as rough.
-function ripples(size) {
+async function ripples(size, turn) {
   let seed = 41;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const x = new Float32Array(size * size),
@@ -14,6 +14,7 @@ function ripples(size) {
   const cos = Array.from({ length: size }, (_, i) => Math.cos((i / size) * 2 * Math.PI));
   const sin = Array.from({ length: size }, (_, i) => Math.sin((i / size) * 2 * Math.PI));
   for (let n = 0; n < 72; n++) {
+    await turn();
     // each octave gets the same share of the slope, mostly along one wind.
     const k = 2 * 2 ** ((n / 72) * 4.6),
       angle = 0.35 + (random() + random() + random() - 1.5) * 1.5;
@@ -53,9 +54,10 @@ function ripples(size) {
 }
 
 // one flat surface to the horizon. everything that makes it water is in the shader.
-export function sea(scene) {
+export async function sea(scene, turn) {
+  const waves = await ripples(256, turn);
   const material = new T.ShaderMaterial({
-    uniforms: { ...light, ...farMirror(), waves: { value: ripples(256) }, time: { value: 0 } },
+    uniforms: { ...light, ...farMirror(), waves: { value: waves }, time: { value: 0 } },
     vertexShader: `
       varying vec3 world;
       void main() {

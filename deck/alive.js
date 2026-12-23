@@ -219,8 +219,7 @@ function birds(scene) {
     }
     if (since.value >= 0) since.value += dt;
     else for (const c of state.cars) if (Math.abs(gap(track, c.s, nest.s)) < 20 + 1.3 * Math.abs(c.speed)) since.value = 0;
-    // on the grid too, so that their shader is ready before the race.
-    flock.visible = state.phase === "grid" || Math.abs(ahead) < 330;
+    flock.visible = Math.abs(ahead) < 330;
   };
 }
 
@@ -229,8 +228,6 @@ export function life(scene) {
   // after the picture knows where the cars are. the sound finds the helicopter in the state.
   return (state, track, dt) => {
     haze.heat(state, track);
-    // the garage can draw before the simulation has a car.
-    if (!state.cars.length) return;
     if (state.paused) dt = 0;
     state.helicopter = fly(state, track, dt);
     flutter(state, track, dt);

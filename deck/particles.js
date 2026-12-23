@@ -148,7 +148,8 @@ export function particles(scene) {
     geometry.setAttribute(name, part);
     return part;
   });
-  const uniforms = { ...light, ...wind, now: { value: 0 }, eyePace: { value: new T.Vector3() }, rise: { value: new T.Vector2() }, puffs: { value: null } };
+  const puffs = new T.TextureLoader().load(new URL("./puffs.webp", import.meta.url).href);
+  const uniforms = { ...light, ...wind, now: { value: 0 }, eyePace: { value: new T.Vector3() }, rise: { value: new T.Vector2() }, puffs: { value: puffs } };
   const material = new T.ShaderMaterial({
     uniforms, vertexShader, fragmentShader,
     transparent: true, depthWrite: false, premultipliedAlpha: true,
@@ -172,13 +173,6 @@ export function particles(scene) {
 
   return {
     clear,
-    // the picture of the smoke comes when somebody is about to drive. one dead particle is
-    // drawn on the grid, so that no race has to wait for the shader.
-    load() {
-      uniforms.puffs.value ??= new T.TextureLoader().load(new URL("./puffs.webp", import.meta.url).href);
-      geometry.instanceCount = 1;
-      mesh.visible = true;
-    },
     begin(dt) {
       uniforms.now.value += dt;
     },
