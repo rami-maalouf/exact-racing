@@ -18,6 +18,7 @@ async function scan({ key, TALL, WIDE, SPAN }) {
   const { circuits, position } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
   const { loadGrandstands } = await import("/deck/circuits/grandstands.js");
+  const { loadCoast } = await import("/deck/coast.js");
   const { buildGrandPrix } = await import("/deck/circuits/venue.js");
   const { buildCircuit } = await import("/deck/circuit.js");
   const { bindShade, daylight } = await import("/deck/light.js");
@@ -25,7 +26,7 @@ async function scan({ key, TALL, WIDE, SPAN }) {
   const track = circuits.find((t) => t.key === key);
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer();
-  await loadGrandstands();
+  await (key === "aurelia" ? loadCoast() : loadGrandstands());
   const manager = new T.LoadingManager();
   const ready = new Promise((resolve, reject) => {
     manager.onLoad = resolve;
@@ -37,6 +38,9 @@ async function scan({ key, TALL, WIDE, SPAN }) {
   const update = (key === "aurelia" ? buildCircuit : buildGrandPrix)(scene, track, texture);
   bindShade(scene.userData.projection);
   await ready;
+  // the coast fetches some pictures itself, so wait until the page is quiet.
+  const fetched = () => performance.getEntriesByType("resource").length;
+  for (let count = 0; count < fetched(); await new Promise((next) => setTimeout(next, 1500))) count = fetched();
 
   // left, right and up. each view covers 45 degrees to a side of its axis or starts at the horizon.
   const near = 0.3, half = near * (0.25 / 16);
