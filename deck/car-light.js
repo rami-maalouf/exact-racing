@@ -111,7 +111,7 @@ const skin = `
   vec3 facet = abs(cross(dFdx(vPanel), dFdy(vPanel)));
   vec2 skin = facet.y > max(facet.x, facet.z) ? vPanel.xz : facet.x > facet.z ? vPanel.zy : vPanel.xy;
   vec2 behind = smoothstep(.55, .1, abs(vPanel.z - axles + .6));
-  float dust = smoothstep(.62, .12, vPanel.y) * (.35 + .7 * texture2D(stones, skin * .6, 2.).b);
+  float dust = smoothstep(.62, .12, vPanel.y) * (.35 + .7 * texture(stones, skin * .6, 2.).b);
   dust = min(1., dust * (1. + 1.4 * max(behind.x, behind.y)));
   if (traits.x > 0.) {
     vec2 tow = skin / .004, bow = fract(tow) - .5;
@@ -171,7 +171,7 @@ const wall = `
   {
     vec2 at = vec2(2. * vMapUv.y, (.965 - vMapUv.x) / .075), dx = dFdx(vMapUv), dy = dFdy(vMapUv);
     at.x *= sign(dx.x * dy.y - dx.y * dy.x);
-    float ink = texture2D(walls, at, 9. * smear).r * smoothstep(0., .1, at.y) * smoothstep(1., .9, at.y);
+    float ink = texture(walls, at, 9. * smear).r * smoothstep(0., .1, at.y) * smoothstep(1., .9, at.y);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .39, .37), ink * (1. - .5 * smear));
   }
 `;

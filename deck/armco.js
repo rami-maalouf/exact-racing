@@ -82,7 +82,7 @@ export function weather(material, wear) {
         "#include <map_fragment>",
         `#include <map_fragment>
         vec3 mark = texture2D(wear, vec2(.42 + .16 * vMapUv.y, vMapUv.x * .43)).rgb;
-        float hit = smoothstep(.42, .52, texture2D(wear, vec2(.13, vMapUv.x * .031), 4.).b);
+        float hit = smoothstep(.42, .52, texture(wear, vec2(.13, vMapUv.x * .031), 4.).b);
         float scrape = hit * smoothstep(.1, .5, mark.r) * smoothstep(0., .25, vMapUv.y) * smoothstep(1., .7, vMapUv.y);
         float dirt = smoothstep(.6, 0., vMapUv.y) * (.3 + mark.b);
         diffuseColor.rgb *= (.75 + .5 * mark.b) * (1. - .8 * scrape);
