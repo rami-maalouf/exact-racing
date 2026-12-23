@@ -31,7 +31,7 @@ export function placeCars(fleet, state, dt, track) {
     const road = roadContact(track, car.s, car.offset);
     pose(model.root, road, car.h);
     model.root.translateZ(model.offset);
-    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road);
+    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road, track);
   }
   return player;
 }
