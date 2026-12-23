@@ -177,18 +177,26 @@ export function warmup(renderer, target) {
     busy = false;
   }
 
-  // makes everything under these roots ready to be drawn in this scene. hidden parts too.
-  async function add(roots, scene) {
+  // makes everything under these roots ready to be drawn in this scene. hidden parts too. what somebody waits to see goes
+  // before all other work: with a test it is only what can be seen now and passes that test.
+  async function add(roots, scene, seen) {
     const objects = [],
-      group = { objects: new Set(), scene };
+      group = { objects: new Set(), scene, first: !!seen };
     const done = new Promise((end) => (group.end = end));
     scene.traverse((light) => light.isLight && light.layers.enable(spare));
-    for (const root of roots) root.traverse((object) => object.material && object.geometry && objects.push(object));
-    queue.push(group);
+    const take = (object) => {
+      const { material, geometry, count } = object;
+      if (!material || !geometry) return;
+      if (!seen || (count !== 0 && geometry.instanceCount !== 0 && geometry.drawRange.count && seen(object))) objects.push(object);
+    };
+    for (const root of roots) seen ? root.traverseVisible(take) : root.traverse(take);
+    const others = queue.findIndex(({ first }) => !first);
+    queue.splice(seen && others >= 0 ? others : queue.length, 0, group);
     // the shaders are built side by side. but the graphics process reads them one after the other and shows no picture
     // meanwhile, so it gets a few at a time, and only one behind a picture.
     const { programs } = renderer.info;
     while (objects.length && queue.includes(group)) {
+      while (!seen && queue.some(({ first }) => first)) await later();
       await alone(() => {
         const enough = programs.length + (slice > 4 ? 4 : 1);
         do {
