@@ -1,4 +1,6 @@
 import * as T from "./three.js";
+import { light } from "./light.js";
+import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
 import { carLoader, motor } from "./vector.js";
 import { brakeLights } from "./lamps.js";
@@ -86,8 +88,13 @@ function createCar(id, index, source, plate, lighting) {
     halfTrack: Math.abs(rear.x),
     width: rig.body.userData.widths[0] / 2,
   };
-  rig.body.traverse(lighting.coat);
-  const shadow = vehicleShadow(spec, rig, lighting.uniforms);
+  const { uniforms, stand } = standing();
+  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms));
+  const shadow = vehicleShadow(spec, rig, {
+    trackSun: light.sun,
+    trackShade: light.sunShade,
+    trackAtlas: light.sunAtlas,
+  });
   root.add(shadow, rig.body, rig.tyres, ...rig.wheels);
   const spin = rig.wheels.map(() => 0);
   const springs = ride(spec, contact);
@@ -96,8 +103,10 @@ function createCar(id, index, source, plate, lighting) {
     const relative = road ? car.h - road.h : 0;
     shadow.material.uniforms.roadCurve.value.set(Math.sin(relative), Math.cos(relative), road?.curve ?? 0);
     rig.distance(distance);
-    if (road) springs.step(car, track, dt, road);
-    else springs.rest();
+    if (road) {
+      springs.step(car, track, dt, road);
+      stand(road, car.s, car.offset);
+    } else springs.rest();
     // the cameras, the sound and the dust follow the same springs.
     car.ride = springs;
     const { body, tyres } = springs;
@@ -121,7 +130,7 @@ function createCar(id, index, source, plate, lighting) {
   }
   // the driver's view replaces the low-detail seat, windows and driver.
   const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
-  return { root, update, rig, offset, contact, interior };
+  return { root, update, stand, rig, offset, contact, interior };
 }
 
 // +x is the left upright. a positive steering input turns right.

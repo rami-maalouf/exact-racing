@@ -85,25 +85,17 @@ export function motor(source, tag, lettering) {
   const { radius, plate } = body.userData;
   const paintPanel = body.getObjectByName("Paint");
   const paint = (paintPanel.material = paintPanel.material.clone());
-  paint.envMapIntensity = 1.45;
   const driver = body.getObjectByName("Driver");
   const rear = body.getObjectByName("Brakelight");
   const lights = (rear.material = rear.material.clone());
   lights.color.setHex(0x720602);
   lights.emissive.setHex(0xff0a01);
-  const glass = body.getObjectByName("Glass")?.material;
-  if (glass && body.getObjectByName("Headlight")) {
-    glass.transparent = true;
-    glass.opacity = 0.748;
-    glass.depthWrite = false;
-  }
-  function reflect(view) {
-    for (const finish of [paint, glass]) {
-      if (!finish || finish.envMap === view) continue;
-      finish.envMap = view;
-      finish.envMapIntensity = finish === paint ? 1.34 : 1.65;
-      finish.needsUpdate = true;
-    }
+  // paint and glass mirror the place of this one car, so no other car can share them.
+  const glass = body.getObjectByName("Glass");
+  if (glass) {
+    glass.material = glass.material.clone();
+    glass.material.transparent = Boolean(body.getObjectByName("Headlight"));
+    glass.material.opacity = 0.748;
   }
   const wing = body.getObjectByName("Wing");
   if (wing) wing.name = "gt-wing";
@@ -159,5 +151,5 @@ export function motor(source, tag, lettering) {
     tyres.visible = far;
     for (const part of near) part.visible = !far;
   }
-  return { body, wheels, radius, paint, lights, wing, driver, tyres, distance, reflect };
+  return { body, wheels, radius, paint, lights, wing, driver, tyres, distance };
 }

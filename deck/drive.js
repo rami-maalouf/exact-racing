@@ -138,7 +138,7 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (name === "firs" || name.endsWith("-road")) return "./circuits/" + name + ".webp";
+  if (name === "firs" || /-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
   if (name.endsWith("-view")) return "./circuits/" + name + ".jpg";
   return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
 }
@@ -186,7 +186,7 @@ export function trackTextures() {
       const tex = new T.Texture();
       tex.source = source;
       tex.flipY = false;
-      if (!/tree|^firs$|^sky-/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!/tree|^firs$|^sky-|-side$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
@@ -404,6 +404,7 @@ export function createView(canvas, settings) {
       const pos = position(track, track.start - 41, -1.1);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
+      m.stand(pos, track.start - 41, -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       m.stand(pos, track.start - 41, -1.1);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);

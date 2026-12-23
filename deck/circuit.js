@@ -139,7 +139,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
   const roll = asphalt({ track, texture, mesh });
   await turn();
   // continuous safety rail and braking distance boards.
-  guardrails(track, { offset, mesh, block, shadow, steel, red, white, black });
+  guardrails(track, { texture, offset, mesh, block, shadow, steel, red, white, black });
   await turn();
   const boards = [50, 100, 150].map((n) => banner(String(n), "#fffbed", "#131922", 1.65));
   for (const [corner, side, count] of [
