@@ -1,5 +1,7 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
+import { haze } from "./haze.js";
+import { shutter } from "./shutter.js";
 
 // the world and the driver's seat are drawn as linear light into one target.
 // each frame looks between the samples of the frame before it, and the frames
@@ -34,7 +36,7 @@ const squeeze = `
 // where a point on the screen was in the last frame.
 const follow = `
   uniform sampler2D depth;
-  uniform vec4 frame, area[${most}];
+  uniform vec4 frame, area[${most}], road[${most}];
   uniform mat4 back, seatBack, toBody[${most}], fromBody[${most}];
   uniform vec3 low[${most}], high[${most}];
   uniform int bodies;
@@ -50,29 +52,72 @@ const follow = `
   #endif
 
   // the seat and the cars move by themselves, and everything else stands still.
-  bool onCar = false;
+  // mine: it travels with the eye, as the seat and the car that you follow.
+  bool onCar = false, mine = false;
+  // inside the box of a car, and above the road that it stands on.
+  bool within(int i, vec3 p) {
+    return all(greaterThan(p, low[i])) && all(lessThan(p, high[i])) && dot(road[i], vec4(p, 1.)) > .04;
+  }
   vec4 before(vec2 uv, float n) {
     vec2 xy = uv * 2. - 1.;
-    if (n > 1. - seat) return seatBack * vec4(xy, clipDepth((n - 1. + seat) / seat), 1.);
+    mine = n > 1. - seat;
+    if (mine) return seatBack * vec4(xy, clipDepth((n - 1. + seat) / seat), 1.);
     vec4 clip = vec4(xy, clipDepth(n / (1. - seat)), 1.);
     for (int i = 0; i < bodies; i++) {
       if (any(lessThan(xy, area[i].xy)) || any(greaterThan(xy, area[i].zw))) continue;
       vec4 p = toBody[i] * clip;
       p /= p.w;
-      if (any(lessThan(p.xyz, low[i])) || any(greaterThan(p.xyz, high[i]))) continue;
+      if (!within(i, p.xyz)) continue;
       onCar = true;
+      mine = i == 0;
       return fromBody[i] * p;
     }
     return back * clip;
-  }
-
-  // how far the picture has moved here since the last frame, as a share of the screen.
-  vec2 moved(vec2 uv) {
-    vec4 was = before(uv, nearness(texelFetch(depth, ivec2(uv * frame.xy + frame.zw), 0).r));
-    return was.w > 0. ? uv - .5 - .5 * was.xy / was.w : vec2(0.);
   }`;
 
-const gather = `
+// open: the part of the way since the last frame that the shutter sees.
+const streak = `
+  uniform float open;
+  // a sample of the seat or of the car that you follow.
+  bool rides(ivec2 p) {
+    vec2 xy = (vec2(p) + .5 - frame.zw) / frame.xy * 2. - 1.;
+    bool beside = bodies < 1 || any(lessThan(xy, area[0].xy)) || any(greaterThan(xy, area[0].zw));
+    if (beside && seat <= 0.) return false;
+    float n = nearness(texelFetch(depth, p, 0).r);
+    if (beside || n > 1. - seat) return n > 1. - seat;
+    vec4 b = toBody[0] * vec4(xy, clipDepth(n / (1. - seat)), 1.);
+    return within(0, b.xyz / b.w);
+  }
+
+  // while the shutter is open the eye moves on, and a point draws a line through the samples.
+  // the four pixels of a square begin at four places, and the last pass adds them up. what
+  // travels with the eye stays sharp and must not run into the line.
+  vec3 streak(vec2 here, vec2 way, vec2 uv) {
+    vec2 odd = mod(floor(gl_FragCoord.xy), 2.);
+    float start = (odd.x + 2. * abs(odd.x - odd.y) + .5) / 4.;
+    vec4 found = texelFetch(light, clamp(ivec2(here), ivec2(0), edge), 0);
+    // the road runs through the shadow of a car, and the shadow stays with the car.
+    float lit = 2. - clamp(found.a, 1., 1.9), still = min(found.a, 1.);
+    vec3 c = tame(found.rgb), least = c, top = c;
+    vec4 line = vec4(c, 1.) * .5;
+    for (float i = 0.; i < 3.; i++) {
+      ivec2 p = clamp(ivec2(here + way * ((i + start) / 3. - .5)), ivec2(0), edge);
+      if (rides(p)) continue;
+      found = texelFetch(light, p, 0);
+      c = tame(found.rgb * lit / (2. - clamp(found.a, 1., 1.9)));
+      line += vec4(c, 1.);
+      least = min(least, c);
+      top = max(top, c);
+      still = min(still, found.a);
+    }
+    c = line.rgb / line.a;
+    if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return c;
+    vec3 old = textureLod(past, uv, 0.).rgb;
+    return mix(c, clamp(old * old, least, top), .5 * still);
+  }`;
+
+// with an open shutter, what moves draws lines. that is a pass of its own, so that a picture that stands does not pay.
+const gather = (lines) => `
   uniform sampler2D light, past, pastDepth;
   uniform vec4 pastFrame;
   uniform float memory, moving, narrow, slack, rest, turn;
@@ -126,30 +171,12 @@ const gather = `
     if (n > near) { near = n; nearest = p; }
   }
 
+  ${lines ? streak : ""}
+
   void main() {
     vec2 here = at * frame.xy + frame.zw;
     ivec2 mid = ivec2(here);
     edge = ivec2(frame.xy) - 1;
-    look(mid, here);
-    look(mid + ivec2(1, 0), here);
-    look(mid - ivec2(1, 0), here);
-    look(mid + ivec2(0, 1), here);
-    look(mid - ivec2(0, 1), here);
-    colour /= total;
-    mean /= 5.;
-    vec3 spread = sqrt(max(square / 5. - mean * mean, 0.));
-
-    // where all samples around a pixel agree, as in the sky, the past has nothing
-    // to add. a fine line on a car may still lie between them.
-    bool alike = widest(spread) < .008 * mean.x;
-    vec2 xy = at * 2. - 1.;
-    for (int i = 0; i < bodies; i++)
-      if (all(greaterThan(xy, area[i].xy)) && all(lessThan(xy, area[i].zw))) alike = false;
-    if (alike) {
-      gl_FragColor = vec4(sqrt(max(join(colour), 0.)) + grain(gl_FragCoord.xy + 5.588238 * turn) / 1023., 1.);
-      return;
-    }
-
     // follow the nearest thing around the pixel, so that its edge moves with it.
     reach(mid);
     reach(mid + ivec2(1, 1));
@@ -160,6 +187,29 @@ const gather = `
     vec4 was = before(spot, near);
     vec2 last = was.xy / was.w * .5 + .5;
     vec2 uv = at + last - spot;
+    float noise = grain(gl_FragCoord.xy + 5.588238 * turn) / 1023.;
+    ${
+      lines
+        ? `
+    vec2 line = was.w > 0. && near > 0. && !mine ? (spot - last) * open * frame.xy : vec2(0.);
+    float span = length(line);
+    if (span > 1.2) {
+      // no count of frames: a line leaves no past where it was.
+      vec3 c = streak(here, line * min(1., .05 * frame.y / span), uv);
+      gl_FragColor = vec4(sqrt(c) + noise, 0.);
+      return;
+    }`
+        : ""
+    }
+
+    look(mid, here);
+    look(mid + ivec2(1, 0), here);
+    look(mid - ivec2(1, 0), here);
+    look(mid + ivec2(0, 1), here);
+    look(mid - ivec2(0, 1), here);
+    colour /= total;
+    mean /= 5.;
+    vec3 spread = sqrt(max(square / 5. - mean * mean, 0.));
     vec3 old = colour;
     float kept = 0.;
     if (was.w > 0. && all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)))) {
@@ -196,7 +246,8 @@ const gather = `
     float weight = kept + trust;
     vec3 sum = sqrt(max(join(mix(old, colour, trust / weight)), 0.));
     // the number of frames has four steps. count up, or it would never pass the first one.
-    gl_FragColor = vec4(sum + grain(gl_FragCoord.xy + 5.588238 * turn) / 1023., min(ceil(3. * weight / memory - .2) / 3., 1.));
+    // a stone or a spark leaves no past where it was.
+    gl_FragColor = vec4(sum + noise, still < .35 ? 0. : min(ceil(3. * weight / memory - .2) / 3., 1.));
   }`;
 
 // the eye gets used to the light. it goes a third of the way from what it saw in
@@ -250,23 +301,48 @@ const spread = `
     gl_FragColor = .32 * soft(1.) + .26 * soft(2.) + .2 * soft(3.) + .13 * soft(4.) + .09 * soft(5.);
   }`;
 
-const develop = `
+// the whole picture has one exposure, so the corners of the triangle read it.
+const expose = `
+  uniform sampler2D glow;
+  uniform float exposure;
+  flat varying float gain;
+  void carry() { gain = exposure * exp2(textureLod(glow, vec2(.5), 0.).a - .5); }`;
+
+// give the edges back what the moving samples soften, but never more than the pixels around them have.
+const sharpen = `
+      vec3 n = texelFetch(picture, ivec2(p.x, min(p.y + 1, end.y)), 0).rgb, s = texelFetch(picture, ivec2(p.x, max(p.y - 1, 0)), 0).rgb;
+      vec3 e = texelFetch(picture, ivec2(min(p.x + 1, end.x), p.y), 0).rgb, w = texelFetch(picture, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
+      vec3 least = min(c, min(min(n, s), min(e, w))), top = max(c, max(max(n, s), max(e, w)));
+      c = clamp(c + (c - .25 * (n + s + e + w)) * sharp, least, top);`;
+// the lines of an open shutter stay soft: the four pixels of a square began them at four places.
+const soften = `
+    if (found.a > .1) {${sharpen}
+    } else {
+      float parts = 1.;
+      for (int i = 1; i < 4; i++) {
+        vec4 part = texelFetch(picture, min(p + ivec2(i & 1, i >> 1), end), 0);
+        if (part.a < .1) c += part.rgb, parts++;
+      }
+      c /= parts;
+    }`;
+// hot air looks a little beside the pixel.
+const shimmer = `
+    vec2 aside = swim(at);
+    if (aside == vec2(0.)) discard;
+    c = textureLod(picture, at + aside, 0.).rgb;`;
+const develop = (touch, more = "") => `
   uniform sampler2D picture, glow;
-  uniform float sharp, exposure;
+  uniform float sharp;
+  flat varying float gain;
   varying vec2 at;
   ${squeeze}
-  ${follow}
+  ${more}
   void main() {
-    // give the edges back what the moving samples soften, but never more than
-    // the pixels around them have.
     ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(picture, 0) - 1;
-    vec3 c = texelFetch(picture, p, 0).rgb;
-    vec3 n = texelFetch(picture, ivec2(p.x, min(p.y + 1, end.y)), 0).rgb, s = texelFetch(picture, ivec2(p.x, max(p.y - 1, 0)), 0).rgb;
-    vec3 e = texelFetch(picture, ivec2(min(p.x + 1, end.x), p.y), 0).rgb, w = texelFetch(picture, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
-    vec3 least = min(c, min(min(n, s), min(e, w))), top = max(c, max(max(n, s), max(e, w)));
-    c = clamp(c + (c - .25 * (n + s + e + w)) * sharp, least, top);
-    vec4 veil = textureLod(glow, at, 0.);
-    c = mix(free(c * c), veil.rgb, .03) * exposure * exp2(veil.a - .5);
+    vec4 found = texelFetch(picture, p, 0);
+    vec3 c = found.rgb;
+    ${touch}
+    c = mix(free(c * c), textureLod(glow, at, 0.).rgb, .03) * gain;
     // what is brighter than white loses its colour, as on film.
     c += max(peak(c) - 1., 0.) * .06;
     // the contrast and the colour of a photograph taken at the same place and hour.
@@ -299,7 +375,7 @@ export function picture(renderer) {
   triangle.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const flat = new T.OrthographicCamera(),
     materials = [];
-  function pass(uniforms, fragmentShader, carry = "void carry() {}") {
+  function pass(uniforms, fragmentShader, carry = "void carry() {}", shape = triangle) {
     const vertexShader = `
       varying vec2 at;
       ${carry}
@@ -315,12 +391,16 @@ export function picture(renderer) {
       depthTest: false,
       depthWrite: false,
     });
-    const mesh = new T.Mesh(triangle, material);
+    const mesh = new T.Mesh(shape, material);
     mesh.frustumCulled = false;
     materials.push(material);
+    // a pass over a part of the picture keeps the rest.
     return (target) => {
+      const { autoClear } = renderer;
+      renderer.autoClear = shape === triangle;
       renderer.setRenderTarget(target);
       renderer.render(mesh, flat);
+      renderer.autoClear = autoClear;
     };
   }
   const drawn = new T.WebGLRenderTarget(1, 1, {
@@ -344,7 +424,8 @@ export function picture(renderer) {
 
   const turn = { value: 0 },
     shown = { value: null },
-    pace = { value: new T.Vector2() };
+    pace = { value: new T.Vector2() },
+    open = { value: 0 };
   const list = (make) => ({ value: Array.from({ length: most }, make) });
   const given = {
     light: { value: drawn.texture },
@@ -360,22 +441,24 @@ export function picture(renderer) {
     low: list(() => new T.Vector3()),
     high: list(() => new T.Vector3()),
     area: list(() => new T.Vector4()),
+    road: list(() => new T.Vector4()),
     bodies: { value: 0 },
     seat: { value: 0 },
     turn,
   };
   for (const [name, value] of Object.entries(film)) given[name] = { value };
-  const add = pass(given, gather),
+  const add = pass(given, gather(false)),
+    addLines = pass({ ...given, open }, gather(true)),
     catchLight = pass(
       { picture: shown, glow: { value: glow.texture }, pace, usual: light.usual },
       spill,
       adapt,
     ),
     veil = pass({ bright: { value: bright.texture } }, spread),
-    finish = pass(
-      { ...given, picture: shown, glow: { value: glow.texture }, exposure: light.exposure },
-      develop,
-    );
+    print = { picture: shown, glow: { value: glow.texture }, exposure: light.exposure, sharp: given.sharp },
+    finish = pass(print, develop(sharpen), expose),
+    finishLines = pass(print, develop(soften), expose),
+    finishHeat = pass({ ...print, ...haze.uniforms }, develop(shimmer, haze.shader), expose, haze.shape);
 
   // the lens and the place of the camera turn a point into a place on the
   // screen, in this frame and in the last one.
@@ -413,6 +496,8 @@ export function picture(renderer) {
         );
       });
       box.expandByScalar(0.03);
+      // the wheels are not in the body, but they travel with it. they end on the road.
+      box.min.y = -0.3;
       boxes.set(body, { box, now: body.matrixWorld.clone(), last: new T.Matrix4() });
     }
     return boxes.get(body);
@@ -447,7 +532,10 @@ export function picture(renderer) {
 
   // paint draws the world through the camera, and the seat in front of it. a
   // share below one draws fewer samples for the same picture.
-  function draw(paint, camera, view, moving, share, dt = 1 / 60) {
+  function draw(paint, camera, view, moving, share, dt) {
+    open.value = fresh || dt <= 0 ? 0 : shutter.value / dt;
+    // what moves loses its fine detail anyway. fewer samples pay for the lines.
+    if (open.value) share *= 0.95;
     const width = Math.round(drawn.width * share),
       height = Math.round(drawn.height * share);
     const k = ++turn.value & 1,
@@ -456,6 +544,7 @@ export function picture(renderer) {
     const { elements } = camera.projectionMatrix;
     camera.updateMatrixWorld();
     aim(world, camera);
+    const hot = haze.look(camera);
     light.lastPlace.value.copy(world.last);
     if (fresh) light.lastPlace.value.multiplyScalar(0);
     given.pastFrame.value.copy(given.frame.value);
@@ -490,6 +579,9 @@ export function picture(renderer) {
       given.fromBody.value[i].multiplyMatrices(world.last, it.last);
       given.low.value[i].copy(it.box.min);
       given.high.value[i].copy(it.box.max);
+      // each body hangs under a root that stands on the road.
+      const { elements: hung } = moving[i].matrix;
+      given.road.value[i].set(hung[1], hung[5], hung[9], hung[13]);
       onScreen.multiplyMatrices(world.now, it.now);
       cover(it.box, given.area.value[i]);
     }
@@ -502,19 +594,20 @@ export function picture(renderer) {
       renderer.clear();
       renderer.setClearAlpha(1);
     }
-    add(history[k]);
+    (open.value ? addLines : add)(history[k]);
     shown.value = history[k].texture;
     const stay = used && !fresh ? Math.exp(-dt / 0.9) : 0;
     pace.value.set(stay, fresh ? 0 : 1 - stay);
     catchLight(bright);
     veil(glow);
-    finish(null);
+    (open.value ? finishLines : finish)(null);
+    if (hot) finishHeat(null);
     used = !fresh;
     fresh = false;
   }
   // the passes meet their targets once before the first picture.
   const prepare = (paint) => {
-    const targets = [history[0], bright, glow, null];
+    const targets = [history[0], history[0], bright, glow, null, null, null];
     return Promise.all(materials.map((material, i) => paint(material, targets[i])));
   };
   return { target: drawn, prepare, resize, draw, forget };

@@ -5,12 +5,13 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // a head on a neck. the car pulls the seat away under it, so it leans out of a corner,
 // nods under braking and dips in a compression, then settles. the eyes hold the horizon:
 // what the springs of the car do shows in the cockpit around them, not in the world.
-// metres in the frame of the car, and radians that look right, up and lean to the left.
+// metres in the frame of the car, and radians that look right, up and lean to the left. wide: the
+// degrees that the view opens with speed.
 export function neck() {
   const across = sway(2.5, 0.5), along = sway(2.2, 0.55), up = sway(3.1, 0.38);
   const turn = sway(0.85, 0.9), rise = sway(1, 0.85);
-  const head = { right: 0, up: 0, ahead: 0, yaw: 0, pitch: 0, lean: 0, step, reset };
-  let seat = 0;
+  const head = { right: 0, up: 0, ahead: 0, yaw: 0, pitch: 0, lean: 0, wide: 0, step, reset };
+  let seat = 0, fast;
 
   // firm: how freely the head can move, from 0 to 1. padding holds it in the formula car.
   function step(car, track, road, dt, firm) {
@@ -33,6 +34,11 @@ export function neck() {
     turn.step(Math.abs(corner) < 1.6 ? soft(0.24 * corner, 0.15) : 0, dt);
     rise.step(soft(0.42 * (Math.atan2(there.y - road.y, far) - Math.atan(road.grade)), 0.065), dt);
 
+    // the same share of the way as behind the car. a crash stops the car at once, but not the view.
+    const pace = Math.min(1, Math.max(0, (speed - 8) / 65));
+    fast = (fast ?? pace) + (pace - (fast ?? pace)) * (1 - Math.exp(-3 * dt));
+    head.wide = 3.5 * fast;
+
     // the teeth of a kerb are too fast for a spring. they rattle the whole shell.
     let teeth = 0, tip = 0;
     for (const tyre of tyres) {
@@ -50,7 +56,8 @@ export function neck() {
 
   function reset() {
     for (const part of [across, along, up, turn, rise]) part.reset();
-    head.right = head.up = head.ahead = head.yaw = head.pitch = head.lean = seat = 0;
+    head.right = head.up = head.ahead = head.yaw = head.pitch = head.lean = head.wide = seat = 0;
+    fast = undefined;
   }
   return head;
 }

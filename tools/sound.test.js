@@ -100,9 +100,13 @@ test("each engine follows the revolutions of the simulation", () => {
         from: 100, to: 130, speed: 40, id, car: { rpm, throttle: 1 },
         each: ({ engine }, time) => time > 0.25 && tape.push(...engine.exhaust),
       });
-      const fires = (rpm / 120) * engines[id].fires.length;
-      expect(tone(tape, fires)).toBeGreaterThan(10 * tone(tape, 1.06 * fires));
-      expect(tone(tape, fires)).toBeGreaterThan(10 * tone(tape, 0.94 * fires));
+      // every line of an engine lies on a half turn of its crank, and the crank sways by a percent.
+      const lines = (off) => {
+        let sum = 0;
+        for (let k = 2; k <= 8; k++) sum += Math.max(...[-0.007, 0, 0.007].map((sway) => tone(tape, ((k + off) * (1 + sway) * rpm) / 120)));
+        return sum;
+      };
+      expect(lines(0)).toBeGreaterThan(5 * lines(0.5));
     }
   }
 });
