@@ -77,8 +77,9 @@ export function warmup(renderer, target) {
     sent ||= renderer.info.programs.length > length;
   }
 
-  // what the driver has code for: the shader, the layout of its corners, and the way its colour is mixed.
-  const known = new Set();
+  // what the driver has code for: the shader, the layout of its corners, and the way its colour is mixed. each circuit
+  // builds its shaders again, so the list of a shader goes with it.
+  let known = new WeakMap();
   function recipe({ geometry, instanceMatrix, instanceColor }, materials) {
     const corners = Object.entries(geometry.attributes).map(([name, { itemSize, normalized, array, offset, data }]) =>
       [name, itemSize, normalized, array.constructor.name, offset, data?.stride]);
@@ -122,12 +123,14 @@ export function warmup(renderer, target) {
       for (const object of objects) {
         const materials = materialsOf(object);
         if (!materials.every(ready)) continue;
-        const key = recipe(object, materials),
-          fresh = !known.has(key);
+        const [shader] = shadersOf(materials[0]),
+          codes = known.get(shader) ?? new Set(),
+          key = recipe(object, materials),
+          fresh = !codes.has(key);
         if (fresh && some.length) continue;
         some.push(object);
         objects.delete(object);
-        known.add(key);
+        known.set(shader, codes.add(key));
         bytes += load(object, materials);
         if (fresh || bytes > 1e6 || some.length > 30) return { group, some, fresh };
       }
@@ -236,7 +239,7 @@ export function warmup(renderer, target) {
 
   // after a lost context the chip starts from nothing.
   function forget() {
-    known.clear();
+    known = new WeakMap();
     loaded = new WeakSet();
   }
 
