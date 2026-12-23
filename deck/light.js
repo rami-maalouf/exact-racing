@@ -71,6 +71,14 @@ T.ShaderChunk.light = `
 
   // the sky along a ray, without the disc of the sun.
   vec3 skyLight(vec3 ray, float roughness) {
+    // a clear evening over the sea, until the coast gets its own picture of the sky.
+    if (skyHills < .5) {
+      float up = max(0., ray.y), near = max(dot(ray, sun), 0.);
+      float toward = .5 + .5 * dot(normalize(ray.xz + 1e-5), normalize(sun.xz));
+      vec3 low = mix(vec3(.60, .58, .57), vec3(1.02, .74, .45), pow(toward, 3.));
+      vec3 c = mix(low, vec3(.17, .29, .47), 1. - exp(-up * 4.2));
+      return c + vec3(1., .66, .34) * (.32 * pow(near, 7.) + .3 * pow(near, 60. / (1. + 40. * roughness)));
+    }
     float y = max(0., ray.y);
     float v = mix(.533 + asin(ray.y) * .375, .651 + asin(y) * .24, skyHills);
     vec2 uv = vec2(.205 - atan(ray.z, ray.x) / 6.283185, clamp(v * 2. - 1., .018, .992));

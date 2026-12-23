@@ -1,7 +1,7 @@
 import { guardrails } from "./armco.js";
 import { asphalt } from "./circuits/road.js";
 import * as T from "./three.js";
-import { coast } from "./coast.js";
+import { coast, groundShade } from "./coast.js";
 import { light, sun } from "./light.js";
 
 function offset(p, side, ahead = 0) {
@@ -41,7 +41,6 @@ export function buildCircuit(scene, track, texture) {
   // foliage disappear at the fog limit or when the camera turns away.
   const batches = new Map();
   const unit = new T.BoxGeometry(1, 1, 1);
-  const rock = new T.IcosahedronGeometry(0.5, 0);
   const leaves = new T.PlaneGeometry(1, 1);
   const brush = new T.PlaneGeometry(1, 1);
   function canopy(name) {
@@ -56,7 +55,7 @@ export function buildCircuit(scene, track, texture) {
   const paint = new T.MeshLambertMaterial();
   function solid(shape, x, y, z, w, h, d, colour, heading = 0, roll = 0) {
     // keep the high-density seating and landscape patches separately cullable.
-    const index = shape !== rock ? Math.floor((x + 70) / 185) * 10 + Math.floor((z + 375) / 180) : 0;
+    const index = Math.floor((x + 70) / 185) * 10 + Math.floor((z + 375) / 180);
     const key = shape.id * 1000 + index;
     if (!batches.has(key)) batches.set(key, { shape, group: [] });
     const { group } = batches.get(key);
@@ -67,7 +66,6 @@ export function buildCircuit(scene, track, texture) {
     group.push([transform.matrix.clone(), new T.Color(colour)]);
   }
   const box = (...args) => solid(unit, ...args);
-  const stone = (...args) => solid(rock, ...args);
   function block(p, side, ahead, y, w, h, d, color, roll = 0) {
     const [x, z] = offset(p, side, ahead);
     box(x, y, z, w, h, d, color, p.h, roll);
@@ -87,10 +85,12 @@ export function buildCircuit(scene, track, texture) {
   const shade = document.createElement("canvas");
   shade.width = shade.height = 2048;
   const ink = shade.getContext("2d");
-  ink.fillStyle = "#fff";
-  ink.fillRect(0, 0, 2048, 2048);
+  // red is the share of the sun. green and blue belong to the ground, so a
+  // shadow only takes red, and two shadows in one place are not darker than one.
+  ink.drawImage(groundShade(), 0, 0, 2048, 2048);
+  ink.globalCompositeOperation = "darken";
   ink.setTransform(2.56, 0, 0, 2.56, 256, 1024);
-  ink.fillStyle = "#959595";
+  ink.fillStyle = "#95ffff";
   function shadow(p, side, ahead, w, d, y) {
     const [x, z] = offset(p, side, ahead);
     ink.save();
@@ -127,15 +127,7 @@ export function buildCircuit(scene, track, texture) {
     return mat;
   }
 
-  const updateSea = coast(scene, { mesh, box, stone, random, texture });
-  const land = mesh(
-    new T.PlaneGeometry(880, 910),
-    groundMaterial({ color: 0xbcc188, map: texture("grass_path_2_Diffuse", 55) }),
-  );
-  land.rotation.x = -Math.PI / 2;
-  land.position.set(410, -0.074, -62);
-  box(410, -2.12, -62, 880, 4, 910, 0xb0a78a);
-
+  const updateSea = coast(scene);
   const white = 0xe3dfd6,
     red = 0xb63121,
     steel = 0x676d6d,
@@ -417,13 +409,8 @@ function paddock(track, { mesh, block, shadow, random, white, red, steel, blue, 
     }
     shadow(p, 21 * side, 0, 14, width, 10.7);
   }
-  terrace(-26, -1, 48);
-  terrace(24, -1, 48);
-  terrace(368, -1, 55);
   terrace(677, 1, 44);
   terrace(998, 1, 46);
-  terrace(1360, -1, 66);
-  terrace(2065, 1, 52);
   audience.finish();
   return lights.update;
 }
@@ -497,12 +484,9 @@ function landscape(track, { random, solid, box, block, ink, leaves, brush, red, 
     ink.fill();
     ink.restore();
   }
-  for (let i = 0; i < 840; i++) tree(-20 + random() * 576, -313 + random() * 681);
-  for (let x = 0; x < 560; x += 8) tree(x, -323 + random() * 14);
-  for (let z = -310; z < 219; z += 8) tree(552 + random() * 6, z);
   for (let s = 0; s < track.length; s += 12 + random() * 16) {
     const p = track.at(s);
-    if (s < 90 || (s > 1560 && s < 2100)) continue;
+    if (s < 90 || s > 1230) continue;
     for (const side of [-1, 1]) {
       if (random() < 0.25) continue;
       tree(...offset(p, side * (21 + random() * 4)));
@@ -516,7 +500,7 @@ function landscape(track, { random, solid, box, block, ink, leaves, brush, red, 
     ink.beginPath();
     ink.moveTo(x, z);
     ink.lineTo(x - (10.4 * sun.x) / sun.y, z - (10.4 * sun.z) / sun.y);
-    ink.strokeStyle = "#aeaeae";
+    ink.strokeStyle = "#aeffff";
     ink.lineWidth = 0.36;
     ink.stroke();
     ink.restore();

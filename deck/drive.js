@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
+import { loadCoast } from "./coast.js";
 import { bindShade, daylight } from "./light.js";
 import { follower } from "./follow.js";
 import { roadContact, slope } from "./ground.js";
@@ -190,7 +191,7 @@ export function createView(canvas, settings) {
     }
     return teams.get(id);
   }
-  const models = loadGrandstands();
+  const models = Promise.all([loadGrandstands(), loadCoast()]);
   let panelEdge = 0;
   function resize() {
     panelEdge = 0;
