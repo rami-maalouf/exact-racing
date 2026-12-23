@@ -37,7 +37,7 @@ function plaster(size) {
         lampAt = spot / lampSize;
         look = skin * 255.;
         // the sheet holds plaster that sends back four fifths of the light. the evening sun is deep gold, so the paint gives a little of its own warmth back.
-        colour = linear(paint.rgb) * vec3(1.15, 1.25, 1.45);
+        colour = linear(paint.rgb) * vec3(1.16, 1.18, 1.42);
         shutter = paint.a * 255.;
         facing = normalize(normal);
         beam = sunlight * max(dot(facing, sun), 0.);

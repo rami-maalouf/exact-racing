@@ -14,28 +14,29 @@ const picture = (name) => {
 // a strip is a net of bearings and distances around the place it was drawn from.
 // each knot holds how steeply that place looks up to the land, so the same two
 // numbers place the corner in the world and in the picture.
+const FOOT = -0.003; // just below the horizon.
 function net(strips) {
   const place = [],
     coord = [],
     cells = [];
   for (const { eye, bearing, first, grow, across, y, rows, low, high, level } of strips) {
-    const start = place.length / 3,
-      deep = level.length / across;
-    for (let j = 0; j < deep; j++) {
-      const way = first * grow ** j;
-      for (let i = 0; i < across; i++) {
-        const u = i / (across - 1),
-          angle = T.MathUtils.degToRad(bearing[0] + (bearing[1] - bearing[0]) * u),
-          rise = level[j * across + i] / 800 - 0.02;
-        place.push(eye[0] + Math.sin(angle) * way, 1.9 + rise * way, eye[1] - Math.cos(angle) * way);
-        coord.push(u, 1 - y - (rows * (high - rise)) / (high - low));
-        const k = j * across + i;
-        if (!i || !j) continue;
-        const corners = [k, k - 1, k - across - 1, k - across];
-        if (corners.some((c) => !level[c])) continue;
-        const [a, b, c, d] = corners.map((c) => c + start);
-        cells.push([way, a, b, c, a, c, d]);
-      }
+    const start = place.length / 3;
+    const knot = (i, way, rise) => {
+      const u = i / (across - 1),
+        angle = T.MathUtils.degToRad(bearing[0] + (bearing[1] - bearing[0]) * u);
+      coord.push(u, 1 - y - (rows * (high - rise)) / (high - low));
+      return place.push(eye[0] + Math.sin(angle) * way, 1.9 + rise * way, eye[1] - Math.cos(angle) * way) / 3 - 1;
+    };
+    level.forEach((step, k) => knot(k % across, first * grow ** Math.floor(k / across), step / 800 - 0.02));
+    for (let k = 0; k < level.length; k++) {
+      const i = k % across,
+        way = first * grow ** Math.floor(k / across);
+      if (!i || !level[k] || !level[k - 1]) continue;
+      const [a, b] = [start + k, start + k - 1];
+      // where a nearer hill hides the foot of a ridge, the ridge goes on down to the water, so no light shows between them.
+      const open = k < across || !level[k - across] || !level[k - across - 1];
+      const [c, d] = open ? [knot(i - 1, way, FOOT), knot(i, way, FOOT)] : [b - across, a - across];
+      cells.push([way, a, b, c, a, c, d]);
     }
   }
   // the far ridges are drawn first, so the soft edge of a near one lies over them.
@@ -67,6 +68,8 @@ export function farCoast(scene, strips) {
     new T.ShaderMaterial({
       uniforms: { ...light, map: { value: picture("far.webp") } },
       transparent: true,
+      // the empty part of a near strip must not hide the land behind it.
+      depthWrite: false,
       vertexShader: `
       #include <light>
       varying vec2 at;

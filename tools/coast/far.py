@@ -141,7 +141,7 @@ def dress():
     say("done")
 
 # the light of the evening, as in deck/light.js.
-SUNLIGHT, SKYLIGHT = np.array([0.987, 0.812, 0.622]), np.array([0.249, 0.324, 0.415])
+SUNLIGHT, SKYLIGHT = np.array([1.3, 0.94, 0.56]), np.array([0.22, 0.245, 0.3])
 WIDE = 3072
 EYE = 1.9
 
@@ -171,7 +171,10 @@ def picture(name, strip, rows):
     # the land runs on into the empty part, so no sky colour bleeds into its edge.
     row, col = nd.distance_transform_edt(alpha < 0.5, return_distances=False, return_indices=True)
     colour = np.where((alpha < 0.5)[..., None], colour[row, col], colour)
-    return colour, alpha
+    # land hides land here, but from another place on the road the eye looks between the two. so nothing is open under
+    # a ridge, down to just below the horizon.
+    under = np.maximum.accumulate(alpha > 0.5, axis=0) & (np.linspace(slope[0], slope[-1], rows)[:, None] > -0.004)
+    return colour, np.where(under, 1.0, alpha)
 
 def rings(strip, seen, step=0.8, grow=1.055):
     """the shape of a strip: for each bearing and distance, how steeply the eye looks up to the land there."""

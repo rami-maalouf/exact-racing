@@ -24,7 +24,8 @@ town = json.loads((out / "town.json").read_text())
 pic = Image.new("1", (EAST - WEST, SOUTH - NORTH))
 for x, z, w, d, turn, *_ in town["houses"]:
     ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in outline(x, z, w + 1.2, d + 1.2, turn)], fill=1)
-for ring in ([(12, -4), (40, -4), (40, 104), (12, 104)], beside(742, 802, 5, 15) + beside(742, 802, 5, 32)[::-1], beside(1074, 1084, 2, -30) + beside(1074, 1084, 2, 31)[::-1], beside(2084, 2262, 8, 13) + beside(2084, 2262, 8, 15.8)[::-1]):
+for ring in ([(12, -4), (40, -4), (40, 104), (12, 104)], beside(742, 802, 5, 15) + beside(742, 802, 5, 32)[::-1], beside(1074, 1084, 2, -30) + beside(1074, 1084, 2, 31)[::-1], beside(653, 701, 6, 14) + beside(653, 701, 6, 29)[::-1], beside(973, 1023, 5, 14) + beside(973, 1023, 5, 29)[::-1],
+    beside(2084, 2262, 8, 13) + beside(2084, 2262, 8, 15.8)[::-1]):
     ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in ring], fill=1)
 built = np.asarray(pic)
 rows = []

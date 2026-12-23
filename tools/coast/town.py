@@ -104,7 +104,7 @@ def houses():
     say(len(out), "boxes; roofs", np.bincount(out[:, 7].astype(int)), "misfit", np.round(np.percentile(out[:, 10], [25, 50, 75, 95]), 2))
 
 # the paint of the houses, as the eye sees it, with the share of each: cream, ochre, rose, brick, straw, white and stone.
-paints = [((238, 216, 176), 16), ((243, 228, 196), 14), ((226, 176, 104), 12), ((216, 160, 88), 8), ((232, 190, 128), 8), ((226, 158, 128), 9), ((216, 138, 110), 6), ((232, 178, 152), 6), ((204, 108, 78), 4), ((242, 216, 144), 7), ((240, 234, 222), 5), ((206, 188, 160), 5)]
+paints = [((238, 212, 172), 16), ((243, 224, 194), 14), ((226, 176, 104), 12), ((216, 160, 88), 8), ((232, 190, 128), 8), ((226, 158, 128), 9), ((216, 138, 110), 6), ((232, 178, 152), 6), ((204, 108, 78), 4), ((240, 200, 132), 7), ((240, 234, 222), 5), ((206, 188, 160), 5)]
 SIDES = [(0, -1), (1, 0), (0, 1), (-1, 0)]  # north, east, south and west of a box that is not turned
 
 def surface(h, rows):
@@ -118,7 +118,7 @@ def surface(h, rows):
 
 def waterfront():
     """the row of houses on the harbour of the last corners, with their fronts to the road and to the evening sun."""
-    paints = [(236, 146, 98), (246, 214, 150), (222, 112, 92), (244, 232, 200), (238, 184, 104), (206, 96, 72), (240, 170, 140), (250, 222, 168), (198, 206, 190)]
+    paints = [(236, 146, 98), (244, 204, 138), (222, 112, 92), (244, 232, 200), (238, 184, 104), (206, 96, 72), (240, 170, 140), (248, 212, 156), (198, 206, 190)]
     # salt and sun have paled them.
     paints = [tuple(round(0.72 * v + 0.28 * w) for v, w in zip(paint, (232, 218, 196))) for paint in paints]
     line = np.array([(x, z, h) for (x, z), h in zip(beside(2094, 2262, 1, 21.2), road()[2094:2263, 3])])
