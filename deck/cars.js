@@ -3,6 +3,7 @@ import { vehicleShadow } from "./shadows.js";
 import { carLoader, motor } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
+import { ride } from "./ride.js";
 import { colours } from "./team.js";
 
 const palette = [0xff3913, 0x009cd2, 0xfac21e, 0x7938ee];
@@ -54,6 +55,17 @@ export function garage(lighting) {
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb };
+// the eye collects light for about this many seconds, so a fast wheel blurs.
+const glance = 1 / 100;
+// radians that the top of a front and a rear tyre leans towards the car.
+const cambers = {
+  gt3: [0.031, 0.028],
+  touring: [0.022, 0.026],
+  m3: [0.019, 0.03],
+  g63: [0, 0],
+  vector: [0.044, 0.035],
+  formula: [0.056, 0.031],
+};
 function createCar(id, index, source, plate, lighting) {
   const formula = id === "formula";
   const root = new T.Group();
@@ -68,7 +80,6 @@ function createCar(id, index, source, plate, lighting) {
   const offset = formula ? -0.196 : 0;
   const rear = rig.wheels[0].position;
   const spec = vehicle(id);
-  const roll = id === "g63" ? 0.0064 : id === "m3" ? 0.0038 : formula ? 0.0006 : 0.0028;
   const contact = {
     rear: -rear.z - offset,
     front: rig.wheels[2].position.z + offset,
@@ -79,33 +90,33 @@ function createCar(id, index, source, plate, lighting) {
   const shadow = vehicleShadow(spec, rig, lighting.uniforms);
   root.add(shadow, rig.body, rig.tyres, ...rig.wheels);
   const spin = rig.wheels.map(() => 0);
-  function update(car, dt, distance, road) {
+  const springs = ride(spec, contact);
+  const camber = cambers[id];
+  function update(car, dt, distance, road, track) {
     const relative = road ? car.h - road.h : 0;
     shadow.material.uniforms.roadCurve.value.set(Math.sin(relative), Math.cos(relative), road?.curve ?? 0);
     rig.distance(distance);
+    if (road) springs.step(car, track, dt, road);
+    else springs.rest();
+    // the cameras, the sound and the dust follow the same springs.
+    car.ride = springs;
+    const { body, tyres } = springs;
     rig.wheels.forEach((wheel, i) => {
-      const { x, z } = wheel.position;
+      const { x, z } = wheel.position, side = Math.sign(x);
+      const tyre = tyres[3 - i];
       wheel.rotation.y = z > 0 ? -frontAngle(x, car.wheel ?? 0, spec.axle) : 0;
+      // a wheel leans into the corner with the steering, and a little with the body.
+      wheel.rotation.z = side * camber[z > 0 ? 0 : 1] - 0.13 * wheel.rotation.y - 0.25 * body.right;
+      wheel.position.y = rig.radius + tyre.hub;
       // each tread turns at its own speed, so a locked wheel stands still.
-      const tread = car["spin" + (z > 0 ? "F" : "R") + (x > 0 ? "L" : "R")] ?? car.speed;
+      const tread = car["spin" + tyre.name] ?? car.speed;
       spin[i] = (spin[i] + (tread * dt) / rig.radius) % (2 * Math.PI);
       wheel.userData.hub.rotation.x = spin[i];
+      wheel.userData.stand(spin[i], rig.radius - tyre.squash, side * wheel.rotation.z, tread * glance);
+      wheel.userData.whirl((tread * glance) / rig.radius);
     });
-    // the simulation springs the body itself. older recordings hold only the
-    // acceleration, which needs smoothing here.
-    const sprung = car.pitch !== undefined;
-    rig.body.rotation.x = T.MathUtils.damp(
-      rig.body.rotation.x,
-      T.MathUtils.clamp(-(car.pitch ?? car.ax ?? 0) * (roll * 0.76), -0.035, 0.052),
-      sprung ? 45 : 12,
-      dt,
-    );
-    rig.body.rotation.z = T.MathUtils.damp(
-      rig.body.rotation.z,
-      T.MathUtils.clamp(-(car.roll ?? car.ay ?? 0) * roll, -0.066, 0.066),
-      sprung ? 45 : 10,
-      dt,
-    );
+    rig.body.position.y = body.up;
+    rig.body.rotation.set(-body.nose, 0, -body.right);
     brakes(car.brake);
   }
   // the driver's view replaces the low-detail seat, windows and driver.
