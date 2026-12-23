@@ -530,7 +530,10 @@ export function createView(canvas, settings) {
     reload();
     warm.forget();
     developed = film.prepare(warm.paint);
-    if (stage) raise(stage.track);
+    if (!stage) return;
+    const { track, fields } = stage;
+    raise(track);
+    for (const id of fields.keys()) prepare(id).catch(console.error);
   });
   return { draw, prepare, settled };
 }
