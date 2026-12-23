@@ -12,6 +12,7 @@
     "dev": "bun run assets && bun exact.mjs web",
     "test": "bun run assets && bun test tools/motors.test.js tools/recording.test.js tools/grid.test.js tools/analysis.test.js tools/controls.test.js tools/ride.test.js tools/between.test.js tools/follow.test.js && bun exact.mjs test-rust && bun exact.mjs contract build app.contract --json",
     "test:garage": "bun tools/garage.mjs",
+    "test:smooth": "bun tools/smooth.mjs",
     "test:history": "bun tools/history.mjs && HISTORY=1 TRIAL=1 PAD=1 bun tools/driver.mjs",
     "test:laps": "bun tools/laps.mjs",
     "test:accounts": "bun tools/account.mjs",

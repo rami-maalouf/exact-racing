@@ -51,12 +51,16 @@ async function visit() {
     await page.addInitScript(watch, (1 + Math.random()).toFixed(7));
     const click = (action, parent) => page.locator(`#${parent} [data-action="${action}"]`).click();
     const key = (name) => page.keyboard.press(name);
-    const phase = (name) => page.waitForFunction(async (name) => (await import("/deck/racing.js")).telemetry().phase === name, name);
+    const phase = (name) =>
+      page.evaluate(async (name) => {
+        const { telemetry } = await import("/deck/racing.js");
+        while (telemetry().phase !== name) await new Promise(requestAnimationFrame);
+      }, name);
     const drawn = () => page.waitForSelector("#racing.drawn");
     // the garage has settled when nothing was prepared for a while.
     const settled = async () => {
-      await page.waitForTimeout(400);
-      await page.waitForFunction(() => performance.now() - window.seen.busy > 900);
+      await page.waitForTimeout(300);
+      await page.waitForFunction(() => performance.now() - window.seen.busy > 600);
     };
     async function step(name, act, wait, known = true) {
       await page.evaluate(() => Object.assign(window.seen, { shaders: 0, longest: 0 }));
@@ -66,14 +70,13 @@ async function visit() {
       rows.push({ name, shaders, longest: Math.round(longest), known });
     }
     async function race(label) {
-      await step(label + "start", async () => (await click("watch", "garage"), await phase("racing")), 1500);
-      await step(label + "nose", () => key("c"), 700);
-      await step(label + "cockpit", () => key("c"), 1200);
-      await step(label + "chase", () => key("c"), 700);
-      await step(label + "look back", () => page.keyboard.down("q"), 500);
+      await step(label + "start", async () => (await click("watch", "garage"), await phase("racing")), 900);
+      await step(label + "nose", () => key("c"), 400);
+      await step(label + "cockpit", () => key("c"), 700);
+      await step(label + "chase", () => key("c"), 400);
+      await step(label + "look back", () => page.keyboard.down("q"), 300);
       await page.keyboard.up("q");
-      await step(label + "pause", () => key("Escape"), 300);
-      await step(label + "exit", async () => (await click("menu", "pause"), await drawn()), 500);
+      await step(label + "exit", async () => (await key("Escape"), await click("menu", "pause"), await drawn()), 300);
     }
 
     await page.goto(url);

@@ -30,7 +30,12 @@ try {
   assert(!initial.player && /^Guest /.test(initial.guest));
   // exercise a real indexeddb guest recording, an earlier personal best, and
   // a drive larger than a single sqlite row without modifying the simulation.
-  const awake = () => first.waitForFunction(async () => (await import("/deck/racing.js")).telemetry().cars.length);
+  // the garage opens before the simulation has put its cars on the road.
+  const awake = () =>
+    first.evaluate(async () => {
+      const { telemetry } = await import("/deck/racing.js");
+      while (!telemetry().cars.length) await new Promise(requestAnimationFrame);
+    });
   await awake();
   await first.evaluate(async () => {
     const { raceBook } = await import("/deck/runs.js");
