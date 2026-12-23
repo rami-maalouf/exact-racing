@@ -107,6 +107,7 @@ function helicopter(scene) {
   );
   const group = new T.Group();
   group.add(body, rotor);
+  group.visible = false;
   scene.add(group);
   const { at, pace, push, step } = flight(), nose = new T.Vector3();
   let turn = 0;
@@ -114,6 +115,7 @@ function helicopter(scene) {
     const car = state.cars[0];
     step(state, track, dt);
     group.position.copy(at);
+    group.visible = true;
     // it looks where it flies, and at the car when it hangs still. it leans into what pushes it.
     const speed = pace.length(), p = position(track, car.s, car.offset);
     nose.set(p.x - at.x, 0, p.z - at.z).normalize().multiplyScalar(4).add(pace);
@@ -225,6 +227,8 @@ export function life(scene) {
   const fly = helicopter(scene), flutter = birds(scene);
   // after the picture knows where the cars are. the sound finds the helicopter in the state.
   return (state, track, dt) => {
+    // the garage can draw before the simulation has a car.
+    if (!state.cars.length) return;
     if (state.paused) dt = 0;
     state.helicopter = fly(state, track, dt);
     flutter(state, track, dt);

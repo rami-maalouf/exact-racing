@@ -19,7 +19,7 @@ const n = 128;
 export const seats = [
   { exhaust: 1, dull: 18000, intake: 0.9, front: 0.52, rear: 0.7, bone: 0.7, wind: 1, metal: 0.8, place: 2.1, crowd: 2, lean: 0.62, back: 7 },
   { exhaust: 0.55, dull: 8000, intake: 2.4, front: 0.64, rear: 0.32, bone: 0.7, wind: 1.3, metal: 1, place: 1.7, crowd: 1.8, lean: 0.75, back: 0.5 },
-  { exhaust: 0.62, dull: 1100, intake: 2.6, front: 0.32, rear: 0.32, bone: 1, wind: 0.98, metal: 1, place: 0.83, crowd: 0.9, lean: 0.7, back: 0.5 },
+  { exhaust: 0.8, dull: 3600, intake: 1.6, front: 0.3, rear: 0.3, bone: 1, wind: 0.72, metal: 1, place: 0.83, crowd: 0.9, lean: 0.7, back: 0.5 },
 ];
 
 const tyreNames = Object.keys(tyres[0]), rivalNames = Object.keys(rivals[0]), carNames = Object.keys(own);
