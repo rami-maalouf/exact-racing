@@ -86,7 +86,8 @@ export function fittings(parent, finishes) {
 }
 
 export function display(parent, p, width, height, texture, tilt = 0) {
-  const material = new T.MeshBasicMaterial({ map: texture, toneMapped: false });
+  // the picture keeps less of the past here, or two numbers would stand on top of each other.
+  const material = new T.MeshBasicMaterial({ map: texture, toneMapped: false, opacity: 0.4, blending: T.NoBlending });
   const screen = new T.Mesh(new T.PlaneGeometry(width, height), material);
   screen.position.set(...p);
   screen.rotation.x = tilt;
