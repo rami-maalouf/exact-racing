@@ -1,7 +1,7 @@
 import * as T from "../three.js";
 import { light } from "../light.js";
 import { farMirror } from "./far.js";
-import { water, waves } from "./sea.js";
+import { water } from "./sea.js";
 import { basins, PAN, RING, wheel } from "./saltworks.js";
 
 // the water of the salt pans, what stands in it, and the wheel of the mill.
@@ -46,11 +46,11 @@ T.ShaderChunk.brine = `
     return vec4(floor_ * (ambient(vec3(0., 1., 0.)) * open + sunlight * sun.y * 1.15 * reach) * (1. - mirror), mirror);
   }`;
 
-export function stillWater(scene, edge, time) {
+export function stillWater(scene, edge, ripples) {
   const skyline = new T.TextureLoader().load(new URL("skyline.webp", import.meta.url).href);
   skyline.colorSpace = T.SRGBColorSpace;
   skyline.wrapS = T.RepeatWrapping;
-  const uniforms = { ...light, ...farMirror(), waves: waves(), time, skyline: { value: skyline } };
+  const uniforms = { ...light, ...farMirror(), ...ripples, skyline: { value: skyline } };
   const face = new T.ShapeGeometry(new T.Shape(edge.map(([x, z]) => new T.Vector2(x, -z))));
   face.rotateX(-Math.PI / 2).translate(0, PAN, 0);
   scene.add(

@@ -4,7 +4,6 @@ import { layers } from "../layers.js";
 import { lay } from "./plan.js";
 import { tubes } from "../tubes.js";
 import { PAN } from "./saltworks.js";
-import { waves } from "./sea.js";
 
 const here = (name) => new URL(name, import.meta.url).href;
 
@@ -146,17 +145,19 @@ function plaster(size) {
         #include <colorspace_fragment>
       }`,
   });
-  const mirror = (time) => {
+  const mirror = (ripples) => {
     const still = material.clone();
-    Object.assign(still, { uniforms: { ...material.uniforms, waves: waves(), time }, defines: { STILL: `(${PAN})` }, side: T.BackSide, transparent: true, depthWrite: false });
+    Object.assign(still, { uniforms: { ...material.uniforms, ...ripples }, defines: { STILL: `(${PAN})` }, side: T.BackSide, transparent: true, depthWrite: false });
     return still;
   };
   return { material, mirror };
 }
 
-export function town(scene, lists) {
-  const mason = lay(lists),
-    built = mason.finish(512);
+export async function town(scene, lists, turn) {
+  const mason = lay(lists);
+  await turn();
+  const built = mason.finish(512);
+  await turn();
   const shape = new T.BufferGeometry();
   const put = (name, array, size, normalized = false) => shape.setAttribute(name, new T.BufferAttribute(array, size, normalized));
   put("position", built.position, 3);
@@ -174,12 +175,12 @@ export function town(scene, lists) {
   tubes(scene, [...mason.tubes, ...mason.flock]);
   // the same faces and birds once more, upside down in the salt pans.
   const upturned = ([x, y, z, r]) => [x, 2 * PAN - Math.max(y, PAN), z, r];
-  const reflect = (time) => {
+  const reflect = (ripples) => {
     const sunk = shape.clone();
     for (const name in shape.attributes) sunk.setAttribute(name, shape.attributes[name]);
     sunk.setIndex(new T.BufferAttribute(built.sunk, 1));
     sunk.boundingSphere = new T.Sphere(new T.Vector3(130, 0, -140), 150);
-    const still = new T.Mesh(sunk, mirror(time));
+    const still = new T.Mesh(sunk, mirror(ripples));
     still.name = "sunk town";
     still.renderOrder = 1;
     scene.add(still);

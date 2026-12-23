@@ -1,8 +1,8 @@
 import { vehicle, vehicleId, selectedCar } from "./models.js";
 import { carChoices, carPicker } from "./garage.js";
-import { createView } from "./drive.js";
 import { between } from "./between.js";
 import { circuits, circuit } from "./track.js";
+import { framing, reach } from "./framing.js";
 import { selector, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
 import { recorder, playback } from "./recording.js";
@@ -51,9 +51,10 @@ const controls =
 const action = (id, label) =>
   `<button data-action="${id}" class="primary"><span>${label}</span>${icon("arrow")}</button>`;
 root.innerHTML = `
+  <div id="still"></div>
   <canvas id="asphalt"></canvas>
-  <section id="loading" role="status">Preparing circuit</section>
-  <section id="garage" aria-label="Garage. Drag the car or press A and D to rotate it." hidden>
+  <section id="loading" role="status" hidden></section>
+  <section id="garage" aria-label="Garage. Drag the car or press A and D to rotate it.">
     <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
       <nav class="venues" aria-label="Circuit">${selector}</nav>
       <div class="garage-tools">
@@ -139,7 +140,8 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let view, book, account, identity, log, scope, online, solo, picker;
+let book = guest;
+let account, identity, log, scope, online, solo;
 const options = {
   model: selectedCar(new URL(location.href).searchParams.get("car")),
   get formula() { return this.model === "formula"; },
@@ -160,13 +162,38 @@ const engine = powerUnit();
 const live = livePanel($("#live"));
 const inputs = driverControls(root, icon, act);
 let attempt, pinned, ghostCar, finishedRun;
-let state,
+// the garage needs nothing from the simulation, so it opens before that has started.
+let state = { phase: "menu", time: 0, cars: [], guide: [], sectors: [] },
   ready = false,
   previous,
   previousPhase;
 export function telemetry() {
-  return state && structuredClone(state);
+  return structuredClone(state);
 }
+
+// three.js and the circuits follow the page. the renderer works for the last car and circuit that it was asked for.
+let view, asked, prepared;
+const renderer = import("./drive.js").then(({ createView }) => (view = createView($("#asphalt"), $("#garage .settings"))));
+async function prepare(id, key = track.key) {
+  const name = (asked = key + "/" + id);
+  if (prepared !== name) prepared = undefined;
+  try {
+    await (await renderer).prepare(id, key);
+    prepared = name;
+  } catch (error) {
+    // the loop asks again after a while.
+    setTimeout(() => { if (asked === name) asked = undefined; }, 3000);
+    throw error;
+  }
+}
+const picker = carPicker(root, options, prepare, choices);
+// a race, the account and the history need more than the page. a click on them counts as soon as that is there.
+const booted = () => ready;
+const able = () => ready && (raw || solo) && !picker.loading && prepared === track.key + "/" + options.model;
+const needs = { launch: able, watch: able, online: booted, account: booted, history: booted };
+let wish,
+  failed = "";
+
 const set = (selector, value) => {
   const node = $(selector);
   if (node.textContent !== String(value)) node.textContent = value;
@@ -179,28 +206,12 @@ function record() {
 function selectTrack(next) {
   if (track === next) return;
   track = next;
+  failed = "";
   showCircuit(root, track, dots);
+  show(false);
   const url = new URL(location.href);
   url.searchParams.set("track", track.key);
   history.replaceState(history.state, "", url);
-}
-// nobody starts on a circuit before its land is here.
-let visiting, trouble;
-const waiting = () => !!visiting || picker?.loading;
-async function visit(next) {
-  const trip = (visiting = {});
-  selectTrack(next);
-  choices();
-  try {
-    await view.prepare(options.model, next.key);
-  } catch {
-    if (trip !== visiting) return;
-    selectTrack(view.circuit);
-    trouble = "Couldn’t load " + next.name + ". Check your connection and try again.";
-  }
-  if (trip !== visiting) return;
-  visiting = null;
-  choices();
 }
 function setGhost(enabled) {
   options.ghost = enabled;
@@ -288,7 +299,7 @@ function updateGhost(s) {
   set("#gap small", delta.label);
 }
 function choices() {
-  picker?.refresh();
+  picker.refresh();
   for (const [id, active] of Object.entries({
     formula: options.formula,
     gt: !options.formula,
@@ -298,9 +309,9 @@ function choices() {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
   const mode = options.trial ? "Solo" : "4 drivers";
-  set(".details", trouble || (visiting ? "Loading " + track.name + "…" : mode + "   /   2 laps"));
-  for (const id of ["launch", "watch", "online"]) $('#garage [data-action="' + id + '"]').disabled = waiting();
-  set(".primary span", options.trial ? "Start time trial" : "Start race");
+  set(".details", failed || mode + "   /   2 laps");
+  set(".primary span", wish === "launch" ? "Preparing circuit" : options.trial ? "Start time trial" : "Start race");
+  for (const id of Object.keys(needs)) $('#garage [data-action="' + id + '"]').setAttribute("aria-busy", wish === id);
   const best = record();
   set("#record", best ? "Personal best   " + time(best) : "");
   set('#garage [data-action="history"] b', book.runs.length || "");
@@ -331,7 +342,6 @@ function choices() {
   $(".audio").innerHTML = icon(options.sound ? "sound" : "mute");
   $(".audio").setAttribute("aria-pressed", options.sound);
   $("#hud").dataset.camera = options.camera;
-  if (!state) return;
   for (const [id, value] of Object.entries({
     camera: options.camera,
     line: options.line,
@@ -435,15 +445,19 @@ function send(id) {
   test("world").focus({ preventScroll: true });
 }
 function act(id) {
-  if (!ready || !state) return;
-  trouble = "";
+  wish = undefined;
+  if (state.phase === "menu" && needs[id] && !needs[id]()) {
+    wish = id;
+    choices();
+    return;
+  }
   if (id === "controls") {
     if (!inputs.open && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
     inputs.toggle();
     return;
   }
   if (id === "auto" && !state.auto) return;
-  if (online.playing) {
+  if (online?.playing) {
     if (id === "menu") return online.leave();
     if (id === "restart") return online.ready();
     if (id === "pause") {
@@ -455,9 +469,9 @@ function act(id) {
     if (!["camera", "audio", "line", "live", "blur"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
-  if (waiting() && ["launch", "watch", "online"].includes(id)) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
-    visit(circuit(id.slice(6)));
+    selectTrack(circuit(id.slice(6)));
+    choices();
     return;
   }
   switch (id) {
@@ -582,12 +596,12 @@ function release() {
   solo?.input.release();
   inputs.release();
   options.behind = false;
-  if (!online?.playing && !solo && state?.phase !== "menu") analog([0, 0]);
+  if (!online?.playing && !solo && state.phase !== "menu") analog([0, 0]);
 }
 window.addEventListener(
   "keydown",
   (e) => {
-    if (!state || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.code === "KeyK" && (inputs.open || !root.querySelector("dialog[open]"))) {
       e.preventDefault();
       act("controls");
@@ -596,7 +610,7 @@ window.addEventListener(
     if (root.querySelector("dialog[open]")) return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
-    if (playing && !state.paused && online.key(e.code, true)) {
+    if (playing && !state.paused && online?.key(e.code, true)) {
       e.preventDefault();
       return;
     }
@@ -627,7 +641,7 @@ window.addEventListener(
         )
       )
         act("auto");
-      if (!online.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
+      if (!online?.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
       if (e.code === "KeyQ") inputs.rear(true);
       const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse", KeyT: "live", KeyE: "shift-up", KeyF: "shift-down" }[e.code];
       if (id) {
@@ -647,7 +661,7 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("blur", release);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && state && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
+  if (document.hidden && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
 });
 const dots = colors.map((color) => {
   const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -766,7 +780,7 @@ function accountChanged() {
 
 let checkingProfile = false;
 async function refreshProfile() {
-  if (!identity || checkingProfile || document.hidden || state?.phase !== "menu" || online?.playing) return;
+  if (!identity || checkingProfile || document.hidden || state.phase !== "menu" || online?.playing) return;
   checkingProfile = true;
   const latest = await profile();
   checkingProfile = false;
@@ -780,24 +794,22 @@ async function refreshProfile() {
 }
 
 async function boot() {
-  view = createView($("#asphalt"), $("#garage .settings"));
-  const initial = view.prepare(options.model, track.key);
-  picker = carPicker(root, options, view.prepare, choices);
+  requestAnimationFrame(tick);
   identity = await signedIn;
   function changed() {
     account?.draw();
-    if (!state || state.phase === "menu") choices();
+    if (state.phase === "menu") choices();
     if (finishedRun && book.backed?.(finishedRun)) set(".save-state", "Saved to your account");
   }
   book = identity?.player ? driverBook(circuits, identity.player.number, changed) : guest;
-  await Promise.all([initial, book.ready, guest.ready]);
+  await Promise.all([book.ready, guest.ready]);
   account = accountPanel(root, icon, identity, book, guest, changed);
   online = multiplayer(root, identity, icon, {
     accountChanged,
     audio() {
       if (options.sound) engine.start();
     },
-    prepare: view.prepare,
+    prepare,
     start(room) {
       release();
       selectTrack(circuit(room.circuit));
@@ -813,7 +825,7 @@ async function boot() {
   });
   log = raceHistory(root, book, icon, challenge, () => {
     if (options.sound) engine.start();
-  }, view.prepare, (run) => scope.open(run));
+  }, prepare, (run) => scope.open(run));
   scope = telemetryScreen(root, book, icon);
   if (book.number) {
     book.sync();
@@ -839,62 +851,110 @@ async function boot() {
     account.open(message);
   }
   ready = true;
+  choices();
   if (location.hash === "#multiplayer" || location.hash.startsWith("#join-"))
     online.open(track, options.model, location.hash.slice(6).toUpperCase());
-  let fallback;
-  async function startSolo() {
-    try {
-      solo = soloGame(await physics(), options.setup);
-      document.querySelector("#exact-root")?.setAttribute("inert", "");
-    } catch {
-      set("#loading", "Unable to load the simulation. Check your connection and reload.");
-    }
-  }
-  const moment = between();
-  let last = 0,
-    started = performance.now(),
-    lastDraw = 0;
-  function tick(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    const held = inputs.sample(now, dt, state, options, track);
-    if (online.playing) {
-      const next = online.render(now, held);
-      if (next && next !== state) {
-        previous = state;
-        state = next;
-        status(state);
-      }
-    } else {
-      if (solo && state?.phase !== "finished") solo.advance(dt, held);
-      if (!solo && state && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
-      syncState();
-      if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
-    }
-    const replay = log.frame(dt);
-    shutter.value = state?.paused && !replay ? 0 : exposures[options.setup.blur];
-    if (replay) {
-      view.draw(replay.state, replay.options, replay.dt, now, replay.track);
-      engine.update(options.sound, replay.state, replay.options, replay.track, now);
-      lastDraw = 0;
-    } else if (state) {
-      const resting = state.paused || state.phase === "finished";
-      if (!resting || now - lastDraw > 120 || state !== previous) {
-        const shown = moment(state, ghostCar, dt, track);
-        view.draw(shown.state, options, dt, now, track, shown.ghost);
-        engine.update(options.sound, shown.state, options, track, now);
-        inputs.feel(now, shown.state);
-        lastDraw = now;
-        previous = state;
-      }
-    } else if (!fallback && now - started > 12000) {
-      set("#loading", "Waiting for the simulation. Reload to retry.");
-    }
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
 }
+
+// an error that leaves nothing to play with takes the place of the garage.
+function trouble(text) {
+  set("#loading", text);
+  $("#loading").hidden = false;
+  garage.hidden = true;
+  previousPhase = undefined;
+}
+
+let fallback;
+async function startSolo() {
+  try {
+    solo = soloGame(await physics(), options.setup);
+    document.querySelector("#exact-root")?.setAttribute("inert", "");
+  } catch {
+    trouble("Unable to load the simulation. Check your connection and reload.");
+  }
+}
+
+// a still picture of the circuit stands in the garage until the first real one covers it. it lies where the scene will
+// be drawn, so that nothing moves.
+let drawn;
+function lay() {
+  const { clientWidth, clientHeight } = root;
+  const { span, x, y } = framing(clientWidth, clientHeight, $("#garage .settings").getBoundingClientRect().right);
+  const unit = clientWidth / 2 / span;
+  Object.assign($("#still").style, {
+    width: (reach.left + reach.right) * unit + "px",
+    height: (reach.up + reach.down) * unit + "px",
+    transform: `translate(${clientWidth / 2 + x - reach.left * unit}px, ${clientHeight / 2 + y - reach.up * unit}px)`,
+  });
+}
+function show(picture) {
+  if (picture === drawn) return;
+  drawn = picture;
+  if (!drawn && !garage.hidden) lay();
+  root.classList.toggle("drawn", drawn);
+}
+window.addEventListener("resize", () => {
+  if (!drawn && !garage.hidden) lay();
+});
+
+const moment = between();
+let last = 0,
+  lastDraw = 0;
+const started = performance.now();
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const held = inputs.sample(now, dt, state, options, track);
+  if (online?.playing) {
+    const next = online.render(now, held);
+    if (next && next !== state) {
+      previous = state;
+      state = next;
+      status(state);
+    }
+  } else {
+    if (solo && state.phase !== "finished") solo.advance(dt, held);
+    if (!solo && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
+    syncState();
+    if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
+  }
+  if (wish && needs[wish]()) act(wish);
+  const replay = log?.frame(dt);
+  shutter.value = state.paused && !replay ? 0 : exposures[options.setup.blur];
+  if (replay) {
+    show(!!view?.draw(replay.state, replay.options, replay.dt, now, replay.track));
+    engine.update(options.sound, replay.state, replay.options, replay.track, now);
+    lastDraw = 0;
+    return;
+  }
+  const id = vehicleId(state.phase === "menu" ? options : state);
+  if (asked !== track.key + "/" + id && !root.querySelector("dialog[open]")) {
+    const message = "Couldn’t load " + track.name + ". Trying again…";
+    prepare(id).then(() => "", () => message).then((text) => {
+      if (failed === text) return;
+      failed = text;
+      choices();
+    });
+  }
+  const resting = state.paused || state.phase === "finished";
+  if (!resting || now - lastDraw > 120 || state !== previous) {
+    const shown = moment(state, ghostCar, dt, track);
+    show(!!view?.draw(shown.state, options, dt, now, track, shown.ghost));
+    engine.update(options.sound, shown.state, options, track, now);
+    inputs.feel(now, shown.state);
+    lastDraw = now;
+    previous = state;
+  }
+  if (!raw && !fallback && now - started > 12000) trouble("Waiting for the simulation. Reload to retry.");
+}
+renderer.catch((error) => {
+  trouble("Unable to start the circuit. Check WebGL 2 and reload.");
+  console.error(error);
+});
+status(state);
+show(false);
 boot().catch((error) => {
-  set("#loading", "Unable to start the circuit. Check WebGL 2 and reload.");
+  trouble("Unable to start the circuit. Reload to retry.");
   console.error(error);
 });

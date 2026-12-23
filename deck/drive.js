@@ -9,10 +9,12 @@ import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { picture } from "./picture.js";
 import { layGround } from "./surface.js";
+import { portraits } from "./crowd.js";
 import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
-import { position } from "./track.js";
-import { buildGrandPrix, prepareVenue, venueReady } from "./circuits/venue.js";
+import { circuit, position } from "./track.js";
+import { framing } from "./framing.js";
+import { warmup } from "./warmup.js";
 
 const clamp = T.MathUtils.clamp;
 const delta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -60,6 +62,7 @@ function racingLine(scene, camera) {
   });
   mat.forceSinglePass = true;
   const mesh = new T.InstancedMesh(tile, mat, 48);
+  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3 * 48), 3);
   // draw after the glass so the guide cannot appear on the windscreen.
   mesh.renderOrder = 2;
   mesh.frustumCulled = false;
@@ -111,14 +114,15 @@ function racingLine(scene, camera) {
       mesh.setColorAt(mesh.count++, color);
     }
     mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
   };
 }
 
 function disposeCircuit(scene, textures) {
   const resources = new Set();
   const materials = new Set();
-  resources.add(scene.userData.projection.shade);
+  // a circuit that was given up may not have its shade yet.
+  if (scene.userData.projection) resources.add(scene.userData.projection.shade);
   scene.traverse((object) => {
     if (object.geometry) resources.add(object.geometry);
     if (object.isInstancedMesh) resources.add(object);
@@ -134,33 +138,79 @@ function disposeCircuit(scene, textures) {
   return materials;
 }
 
-export function trackTextures(manager) {
-  // file textures live with the renderer. the two grass samplers use
-  // different repeat settings, so they cannot share a texture object.
-  const textures = new Map();
-  const loader = new T.TextureLoader(manager);
+function address(name) {
+  if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
+  if (/^(firs|lawn)$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
+  if (name.endsWith("-view")) return "./circuits/" + name + ".jpg";
+  return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
+}
+
+// a picture is unpacked beside the game, so that its first draw only has to copy it. a game without one of its
+// pictures is better than none, so after some tries it goes on.
+async function unpack(name) {
+  for (const pause of [0, 1, 3, 9]) {
+    await new Promise((next) => setTimeout(next, pause * 1000));
+    try {
+      const file = await fetch(new URL(address(name), import.meta.url));
+      if (file.ok)
+        return await createImageBitmap(await file.blob(), {
+          imageOrientation: "flipY",
+          premultiplyAlpha: "none",
+          colorSpaceConversion: "none",
+        });
+    } catch {}
+  }
+  return new ImageData(1, 1);
+}
+
+export function trackTextures() {
+  // file textures live with the renderer. two uses with different repeat settings
+  // need a texture object each, and share one picture.
+  const textures = new Map(),
+    pictures = new Map();
+  function load(name) {
+    const picture = pictures.get(name);
+    picture.loaded = unpack(name).then((image) => {
+      picture.source.data = image;
+      picture.source.needsUpdate = true;
+      for (const tex of picture.uses) tex.version++;
+    });
+  }
   function texture(name, repeat = 1) {
     const key = name + ":" + repeat;
     if (!textures.has(key)) {
-      const tree = name.includes("tree") || name === "firs" || name.endsWith("-side"),
-        road = name.endsWith("-road"),
-        lawn = name === "lawn",
-        sky = name.startsWith("sky-");
-      const dir = road || lawn || name === "firs" || /-(view|side)$/.test(name) ? "./circuits/" : "./coast/";
-      const src = sky
-        ? name.replace("sky-", "./sky/") + ".webp"
-        : dir + name + (tree || road || lawn ? ".webp" : ".jpg");
-      const tex = loader.load(new URL(src, import.meta.url).href);
-      if (!tree && !sky) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!pictures.has(name)) {
+        pictures.set(name, { source: new T.Source(null), uses: [] });
+        load(name);
+      }
+      const { source, uses } = pictures.get(name);
+      const road = name.endsWith("-road");
+      const tex = new T.Texture();
+      tex.source = source;
+      tex.flipY = false;
+      if (!/tree|^firs$|^sky-|-side$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
       tex.repeat.setScalar(repeat);
+      // the graphics chip has its own copy after the first draw. only the size stays here.
+      tex.onUpdate = () => {
+        const { width, height } = source.data;
+        source.data.close?.();
+        source.data = { width, height };
+      };
+      if (source.data) tex.version++;
+      uses.push(tex);
       textures.set(key, tex);
     }
     return textures.get(key);
   }
-  return { texture, textures };
+  return {
+    texture,
+    textures,
+    loaded: () => Promise.all([...pictures.values()].map((picture) => picture.loaded)),
+    reload: () => [...pictures.keys()].forEach(load),
+  };
 }
 
 export function createView(canvas, settings) {
@@ -176,10 +226,9 @@ export function createView(canvas, settings) {
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   const film = picture(renderer);
-  let scene, environment, selected;
   const lighting = circuitLight();
-  const { build: buildCar, prepare: prepareCar } = garage(lighting);
-  const { texture, textures } = trackTextures();
+  const { build: buildCar, prepare: loadCar } = garage(lighting);
+  const { texture, textures, reload } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup),
     alive = life(fleetGroup);
@@ -196,17 +245,7 @@ export function createView(canvas, settings) {
     lastPhase,
     lastTime = 0,
     previewTime = 0;
-  function fleet(id) {
-    if (!teams.has(id)) {
-      const cars = Array.from({ length: 4 }, (_, i) => buildCar(id, i));
-      for (const car of cars) fleetGroup.add(car.root);
-      teams.set(id, cars);
-    }
-    return teams.get(id);
-  }
-  // the car, and the land of a circuit that does not stand yet.
-  const prepare = (id, key) =>
-    Promise.all([prepareCar(id), key && key !== selected?.key && prepareVenue(key)]);
+
   let panelEdge = 0;
   function resize() {
     panelEdge = 0;
@@ -219,27 +258,129 @@ export function createView(canvas, settings) {
     film.resize(canvas.width, canvas.height);
     camera.aspect = width / Math.max(1, height);
   }
-  function draw(state, options, dt, now, track, ghost) {
-    let previousMaterials, cockpit;
-    if (track !== selected) {
-      // the last picture stays until the land of the new circuit is here.
-      if (!venueReady(track.key)) return void prepareVenue(track.key).catch(() => {});
-      fleetGroup.removeFromParent();
-      if (scene) previousMaterials = disposeCircuit(scene, textures);
+
+  // everything is made in small steps before it is shown: shapes, pictures and shaders. draw only shows what is ready.
+  // the film gets its real size with the first picture.
+  film.resize(16, 16);
+  const warm = warmup(renderer, film.target);
+  const develop = () => Promise.all([film.prepare(warm.paint), portraits(warm.paint)]);
+  let developed = develop();
+  let stage;
+  // the work on a circuit ends at its next step when a newer one has taken its place.
+  const still = (own) => {
+    if (stage !== own) throw own;
+  };
+
+  function raise(track) {
+    const last = stage,
       scene = new T.Scene();
-      selected = track;
-      // keep the actual valley in view as far as the corners of each survey.
-      camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
-      daylight(scene, track.key, texture);
-      layGround(renderer, textures);
-      const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
-      environment = build(scene, track, texture);
+    const own = (stage = { track, scene, fields: new Map(), shown: new Set(), seats: new Set(), tasks: [] });
+    // materials keep their shaders until the new circuit has taken over the ones that it shares.
+    own.spent = last ? [...last.spent, ...strike(last)] : [];
+    scene.add(fleetGroup);
+    // keep the actual valley in view as far as the corners of each survey.
+    camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
+    daylight(scene, track.key, texture);
+    const ground = layGround(warm.paint, textures);
+    lighting.bind(track, texture);
+    chase.reset();
+    previewTime = 0;
+    own.standing = (async () => {
+      const build = track.key === "aurelia" ? buildCircuit : (await import("./circuits/venue.js")).buildGrandPrix;
+      own.update = await build(scene, track, texture, async () => {
+        await warm.turn();
+        still(own);
+      });
       bindShade(scene.userData.projection);
-      lighting.bind(track, texture);
-      scene.add(fleetGroup);
-      chase.reset();
-      previewTime = 0;
+      await warm.add(scenery(own), scene);
+      await Promise.all([ground, developed]);
+      still(own);
+      for (const material of own.spent.splice(0)) material.dispose();
+      own.ready = true;
+    })();
+    // whoever waits for this circuit hears of an error. nobody waits for the one that was given up.
+    own.standing.catch(() => {
+      if (stage === own) stage = undefined;
+    });
+    return own;
+  }
+  const scenery = ({ scene }) => scene.children.filter((part) => part !== fleetGroup);
+  // takes a circuit down and gives back its materials.
+  function strike({ scene }) {
+    warm.drop(scene);
+    fleetGroup.removeFromParent();
+    return disposeCircuit(scene, textures);
+  }
+
+  // the four cars of one model, hidden until they are drawn.
+  const crews = new Map();
+  function crew(id) {
+    if (!crews.has(id)) {
+      const task = (async () => {
+        await loadCar(id);
+        const cars = [];
+        for (let i = 0; i < 4; i++) {
+          await warm.turn();
+          cars.push(buildCar(id, i));
+          cars[i].root.visible = false;
+          fleetGroup.add(cars[i].root);
+        }
+        teams.set(id, cars);
+        return cars;
+      })();
+      crews.set(id, task);
+      task.catch(() => crews.delete(id));
     }
+    return crews.get(id);
+  }
+  // everything that drives with this model, without the cars of the others.
+  function field(id) {
+    const others = new Set([...teams].flatMap(([name, cars]) => (name === id ? [] : cars.map(({ root }) => root))));
+    return fleetGroup.children.filter((child) => !others.has(child));
+  }
+  // first the car in the garage, then all that a race needs. the seat follows by itself.
+  async function dress(own, id) {
+    const { scene } = own,
+      formula = id === "formula",
+      cars = await crew(id);
+    still(own);
+    await warm.add([cars[0].root], scene);
+    still(own);
+    own.shown.add(id);
+    await warm.add(field(id), scene);
+    await own.standing;
+    if (own.seats.has(formula)) return;
+    const seat = chase.seat(formula);
+    seat.environment = scene.environment;
+    own.tasks.push(warm.add([seat], seat).then(() => own.seats.add(formula)));
+  }
+  // resolves when this car can race on this circuit. a newer choice of a circuit takes over the ones before it.
+  async function prepare(id, key = stage.track.key) {
+    const own = stage?.track.key === key ? stage : raise(circuit(key));
+    try {
+      if (!own.fields.has(id)) {
+        own.fields.set(id, dress(own, id));
+        own.fields.get(id).catch(() => own.fields.delete(id));
+      }
+      await Promise.all([own.fields.get(id), own.standing]);
+    } catch (error) {
+      if (stage === own || !stage) throw error;
+    }
+    if (stage !== own) await prepare(id);
+  }
+  // resolves when nothing is left to do for the cars that were asked for.
+  const settled = () => Promise.all(stage.tasks);
+
+  // draws a picture, or gives back false while this car or this circuit is on its way.
+  function draw(state, options, dt, now, track, ghost) {
+    let cockpit;
+    const menu = state.phase === "menu";
+    const id = vehicleId(menu ? options : state);
+    if (stage?.track !== track || !stage.ready || !stage.shown.has(id)) {
+      warm.beat(12);
+      return false;
+    }
+    const { scene } = stage;
     if (canvas.clientWidth !== width || canvas.clientHeight !== height) resize();
     if (state.phase === "racing" && !state.paused && dt > 0 && dt < 0.2) {
       average = average * 0.96 + dt * 40;
@@ -251,59 +392,49 @@ export function createView(canvas, settings) {
         if (resized) resize();
       }
     }
-    const menu = state.phase === "menu";
-    const id = vehicleId(menu ? options : state);
     const back = state.time < lastTime || state.cut;
-    const shot = [track.key, id, menu || options.camera, options.behind].join();
+    // stay behind the car until the driver's seat is ready.
+    const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
+    const shot = [track.key, id, menu || options.camera, options.behind, seated].join();
     if (shot !== lastShot || back) film.forget();
-    const cars = fleet(id);
+    const cars = teams.get(id);
     for (const model of ghosts.values()) model.root.visible = false;
     for (const [name, team] of teams) {
       team.forEach(({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)));
     }
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
-      const m = cars[0],
-        mobile = camera.aspect < 0.96;
+      const m = cars[0];
       const pos = position(track, track.start - 41, -1.1);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
       m.stand(pos, track.start - 41, -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
-      const distance = mobile ? 8.75 : 9.25;
+      if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
+      const { distance, span, x, y } = framing(width, height, panelEdge);
       camera.position.set(
         pos.x + Math.sin(angle) * distance,
         pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
         pos.z - Math.cos(angle) * distance,
       );
-      // leave clearance for a full revolution, including the longer nose
-      // of the formula car. the controls stack below it on portrait phones.
-      if (!mobile && (!panelEdge || lastPhase !== "menu")) panelEdge = settings.getBoundingClientRect().right;
-      const space = Math.max(1, width - panelEdge - 2 * clamp(0.025 * width, 14, 32));
-      const span = mobile ? 0.37 : 0.568 * Math.max(1, (0.55 * width) / space);
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
       camera.lookAt(pos.x, pos.y + 0.62, pos.z);
-      camera.setViewOffset(
-        width,
-        height,
-        mobile ? 0 : -Math.max(width * 0.146, panelEdge / 2),
-        mobile ? height * 0.084 : -height * 0.025,
-        width,
-        height,
-      );
+      camera.setViewOffset(width, height, -x, -y, width, height);
       chase.reset();
     } else {
       if (state.phase === "grid" || back) chase.reset();
       camera.clearViewOffset();
       const player = placeCars(cars, state, dt, track);
-      cockpit = chase.follow(player, state, options, dt, now, track, { width, height });
-      if (ghost) {
-        if (!ghosts.has(id)) {
-          const model = ghostVehicle(player.rig, state.formula);
-          fleetGroup.add(model.root);
-          ghosts.set(id, model);
-        }
+      cockpit = chase.follow(player, state, seated ? options : { ...options, camera: "chase" }, dt, now, track, { width, height });
+      if (ghost && !ghosts.has(id)) {
+        const model = ghostVehicle(player.rig, state.formula);
+        model.root.visible = false;
+        fleetGroup.add(model.root);
+        ghosts.set(id, model);
+        warm.add([model.root], scene).then(() => (model.ready = true));
+      }
+      if (ghost && ghosts.get(id).ready) {
         const model = ghosts.get(id);
         pose(model.root, roadContact(track, ghost.s, ghost.offset), ghost.h);
         model.root.translateZ(player.offset);
@@ -324,10 +455,11 @@ export function createView(canvas, settings) {
     lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
-    alive(state, track, dt);
+    // the garage opens before the simulation has put its cars on the road.
+    if (state.cars.length) alive(state, track, dt);
     const seconds = menu ? previewTime : state.time;
     moveSky(calm.matches ? 0 : seconds);
-    environment?.(seconds, camera, state);
+    stage.update(seconds, camera, state);
     const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
     for (const model of ghosts.values()) if (model.root.visible) moving.push(model.root);
     film.draw(
@@ -340,14 +472,15 @@ export function createView(canvas, settings) {
       moving,
       Math.max(0.5, 0.8 * scale),
     );
-    // wait for the new scene to acquire shared shaders before releasing the old materials.
-    previousMaterials?.forEach((material) => material.dispose());
+    // other work never stands beside the first seconds of a race.
+    warm.beat(state.phase === "racing" && state.time < 6 ? 0 : 4);
+    return true;
   }
-  return {
-    draw,
-    prepare,
-    get circuit() {
-      return selected;
-    },
-  };
+  canvas.addEventListener("webglcontextrestored", () => {
+    reload();
+    warm.forget();
+    developed = develop();
+    if (stage) raise(stage.track);
+  });
+  return { draw, prepare, settled };
 }

@@ -1,7 +1,7 @@
 import { guardrails } from "./armco.js";
 import { asphalt } from "./circuits/road.js";
 import * as T from "./three.js";
-import { coast, groundShade } from "./coast.js";
+import { coast, groundShade, loadCoast } from "./coast.js";
 import { light, sun } from "./light.js";
 import { wind } from "./wind.js";
 
@@ -29,7 +29,9 @@ function banner(label, background, text, ratio) {
   return new T.MeshBasicMaterial({ map });
 }
 
-export function buildCircuit(scene, track, texture) {
+// a builder waits for its turn between two blocks, so that the page never stops.
+export async function buildCircuit(scene, track, texture, turn = async () => {}) {
+  await loadCoast();
   function mesh(geometry, material) {
     const result = new T.Mesh(geometry, material);
     scene.add(result);
@@ -116,15 +118,18 @@ export function buildCircuit(scene, track, texture) {
     return mat;
   }
 
-  const updateCoast = coast(scene);
+  const updateCoast = await coast(scene, turn);
+  await turn();
   const white = 0xe3dfd6,
     red = 0xb63121,
     steel = 0x676d6d,
     black = 0x171f25,
     blue = 0x22333d;
   const roll = asphalt({ track, texture, mesh });
+  await turn();
   // continuous safety rail and braking distance boards.
   guardrails(track, { scene, texture, offset, mesh, block, shadow, steel, red, white, black });
+  await turn();
   const boards = [50, 100, 150].map((n) => banner(String(n), "#fffbed", "#131922", 1.65));
   for (const [corner, side, count] of [
     [250, -1, 3],
@@ -162,6 +167,7 @@ export function buildCircuit(scene, track, texture) {
     black,
   };
   const updateLights = paddock(track, kit);
+  await turn();
   finish();
   shadows.needsUpdate = true;
   return (time, camera, state) => {

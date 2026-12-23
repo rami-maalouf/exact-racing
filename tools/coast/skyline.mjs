@@ -18,20 +18,19 @@ async function scan({ WIDE, TALL, RING }) {
   const T = await import("/deck/three.js");
   const { circuits } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
-  const { loadCoast } = await import("/deck/coast.js");
   const { buildCircuit } = await import("/deck/circuit.js");
   const { bindShade, daylight } = await import("/deck/light.js");
   const { layGround } = await import("/deck/surface.js");
+  const { portraits } = await import("/deck/crowd.js");
+  const { warmup } = await import("/deck/warmup.js");
   const track = circuits[0], scene = new T.Scene(), renderer = new T.WebGLRenderer();
-  await loadCoast();
-  const manager = new T.LoadingManager();
-  const ready = new Promise((resolve, reject) => Object.assign(manager, { onLoad: resolve, onError: reject }));
-  const { texture, textures } = trackTextures(manager);
+  const { texture, textures, loaded } = trackTextures();
   daylight(scene, track.key, texture);
-  layGround(renderer, textures);
-  const update = buildCircuit(scene, track, texture);
+  const { paint } = warmup(renderer);
+  await Promise.all([layGround(paint, textures), portraits(paint)]);
+  const update = await buildCircuit(scene, track, texture);
   bindShade(scene.userData.projection);
-  await ready;
+  await loaded();
   const fetched = () => performance.getEntriesByType("resource").length;
   for (let count = 0; count < fetched(); await new Promise((next) => setTimeout(next, 1500))) count = fetched();
 

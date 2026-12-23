@@ -17,27 +17,22 @@ async function scan({ key, TALL, WIDE, SPAN }) {
   const T = await import("/deck/three.js");
   const { circuits, position } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
-  const { loadGrandstands } = await import("/deck/circuits/grandstands.js");
-  const { loadCoast } = await import("/deck/coast.js");
   const { buildGrandPrix } = await import("/deck/circuits/venue.js");
   const { buildCircuit } = await import("/deck/circuit.js");
   const { bindShade, daylight } = await import("/deck/light.js");
   const { layGround } = await import("/deck/surface.js");
+  const { portraits } = await import("/deck/crowd.js");
+  const { warmup } = await import("/deck/warmup.js");
   const track = circuits.find((t) => t.key === key);
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer();
-  await (key === "aurelia" ? loadCoast() : loadGrandstands());
-  const manager = new T.LoadingManager();
-  const ready = new Promise((resolve, reject) => {
-    manager.onLoad = resolve;
-    manager.onError = reject;
-  });
-  const { texture, textures } = trackTextures(manager);
+  const { texture, textures, loaded } = trackTextures();
   daylight(scene, key, texture);
-  layGround(renderer, textures);
-  const update = (key === "aurelia" ? buildCircuit : buildGrandPrix)(scene, track, texture);
+  const { paint } = warmup(renderer);
+  await Promise.all([layGround(paint, textures), portraits(paint)]);
+  const update = await (key === "aurelia" ? buildCircuit : buildGrandPrix)(scene, track, texture);
   bindShade(scene.userData.projection);
-  await ready;
+  await loaded();
   // the coast fetches some pictures itself, so wait until the page is quiet.
   const fetched = () => performance.getEntriesByType("resource").length;
   for (let count = 0; count < fetched(); await new Promise((next) => setTimeout(next, 1500))) count = fetched();

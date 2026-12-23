@@ -7,6 +7,7 @@ import { wind } from "./wind.js";
 // eye a person is a moving body that turns its head to follow the cars. further away it is a picture of the same body
 // from the nearest of eight sides. the graphics card draws these pictures once, at the start.
 //
+//   await portraits(warm.paint);                    once for each view, in deck/drive.js: the pictures from far away
 //   const set = await loadCrowd();                  once for all circuits
 //   const update = crowd(scene, set, people);       two or three draw calls, for any number of people
 //   update(seconds, eye);                           in each frame
@@ -376,9 +377,10 @@ function views(set) {
   });
   target.textures[1].type = T.UnsignedShort4444Type;
   const geometry = new T.InstancedBufferGeometry();
-  geometry.setAttribute("which", new T.InstancedBufferAttribute(new Float32Array(all).map((_, i) => i), 1));
+  // the first one is an empty sheet behind all the others.
+  geometry.setAttribute("which", new T.InstancedBufferAttribute(new Float32Array(all + 1).map((_, i) => i - 1), 1));
   geometry.setDrawRange(0, set.corners);
-  geometry.instanceCount = all;
+  geometry.instanceCount = all + 1;
   const material = new T.ShaderMaterial({
     glslVersion: T.GLSL3,
     uniforms: set.uniforms,
@@ -389,7 +391,16 @@ function views(set) {
       in float which;
       out vec4 vLook;
       out vec3 vWay;
+      flat out float vEmpty;
       void main() {
+        vEmpty = step(which, -.5);
+        if (vEmpty > 0.) {
+          gl_Position = gl_VertexID > 2 ? vec4(2., 2., 2., 1.) : vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 1., 1.);
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+            gl_Position.z = 0.;
+          #endif
+          return;
+        }
         int kind = int(which) / ${SIDES}, side = int(which) % ${SIDES};
         // the second set: the hand at the other end of its way, or the other foot ahead.
         int sheet = kind;
@@ -403,7 +414,13 @@ function views(set) {
         vec2 spot = vec2(dot(at, right) / size.x * .5 + .5, at.y / size.y);
         vLook = vec4(coord, open, rest - size.w);
         vWay = vec3(dot(way, right), way.y, dot(way, to));
-        gl_Position = vec4((cellOf(sheet, side) + spot) / SHEET * 2. - 1., (projectionMatrix * vec4(0., 0., dot(at, to) - 2., 1.)).z, 1.);
+        float near = dot(at, to);
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          near = .5 + .2 * near;
+        #else
+          near *= -.4;
+        #endif
+        gl_Position = vec4((cellOf(sheet, side) + spot) / SHEET * 2. - 1., near, 1.);
         // corners that no triangle needs lie outside of every picture.
         if (gl_VertexID >= CORNERS) gl_Position = vec4(2., 2., 2., 1.);
       }`.replace("CORNERS", set.corners),
@@ -411,34 +428,33 @@ function views(set) {
       uniform sampler2D skin;
       in vec4 vLook;
       in vec3 vWay;
+      flat in float vEmpty;
       layout(location = 0) out vec4 colours;
       layout(location = 1) out vec4 ways;
       void main() {
+        if (vEmpty > 0.) {
+          colours = ways = vec4(0.);
+          return;
+        }
         vec4 c = texture(skin, vLook.xy);
         float up = step(0., vLook.w);
         colours = vec4(sqrt(c.rgb * vLook.z), 1.);
         ways = vec4(normalize(vWay).xy * .5 + .5, c.a * up, c.a * (1. - up));
       }`,
   });
-  const mesh = new T.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  const done = new WeakSet();
   return {
     textures: target.textures,
-    draw(renderer) {
-      if (done.has(renderer)) return;
-      done.add(renderer);
-      const before = renderer.getRenderTarget(), clear = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha();
-      renderer.setRenderTarget(target);
-      renderer.setClearColor(0, 0);
-      renderer.clear();
-      renderer.render(mesh, new T.OrthographicCamera(-1, 1, 1, -1, 0, 4));
-      renderer.setRenderTarget(before);
-      renderer.setClearColor(clear, alpha);
+    async draw(paint) {
+      await paint(material, target, undefined, geometry);
       geometry.dispose();
       material.dispose();
     },
   };
+}
+
+export async function portraits(paint) {
+  const set = await loadCrowd();
+  await (set.views ??= views(set)).draw(paint);
 }
 
 export function crowd(scene, set, people) {
@@ -461,10 +477,6 @@ export function crowd(scene, set, people) {
   cards.setAttribute("who", new T.BufferAttribute(four((p) => p.slice(4, 8)), 4));
   cards.setIndex(rows.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
   const all = new T.Mesh(cards, new T.ShaderMaterial({ ...far(set), uniforms, side: T.DoubleSide }));
-  all.onBeforeRender = (renderer) => {
-    all.onBeforeRender = () => {};
-    set.views.draw(renderer);
-  };
 
   const bodies = new T.InstancedBufferGeometry();
   const room = Math.min(MANY, rows.length);

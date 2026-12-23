@@ -40,7 +40,9 @@ export function powerUnit() {
   function start() {
     if (!window.AudioContext) return;
     if (!audio) {
-      audio = new AudioContext();
+      // to open the speakers stops the page for 140 ms in chromium. a silent context starts at once and gets them later.
+      audio = new AudioContext({ sinkId: { type: "none" } });
+      audio.setSinkId?.("").catch(() => {});
       build().catch((error) => console.warn("The race has no sound.", error));
     }
     audio.resume();

@@ -6,7 +6,7 @@ export const SEA = -2.8;
 
 // a tile of small waves: two slopes and their squares. a mip level blurs the
 // slopes away but keeps their mean square, so far water stays exactly as rough.
-function ripples(size) {
+async function ripples(size, turn) {
   let seed = 41;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const x = new Float32Array(size * size),
@@ -14,6 +14,7 @@ function ripples(size) {
   const cos = Array.from({ length: size }, (_, i) => Math.cos((i / size) * 2 * Math.PI));
   const sin = Array.from({ length: size }, (_, i) => Math.sin((i / size) * 2 * Math.PI));
   for (let n = 0; n < 72; n++) {
+    await turn();
     // each octave gets the same share of the slope, mostly along one wind.
     const k = 2 * 2 ** ((n / 72) * 4.6),
       angle = 0.35 + (random() + random() + random() - 1.5) * 1.5;
@@ -53,7 +54,7 @@ function ripples(size) {
 }
 // the sea and the salt pans read the same tile.
 let tile;
-export const waves = () => (tile ??= { value: ripples(256) });
+const waves = (turn) => (tile ??= ripples(256, turn).then((value) => ({ value })));
 
 // three trains of waves cross each other. gusts darken and roughen long patches of the water.
 export const water = `
@@ -91,8 +92,8 @@ export const water = `
   }`;
 
 // one flat surface to the horizon. everything that makes it water is in the shader.
-export function sea(scene, afloat) {
-  const uniforms = { ...light, ...farMirror(), waves: waves(), time: { value: 0 } };
+export async function sea(scene, afloat, turn) {
+  const uniforms = { ...light, ...farMirror(), waves: await waves(turn), time: { value: 0 } };
   const material = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -158,7 +159,8 @@ export function sea(scene, afloat) {
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(261, SEA, 36);
   scene.add(mesh, mirrors(afloat, uniforms));
-  return uniforms.time;
+  // the salt pans take their waves and their time from here.
+  return { waves: uniforms.waves, time: uniforms.time };
 }
 
 // boats and lights in the water. each lies on the surface as one card, from its foot

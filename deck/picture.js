@@ -235,7 +235,8 @@ export function picture(renderer) {
   const type = deep ? T.HalfFloatType : T.UnsignedByteType;
   const triangle = new T.BufferGeometry();
   triangle.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  const flat = new T.OrthographicCamera();
+  const flat = new T.OrthographicCamera(),
+    materials = [];
   function pass(uniforms, fragmentShader) {
     const vertexShader = `
       varying vec2 at;
@@ -252,6 +253,7 @@ export function picture(renderer) {
     });
     const mesh = new T.Mesh(triangle, material);
     mesh.frustumCulled = false;
+    materials.push(material);
     return (target) => {
       renderer.setRenderTarget(target);
       renderer.render(mesh, flat);
@@ -366,6 +368,7 @@ export function picture(renderer) {
       new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
       new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
     ];
+    drawn.depthTexture = depths[0];
     forget();
   }
 
@@ -431,5 +434,10 @@ export function picture(renderer) {
     veil(glow);
     finish(null);
   }
-  return { resize, draw, forget };
+  // the passes meet their targets once before the first picture.
+  const prepare = (paint) => {
+    const targets = [history[0], bright, glow, null];
+    return Promise.all(materials.map((material, i) => paint(material, targets[i])));
+  };
+  return { target: drawn, prepare, resize, draw, forget };
 }
