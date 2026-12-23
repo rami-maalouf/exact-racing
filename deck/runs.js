@@ -1,3 +1,4 @@
+import { physics } from "./grid.js";
 import { vehicleId, vehicles } from "./models.js";
 
 // keep the lightweight classification separate from the much larger drives.
@@ -32,14 +33,18 @@ function transaction(db, write, perform) {
   });
 }
 
+// a time only means something beside others set with the same car behaviour.
+// runs from before the four tyre model have no number.
+export const handling = (run) => run.physics ?? 1;
 export const sameEvent = (a, b) =>
-  a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
+  handling(a) === handling(b) && a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
 
 export function recordKey(circuit, event) {
   const model = vehicleId(event);
   const id = model === "formula" ? 1 : model === "vector" ? 0 : model;
   const layout = circuit === "aurelia" ? "aurelia2" : circuit;
-  return "exact-racing:" + layout + ":" + id + ":" + Number(event.trial);
+  const version = handling(event) === 1 ? "" : ":v" + handling(event);
+  return "exact-racing:" + layout + ":" + id + ":" + Number(event.trial) + version;
 }
 
 export function savedTime(circuit, options) {
@@ -56,8 +61,8 @@ function oldRecords(circuits, runs) {
   const records = [];
   for (const track of circuits) {
     for (const { id: model } of vehicles) {
-      for (const trial of [true, false]) {
-        const event = { circuit: track.key, formula: model === "formula", model, trial, length: track.length };
+      for (const [trial, version] of [[true, {}], [false, {}], [true, { physics }], [false, { physics }]]) {
+        const event = { circuit: track.key, formula: model === "formula", model, trial, length: track.length, ...version };
         const time = savedTime(track.key, event);
         if (!time || runs.some((run) => sameEvent(run, event) && run.time === time)) continue;
         const id = recordKey(track.key, event) + ":" + time;

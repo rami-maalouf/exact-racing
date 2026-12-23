@@ -1,3 +1,5 @@
+import { wheels } from "./chassis.js";
+
 // a firing pulse, its harmonics and filtered air, all following the simulated car.
 export function powerUnit() {
   let audio, master, tone, motor, air, filter, tyres, rumble, skid, crash, chassis;
@@ -57,7 +59,9 @@ export function powerUnit() {
     if (!audible) return;
     const speed = Math.hypot(c.speed, c.lateral);
     const motion = Math.min(1, speed / 25);
-    const scrub = Math.min(1, Math.max(0, c.slip - 0.67)) * motion;
+    // a locked or spinning tyre is heard before the whole car slides.
+    const slide = Math.max(0, ...wheels.map((wheel) => Math.abs(c["slide" + wheel] ?? 0) - 1.3)) * 0.4;
+    const scrub = Math.min(1, Math.max(0, c.slip - 0.67, slide)) * motion;
     tyres.gain.setTargetAtTime(motion * 0.09 + scrub * 0.28, t, 0.04);
     skid.band.frequency.setTargetAtTime(1300 + scrub * 182 + speed * 3, t, 0.05);
     skid.gain.setTargetAtTime(scrub * 0.74, t, 0.035);

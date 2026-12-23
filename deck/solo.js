@@ -5,17 +5,16 @@ import { driverInput } from "./session.js";
 
 // webgl draws the track on every browser. if the host cannot launch its
 // webgpu world, drive that same rust game directly at its fixed tick rate.
-export function soloGame(module) {
+export function soloGame(module, setup = { aids: "standard", gears: false, lever: 0 }) {
   const sim = new WebAssembly.Instance(module).exports;
   const decode = new TextDecoder();
   const input = driverInput();
   let venue, modelIndex, trial, playing, automatic;
   let paused, reverse, recovery, elapsed, frame;
-  const setup = { aids: "standard", manual: false, lever: 0 };
 
   function publish(ticks = 0, steer = 0, pedal = 0) {
     const size = sim.solo_step(ticks, steer, pedal, reverse, automatic, paused, recovery,
-      aidIndex(setup.aids), setup.manual, setup.lever);
+      aidIndex(setup.aids), setup.gears, setup.lever);
     frame = decode.decode(new Uint8Array(sim.memory.buffer, sim.solo_frame(), size));
   }
 
@@ -66,5 +65,5 @@ export function soloGame(module) {
   venue = 0;
   modelIndex = 0;
   action("menu");
-  return { launch, action, advance, input, setup, get frame() { return frame; } };
+  return { launch, action, advance, input, get frame() { return frame; } };
 }

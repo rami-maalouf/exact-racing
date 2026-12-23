@@ -258,6 +258,10 @@
   font-weight: 500;
 }
 
+#racing .run-actions .primary + button + button {
+  padding-right: 4px;
+}
+
 /* the player is a read-only view over the same circuit and cameras. */
 #racing.watching :is(#garage, #finish) {
   visibility: hidden;
@@ -419,6 +423,10 @@
   #racing .run-actions button,
   #racing .run-actions .primary {
     flex: auto;
+  }
+  /* three actions stay on one line. */
+  #racing .run-actions button:not(.primary) svg {
+    display: none;
   }
   #history .run-info {
     padding-right: 76px;

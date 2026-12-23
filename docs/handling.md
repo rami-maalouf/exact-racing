@@ -1,5 +1,57 @@
 # Steering, braking and power in Exact Racing
 
+## The current car
+
+Each car runs on [four spinning wheels](../logic/src/chassis.rs) at 240 steps per second. The game compares the speed of each tread with the speed of the road under it. That difference is slip, and slip makes all the force. A locked brake, a spinning rear wheel and a slide all come from the same calculation.
+
+| Part | What it does |
+| --- | --- |
+| Tyre curve | Grip rises to a peak, then falls towards sliding friction. Turning and braking share one limit |
+| Tyre response | A tyre must roll a short distance before it takes the full side load. This is the soft first moment of a turn |
+| Load | Braking, cornering, crests and downforce move weight between the four tyres. More load gives less grip per newton |
+| Temperature | Sliding heats the tread, the tread heats the core and air cools both. Each tyre type has a window with full grip |
+| Wear | Sliding uses up tread. A fully worn tyre keeps 90% of its grip |
+| Brakes | Discs heat up and cool down. They fade above 640 °C in the road cars and above 950 °C in Formula |
+| Body | Pitch, roll and heave move on springs and dampers, and carry the load to the tyres with a delay |
+| Engine | It turns with the driven wheels, so wheelspin raises the revs. Closing the throttle slows the car |
+| Air | A car close behind another loses drag. A car with wings also loses downforce |
+
+The steering needs time to move, and the available angle depends on speed. In the GT3 the wheel takes 0.21 s to reach full travel at 50 km/h and gives 0.192 rad at the front wheels. At 230 km/h it takes 0.25 s and gives 0.057 rad.
+
+### Aids
+
+The [vehicle tests](../logic/src/vehicle/grip.rs) brake each car from 160 km/h with Standard aids and with aids off. Without ABS a full pedal locks the front wheels, so the stop is longer. A driver who eases the pedal can do better than the last column.
+
+| Car | Standard | Off, full pedal |
+| --- | ---: | ---: |
+| Formula | 47.7 m | 51.1 m |
+| Vector GT | 65.2 m | 78.4 m |
+| 911 GT3 | 74.8 m | 91.5 m |
+| 911 GT3 Touring | 78.1 m | 95.8 m |
+| M3 Competition | 80.4 m | 96.5 m |
+| G 63 | 102.1 m | 129.4 m |
+
+Traction control holds the rear tyres just below peak slip at launch. With aids off, a flat throttle in the GT3 takes them to almost ten times peak slip and the car leaves the line more slowly.
+
+### Checked against recorded driving
+
+The [replay tool](../tools/corners.py) gives our Formula car the steering and pedals that players recorded in F1 25. It does not give our car their speed or position. The new model follows the recorded corners more closely than the previous one.
+
+| Source | Speed error, before | Speed error, now | Turn error, before | Turn error, now |
+| --- | ---: | ---: | ---: | ---: |
+| Baku, 31 turns | 7.88 km/h | 6.84 km/h | 4.99° | 3.21° |
+| Abu Dhabi, 39 turns | 8.38 km/h | 6.88 km/h | 7.11° | 5.00° |
+
+Both columns are medians of the absolute error, as described [below](#replaying-player-telemetry). Our car still carries more speed at the slowest point, by 3.57 km/h at Baku and 6.88 km/h at Abu Dhabi.
+
+### The automatic gearbox
+
+The first telemetry screen showed the GT3 changing up and straight back down in corners. When the driver eased the throttle, the gearbox saw a light load and chose a higher gear. The reference laps had 143 such changes at Costa Aurelia, 118 at Spa and 36 at the Red Bull Ring. The gearbox now remembers the recent peak throttle while the car brakes or corners. All three laps have none.
+
+### What later sections describe
+
+The sections from [Original Formula and Vector GT tests](#original-formula-and-vector-gt-tests) onwards record how earlier models were found and fixed. Their figures belong to those models unless the text says otherwise. The checks they describe still run against the current car.
+
 ## Road cars
 
 The two Porsches use the seven-speed PDK gearbox. The BMW uses the rear-drive Competition specification and eight gears. The nine-speed G 63 sends 40% of drive to the front axle. [Porsche's technical sheet](https://newsroom.porsche.com/dam/jcr%3A15fa49de-7fc3-4770-a09d-1b8bf451ddbd/PAG-992-911GT3-PDK-EN.pdf) gives the gearing and dimensions. [The Touring](https://newsroom.porsche.com/en/2021/products/porsche-911-gt3-touring-package-premiere-24794.html) has the same powertrain option. Removing its wing reduces high-speed load and changes the line and braking estimate.
@@ -8,12 +60,12 @@ These are simulated results on level, dry asphalt. Run the [vehicle tests](../lo
 
 | Car | Published 0-100 km/h | Simulated 0-100 km/h | Simulated 0-200 km/h | Simulated 100-0 km/h |
 | --- | ---: | ---: | ---: | ---: |
-| [Porsche 911 GT3](https://newsroom.porsche.com/dam/jcr%3Ac6103be6-b5dd-47bf-a63c-60b90049721c/Ficha%2520911%2520GT3%2520992%2520-%2520cambio%2520PDK.pdf#page=4) | 3.4 s | 3.42 s | 10.47 s | 30.15 m |
-| 911 GT3 Touring | 3.4 s | 3.43 s | 10.45 s | 31.24 m |
-| [BMW M3 Competition](https://www.press.bmwgroup.com/ireland/article/attachment/T0317552EN/461150#page=2) | 3.9 s | 4.00 s | 12.43 s | 31.48 m |
-| [Mercedes-AMG G 63](https://media.mercedes-benz.com/en/article/037b6d2e-9ce5-4029-aa98-9f7698bd6de1) | 4.5 s | 4.52 s | 17.66 s | 40.92 m |
+| [Porsche 911 GT3](https://newsroom.porsche.com/dam/jcr%3Ac6103be6-b5dd-47bf-a63c-60b90049721c/Ficha%2520911%2520GT3%2520992%2520-%2520cambio%2520PDK.pdf#page=4) | 3.4 s | 3.42 s | 10.36 s | 30.97 m |
+| 911 GT3 Touring | 3.4 s | 3.46 s | 10.38 s | 32.07 m |
+| [BMW M3 Competition](https://www.press.bmwgroup.com/ireland/article/attachment/T0317552EN/461150#page=2) | 3.9 s | 4.13 s | 12.47 s | 32.60 m |
+| [Mercedes-AMG G 63](https://media.mercedes-benz.com/en/article/037b6d2e-9ce5-4029-aa98-9f7698bd6de1) | 4.5 s | 4.57 s | 17.40 s | 41.64 m |
 
-A steering tap starts gently and can be unwound quickly. At full throttle the [tyre solver](../logic/src/dynamics.rs) splits drive between the axle contacts, limiting torque at launch when one tyre unloads. As wheel speeds diverge in a turn, the more heavily loaded tyre can take more torque. No steering command is generated from track position. To check, leave the steering centred after starting a G 63 time trial at Spielberg. The car should run up the straight and continue straight through the braking zone unless you intervene.
+A steering tap starts gently and can be unwound quickly. At full throttle the [tyre solver](../logic/src/chassis.rs) splits drive between the axle contacts, limiting torque at launch when one tyre unloads. As wheel speeds diverge in a turn, the more heavily loaded tyre can take more torque. No steering command is generated from track position. To check, leave the steering centred after starting a G 63 time trial at Spielberg. The car should run up the straight and continue straight through the braking zone unless you intervene.
 
 The [chase camera](../deck/chase.js) keeps the low framing of the [Sorpasso launch clip](https://x.com/aryagm01/status/2135087909267197980) around 12-14 seconds. The Porsche spans about a quarter of a wide screen on a straight. In a bend, the camera trails the car's heading and looks straight along the arm. The car can lean on its suspension while the horizon stays level. A portrait screen or reduced motion shortens the delay.
 
@@ -101,7 +153,7 @@ To isolate the return to power, the [browser check](../tools/turning.mjs) accele
 | Formula | 45 km/h | 3.14 m/s² | 10.74 m/s² |
 | Formula | 70 km/h | 3.94 m/s² | 11.62 m/s² |
 
-The GT unloads up to 42% of the request over an 82 ms shift. Formula unloads up to 20% over 32 ms. Power tapers as the rear tyres run out of lateral grip. Lifting or braking cuts the request immediately. The curves are original approximations. The model has no simulated clutch pedal, spinning flywheel or torque sensor.
+The GT unloads up to 42% of the request over an 82 ms shift. Formula unloads up to 20% over 32 ms. Power tapers as the rear tyres run out of lateral grip. Lifting or braking cuts the request immediately. The curves are original approximations. The model has no simulated clutch pedal or torque sensor.
 
 ## Why the cars spun
 
@@ -130,7 +182,7 @@ The [vehicle model](../logic/src/vehicle.rs) resolves four tyre contacts at 240 
 
 The steering rack moves progressively and unwinds faster than it winds on. Maximum travel decreases with speed. The [manual controls](../logic/src/lib.rs) never invoke the [opponent and demo driver](../logic/src/pilot.rs). The [guide](../logic/src/advice.rs) predicts speed on an open track and only draws advice. Holding W without steering reached the barrier at 6.433 s with the line visible and hidden.
 
-The intended feel is a race car with stability, braking and traction assistance enabled. [GT7's driving options](https://www.gran-turismo.com/ie/gt7/manual/drivingoption/03) distinguish tyre aids from automatic steering. [EA's F1 25 handling notes](https://www.ea.com/games/f1/f1-25/news/f1-25-advancements-deep-dive) discuss throttle response and traction assistance. [Bosch describes individual wheel braking](https://www.bosch-mobility.com/en/solutions/braking-systems/electronic-stability-program/) for yaw control. These sources describe the goals. The tyre curves, gains and vehicle specifications here are original approximations. There is no wheel-speed sensor simulation, hydraulic ABS cycle, differential model or tyre temperature.
+The intended feel is a race car with stability, braking and traction assistance enabled. [GT7's driving options](https://www.gran-turismo.com/ie/gt7/manual/drivingoption/03) distinguish tyre aids from automatic steering. [EA's F1 25 handling notes](https://www.ea.com/games/f1/f1-25/news/f1-25-advancements-deep-dive) discuss throttle response and traction assistance. [Bosch describes individual wheel braking](https://www.bosch-mobility.com/en/solutions/braking-systems/electronic-stability-program/) for yaw control. These sources describe the goals. The tyre curves, gains and vehicle specifications here are original approximations. The ABS and traction control hold a target slip directly. There is no sensor noise and no hydraulic cycle.
 
 ## Braking and turning references
 
@@ -210,12 +262,14 @@ After `bun run test`, run `bun run test:traffic` to repeat the [timing sweep](..
 
 | Car | Races finished | Races with any contact | Of those, races with a counted hit | Peak sideslip |
 | --- | ---: | ---: | ---: | ---: |
-| Formula | 512 of 512 | 26 | 9 | 8.53° |
-| Vector GT | 512 of 512 | 4 | 2 | 5.05° |
-| 911 GT3 | 512 of 512 | 1 | 0 | 5.12° |
-| 911 GT3 Touring | 512 of 512 | 2 | 0 | 4.84° |
-| M3 Competition | 512 of 512 | 0 | 0 | 4.89° |
-| G 63 | 512 of 512 | 14 | 8 | 5.47° |
+| Formula | 512 of 512 | 1 | 0 | 6.79° |
+| Vector GT | 512 of 512 | 2 | 2 | 5.44° |
+| 911 GT3 | 512 of 512 | 0 | 0 | 4.15° |
+| 911 GT3 Touring | 512 of 512 | 3 | 3 | 4.48° |
+| M3 Competition | 512 of 512 | 1 | 1 | 5.19° |
+| G 63 | 512 of 512 | 0 | 0 | 6.08° |
+
+These figures belong to the current car. The previous model had contact in 47 of the 3,072 races and a counted hit in 19.
 
 In Formula run 94 a rival tried to pass on the inside as the driver braked and turned left. The [opponent controller](../logic/src/pilot.rs) now estimates closing speed 200 ms ahead and leaves more space while cornering behind a slowing car. This change only affects computer drivers. The contact solver still handles a collision if the cars meet.
 

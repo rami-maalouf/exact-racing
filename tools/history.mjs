@@ -84,7 +84,7 @@ try {
       result.run.date = date - index * 60000;
       if (!(await book.save(result))) throw Error("unable to seed race");
     }
-    localStorage.setItem("exact-racing:aurelia2:1:0", "119");
+    localStorage.setItem("exact-racing:aurelia2:1:0:v2", "119");
   });
   await page.reload();
   await garage();

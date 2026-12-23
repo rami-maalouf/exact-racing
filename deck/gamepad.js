@@ -1,6 +1,10 @@
+import { wheels } from "./chassis.js";
+
 // standard browser positions match the controls in open city streets.
 const menuKeys = { 0: "select", 1: "back", 8: "controls", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" };
 const driveKeys = { 0: "auto", 2: "line", 3: "reverse", 5: "camera", 8: "controls", 9: "pause" };
+// with manual gears the shoulder buttons shift, as they do on a race wheel.
+const shiftKeys = { ...driveKeys, 4: "shift-down", 5: "shift-up", 12: "camera" };
 const clamp = value => Math.min(1, Math.max(-1, Number.isFinite(value) ? value : 0));
 const pressed = (pad, i) => !!pad.buttons[i]?.pressed;
 const pressure = (pad, i) => Math.max(0, clamp(pad.buttons[i]?.value || +pressed(pad, i)));
@@ -20,7 +24,7 @@ export function layout(id = "") {
   return "Gamepad";
 }
 
-export function axes(pad) {
+export function axes(pad, gears = false) {
   const [x] = stick(pad, 0);
   const [lookX, lookY] = stick(pad, 2);
   const gas = pressure(pad, 7);
@@ -28,7 +32,7 @@ export function axes(pad) {
   // use the same dead zone as the exact host in solo and online races.
   const travel = brake > 0.15 ? -brake : gas;
   const y = Math.sign(travel) * Math.max(0, (Math.abs(travel) - 0.15) / 0.85) || 0;
-  return { x, y, gas, brake, lookX, lookY, rear: pressed(pad, 4) };
+  return { x, y, gas, brake, lookX, lookY, rear: pressed(pad, gears ? 13 : 4) };
 }
 
 function rumble(pad, strength, duration) {
@@ -43,7 +47,7 @@ function rumble(pad, strength, duration) {
 
 export function gamepad(read = () => navigator.getGamepads?.()) {
   let current, previous = [], direction, lastPulse = 0, hits, steerBlocked, pedalBlocked;
-  function sample(mode) {
+  function sample(mode, gears = false) {
     let devices;
     try {
       devices = read();
@@ -63,8 +67,8 @@ export function gamepad(read = () => navigator.getGamepads?.()) {
     }
     const fresh = !active || pad !== active;
     current = pad;
-    const input = axes(pad);
-    const keys = mode === "drive" ? driveKeys : menuKeys;
+    const input = axes(pad, gears);
+    const keys = mode !== "drive" ? menuKeys : gears ? shiftKeys : driveKeys;
     let action;
     // a press used to wake the controller must never confirm a menu item.
     for (let i = 0; i <= 15; i++) {
@@ -100,6 +104,13 @@ export function gamepad(read = () => navigator.getGamepads?.()) {
       lastPulse = now;
     } else if (car.kerb > 0.05 && Math.abs(car.speed) > 6 && now - lastPulse > 140) {
       rumble(current, Math.min(0.38, car.kerb * Math.abs(car.speed) / 120), 60);
+      lastPulse = now;
+    } else if (now - lastPulse > 70) {
+      // a locked or spinning tyre shudders. the controllers pulse against it.
+      const slide = wheels.reduce((most, wheel) => Math.max(most, Math.abs(car["slide" + wheel] ?? 0)), 0);
+      const strength = Math.max(0.3 * Math.min(1, (slide - 1.2) / 3), 0.16 * (car.abs > 0.05), 0.1 * (car.tc > 0.05));
+      if (Math.abs(car.speed) < 3 || strength < 0.04) return;
+      rumble(current, strength, 45);
       lastPulse = now;
     }
   }

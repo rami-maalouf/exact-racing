@@ -261,3 +261,29 @@ fn a_snapshot_carries_every_wheel_and_spring() {
     let words = std::mem::size_of::<Chassis>() / std::mem::size_of::<f32>();
     assert_eq!(words, Chassis::WORDS);
 }
+
+#[test]
+fn a_feathered_throttle_in_a_corner_does_not_hunt_between_gears() {
+    for model in Model::ALL {
+        let spec = model.spec();
+        for kmh in [70., 110., 150.] {
+            let mut car = rolling(spec, kmh);
+            let warm = Controls { steer: 0.35, ..pedal(1., Aids::Standard) };
+            hold(&mut car, spec, warm, 0.5, |_| {});
+            let (mut last, mut direction, mut undone) = (car.gear, 0, 0);
+            for beat in 0..12 {
+                let throttle = if beat % 2 == 0 { 0.25 } else { 0.95 };
+                let input = Controls { steer: 0.35, ..pedal(throttle, Aids::Standard) };
+                hold(&mut car, spec, input, 0.3, |car| {
+                    let step = (car.gear as i32 - last as i32).signum();
+                    undone += (step != 0 && step == -direction) as i32;
+                    if step != 0 {
+                        direction = step;
+                    }
+                    last = car.gear;
+                });
+            }
+            assert!(undone <= 1, "{model:?} at {kmh}: {undone} changes undone");
+        }
+    }
+}

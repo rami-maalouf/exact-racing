@@ -3,7 +3,9 @@ import { nextCamera } from "./controls.js";
 import { circuit, circuits } from "./track.js";
 import { outline } from "./venues.js";
 import { playback } from "./recording.js";
-import { sameEvent } from "./runs.js";
+import { handling, sameEvent } from "./runs.js";
+import { aids } from "./chassis.js";
+import { physics } from "./grid.js";
 import { lapTable, lapTime, time } from "./timing.js";
 
 const car = (run) => modelInfo(vehicleId(run)).label;
@@ -16,11 +18,16 @@ const date = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
 });
+// what the driver chose for this run. shared grids fix it, older runs lack it.
+const setup = (run) =>
+  run.aids && !run.online
+    ? aids.find(({ id }) => id === run.aids).label + " aids · " + (run.manual ? "Manual gears" : "Automatic")
+    : "";
 const when = (run) => (run.legacy ? "Earlier record · time only" : date.format(run.date));
 
 function download(runs) {
   const lines = [
-    "Date (UTC),Circuit,Car,Mode,Place,Assisted,Contacts,Peak km/h,Time (s),Lap 1,Lap 2,L1 S1,L1 S2,L1 S3,L2 S1,L2 S2,L2 S3",
+    "Date (UTC),Circuit,Car,Mode,Place,Assisted,Contacts,Peak km/h,Handling,Aids,Gears,Time (s),Lap 1,Lap 2,L1 S1,L1 S2,L1 S3,L2 S1,L2 S2,L2 S3",
   ];
   for (const run of runs) {
     const sec = run.sectors;
@@ -37,6 +44,9 @@ function download(runs) {
         run.assisted,
         run.hits,
         run.peak,
+        handling(run),
+        run.aids ?? "",
+        run.aids ? (run.manual ? "manual" : "automatic") : "",
         run.time.toFixed(3),
         ...splits,
       ].join(","),
@@ -49,7 +59,7 @@ function download(runs) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function raceHistory(root, book, icon, challenge, startAudio, prepare) {
+export function raceHistory(root, book, icon, challenge, startAudio, prepare, analyse) {
   const dialog = document.createElement("dialog");
   dialog.id = "history";
   dialog.setAttribute("aria-labelledby", "history-title");
@@ -117,13 +127,15 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare) {
           ? "Only times are available for this run."
           : book.temporary(run)
             ? "Available in this tab only."
-            : "";
+            : handling(run) < physics
+              ? "Driven before the four tyre model. Its times are not compared with new ones."
+              : "";
     const lap = !run.legacy && Math.min(lapTime(run.sectors, 0), lapTime(run.sectors, 3));
     $(".run-detail").innerHTML = `
       <div class="run-info">
         <div class="eyebrow">${car(run)} <span>/</span> ${session(run)}${run.place && !run.trial ? " / " + (run.drivers ?? 4) : ""}</div>
         <h3>${track.name}</h3>
-        <small>${when(run)}</small>
+        <small>${[when(run), setup(run)].filter(Boolean).join("<br>")}</small>
         ${outline(track)}
       </div>
       <div class="run-total"><strong>${time(run.time)}</strong>
@@ -144,7 +156,8 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare) {
         playable
           ? `<div class="run-actions">
         ${run.online ? "" : `<button data-log="challenge" class="primary">Race this ghost ${icon("arrow")}</button>`}
-        <button data-log="review" class="${run.online ? "primary" : ""}">${icon("watch")} Watch replay</button>
+        <button data-log="review" class="${run.online ? "primary" : ""}">${icon("watch")} Replay</button>
+        <button data-log="telemetry">${icon("traces")} Telemetry</button>
       </div>`
           : ""
       }`;
@@ -176,7 +189,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare) {
       return;
     }
     const best = new Map();
-    const key = (run) => [run.circuit, vehicleId(run), mode(run)].join(":");
+    const key = (run) => [run.circuit, vehicleId(run), mode(run), handling(run)].join(":");
     for (const run of filtered) {
       if (!run.assisted && !(best.get(key(run))?.time <= run.time)) best.set(key(run), run);
     }
@@ -187,6 +200,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare) {
         <span><strong>${circuit(run.circuit).name}</strong><b>${time(run.time)}</b></span>
         <span>${car(run)} · ${session(run)}
           ${run.assisted ? "<small>Assisted</small>" : best.get(key(run)) === run ? "<small class='fast'>Best</small>" : ""}
+          ${handling(run) < physics ? "<small>Earlier car</small>" : ""}
         </span><time>${when(run)}</time>
       </button>`,
       )
@@ -314,6 +328,15 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare) {
             $(".run-note").textContent = "Recording unavailable. Your times are still here.";
         } finally {
           loading = null;
+        }
+        break;
+      }
+      case "telemetry": {
+        const run = selected;
+        try {
+          await analyse(run);
+        } catch {
+          if (selected === run) $(".run-note").textContent = "Recording unavailable. Your times are still here.";
         }
         break;
       }

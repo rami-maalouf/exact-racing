@@ -2,6 +2,7 @@
 @import "./garage.css";
 @import "./online.css";
 @import "./controls.css";
+@import "./telemetry.css";
 
 @font-face {
   font-family: Archivo;
@@ -418,6 +419,93 @@ body {
 .pedals i:first-child {
   transform-origin: right;
 }
+.lamps {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+  height: 0;
+}
+.lamps i {
+  margin-top: 6px;
+  height: 18px;
+  padding: 0 6px;
+  font: 700 11px/18px Archivo, sans-serif;
+  letter-spacing: 0.05em;
+  color: #15130a;
+  background: #ffc247;
+  text-shadow: none;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.lamps .on {
+  opacity: 1;
+  transition: none;
+}
+#live {
+  position: absolute;
+  right: 4vw;
+  top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 62px);
+  width: 236px;
+  height: 132px;
+  background: #080e19c4;
+  border-radius: 4px;
+}
+.paddles {
+  position: absolute;
+  right: 4vw;
+  bottom: calc(6vh + 150px);
+  display: none;
+  gap: 10px;
+}
+#racing .paddles button {
+  width: 62px;
+  height: 52px;
+  font-size: 28px;
+  background: #141d29cc;
+  border: 1px solid #fff7;
+  border-radius: 12px;
+  touch-action: none;
+}
+@media (pointer: coarse) {
+  .paddles {
+    display: flex;
+    right: calc(4vw + clamp(186px, 15vw, 275px) + 40px);
+    bottom: var(--instrument-bottom);
+  }
+}
+@media (pointer: coarse) and (max-width: 920px) {
+  .paddles {
+    right: calc(4vw + 176px);
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .paddles {
+    right: 3vw;
+    bottom: calc(var(--instrument-bottom) + 104px);
+  }
+}
+@media (max-width: 920px), (max-height: 560px) {
+  #live {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 54px);
+    width: 157px;
+    height: 88px;
+  }
+}
+/* the ninth choice closes the grid. */
+.tuning > :last-child {
+  grid-column: 1 / -1;
+}
+.tweaks b {
+  color: #ff8969;
+}
+#racing .tweaks button {
+  font-size: 14px;
+  padding: 0 4px 0 0;
+  gap: 6px;
+}
+#racing .tweaks [data-action="gears"] {
+  padding: 0 4px;
+}
 .pedals i + i {
   background: #64fda4;
 }
@@ -784,6 +872,9 @@ body {
   .tuning {
     grid-template-columns: repeat(3, 1fr);
     margin-bottom: 12px;
+  }
+  .tuning > :last-child {
+    grid-column: auto;
   }
   .sheet .keys {
     display: none;
@@ -1238,6 +1329,9 @@ body {
 }
 #racing #finish .other {
   font-size: clamp(13px, 3.6vw, 15px);
+}
+#finish .other:has([data-action="telemetry"]:not([hidden])) [data-action="menu"] {
+  grid-column: 1 / -1;
 }
 @media (max-width: 1180px) {
   .garage-tools button span span {

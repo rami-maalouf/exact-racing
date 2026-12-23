@@ -38,14 +38,19 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Rear view | Hold Q |
 | Full line, corners, off | G |
 | Show or hide your ghost | H, or the Ghost button in the garage or pause menu |
+| Gear up, gear down | E, F with **Gears** set to Manual. Touch screens show two paddles |
+| Show or hide live tyres | T |
+| Open telemetry on the finish screen | T, or the Telemetry button |
 
-**Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. Earlier records from the steering-assisted version remain in separate storage. Green sector times on the finish screen identify the quicker lap through each section.
+**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
+
+**Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
 
 Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed. With reduced motion the lens stays fixed. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 
 ## PlayStation, Xbox and touch controls
 
-Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback from kerbs and impacts on or off.
+Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback on or off. It covers kerbs, impacts, locked or spinning wheels and the ABS.
 
 | Action | PlayStation | Xbox |
 | --- | --- | --- |
@@ -53,6 +58,8 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 | Gas / brake | R2 / L2 | RT / LT |
 | Rear view / switch camera | Hold L1 / tap R1 | Hold LB / tap RB |
 | Change guide / reverse at a stop | Square / Triangle | X / Y |
+| Gear up / gear down with manual gears | R1 / L1 | RB / LB |
+| Camera / rear view with manual gears | D-pad up / hold D-pad down | D-pad up / hold D-pad down |
 | Pause or resume | Options | Menu |
 | Navigate / select / back | D-pad / Cross / Circle | D-pad / A / B |
 
@@ -70,11 +77,19 @@ Escape opens settings and brakes your car while the others continue racing. A br
 
 Finish a manual race or time trial without using **Recover car**. The next time you start with that car, circuit and session, the [translucent car](docs/ghost.jpg) follows your quickest recorded two-lap run from the same grid slot. Its cyan diamond on the map stays visible even when the car is out of sight. The gap measures how much earlier or later you reached the same point on the same lap. A green minus means you’re ahead. An orange plus means you’re behind. Passing through the ghost has no effect on either car.
 
-Open [Race history](docs/history.jpg) from the garage or the finish screen. Each model has separate records and ghosts. Earlier GT recordings still use the Vector GT. Choose **Race this ghost** to challenge a particular result, including a slower one. Retries keep that choice until you return to the garage. **Watch replay** plays the saved field at half, normal or double speed. Drag the timeline or press the left and right arrows to move five seconds at a time. Press C to change cameras and Escape to return to the results.
+Open [Race history](docs/history.jpg) from the garage or the finish screen. Each model has separate records and ghosts. Earlier GT recordings still use the Vector GT. Choose **Race this ghost** to challenge a particular result, including a slower one. Retries keep that choice until you return to the garage. **Replay** plays the saved field at half, normal or double speed. Drag the timeline or press the left and right arrows to move five seconds at a time. Press C to change cameras and Escape to return to the results.
 
 The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Earlier personal bests appear as time-only entries. Recovery and taking over a running demo save results without a replay. Watching a demo, restarting or leaving early creates no result.
 
 Guest recordings stay in this browser at this game address. Clearing site data removes them. To move earlier races from the Mac build, open **Profile** then **Move races between devices** and **Save file**. On the racing site sign in and use **Import file** in the same panel. This carries the replays as well as the results. Check the backup status before clearing browser storage.
+
+## Telemetry
+
+![Two laps of Spa compared against the reference driver](docs/telemetry.jpg)
+
+Press **T** on the finish screen, or select a run in Race history and choose **Telemetry**. The screen compares one of your laps with a second lap over the same metres of track. The second lap is the **Reference driver** by default. That is a full simulated lap in the same car on the same circuit, so it has pedals, slip and tyre temperatures, not only a speed. You can also choose your other lap or your personal best.
+
+The map shows where you gain and lose time. **Where the time goes** names the most expensive corners and gives the cause of each loss. Choose a corner to zoom the map and the charts to it and see both driving lines. [The telemetry notes](docs/telemetry.md) describe every channel, the controls and the CSV export.
 
 ### Personal development sync
 
@@ -90,9 +105,9 @@ Run `bun tools/personal/check.mjs` after building to test both directions in an 
 
 ## How the driving works
 
-The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Each tyre divides the grip it has between turning and braking or accelerating. Weight transfer, downforce and the surface under that wheel affect the amount available. The car can travel sideways while its nose rotates. Steering unwinds when released, with no correction toward a path.
+The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Each wheel has its own speed, so it can lock or spin. Each tyre divides the grip it has between turning and braking or accelerating. Weight transfer, downforce, temperature, wear and the surface under that wheel affect the amount available. The car can travel sideways while its nose rotates. Steering unwinds when released, with no correction toward a path.
 
-All cars have braking, traction and stability assistance. The [road car tests](docs/handling.md#road-cars) cover standing starts, stopping, short steering inputs and stability on a sloping grid. When you [brake mid-corner](docs/handling.md#braking-mid-corner), the inside rear tyre can take more braking load and the outside front can ease off to keep the car turning. If the rear slides, the outside front brake helps catch it. [Steering travel](docs/handling.md#turning-as-speed-falls) increases as you slow down. [Power on exit](docs/handling.md#power-on-exit) builds gradually at low speeds, rises and falls with revs in each gear and backs off as the rear tyres slide. These systems work with the racing line visible or hidden.
+With Standard aids all cars have braking, traction and stability assistance. The [road car tests](docs/handling.md#road-cars) cover standing starts, stopping, short steering inputs and stability on a sloping grid. When you [brake mid-corner](docs/handling.md#braking-mid-corner), the inside rear tyre can take more braking load and the outside front can ease off to keep the car turning. If the rear slides, the outside front brake helps catch it. [Steering travel](docs/handling.md#turning-as-speed-falls) increases as you slow down. [Power on exit](docs/handling.md#power-on-exit) builds gradually at low speeds, rises and falls with revs in each gear and backs off as the rear tyres slide. These systems work with the racing line visible or hidden.
 
 The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. On Costa Aurelia, kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. Spa and Spielberg have separate left and right [barrier and runoff profiles](deck/gp.js) that change along the lap.
 
@@ -100,13 +115,13 @@ On Costa Aurelia the [planner](logic/src/line.rs) compares five candidate paths.
 
 ### Checks and limits
 
-From 200 km/h, Formula stopped in 65.72 m on asphalt. The original Vector GT took 98.21 m on asphalt and 142.70 m on uniform gravel. On the second lap of a separate solo test, the demonstration driver's mean absolute speed difference from the guide was 0.35 m/s in Formula and 0.29 m/s in GT. Those figures cover the two original fictional cars. See the [road car reference runs](docs/handling.md#road-cars) for the four real-world models. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
+From 200 km/h, Formula stops in 67.27 m on asphalt. The original Vector GT takes 100.10 m on asphalt and 142.79 m on uniform gravel. These figures cover the two original fictional cars. See the [road car reference runs](docs/handling.md#road-cars) for the four real-world models. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
 
-Cars follow the road surface. Gradient and crossfall affect acceleration, and crests and compressions change normal load. Contacts use rigid rectangles in plan view. Suspension travel, wheel rotation dynamics, individual wheel impacts, rollovers, deformation, wear, fuel and tyre temperature are outside this model. The [coastal road](deck/surface.js), [Grand Prix roads](deck/circuits/road.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
+Cars follow the road surface. Gradient and crossfall affect acceleration, and crests and compressions change normal load. Contacts use rigid rectangles in plan view. The body pitches, rolls and heaves on its springs, but each wheel follows the road without its own suspension travel. Individual wheel impacts, rollovers, deformation, tyre pressure, fuel, weather and damage are outside this model. The [coastal road](deck/surface.js), [Grand Prix roads](deck/circuits/road.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
 
 ### Reference notes
 
-In the [ChronoRush footage](https://x.com/chronorushfr/status/2134367657181012290), watch the tyre traces during the slides around 12 and 22 seconds. Here the traces follow simulated rear slip. The [3D line reference](https://media.contentapi.ea.com/content/dam/eacom/ea-accessibility/f1-25/common/drl-3d.png) and [Gran Turismo braking aids](https://www.gran-turismo.com/us/gt7/apex/how_to_get_started/using_driver_assistance/02) informed the visual cues. The original [Formula Racer post](https://x.com/mindblown_ai/status/2134459280837288244) was unavailable for a direct comparison of its handling. The [later video](https://x.com/mindblown_ai/status/2134706705782943940) led to a [full-throttle gravel test](docs/gravel-runoff.md). Both cars now slow down in the runoff, losing more time with four tyres in gravel than with two.
+In the [ChronoRush footage](https://x.com/chronorushfr/status/2134367657181012290), watch the tyre traces during the slides around 12 and 22 seconds. Here each of the four wheels leaves its own trace when it slips. The [3D line reference](https://media.contentapi.ea.com/content/dam/eacom/ea-accessibility/f1-25/common/drl-3d.png) and [Gran Turismo braking aids](https://www.gran-turismo.com/us/gt7/apex/how_to_get_started/using_driver_assistance/02) informed the visual cues. The original [Formula Racer post](https://x.com/mindblown_ai/status/2134459280837288244) was unavailable for a direct comparison of its handling. The [later video](https://x.com/mindblown_ai/status/2134706705782943940) led to a [full-throttle gravel test](docs/gravel-runoff.md). Both cars now slow down in the runoff, losing more time with four tyres in gravel than with two.
 
 Useful technical background includes [planar vehicle motion](https://www.mathworks.com/help/vdynblks/ref/vehiclebody3dof.html), [Project Chrono's tyre models](https://api.projectchrono.org/wheeled_tire.html), [TUM's trajectory planning](https://github.com/TUMFTM/global_racetrajectory_optimization), [Box2D contact manifolds](https://box2d.org/documentation/md_simulation.html) and [collision impulses and friction](https://gafferongames.com/post/collision_response_and_coulomb_friction/). This game implements its own simplified models.
 
@@ -128,6 +143,7 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run build` | Check the geometry, bundle Three.js and package the web game |
 | `bun run test` | Track consistency, ghost timing and playback, Rust gameplay, determinism and Contract diagnostics |
 | `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |
+| `bun run test:laps` | On the running game, drive and open the telemetry screen, then check every view, corner zoom, comparison, playback, CSV export and four screen sizes |
 | `bun run test:garage` | Check all five selectable models, steering-wheel and road visibility, retries and small screens in the running game |
 | `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
 | `FULL=1 bun run test:circuits` | Also complete four two-lap runs across the two Grand Prix tracks and check timing, results and frame intervals |

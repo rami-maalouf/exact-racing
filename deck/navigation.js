@@ -2,7 +2,7 @@
 // saved races, private invite links, text fields or the pairing panel.
 const remoteChoices = new Set([
   "formula", "gt", "models", "pick-gt3", "pick-touring", "pick-m3", "pick-g63", "cancel-car", "race", "trial", "online", "launch", "watch", "ghost",
-  "camera", "line", "audio", "recover", "pause", "restart", "menu",
+  "camera", "line", "audio", "aids", "gears", "live", "recover", "pause", "restart", "menu",
 ]);
 const remoteLobby = new Set(["quick", "host", "ready", "close", "leave"]);
 
@@ -54,7 +54,8 @@ export function navigation(root) {
   root.addEventListener("pointerdown", clear);
   window.addEventListener("keydown", clear);
   function visibleMenu() {
-    return root.querySelector("dialog[open]") || root.querySelector("#garage:not([hidden]), #pause:not([hidden]), #finish:not([hidden])");
+    // the lap screen opens over the history that called it.
+    return [...root.querySelectorAll("dialog[open]")].at(-1) || root.querySelector("#garage:not([hidden]), #pause:not([hidden]), #finish:not([hidden])");
   }
   function choices(remote) {
     return [...scope.querySelectorAll("button")].filter(b => (!remote || allowed(b)) && visible(b));
