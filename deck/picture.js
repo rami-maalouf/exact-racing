@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
+import { haze } from "./haze.js";
 import { shutter } from "./shutter.js";
 
 // the world and the driver's seat are drawn as linear light into one target.
@@ -256,13 +257,17 @@ const develop = `
   uniform float exposure, sharp;
   varying vec2 at;
   ${squeeze}
+  ${haze.shader}
   void main() {
     // give the edges back what the moving samples soften, but never more than
     // the pixels around them have. a line stays soft.
     ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(picture, 0) - 1;
     vec4 found = texelFetch(picture, p, 0);
     vec3 c = found.rgb;
-    if (found.a > .1) {
+    vec2 aside = swim(at);
+    if (aside != vec2(0.)) {
+      c = textureLod(picture, at + aside, 0.).rgb;
+    } else if (found.a > .1) {
       vec3 n = texelFetch(picture, ivec2(p.x, min(p.y + 1, end.y)), 0).rgb, s = texelFetch(picture, ivec2(p.x, max(p.y - 1, 0)), 0).rgb;
       vec3 e = texelFetch(picture, ivec2(min(p.x + 1, end.x), p.y), 0).rgb, w = texelFetch(picture, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
       vec3 least = min(c, min(min(n, s), min(e, w))), top = max(c, max(max(n, s), max(e, w)));
@@ -373,7 +378,7 @@ export function picture(renderer) {
     catchLight = pass({ picture: shown }, spill),
     veil = pass({ bright: { value: bright.texture } }, spread),
     finish = pass(
-      { picture: shown, glow: { value: glow.texture }, exposure: light.exposure, sharp: given.sharp },
+      { picture: shown, glow: { value: glow.texture }, exposure: light.exposure, sharp: given.sharp, ...haze.uniforms },
       develop,
     );
 
@@ -457,6 +462,7 @@ export function picture(renderer) {
     const { elements } = camera.projectionMatrix;
     camera.updateMatrixWorld();
     look(world, camera);
+    haze.look(camera);
     given.pastFrame.value.copy(given.frame.value);
     given.frame.value.set(width, height, x, y);
     // textures stay as sharp as they are with one sample for each pixel.

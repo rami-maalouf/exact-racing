@@ -1,6 +1,7 @@
 // what lives around the road: the helicopter of the television, which follows the car, and
 // birds that sit beside the road and leave when a car comes. the processor moves one point
 // for each of them, the graphics card does the rest.
+import { haze } from "./haze.js";
 import { light } from "./light.js";
 import * as T from "./three.js";
 import { position } from "./track.js";
@@ -227,6 +228,7 @@ export function life(scene) {
   const fly = helicopter(scene), flutter = birds(scene);
   // after the picture knows where the cars are. the sound finds the helicopter in the state.
   return (state, track, dt) => {
+    haze.heat(state, track);
     // the garage can draw before the simulation has a car.
     if (!state.cars.length) return;
     if (state.paused) dt = 0;
