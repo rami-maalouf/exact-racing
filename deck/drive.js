@@ -7,6 +7,7 @@ import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
 import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
+import { layGround } from "./surface.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
 import { loadGrandstands } from "./circuits/grandstands.js";
@@ -135,13 +136,15 @@ export function trackTextures(manager) {
   function texture(name, repeat = 1) {
     const key = name + ":" + repeat;
     if (!textures.has(key)) {
-      const tree = name.includes("tree") || name === "firs";
-      const dir = name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
-      const src = dir + name + (tree ? ".webp" : ".jpg");
+      const tree = name.includes("tree") || name === "firs",
+        road = name.endsWith("-road");
+      const dir = road || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
+      const src = dir + name + (tree || road ? ".webp" : ".jpg");
       const tex = loader.load(new URL(src, import.meta.url).href);
       if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.colorSpace = name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
+      if (road) tex.format = T.RedFormat;
+      tex.anisotropy = road ? 8 : 4;
       tex.repeat.setScalar(repeat);
       textures.set(key, tex);
     }
@@ -205,6 +208,7 @@ export function createView(canvas, settings) {
       // keep the actual valley in view as far as the corners of each survey.
       camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
       daylight(scene, track.key, texture);
+      layGround(renderer, textures);
       const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
       environment = build(scene, track, texture);
       bindShade(scene.userData.projection);
