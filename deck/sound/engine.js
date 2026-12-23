@@ -6,54 +6,55 @@ import { clamp, ease, Filter, Noise, smooth } from "./tools.js";
 
 // sing, scrub: how its tyres sound at the limit. slicks scrub, road tyres sing.
 // fires: degrees of a cycle of 720 at which the cylinders fire, and the pipe of each.
-// odd: how unlike the cylinders are. blow: milliseconds of the first burst of gas.
-// push: the slower push of the piston. pipe, tail: milliseconds that a wave needs there
-// and back, and how much of it returns. edge: how hard a pulse steepens. hiss: gas that
-// rushes. body: peaks of the car as [hertz, width, decibels]. dark, bright: where the
-// sound ends without and with throttle. intake: the breath, its two resonances and its
-// level. whine: gear teeth. turbo, crackle, valves: levels.
+// odd: how unlike the cylinders are. wild, jitter: how much one bang differs from the next
+// in size and in time. blow: milliseconds of the first burst of gas. push: the slower push
+// of the piston. second: how much of the second pipe the ear gets. pipe, tail: milliseconds
+// that a wave needs there and back, and how much of it returns. edge: how hard a pulse
+// steepens. hiss: gas that rushes. body: peaks of the car as [hertz, width, decibels].
+// dark, bright: where the sound ends without and with throttle. intake: the breath, its two
+// resonances and its level. whine: gear teeth. turbo, crackle, valves: levels.
 export const engines = {
   gt3: {
     redline: 9000, sing: 0.5, scrub: 1,
     fires: [0, 120, 240, 360, 480, 600], pipes: [0, 1, 0, 1, 0, 1],
-    odd: 0.23, wild: 0.22, jitter: 0.014, blow: 0.36, push: 0.44, pipe: [2.52, 2.86, 0.693], tail: [5.62, 0.172], edge: 2.2, hiss: 0.46,
-    body: [[120, 1.2, 2.2], [420, 1.6, 3.6], [980, 2, 4.3], [2100, 1.8, 3.6], [3900, 1.4, 2.2]],
-    dark: 1400, bright: 6100, intake: [410, 2.4, 190, 1.8, 1.13],
-    whine: [0.0262, 23], turbo: 0, crackle: 0.5, valves: 0.5, shift: 0.077, level: 1,
+    odd: 0.27, wild: 0.036, jitter: 0.012, blow: 0.35, push: 0.1, second: 1, pipe: [1.67, 1.2, 0.64], tail: [15, 0.47], edge: 4, hiss: 1.3,
+    body: [[182, 1.2, -1.4], [687, 2, 9.1], [752, 1.6, 6.1], [1550, 1.4, 4.6], [3190, 1.8, 5.1]],
+    dark: 1400, bright: 4700, intake: [430, 1.1, 230, 0.9, 1],
+    whine: [0.0262, 23], turbo: 0, crackle: 0.5, valves: 0.5, shift: 0.077, level: 0.69,
   },
-  touring: { like: "gt3", crackle: 0.35, whine: [0.03, 23], level: 0.9 },
+  touring: { like: "gt3", crackle: 0.35, whine: [0.03, 23], level: 0.62 },
   m3: {
     redline: 7200, sing: 1, scrub: 0.7,
     fires: [0, 120, 240, 360, 480, 600], pipes: [0, 1, 0, 1, 0, 1],
-    odd: 0.23, wild: 0.14, jitter: 0.013, blow: 0.39, push: 0.9, pipe: [3.84, 4.41, 0.488], tail: [9.27, 0.221], edge: 2.6, hiss: 0.5,
-    body: [[95, 1.2, 3.3], [310, 1.5, 3.3], [1080, 2.4, 7.5], [1900, 1.6, 2.5], [3400, 1.4, 0.8]],
-    dark: 1400, bright: 7300, intake: [330, 2, 140, 1.6, 0.616],
-    whine: [0.0116, 27], turbo: 0.25, crackle: 0.9, valves: 0.25, shift: 0.114, level: 1,
+    odd: 0.28, wild: 0.02, jitter: 0.014, blow: 0.8, push: 1.02, second: 0.54, pipe: [2.48, 6.34, 0.23], tail: [13.2, 0.23], edge: 4, hiss: 0.51,
+    body: [[105, 1.2, -1], [299, 1.5, 7.5], [1210, 2.4, 9.8], [1960, 1.6, 3.8], [5380, 1.4, 2.5]],
+    dark: 1400, bright: 4000, intake: [340, 1.1, 170, 0.9, 0.6],
+    whine: [0.0116, 27], turbo: 0.25, crackle: 0.9, valves: 0.25, shift: 0.114, level: 0.82,
   },
   g63: {
     redline: 6500, sing: 1.1, scrub: 0.8,
     // the two banks of a cross plane v8 fire unevenly. that is its burble.
     fires: [0, 90, 180, 270, 360, 450, 540, 630], pipes: [0, 1, 0, 0, 1, 0, 1, 1],
-    odd: 0.22, wild: 0.18, jitter: 0.012, blow: 0.46, push: 1.1, pipe: [4.37, 4.97, 0.545], tail: [10.4, 0.285], edge: 2.4, hiss: 0.39,
-    body: [[70, 1.2, 5.5], [190, 1.4, 4.5], [520, 1.6, 3.6], [1300, 1.6, 1.8], [2800, 1.3, 0.0]],
-    dark: 1800, bright: 6300, intake: [240, 1.8, 110, 1.5, 0.688],
-    whine: [0.0232, 31], turbo: 0.12, crackle: 1, valves: 0.15, shift: 0.165, level: 1.1,
+    odd: 0.63, wild: 0.2, jitter: 0.016, blow: 0.35, push: 1.8, second: 1, pipe: [2.1, 4.19, 0.78], tail: [12.4, 0.21], edge: 3.38, hiss: 0.41,
+    body: [[67, 1.2, 3.9], [232, 1.4, 10], [605, 1.6, 1.6], [624, 1.6, 6.7], [2130, 1.3, 2.5]],
+    dark: 1800, bright: 2500, intake: [250, 1.1, 120, 0.9, 0.65],
+    whine: [0.0232, 31], turbo: 0.12, crackle: 1, valves: 0.15, shift: 0.165, level: 0.61,
   },
   vector: {
     redline: 8200, sing: 0.7, scrub: 0.9,
     fires: [0, 90, 180, 270, 360, 450, 540, 630], pipes: [0, 1, 0, 1, 0, 1, 0, 1],
-    odd: 0.2, wild: 0.2, jitter: 0.014, blow: 0.3, push: 0.44, pipe: [2.2, 2.5, 0.68], tail: [5, 0.2], edge: 2.2, hiss: 0.46,
+    odd: 0.2, wild: 0.05, jitter: 0.01, blow: 0.3, push: 0.44, second: 1, pipe: [2.2, 2.5, 0.68], tail: [5, 0.2], edge: 2.2, hiss: 0.46,
     body: [[130, 1.2, 2.5], [520, 1.6, 4], [1150, 2, 4.5], [2400, 1.8, 3.4], [4300, 1.4, 2]],
-    dark: 1500, bright: 6600, intake: [460, 2.2, 210, 1.8, 0.9],
+    dark: 1500, bright: 6600, intake: [460, 1.1, 240, 0.9, 0.8],
     whine: [0.07, 21], turbo: 0, crackle: 0.6, valves: 0.4, shift: 0.06, level: 1,
   },
   formula: {
     redline: 13000, sing: 0.3, scrub: 1,
     // a v6 with 90 degrees between its banks: pulses in pairs, 90 and 150 degrees apart.
     fires: [0, 90, 240, 330, 480, 570], pipes: [0, 1, 0, 1, 0, 1],
-    odd: 0.24, wild: 0.16, jitter: 0.029, blow: 0.21, push: 0.25, pipe: [1.55, 1.66, 0.452], tail: [3.52, 0.207], edge: 2, hiss: 0.45,
+    odd: 0.24, wild: 0.1, jitter: 0.021, blow: 0.21, push: 0.25, second: 1, pipe: [1.55, 1.66, 0.452], tail: [3.52, 0.207], edge: 2, hiss: 0.45,
     body: [[160, 1.2, 1.2], [520, 1.8, 4.1], [1080, 2, 3.5], [2300, 1.8, 1.7], [4200, 1.4, 0.6]],
-    dark: 1900, bright: 4800, intake: [600, 2, 260, 1.8, 0.304],
+    dark: 1900, bright: 4800, intake: [600, 1.1, 280, 0.9, 0.3],
     whine: [0.0779, 19], turbo: 0.8, crackle: 0.55, valves: 0.2, shift: 0.035, level: 1,
   },
 };
@@ -96,7 +97,7 @@ export class Engine {
     this.gear = this.cut = this.blip = this.heat = this.bang = this.clack = 0;
     this.fuel = 0;
     this.fuelAt = -1;
-    this.load = this.spool = this.waste = this.shaft = this.mesh = this.stutter = 0;
+    this.load = this.spool = this.waste = this.shaft = this.mesh = this.stutter = this.sway = this.drift = 0;
   }
 
   // fuel goes off in the pipe at sample i of the next block.
@@ -135,7 +136,11 @@ export class Engine {
     const power = (0.24 + 0.76 * load ** 0.8) * (0.42 + 0.58 * revs);
     const rough = kind.wild + 0.5 * (1 - load) * (1 - revs) ** 2 + 0.1 * (1 - load);
     const cb = 1 - Math.exp(-1000 / (kind.blow * rate));
-    const from = this.step || rpm / 120 / rate, slope = (rpm / 120 / rate - from) / n;
+    // a crank never turns quite evenly: the gears, the tyres and the road pull at it.
+    this.drift += (noise.next() - this.drift) * (1 - Math.exp(-40 * seconds));
+    this.sway += (this.drift - this.sway) * (1 - Math.exp(-40 * seconds));
+    const pace = ((rpm / 120) * (1 + 0.06 * this.sway)) / rate;
+    const from = this.step || pace, slope = (pace - from) / n;
     const cp = 1 - Math.exp(-from * 13);
     const kb = 2.7 / cb, kp = (2.7 * kind.push) / cp;
     const ring = kind.pipe[2], echo = kind.tail[1], edge = kind.edge * (0.6 + 0.8 * load);
@@ -153,7 +158,7 @@ export class Engine {
     const whistle = kind.turbo * this.spool * this.spool * 0.05, sigh = kind.turbo * this.waste * 0.6;
     const teeth = ((rpm / 60) * kind.whine[1]) / rate;
     const whine = kind.whine[0] * (0.25 + 0.75 * Math.abs(load - 0.1)) * revs;
-    const valves = kind.valves * 0.5 * revs ** 1.4;
+    const valves = kind.valves * 0.5 * revs ** 1.4, loud = 0.4 * kind.level * (0.5 + 0.5 * load);
 
     let { turn, next, early, place, thin, soft, softer, bang, clack, mesh, shaft } = this, step = from;
     const [d0, d1, d2] = this.delay, [l0, l1, l2] = lines;
@@ -215,7 +220,7 @@ export class Engine {
       loss[2] += (l2[(p - w2) & mask] * (1 - f2) + l2[(p - w2 - 1) & mask] * f2 - loss[2]) * cl;
       l0[p] = left - ring * loss[0];
       l1[p] = right - ring * loss[1];
-      let x = l0[p] + l1[p] - echo * loss[2];
+      let x = l0[p] + kind.second * l1[p] - echo * loss[2];
       l2[p] = x;
       place++;
       thin += (x - thin) * ch;
@@ -224,10 +229,11 @@ export class Engine {
       for (let k = 0; k < 5; k++) x += body[k].gain * body[k].run(x);
       soft += (x - soft) * cs;
       softer += (soft - softer) * cs;
-      exhaust[i] = 0.4 * (0.35 * soft + 0.65 * softer);
+      exhaust[i] = loud * (0.35 * soft + 0.65 * softer);
 
       if (!sharp) continue;
-      const pull = (a + b) * breath;
+      // the driver sits nearer to the breath of one bank.
+      const pull = (1.2 * a + 0.8 * b) * breath;
       const howl = this.runner.run(pull * 9), chest = this.box.run(pull * 12);
       clack *= snap;
       let y = howl + chest + white * 0.1 * breath * (0.3 + Math.abs(howl)) + this.tick.run(white * clack) * valves;
@@ -242,6 +248,6 @@ export class Engine {
       }
       intake[i] = 0.4 * y;
     }
-    Object.assign(this, { turn, next, early, place, thin, soft, softer, bang, clack, mesh, shaft, step: rpm / 120 / rate });
+    Object.assign(this, { turn, next, early, place, thin, soft, softer, bang, clack, mesh, shaft, step: pace });
   }
 }

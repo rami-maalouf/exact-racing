@@ -69,13 +69,16 @@ function marshalPost(ctx, ground, s, boards, slot) {
     block(p, 0, a, 0.5, 2.76, 0.92, 0.14, white);
   }
   for (const a of [-1.53, -0.36, 1.37]) {
-    const x = 0.83 - random() * 0.6;
+    // the last one stands at the rail with a flag.
+    const inside = 0.83 - random() * 0.6,
+      x = a > 1 ? 0.93 : inside;
     block(p, x, a, 0.47, 0.3, 0.87, 0.37, steel);
     block(p, x, a, 1.32, 0.4, 0.67, 0.47, 0xe74a0f);
     block(p, x, a, 1.52, 0.42, 0.089, 0.49, white);
     solid(local(p, x, 2.1, a), 0.26, 0.32, 0.26, 0xd39878, 0, 0, 0, 340, stone);
     block(p, x, a, 2.2, 0.26, 0.11, 0.27, white);
   }
+  ctx.flags.hold(p, 1.41, 1.84, 1.21, s);
   beam(local(p, 0, 0, 2.51), local(p, 0, 6.2, 2.51), 0.07, alloy);
   block(p, 0, 2.51, 4.25, 0.17, 0.8, 0.44, white);
 
