@@ -308,25 +308,27 @@ def build():
             twin.matrix_basis = child.matrix_basis.copy()
             keep.add(twin)
 
-    # the rear light band lives in the paint texture; the game wants a real
-    # mesh to clone for the brake glow. a panel pulled onto the rounded
-    # rear fascia makes the mask shape.
-    z0, z1 = 0.52, 0.72
-    steps = 24
+    # the rear lamps live in the paint texture at the decklid corners; the
+    # game wants a real mesh to clone for the brake glow. two small patches
+    # pulled onto the rounded rear fascia sit on the painted pair - not a
+    # full-width bar.
+    z0, z1 = 0.60, 0.92
     shell = [o for o in chassis.children if o.name in ("Paint", "Trim", "Metal")]
     verts, faces = [], []
-    for i in range(steps + 1):
-        x = -0.62 + 1.24 * i / steps
-        rear_y = max(
-            ((o.matrix_world @ v.co).y for o in shell for v in o.data.vertices
-             if abs((o.matrix_world @ v.co).x - x) < 0.12 and z0 - 0.15 < (o.matrix_world @ v.co).z < z1 + 0.15),
-            default=None,
-        )
-        if rear_y is None:
-            rear_y = max(v.co.y for o in shell for v in o.data.vertices)
-        verts += [(x, rear_y + 0.004, z0), (x, rear_y + 0.004, z1)]
-    for i in range(steps):
-        faces.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    for xa, xb in ((-0.88, -0.48), (0.48, 0.88)):
+        steps, ring = 8, len(verts)
+        for i in range(steps + 1):
+            x = xa + (xb - xa) * i / steps
+            rear_y = max(
+                ((o.matrix_world @ v.co).y for o in shell for v in o.data.vertices
+                 if abs((o.matrix_world @ v.co).x - x) < 0.12 and z0 - 0.15 < (o.matrix_world @ v.co).z < z1 + 0.15),
+                default=None,
+            )
+            if rear_y is None:
+                rear_y = max(v.co.y for o in shell for v in o.data.vertices)
+            verts += [(x, rear_y + 0.004, z0), (x, rear_y + 0.004, z1)]
+        for i in range(steps):
+            faces.append((ring + 2 * i, ring + 2 * i + 1, ring + 2 * i + 3, ring + 2 * i + 2))
     mesh = bpy.data.meshes.new("Brakelight")
     mesh.from_pydata(verts, [], faces)
     lamp = bpy.data.objects.new("Brakelight", mesh)
