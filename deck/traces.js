@@ -10,7 +10,7 @@ const { clamp, smoothstep } = T.MathUtils;
 const spread = (width) => (Math.random() - 0.5) * width;
 const colour = (r, g, b) => new T.Color().setRGB(r, g, b);
 const smoke = colour(0.8, 0.81, 0.84), rubber = colour(0.03, 0.03, 0.033), fire = colour(9, 5.4, 2.1);
-const flame = colour(5, 1.7, 0.35), root = colour(0.9, 1.6, 5), soot = colour(0.16, 0.15, 0.14);
+const flame = colour(1.6, 0.52, 0.1), root = colour(0.3, 0.55, 1.7), soot = colour(0.16, 0.15, 0.14);
 const turf = [colour(0.1, 0.14, 0.035), colour(0.075, 0.1, 0.03), colour(0.1, 0.07, 0.04)];
 const straw = colour(0.36, 0.33, 0.2);
 // the traps of the ardennes are pale and creamy, those of styria grey, and the coast has sand.
@@ -102,14 +102,14 @@ export function tyreTraces(scene) {
   }
 
   // sparks from the floor of the formula car and from a body on a wall.
-  function strike(history, c, dt, x, y, z, vx, vz, sn, cs) {
+  function strike(history, c, dt, x, y, z, vx, vz, sn, cs, { grade, bank }) {
     const { body, knock } = c.ride, right = -c.ride.tyres[0].y;
-    for (let n = births(history, "floor", 1300 * body.scrape * Math.min(1, Math.abs(c.speed) / 40), dt); n > 0; n--) {
+    for (let n = births(history, "floor", 4200 * body.scrape * Math.min(1, Math.abs(c.speed) / 40), dt); n > 0; n--) {
       const along = -0.9 + 1.1 * Math.random(), across = spread(0.34), keep = 0.55 + 0.42 * Math.random();
       air.add(
-        "spark", x + sn * along + cs * across, y + 0.02, z - cs * along + sn * across,
+        "spark", x + sn * along + cs * across, y + 0.02 + grade * along + bank * across, z - cs * along + sn * across,
         vx * keep + spread(3.4), 0.3 + 3 * Math.random() ** 2, vz * keep + spread(3.4),
-        0.25 + 0.6 * Math.random(), 0.007 + 0.011 * Math.random() ** 2, 0, 1, y, fire,
+        0.2 + 0.6 * Math.random() ** 2, 0.004 + 0.009 * Math.random() ** 3, 0, 1, y, fire,
       );
     }
     const wall = knock.force > 1.5 ? Math.min(60, 8 * knock.force) : 0;
@@ -121,7 +121,7 @@ export function tyreTraces(scene) {
     for (let n = count; n > 0; n--) {
       const [across, along] = history.at, keep = 0.35 + 0.5 * Math.random(), away = -Math.sign(across) * 3.5 * Math.random();
       air.add(
-        "spark", x + cs * across + sn * along, y + 0.25 + 0.4 * Math.random(), z + sn * across - cs * along,
+        "spark", x + cs * across + sn * along, y + 0.25 + 0.4 * Math.random() + grade * along + bank * across, z + sn * across - cs * along,
         vx * keep + cs * away + spread(3), 0.5 + 3.5 * Math.random(), vz * keep + sn * away + spread(3),
         0.2 + 0.5 * Math.random(), 0.01 + 0.012 * Math.random(), 0, 1, y, fire,
       );
@@ -129,18 +129,18 @@ export function tyreTraces(scene) {
   }
 
   // a bang in the pipes: a short flame, blue at its root, and a puff of soot.
-  function burst({ ends, size, ago }, x, y, z, vx, vz, sn, cs) {
+  function burst({ ends, size, ago }, x, y, z, vx, vz, sn, cs, { grade, bank }) {
     for (const [right, up, along] of ends) {
-      const a = x + sn * along + cs * right, b = z - cs * along + sn * right;
+      const a = x + sn * along + cs * right, b = z - cs * along + sn * right, high = y + up + grade * along + bank * right;
       const out = Math.abs(right) > 0.8 ? Math.sign(right) * 5 : 0, back = out ? 0 : 7;
       for (let n = 0; n < 4; n++) {
         const push = 0.3 + 0.7 * Math.random();
         air.add(
-          "flame", a, y + up, b, vx - sn * back * push + cs * out * push + spread(0.8), 0.5 * Math.random(), vz + cs * back * push + sn * out * push + spread(0.8),
+          "flame", a, high, b, vx - sn * back * push + cs * out * push + spread(0.8), 0.5 * Math.random(), vz + cs * back * push + sn * out * push + spread(0.8),
           0.05 + 0.09 * size * Math.random() - ago * 0.5, 0.11 + 0.1 * size, 0.55 * size, 1, y, n ? flame : root,
         );
       }
-      air.add("cloud", a, y + up, b, vx * 0.7, 0.4, vz * 0.7, 0.6, 0.16, 0.7, 0.1 * size, y, soot);
+      air.add("cloud", a, high, b, vx * 0.7, 0.4, vz * 0.7, 0.6, 0.16, 0.7, 0.1 * size, y, soot);
     }
   }
 
@@ -159,6 +159,7 @@ export function tyreTraces(scene) {
     }
     if (state.paused || state.phase !== "racing" || dt <= 0) return;
     const { width } = contact;
+    air.begin(Math.min(0.1, dt));
     state.cars.forEach((c, i) => {
       const history = (cars[i] ??= { wheels: c.ride.tyres.map(() => ({})) });
       const p = track.at(c.s), sn = Math.sin(c.h), cs = Math.cos(c.h), turn = c.h - p.h;
@@ -167,8 +168,10 @@ export function tyreTraces(scene) {
       wind.windCars.value[i].set(x, z, vx, vz);
       const near = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < far ** 2;
       const floor = p.y + c.offset * p.bank;
-      if (near && c.fire.size) burst(c.fire, x, floor, z, vx, vz, sn, cs);
-      if (near) strike(history, c, dt, x, floor, z, vx, vz, sn, cs);
+      air.along(vx, p.grade * c.speed + p.bank * c.lateral, vz, 0);
+      if (near && c.fire.size) burst(c.fire, x, floor, z, vx, vz, sn, cs, p);
+      air.along(vx, p.grade * c.speed + p.bank * c.lateral, vz, Math.min(0.1, dt));
+      if (near) strike(history, c, dt, x, floor, z, vx, vz, sn, cs, p);
       c.ride.tyres.forEach((t, k) => {
         const w = history.wheels[k], a = x + sn * t.x + cs * t.y, b = z - cs * t.x + sn * t.y;
         const y = p.y + t.side * p.bank + p.grade * (t.x * Math.cos(turn) - t.y * Math.sin(turn)) + Math.max(0, t.ground);

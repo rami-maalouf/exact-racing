@@ -20,17 +20,17 @@ export function exhaust(id) {
   const fire = { ends, size: 0, ago: 0 };
   const wait = [];
   let gear = 0, pushed = false, heat = 0, luck = 0;
-  // the same drive always gives the same bangs, also in a replay.
+  // the luck comes from the revolutions of the moment, so the same drive gives the same bangs.
   const chance = () => (luck = (luck * 9301 + 49297) % 233280) / 233280;
 
   function step(car, dt) {
     const revs = car.rpm / redline, throttle = Math.max(0, car.throttle);
     fire.size = 0;
     if (dt > 0) {
-      luck = (luck + Math.round(car.rpm)) % 233280;
       heat += (throttle * revs - heat) * Math.min(1, dt * (throttle > 0.3 ? 2.5 : 0.7));
       if (throttle > 0.6) pushed = true;
       const lift = pushed && throttle < 0.2, down = car.gear < gear && car.gear > 0;
+      if (down || lift) luck = (Math.round(car.rpm) * 37 + car.gear * 7919) % 233280;
       if (heat > 0.2 && revs > 0.5 && (down || lift) && chance() < wild) {
         const count = 1 + Math.floor(chance() * 2.6 * wild);
         for (let i = 0; i < count; i++) wait.push([0.03 + 0.09 * i + 0.05 * chance(), (0.35 + 0.65 * chance()) * Math.min(1, heat + 0.3)]);

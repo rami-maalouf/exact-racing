@@ -43,21 +43,25 @@ const vertexShader = `
         ground += dot(rise, place.xz - birth.xz);
         place.y = max(place.y + dot(rise, place.xz - birth.xz), ground + .36 * size);
       }
-      float turn = seed * 6.283 + age * (seed - .5) * 1.4, sn = sin(turn), cs = cos(turn);
       vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
       vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
       vec3 ahead = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+      // a fast cloud is drawn out along its way. a slow one is round and turns.
+      vec2 way = vec2(dot(right, pace), dot(up, pace));
+      float drawn = kind == 0. ? min(.75, .07 * length(way)) : .5;
+      float turn = (kind == 0. && drawn > .05 ? atan(way.y, way.x) + (seed - .5) : seed * 6.283) + age * (seed - .5) * 1.4;
+      float sn = sin(turn), cs = cos(turn);
       vec3 across = cs * right + sn * up, high = cs * up - sn * right;
       toSun = vec3(dot(sun, across), dot(sun, high), dot(sun, ahead));
       float number = floor(seed * 4.);
       tile = (vec2(mod(number, 2.), floor(number / 2.)) + mix(vec2(.01), vec2(.99), uv)) / 2.;
-      vec3 corner = place + (across * position.x + high * position.y) * size;
+      vec3 corner = place + (across * position.x * (1. + drawn) + high * position.y * (1. - .3 * drawn)) * size;
       view = (viewMatrix * vec4(corner, 1.)).xyz;
       // it ends softly on the ground, not on a line.
       above = (corner.y - ground) / (.2 * size);
-      // it appears at once, thins out slowly and never fills the whole picture.
+      // a flame is there at once, a cloud nearly. it thins out and never fills the whole picture.
       float far = length((viewMatrix * vec4(place, 1.)).xyz);
-      tint.a *= smoothstep(0., .07, age) * pow(1. - t, 1.4) * smoothstep(.35, 1.1, far / size);
+      tint.a *= (kind == 3. ? 1. : smoothstep(0., .07, age)) * pow(1. - t, 1.4) * smoothstep(.35, 1.1, far / size);
     } else {
       // up, down and once more up, lower. the road takes its speed.
       float drop = pace.y + sqrt(pace.y * pace.y + 19.62 * max(0., place.y - ground)), land = drop / 9.81;
@@ -74,10 +78,11 @@ const vertexShader = `
       // the eye sees a fast thing as a line, because it looks for a moment.
       vec3 middle = (viewMatrix * vec4(place, 1.)).xyz;
       tile = vec2(seed);
-      vec2 trail = (mat3(viewMatrix) * (pace - eyePace)).xy * (kind == 2. ? .028 : .008);
+      vec3 ray = normalize(middle), trail = mat3(viewMatrix) * (pace - eyePace) * (kind == 2. ? .02 : .008);
+      trail -= ray * dot(ray, trail);
       float far = length(trail);
-      vec2 along = far > 1e-4 ? trail / far : vec2(cos(seed * 6.3), sin(seed * 6.3));
-      view = middle + vec3(along * position.y * (size + far) + vec2(along.y, -along.x) * position.x * size, 0.);
+      vec3 along = far > 1e-4 ? trail / far : vec3(cos(seed * 6.3), sin(seed * 6.3), 0.);
+      view = middle + along * position.y * (size + far) + cross(ray, along) * position.x * size;
       if (kind == 1.) tint.a *= min(1., 1.6 * size / (size + far) + .25) * (1. - smoothstep(.8, 1., t));
       else tint.rgb *= mix(vec3(1.), vec3(1., .42, .16), t) * (1. - t) * (1. - t);
     }
@@ -118,7 +123,8 @@ const fragmentShader = `
     } else if (kind < 2.5) {
       colour *= exp(-3. * at.x * at.x) * (1. - smoothstep(.5, 1., at.y * at.y));
     } else {
-      colour *= pow(max(0., 1. - r), 1.5) * (.3 + 1.4 * texture2D(puffs, tile).a);
+      float gas = texture2D(puffs, tile).a;
+      colour *= max(0., 1. - r) * gas * gas * 1.6;
     }
     if (cover < .004) discard;
     if (kind < 1.5) colour = colour * haze + veil;
@@ -150,8 +156,8 @@ export function particles(scene) {
   mesh.visible = false;
   mesh.renderOrder = 1;
   scene.add(mesh);
-  const lastEye = new T.Vector3();
-  let next = 0, fresh = 0, until = 0;
+  const lastEye = new T.Vector3(), way = new T.Vector3();
+  let next = 0, fresh = 0, until = 0, span = 0;
 
   function clear() {
     geometry.instanceCount = next = fresh = until = 0;
@@ -167,22 +173,32 @@ export function particles(scene) {
     load() {
       uniforms.puffs.value ??= new T.TextureLoader().load(new URL("./puffs.webp", import.meta.url).href);
     },
+    begin(dt) {
+      uniforms.now.value += dt;
+    },
+    // what a moving car throws was born on its way since the last picture, not all at its end.
+    along(vx, vy, vz, seconds) {
+      way.set(vx, vy, vz);
+      span = seconds;
+    },
     // ground: the height of the ground below. size and more: metres now, and metres that it
     // grows. strength: how much it covers. tone: a linear colour, above one if it glows.
     add(kind, x, y, z, vx, vy, vz, life, size, more, strength, ground, tone) {
-      const now = uniforms.now.value, k = 4 * next, [birth, push, shape, tint] = parts;
-      birth.array[k] = x;
-      birth.array[k + 1] = y;
-      birth.array[k + 2] = z;
+      const back = span * Math.random(), now = uniforms.now.value - back, k = 4 * next, [birth, push, shape, tint] = parts;
+      birth.array[k] = x - way.x * back;
+      birth.array[k + 1] = y - way.y * back;
+      birth.array[k + 2] = z - way.z * back;
       birth.array[k + 3] = now;
+      // who keeps half of the speed of the car also keeps half of its climb.
+      const share = (vx * way.x + vz * way.z) / Math.max(1, way.x * way.x + way.z * way.z);
       push.array[k] = vx;
-      push.array[k + 1] = vy;
+      push.array[k + 1] = vy + way.y * share;
       push.array[k + 2] = vz;
       push.array[k + 3] = life;
       shape.array[k] = size;
       shape.array[k + 1] = more;
       shape.array[k + 2] = strength;
-      shape.array[k + 3] = ground;
+      shape.array[k + 3] = ground - way.y * back;
       tint.array[k] = tone.r;
       tint.array[k + 1] = tone.g;
       tint.array[k + 2] = tone.b;
@@ -195,7 +211,6 @@ export function particles(scene) {
     // after the births of a frame. it sends only the new ones. road: the ground at the player.
     draw(dt, camera, { h, grade, bank }) {
       uniforms.rise.value.set(grade * Math.sin(h) + bank * Math.cos(h), bank * Math.sin(h) - grade * Math.cos(h));
-      uniforms.now.value += dt;
       if (dt > 0) uniforms.eyePace.value.subVectors(camera.position, lastEye).divideScalar(dt);
       lastEye.copy(camera.position);
       mesh.visible = uniforms.now.value < until;
