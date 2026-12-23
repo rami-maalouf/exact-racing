@@ -1,7 +1,7 @@
 import * as T from "../three.js";
 import { spectators } from "../circuit.js";
-import { anchor, local } from "./kit.js";
-import { sites } from "./sites.js";
+import { local } from "./kit.js";
+import { rise, sites, stand, stands, tread } from "./sites.js";
 
 const silver = 0xb5b9b9,
   white = 0xdbdcdb,
@@ -42,13 +42,11 @@ function roof(ctx, p, length, depth, level, type) {
   shadow({ ...local(p, mid), h: p.h }, front - back, length, level, 0.65);
 }
 
-function stand(ctx, crowd, p, length, count, style, shade = "", height = 1.7) {
+function bleacher(ctx, crowd, p) {
   // p is the front edge of a level bank, looking into the direction of travel.
   const { block, beam, clear, shadow, random } = ctx;
-  const tread = 0.81,
-    rise = 0.39,
-    depth = count * tread,
-    half = length / 2;
+  const { length, depth, rows: count, first: height, seats: style } = p;
+  const half = length / 2;
   const level = height + count * rise;
   const top = level + 5.1;
   const centre = { ...local(p, -depth * 0.5), h: p.h };
@@ -98,19 +96,16 @@ function stand(ctx, crowd, p, length, count, style, shade = "", height = 1.7) {
       beam(local(p, -0.3, height - 1, a), local(p, -0.3, -6, a + 8), 0.12, iron);
     }
   }
-  if (shade) roof(ctx, p, length, depth, top, shade);
+  if (p.roof) roof(ctx, p, length, depth, top, p.roof);
 }
 
 const models = new Map();
 
-export async function loadGrandstands() {
-  const loader = new T.GLTFLoader();
-  await Promise.all(
-    Object.values(sites).map(async ({ name }) => {
-      const { scene } = await loader.loadAsync(new URL("./" + name + ".glb", import.meta.url).href);
-      models.set(name, scene);
-    }),
-  );
+export async function loadStand(key) {
+  const { name } = sites[key];
+  if (models.has(name)) return;
+  const file = new URL("./" + name + ".glb", import.meta.url).href;
+  models.set(name, (await new T.GLTFLoader().loadAsync(file)).scene);
 }
 
 function featureStand(ctx, crowd) {
@@ -164,43 +159,9 @@ function featureStand(ctx, crowd) {
 }
 
 export function grandstands(ctx) {
-  const { track, mesh, random, spa } = ctx;
+  const { track, mesh, random } = ctx;
   const crowd = spectators(mesh, random);
-  const add = (...args) => stand(ctx, crowd, ...args);
-  const left = (s, d, y = 0) => anchor(track.at(s), -d, y);
-  const right = (s, d, y = 0) => {
-    const p = anchor(track.at(s), d, y);
-    p.h += Math.PI;
-    return p;
-  };
-  const fixed = (x, z, y, deg) => ({ x, z, y, h: (deg * Math.PI) / 180 });
-  if (spa) {
-    add(left(58, 20.1, 1.2), 90, 23, "red", "red", 2.7);
-    add(left(153, 21.3, 1), 91, 17, "steel");
-    add(fixed(-183, -398, 424, 79), 89, 14, "steel", "silver");
-    add(fixed(-101, -361, 420.8, 115), 76, 15, "red");
-    add(fixed(60, -261, 412.4, 122), 98, 15, "steel");
-    add(fixed(147, -188, 406, 132), 93, 25, "steel", "silver", 2.7);
-    add(fixed(253, -67, 394, 139), 111, 15, "blue");
-    featureStand(ctx, crowd);
-    add(left(2460, 60, 2.2), 78, 13, "steel");
-    add(right(3930, 71, 5.2), 157, 17, "blue");
-    add(left(4552, 63, 4), 73, 14, "steel");
-    add(left(6723, 56, 1.8), 87, 16, "red", "silver");
-    add(fixed(17, 94, 416, -31.6), 53, 15, "steel");
-  } else {
-    featureStand(ctx, crowd);
-    add(fixed(-365, 146, 694, -101), 101, 20, "steel");
-    add(fixed(-555, 49, 701, -33.3), 65, 21, "blue", "silver", 1.92);
-    add(fixed(-618, -49, 703, -33.3), 161, 22, "steel", "silver", 1.92);
-    add(fixed(-706, -198, 703, -28.8), 152, 20, "blue");
-    add(fixed(-758, -291, 705, -25), 57, 19, "blue");
-    add(left(1360, 53, 3.2), 83, 17, "red");
-    add(left(1446, 62, 4.1), 130, 15, "steel");
-    add(left(2190, 72, 6), 120, 22, "blue");
-    add(left(2362, 60, 6.3), 124, 18, "red");
-    add(right(3100, 61, 4), 74, 12, "blue");
-    add(left(3947, 53, 2.9), 99, 24, "steel");
-  }
+  featureStand(ctx, crowd);
+  for (const site of stands[track.key]) bleacher(ctx, crowd, stand(track, site));
   return crowd;
 }

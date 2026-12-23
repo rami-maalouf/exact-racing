@@ -66,7 +66,7 @@ root.innerHTML = `
       <div class="settings">
         ${carChoices}
         <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
-        <div class="details"></div>
+        <div class="details" role="status"></div>
         ${action("launch", "Start race")}
         <div class="secondary">
           <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
@@ -136,7 +136,7 @@ const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
 const guest = raceBook(circuits);
 const signedIn = profile();
-let book, account, identity, log, scope, online, solo, picker;
+let view, book, account, identity, log, scope, online, solo, picker;
 const options = {
   model: selectedCar(new URL(location.href).searchParams.get("car")),
   get formula() { return this.model === "formula"; },
@@ -180,6 +180,24 @@ function selectTrack(next) {
   const url = new URL(location.href);
   url.searchParams.set("track", track.key);
   history.replaceState(history.state, "", url);
+}
+// nobody starts on a circuit before its land is here.
+let visiting, trouble;
+const waiting = () => !!visiting || picker?.loading;
+async function visit(next) {
+  const trip = (visiting = {});
+  selectTrack(next);
+  choices();
+  try {
+    await view.prepare(options.model, next.key);
+  } catch {
+    if (trip !== visiting) return;
+    selectTrack(view.circuit);
+    trouble = "Couldn’t load " + next.name + ". Check your connection and try again.";
+  }
+  if (trip !== visiting) return;
+  visiting = null;
+  choices();
 }
 function setGhost(enabled) {
   options.ghost = enabled;
@@ -277,7 +295,8 @@ function choices() {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
   const mode = options.trial ? "Solo" : "4 drivers";
-  set(".details", mode + "   /   2 laps");
+  set(".details", trouble || (visiting ? "Loading " + track.name + "…" : mode + "   /   2 laps"));
+  for (const id of ["launch", "watch", "online"]) $('#garage [data-action="' + id + '"]').disabled = waiting();
   set(".primary span", options.trial ? "Start time trial" : "Start race");
   const best = record();
   set("#record", best ? "Personal best   " + time(best) : "");
@@ -413,6 +432,7 @@ function send(id) {
 }
 function act(id) {
   if (!ready || !state) return;
+  trouble = "";
   if (id === "controls") {
     if (!inputs.open && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
     inputs.toggle();
@@ -431,10 +451,9 @@ function act(id) {
     if (!["camera", "audio", "line", "live"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
-  if (picker.loading && ["launch", "watch", "online"].includes(id)) return;
+  if (waiting() && ["launch", "watch", "online"].includes(id)) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
-    selectTrack(circuit(id.slice(6)));
-    choices();
+    visit(circuit(id.slice(6)));
     return;
   }
   switch (id) {
@@ -754,8 +773,8 @@ async function refreshProfile() {
 }
 
 async function boot() {
-  const view = createView($("#asphalt"), $("#garage .settings"));
-  const initial = view.prepare(options.model);
+  view = createView($("#asphalt"), $("#garage .settings"));
+  const initial = view.prepare(options.model, track.key);
   picker = carPicker(root, options, view.prepare, choices);
   identity = await signedIn;
   function changed() {
@@ -764,7 +783,7 @@ async function boot() {
     if (finishedRun && book.backed?.(finishedRun)) set(".save-state", "Saved to your account");
   }
   book = identity?.player ? driverBook(circuits, identity.player.number, changed) : guest;
-  await Promise.all([initial, view.models, book.ready, guest.ready]);
+  await Promise.all([initial, book.ready, guest.ready]);
   account = accountPanel(root, icon, identity, book, guest, changed);
   online = multiplayer(root, identity, icon, {
     accountChanged,

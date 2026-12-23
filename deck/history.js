@@ -315,7 +315,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
         loading = run;
         startAudio();
         try {
-          const [frames] = await Promise.all([book.read(run), prepare(vehicleId(run))]);
+          const [frames] = await Promise.all([book.read(run), prepare(vehicleId(run), run.circuit)]);
           const drive = playback(run, frames);
           if (loading !== run || run !== selected || !dialog.open) return;
           if (button.dataset.log === "review") watch(drive);

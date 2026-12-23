@@ -9,8 +9,7 @@ import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
-import { loadGrandstands } from "./circuits/grandstands.js";
-import { buildGrandPrix } from "./circuits/venue.js";
+import { buildGrandPrix, prepareVenue, venueReady } from "./circuits/venue.js";
 
 const clamp = T.MathUtils.clamp;
 const delta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -161,7 +160,7 @@ export function createView(canvas, settings) {
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   let scene, environment, selected, reflections;
   const lighting = circuitLight();
-  const { build: buildCar, prepare } = garage(lighting);
+  const { build: buildCar, prepare: prepareCar } = garage(lighting);
   const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
@@ -184,7 +183,9 @@ export function createView(canvas, settings) {
     }
     return teams.get(id);
   }
-  const models = loadGrandstands();
+  // the car, and the land of a circuit that does not stand yet.
+  const prepare = (id, key) =>
+    Promise.all([prepareCar(id), key && key !== selected?.key && prepareVenue(key)]);
   let panelEdge = 0;
   function resize() {
     panelEdge = 0;
@@ -198,6 +199,8 @@ export function createView(canvas, settings) {
   function draw(state, options, dt, now, track, ghost) {
     let previousMaterials, cockpit;
     if (track !== selected) {
+      // the last picture stays until the land of the new circuit is here.
+      if (!venueReady(track.key)) return void prepareVenue(track.key).catch(() => {});
       fleetGroup.removeFromParent();
       if (scene) previousMaterials = disposeCircuit(scene, textures);
       scene = new T.Scene();
@@ -305,5 +308,11 @@ export function createView(canvas, settings) {
     // wait for the new scene to acquire shared shaders before releasing the old materials.
     previousMaterials?.forEach((material) => material.dispose());
   }
-  return { draw, models, prepare };
+  return {
+    draw,
+    prepare,
+    get circuit() {
+      return selected;
+    },
+  };
 }

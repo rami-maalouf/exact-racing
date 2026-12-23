@@ -40,8 +40,9 @@ and remeasured centre lines from Tomislav Bacinger's F1 Circuits.
 Copyright (c) 2019-2025 Tomislav Bacinger. See survey/geometry-license.txt.
 https://github.com/bacinger/f1-circuits
 
-Source: Service public de Wallonie (SPW), 2021-2022 and 2026.
-Wallonie MNT and MNS LiDAR 2021-2022, orthophotographies printemps 2026.
+Source: Service public de Wallonie (SPW), 2021-2022, 2023 and 2026.
+Wallonie MNT and MNS LiDAR 2021-2022, orthophotographies été 2023,
+été 2023 IR and printemps 2026.
 https://geoportail.wallonie.be/catalogue/a004e570-99d6-4fe5-b83d-49b774409278.html
 https://geoservices.wallonie.be/arcgis/rest/services/RELIEF/WALLONIE_MNS_2021_2022/MapServer
 https://geoportail.wallonie.be/catalogue/529f7bfd-ad1c-402e-94c9-4c6c1e88d5ae.html
@@ -52,14 +53,25 @@ https://gis.stmk.gv.at/arcgis/rest/services/OGD/ALSGelaendeinformation_1m_UTM33N
 https://gis.stmk.gv.at/arcgis/rest/services/OGD/ALSHoeheninformation_1m_UTM33N/MapServer
 https://basemap.at/
 
-Geodata from SPW, GIS Steiermark and basemap.at are used under CC BY 4.0.
+© ESA WorldCover project 2021. Contains modified Copernicus Sentinel data
+(2021) processed by ESA WorldCover consortium.
+https://esa-worldcover.org/en/data-access
+
+The mountains south of Styria: Copernicus DEM GLO-30, © DLR e.V. 2010-2014
+and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by
+the European Union and ESA; all rights reserved.
+https://doi.org/10.5270/ESA-c5d3d65
+
+Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
+under CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/
 We measured and smoothed road edges, height, slope and crossfall, corrected
 artefacts at crossings, scaled distances and resampled the terrain in
 circuit coordinates. We estimated canopy heights from surface and ground
-surveys, and derived coarse vegetation and brightness values from aerial
-imagery for the distant hills. The artwork and race setup are interpretations.
-No certification or endorsement is implied.
+surveys, found single trees and their kinds, and blended the aerial and
+satellite imagery into ground colours without trees, buildings and shade.
+The artwork and race setup are interpretations. No certification or
+endorsement is implied.
 
 Additional trees and materials, CC0 1.0
 Fir Tree 01 by Rob Tuytel and Rico Cilliers, rendered in Blender.

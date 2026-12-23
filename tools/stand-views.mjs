@@ -9,8 +9,7 @@ async function capture(key) {
   const T = await import("/deck/three.js");
   const { circuits } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
-  const { loadGrandstands } = await import("/deck/circuits/grandstands.js");
-  const { buildGrandPrix } = await import("/deck/circuits/venue.js");
+  const { buildGrandPrix, prepareVenue } = await import("/deck/circuits/venue.js");
   const { daylight } = await import("/deck/light.js");
   const { sites } = await import("/deck/circuits/sites.js");
   const { local } = await import("/deck/circuits/kit.js");
@@ -20,7 +19,7 @@ async function capture(key) {
   const probe = new T.CubeCamera(0.1, 32000, new T.WebGLCubeRenderTarget(512, { type: T.HalfFloatType }));
   const spa = key === "spa";
   probe.position.copy(local(sites[key], spa ? 4.2 : 1.27, spa ? 5.9 : 21.1));
-  await loadGrandstands();
+  await prepareVenue(key);
   const manager = new T.LoadingManager();
   const ready = new Promise((resolve, reject) => {
     manager.onLoad = resolve;
