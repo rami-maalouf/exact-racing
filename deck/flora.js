@@ -12,7 +12,8 @@ import { layers } from "./layers.js";
 // `lit`, a share of its height, something else keeps the sun and half of the sky
 // away. half a kind more, and the plant stays a picture also beside the road.
 const BLOCK = 160; // metres. the camera skips a block that it does not see. a small garden has larger ones.
-const NEAR = 58; // from here to the eye a plant has leaves.
+const NEAR = 48; // from here to the eye a plant has leaves.
+const FAR = 300; // a block that is farther away draws each plant with two triangles.
 const AGAIN = 5; // choose the near plants again after so many metres.
 
 export async function loadFlora(folder) {
@@ -57,10 +58,8 @@ const card = {
     attribute vec4 plant;
     attribute vec3 look;
     varying vec4 vAt;
-    varying vec3 vThrough, vAdded;
-    flat varying vec3 vSky, vSun;
-    flat varying vec4 vCells;
-    flat varying vec4 vHow;
+    flat varying vec3 vSky, vSun, vAdded;
+    flat varying vec4 vCells, vHow;
     void main() {
       int kind = int(look.x);
       vec4 cell = texelFetch(kinds, ivec2(8, kind), 0);
@@ -73,6 +72,7 @@ const card = {
       float side = atan(dot(eye, vec2(-s.y, s.x)), dot(eye, s)) / .7853982 * look.y;
       float first = floor(side);
       float blend = far > 320. ? step(.5, side - first) : smoothstep(.3, .7, side - first);
+      if (blend == 1.) { first += 1.; blend = 0.; }
       vec4 a = texelFetch(kinds, ivec2(int(mod(first, 8.)), kind), 0);
       vec4 b = texelFetch(kinds, ivec2(int(mod(first + 1., 8.)), kind), 0);
       float x = corner.x * cell.z + mix(a.z * a.w, b.z * b.w, blend);
@@ -85,42 +85,80 @@ const card = {
       vCells = vec4(a.xy, b.xy);
       // close to the eye the leaves take over.
       vHow = vec4(cell.xy, look.z, fract(look.x) < .25 ? smoothstep(${NEAR - 11}., ${NEAR - 7}., far) : 1.);
-      Air air = airTo(world);
-      vThrough = air.through;
+      // the light and the air are the same for the whole plant.
+      Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
+      vec3 green = own(plant.xyz) * air.through;
+      vSky = green * ambient(OPEN);
+      vSun = green * sunlight * (strong * cloudReach(plant.xyz));
       vAdded = air.added;
-      vSky = own(plant.xyz) * ambient(OPEN);
-      vSun = own(plant.xyz) * sunlight * (strong * cloudReach(plant.xyz));
       gl_Position = vHow.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
     ${common}
     uniform sampler2D sheet, shine;
     varying vec4 vAt;
-    varying vec3 vThrough, vAdded;
-    flat varying vec3 vSky, vSun;
-    flat varying vec4 vCells;
-    flat varying vec4 vHow;
+    flat varying vec3 vSky, vSun, vAdded;
+    flat varying vec4 vCells, vHow;
     void main() {
-      vec2 size = vHow.xy;
-      float down = clamp(1. - vAt.y, 0., 1.);
-      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size;
-      vec2 dx = dFdx(vAt.xy) * size * exp2(lodShift), dy = dFdy(vAt.xy) * size * exp2(lodShift);
-      vec4 c = textureGrad(sheet, at, dx, dy);
-      float lit = textureGrad(shine, at, dx, dy).r;
-      if (vAt.w > 0.) {
-        vec2 to = vCells.zw + vec2(clamp(vAt.z, 0., 1.), down) * size;
-        c = mix(c, textureGrad(sheet, to, dx, dy), vAt.w);
-        lit = mix(lit, textureGrad(shine, to, dx, dy).r, vAt.w);
-      }
-      // a small picture of a thin plant loses its outline, so give it back.
-      vec2 texel = vec2(textureSize(sheet, 0));
-      float small = max(0., .5 * log2(max(dot(dx * texel, dx * texel), dot(dy * texel, dy * texel))));
-      float cover = c.a * (1. + small * .3);
-      // where the leaves take over, the picture shrinks from its edge.
-      if (cover < mix(1.02, .5, vHow.w)) discard;
+      vec2 size = vHow.xy, texel = size * vec2(textureSize(sheet, 0)), dx = dFdx(vAt.xy) * texel, dy = dFdy(vAt.xy) * texel;
+      float level = .5 * log2(max(dot(dx, dx), dot(dy, dy))) + lodShift, down = clamp(1. - vAt.y, 0., 1.);
+      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size, to = vCells.zw + vec2(clamp(vAt.z, 0., 1.), down) * size;
+      vec4 c = textureLod(sheet, at, level);
+      if (vAt.w > 0.) c = mix(c, textureLod(sheet, to, level), vAt.w);
+      // a small picture of a thin plant loses its outline, so give it back. where the leaves take over, it shrinks from its edge.
+      if (c.a * (1. + max(0., level) * .3) < mix(1.02, .5, vHow.w)) discard;
+      float lit = textureLod(shine, at, level).r;
+      if (vAt.w > 0.) lit = mix(lit, textureLod(shine, to, level).r, vAt.w);
       float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
-      vec3 glow = vSky * (.5 + .5 * reach) + vSun * (lit * lit * reach);
-      gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
+      gl_FragColor = vec4(c.rgb * (vSky * (.5 + .5 * reach) + vSun * (lit * lit * reach)) + vAdded, 1.);
+      #include <colorspace_fragment>
+    }`,
+};
+
+// the same picture for a plant so far away that nobody sees it turn or move.
+const distant = {
+  vertexShader: `
+    ${common}
+    uniform sampler2D kinds;
+    uniform float strong;
+    attribute vec4 plant;
+    attribute vec4 mark;
+    varying vec3 vAt;
+    flat varying vec4 vSky;
+    flat varying vec3 vSun, vAdded;
+    void main() {
+      int kind = int(mark.x * .5);
+      float turn = mark.y - 1.;
+      vec4 cell = texelFetch(kinds, ivec2(8, kind), 0);
+      vec2 corner = texelFetch(kinds, ivec2(17. + mark.w, kind), 0).xy;
+      vec2 eye = normalize(cameraPosition.xz - plant.xz), s = normalize(sun.xz);
+      float side = floor(atan(dot(eye, vec2(-s.y, s.x)), dot(eye, s)) / .7853982 * turn + .5);
+      vec4 a = texelFetch(kinds, ivec2(int(mod(side, 8.)), kind), 0);
+      float x = corner.x * cell.z + a.z * a.w;
+      vec3 world = plant.xyz;
+      world.xz += vec2(eye.y, -eye.x) * turn * x * plant.w;
+      world.y += (corner.y * (1. + 2. * cell.w) - cell.w) * plant.w;
+      vAt = vec3(a.xy + vec2((x * a.w - a.z) / (2. * cell.z) + .5, 1. - corner.y) * cell.xy, corner.y);
+      Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
+      vec3 green = own(plant.xyz) * air.through;
+      vSky = vec4(green * ambient(OPEN), mark.z / 200.);
+      vSun = green * sunlight * (strong * cloudReach(plant.xyz));
+      vAdded = air.added;
+      gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+    }`,
+  fragmentShader: `
+    ${common}
+    uniform sampler2D sheet, shine;
+    varying vec3 vAt;
+    flat varying vec4 vSky;
+    flat varying vec3 vSun, vAdded;
+    void main() {
+      vec2 texel = vec2(textureSize(sheet, 0)), dx = dFdx(vAt.xy) * texel, dy = dFdy(vAt.xy) * texel;
+      float level = .5 * log2(max(dot(dx, dx), dot(dy, dy))) + lodShift;
+      vec4 c = textureLod(sheet, vAt.xy, level);
+      if (c.a * (1. + max(0., level) * .3) < .5) discard;
+      float lit = textureLod(shine, vAt.xy, level).r, reach = smoothstep(vSky.w - .08, vSky.w + .08, vAt.z + step(vSky.w, 0.));
+      gl_FragColor = vec4(c.rgb * (vSky.rgb * (.5 + .5 * reach) + vSun * (lit * lit * reach)) + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -135,7 +173,7 @@ const leafy = {
     uniform vec3 warm;
     varying vec3 vCoord;
     varying vec4 vGlow;
-    varying vec3 vWorld;
+    flat varying vec3 vAdded;
     void main() {
       vec3 p = position * 2.048;
       // turn the plant from the sun of its pictures to the sun of the circuit.
@@ -143,12 +181,13 @@ const leafy = {
       p.xz = s * dot(p.xz, drawn) + across * dot(p.xz, vec2(-drawn.y, drawn.x)) * look.y;
       vec3 world = plant.xyz + p * plant.w;
       world += sway(plant.xyz, plant.w, max(p.y, 0.), how.w);
-      vWorld = world;
       vCoord = vec3(uv * 2.0079, how.x * 255.);
       float reach = smoothstep(look.z - .08, look.z + .08, p.y + step(look.z, 0.));
       float far = distance(cameraPosition.xz, plant.xz);
       vec3 glow = ambient(OPEN) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * mix(vec3(1.), warm, how.w) * (how.z * 5.1 * reach * cloudReach(plant.xyz));
-      vGlow = vec4(own(plant.xyz) * glow, smoothstep(${NEAR}., ${NEAR - 7}., far));
+      Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
+      vGlow = vec4(own(plant.xyz) * glow * air.through, smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vAdded = air.added;
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
@@ -157,7 +196,7 @@ const leafy = {
     uniform sampler2DArray leaves;
     varying vec3 vCoord;
     varying vec4 vGlow;
-    varying vec3 vWorld;
+    flat varying vec3 vAdded;
     void main() {
       vec4 c = texture(leaves, vCoord, lodShift);
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
@@ -165,10 +204,52 @@ const leafy = {
       float cover = c.a * (1. + small * .3);
       // the leaves grow in while the picture still stands.
       if (cover < mix(1.02, .36, vGlow.w)) discard;
-      gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), 1.);
+      gl_FragColor = vec4(c.rgb * vGlow.rgb + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
+
+// the narrowest shape with a level foot and a level top around the eight corners of a picture.
+function slim(hull) {
+  const heights = hull.map(([, y]) => y),
+    low = Math.min(...heights),
+    high = Math.max(...heights);
+  let best = [1, 1];
+  for (let top = 0; top < 1; top += 0.02) {
+    let foot = 0;
+    for (const [x, y] of hull) {
+      const up = (y - low) / (high - low);
+      if (up < 1) foot = Math.max(foot, (Math.abs(x) - top * up) / (1 - up));
+      else if (Math.abs(x) > top) foot = 2;
+    }
+    if (foot <= 1 && foot + top < best[0] + best[1]) best = [foot, top];
+  }
+  const [foot, top] = best;
+  return [
+    [-foot, low],
+    [foot, low],
+    [top, high],
+    [-top, high],
+  ];
+}
+
+// plants with corners of their own. a graphics card is slow with thousands of tiny instances.
+function apart(block) {
+  const geometry = new T.BufferGeometry(),
+    count = block.length * 4;
+  const plant = new Float32Array(count * 4),
+    mark = new Uint8Array(count * 4),
+    index = new Uint16Array(block.length * 6);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z, height, kind, turn, lit] = block[i >> 2];
+    plant.set([x, y, z, height], i * 4);
+    mark.set([kind * 2, turn + 1, lit * 200, i & 3], i * 4);
+  }
+  for (let i = 0; i < index.length; i++) index[i] = Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6];
+  geometry.setAttribute("plant", new T.BufferAttribute(plant, 4));
+  geometry.setAttribute("mark", new T.BufferAttribute(mark, 4));
+  return geometry.setIndex(new T.BufferAttribute(index, 1));
+}
 
 export async function flora(scene, set, plants, turn) {
   const names = Object.keys(set.kinds);
@@ -176,15 +257,14 @@ export async function flora(scene, set, plants, turn) {
     picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
     picture(set.shine, T.RedFormat, T.NoColorSpace),
   ]);
-  // one row for each kind: eight views, the size of the picture, and eight corners around it.
-  const rows = new Float32Array(names.length * 17 * 4);
+  // one row for each kind: eight views, the size of the picture, eight corners around it, and four for afar.
+  const wide = 21,
+    rows = new Float32Array(names.length * wide * 4);
   names.forEach((name, i) => {
     const { views, cell, hull } = set.kinds[name];
-    [...views, cell, ...hull.map(([x, y]) => [x, y, 0, 0])].forEach((row, k) =>
-      rows.set(row, (i * 17 + k) * 4),
-    );
+    [...views, cell, ...hull, ...slim(hull)].forEach((row, k) => rows.set(row, (i * wide + k) * 4));
   });
-  const kinds = new T.DataTexture(rows, 17, names.length, T.RGBAFormat, T.FloatType);
+  const kinds = new T.DataTexture(rows, wide, names.length, T.RGBAFormat, T.FloatType);
   kinds.needsUpdate = true;
   const bearing = T.MathUtils.degToRad(set.bearing);
   const uniforms = {
@@ -202,6 +282,7 @@ export async function flora(scene, set, plants, turn) {
   };
   const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide });
   const cards = material(card),
+    specks = material(distant),
     twigs = material(leafy);
 
   // the plants of each block, and those of each kind that get leaves beside the road.
@@ -237,6 +318,7 @@ export async function flora(scene, set, plants, turn) {
     for (let k = 0; k < 4; k++) plant.array[n * 4 + k] = row[k];
     for (let k = 0; k < 3; k++) look.array[n * 3 + k] = row[k + 4];
   };
+  const woods = [];
   for (const block of blocks.values()) {
     await turn();
     const geometry = new T.InstancedBufferGeometry();
@@ -255,7 +337,10 @@ export async function flora(scene, set, plants, turn) {
     geometry.instanceCount = block.length;
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    scene.add(new T.Mesh(geometry, cards));
+    const afar = Object.assign(apart(block), { boundingSphere: geometry.boundingSphere });
+    const wood = { box, close: new T.Mesh(geometry, cards), afar: new T.Mesh(afar, specks) };
+    scene.add(wood.close, wood.afar);
+    woods.push(wood);
   }
 
   // the leaves of each kind, drawn for the plants around the eye.
@@ -294,6 +379,10 @@ export async function flora(scene, set, plants, turn) {
   return (eye) => {
     if (!eye || Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
+    for (const { box, close, afar } of woods) {
+      afar.visible = box.distanceToPoint(eye) > FAR;
+      close.visible = !afar.visible;
+    }
     for (const { mine, room, parts, geometry } of stands) {
       let n = 0;
       for (const row of mine)
