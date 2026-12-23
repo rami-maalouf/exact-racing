@@ -4,7 +4,7 @@
 // a test or a film runs it as fast as it can.
 import { Body } from "./body.js";
 import { Engine, engines } from "./engine.js";
-import { Crowd, Place } from "./place.js";
+import { Crowd, Place, Rotor } from "./place.js";
 import { Rival } from "./rival.js";
 import { Corner } from "./road.js";
 import { models, own, rivals, size, tyres } from "./row.js";
@@ -40,6 +40,7 @@ export class Mix {
     this.gain = 0;
     this.model = -1;
     this.crowd = new Crowd(rate);
+    this.rotor = new Rotor(rate);
     this.events = Array.from({ length: 24 }, () => ({ time: Infinity, corner: 0, size: 0 }));
     this.car = {};
     this.tyre = tyres.map(() => ({}));
@@ -204,6 +205,7 @@ export class Mix {
     if (flip) place.run(dry, right, left, car, back, seat.place);
     else place.run(dry, left, right, car, back, seat.place);
     this.crowd.run(flip ? right : left, flip ? left : right, seat.crowd * car.crowdL, seat.crowd * car.crowdR, car.cheer);
+    this.rotor.run(flip ? right : left, flip ? left : right, seat.crowd * car.rotorL, seat.crowd * car.rotorR);
     this.finish(left, right, live, seconds);
     return true;
   }

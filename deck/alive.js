@@ -214,7 +214,8 @@ function birds(scene) {
     }
     if (since.value >= 0) since.value += dt;
     else for (const c of state.cars) if (Math.abs(gap(track, c.s, nest.s)) < 20 + 1.3 * Math.abs(c.speed)) since.value = 0;
-    flock.visible = Math.abs(ahead) < 330;
+    // on the grid too, so that their shader is ready before the race.
+    flock.visible = state.phase === "grid" || Math.abs(ahead) < 330;
   };
 }
 

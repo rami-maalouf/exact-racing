@@ -64,6 +64,13 @@ export function score() {
     // the ear stands behind the car, or it sits in it.
     const here = position(track, c.s, c.offset), sn = Math.sin(c.h), cs = Math.cos(c.h);
     const behind = row[own.view] ? 0 : 7;
+    const fly = state.helicopter;
+    if (fly) {
+      const x = fly.x - here.x, z = fly.z - here.z, far = Math.hypot(x, z, fly.y - here.y);
+      const loud = Math.min(1, 45 / far) ** 1.5, turn = (0.5 * (cs * x + sn * z)) / far;
+      row[own.rotorL] = loud * Math.sqrt(0.5 - turn);
+      row[own.rotorR] = loud * Math.sqrt(0.5 + turn);
+    }
     rivals.forEach((at, i) => {
       const other = state.cars[i + 1];
       row[at.rpm] = other ? other.rpm : 0;

@@ -15,6 +15,8 @@ const car = [
   // metres to the walls, how well they throw the sound back, and what stands around.
   "wallL", "wallR", "hardL", "hardR", "post", "roof", "wood", "stone",
   "crowdL", "crowdR", "cheer",
+  // the helicopter of the television, for each ear.
+  "rotorL", "rotorR",
   // hertz of the cuts that drain the road, or zero.
   "cuts",
 ];

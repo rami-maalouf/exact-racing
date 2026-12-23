@@ -1,6 +1,6 @@
 // what the place gives back. walls beside the road answer at once, stands and bridges ring,
 // a wood gives nearly nothing, and people shout.
-import { clamp, ease, Filter } from "./tools.js";
+import { clamp, ease, Filter, Noise, wave } from "./tools.js";
 
 const n = 128, long = 8192, mask = long - 1;
 const lines = [0.0251, 0.0337, 0.0419, 0.0523];
@@ -78,6 +78,34 @@ export class Place {
       right[i] += level * (damp[1] + 0.7 * damp[3]);
     }
     this.wet = shape.wet;
+  }
+}
+
+// the helicopter that films the race. three blades push the air down some twenty times in a
+// second, the small rotor at the tail hums, and the air rushes.
+export class Rotor {
+  constructor(rate) {
+    this.rate = rate;
+    this.turn = this.l = this.r = this.soft = 0;
+    this.noise = new Noise(77);
+    this.slap = new Filter(rate, 130, 0.7);
+    this.rush = new Filter(rate, 450, 0.35);
+  }
+  run(left, right, wantL, wantR) {
+    if (wantL + wantR + this.l + this.r < 1e-3) return;
+    // the air on the way takes the high tones.
+    const { slap, rush, noise, rate } = this, l = this.l, r = this.r, c = ease(1500, rate);
+    this.l += (wantL - l) * 0.03;
+    this.r += (wantR - r) * 0.03;
+    for (let i = 0; i < n; i++) {
+      const t = i / n, part = this.turn - Math.floor(this.turn);
+      this.turn = (this.turn + 19.7 / rate) % 1024;
+      const push = Math.exp(-18 * part) * Math.min(1, 45 * part);
+      const v = 1.3 * slap.run(push - 0.05) + 5 * (0.12 + push) * rush.run(noise.next()) + 0.11 * wave(3.55 * this.turn);
+      this.soft += (v - this.soft) * c;
+      left[i] += (l + (this.l - l) * t) * this.soft;
+      right[i] += (r + (this.r - r) * t) * this.soft;
+    }
   }
 }
 

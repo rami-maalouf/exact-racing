@@ -154,7 +154,10 @@ export function tyreTraces(scene) {
         air.clear();
         cars.length = 0;
       }
-      if (state.phase !== "menu") air.load();
+      if (state.phase !== "menu") {
+        lines.load();
+        air.load();
+      }
       return;
     }
     if (state.paused || state.phase !== "racing" || dt <= 0) return;

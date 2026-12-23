@@ -60,6 +60,11 @@ export function ring(scene) {
   }
 
   return {
+    // on the grid it is drawn once without a line, so that no race has to wait for its shader.
+    load() {
+      geometry.setDrawRange(0, count * 6);
+      mesh.visible = true;
+    },
     clear() {
       cursor = count = 0;
       mesh.visible = false;

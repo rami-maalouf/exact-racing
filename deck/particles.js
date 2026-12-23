@@ -170,9 +170,12 @@ export function particles(scene) {
 
   return {
     clear,
-    // the picture of the smoke comes when somebody is about to drive.
+    // the picture of the smoke comes when somebody is about to drive. one dead particle is
+    // drawn on the grid, so that no race has to wait for the shader.
     load() {
       uniforms.puffs.value ??= new T.TextureLoader().load(new URL("./puffs.webp", import.meta.url).href);
+      geometry.instanceCount = 1;
+      mesh.visible = true;
     },
     begin(dt) {
       uniforms.now.value += dt;
