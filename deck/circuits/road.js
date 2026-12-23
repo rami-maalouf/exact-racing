@@ -351,7 +351,8 @@ export function asphalt(ctx) {
     mesh(geo, material, 1180);
   }
   return ({ cars, paused }) => {
-    const { h, speed } = cars[0];
+    // the garage opens before the simulation has put its cars on the road.
+    const { h, speed } = cars[0] ?? { h: 0, speed: 0 };
     ground.rush.value.set(Math.sin(h), -Math.cos(h)).multiplyScalar(paused ? 0 : speed);
   };
 }

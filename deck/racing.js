@@ -204,6 +204,7 @@ function selectTrack(next) {
   if (track === next) return;
   track = next;
   showCircuit(root, track, dots);
+  show(false);
   const url = new URL(location.href);
   url.searchParams.set("track", track.key);
   history.replaceState(history.state, "", url);

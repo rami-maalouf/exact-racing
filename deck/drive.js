@@ -180,8 +180,12 @@ export function trackTextures() {
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
       tex.repeat.setScalar(repeat);
-      // the graphics chip has its own copy after the first draw.
-      tex.onUpdate = () => source.data.close?.();
+      // the graphics chip has its own copy after the first draw. only the size stays here.
+      tex.onUpdate = () => {
+        const { width, height } = source.data;
+        source.data.close?.();
+        source.data = { width, height };
+      };
       if (source.data) tex.version++;
       uses.push(tex);
       textures.set(key, tex);

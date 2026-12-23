@@ -53,7 +53,7 @@ try {
     return route.continue();
   });
   await page.goto(new URL("?track=spa", base).href);
-  await page.waitForSelector("#garage");
+  await page.waitForSelector("#racing.drawn");
   assert.deepEqual(
     requests.filter((name) =>
       ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb"].includes(name),
