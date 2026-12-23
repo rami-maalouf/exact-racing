@@ -11,7 +11,7 @@ const spread = (width) => (Math.random() - 0.5) * width;
 const colour = (r, g, b) => new T.Color().setRGB(r, g, b);
 const smoke = colour(0.8, 0.81, 0.84), rubber = colour(0.03, 0.03, 0.033), fire = colour(9, 5.4, 2.1);
 const flame = colour(1.6, 0.52, 0.1), root = colour(0.3, 0.55, 1.7), soot = colour(0.16, 0.15, 0.14);
-const turf = [colour(0.1, 0.14, 0.035), colour(0.075, 0.1, 0.03), colour(0.1, 0.07, 0.04)];
+const turf = [colour(0.13, 0.22, 0.04), colour(0.09, 0.15, 0.03), colour(0.12, 0.08, 0.045)];
 const straw = colour(0.36, 0.33, 0.2);
 // the traps of the ardennes are pale and creamy, those of styria grey, and the coast has sand.
 const stones = { spa: colour(0.6, 0.53, 0.42), spielberg: colour(0.47, 0.46, 0.43), aurelia: colour(0.62, 0.48, 0.31) };
@@ -82,7 +82,7 @@ export function tyreTraces(scene) {
         air.add(
           "chip", x + cs * spread(0.26), y + 0.03, z + sn * spread(0.26),
           vx * (0.2 + 0.5 * Math.random()) + spread(2.4), 0.8 + kick * (1.4 + 0.09 * speed), vz * (0.2 + 0.5 * Math.random()) + spread(2.4),
-          0.8 + 0.5 * Math.random(), 0.02 + 0.05 * Math.random() ** 2, 0, 1, y, turf[Math.floor(3 * Math.random())],
+          0.8 + 0.5 * Math.random(), 0.014 + 0.034 * Math.random() ** 2, 0, 1, y, turf[Math.floor(3 * Math.random())],
         );
       }
       for (let n = births(w, "hay", (rear ? 7 : 3) * Math.min(1, speed / 25), dt); n > 0; n--)
@@ -184,7 +184,7 @@ export function tyreTraces(scene) {
         const mark = loose
           ? 0.34 + 0.3 * Math.min(1, slip / 8)
           : t.grass > 0.4 ? 0 : 0.6 * smoothstep(use, 1.12, 2.4) * smoothstep(slip, 1.2, 7) * weight ** 0.7;
-        lines.draw(w, a, y + (loose ? 0.03 : 0.012), b, cs * width, width * (p.bank * Math.cos(turn) - p.grade * Math.sin(turn)), sn * width, Math.min(0.85, mark), loose ? stones[track.key] : null, dt * (Math.hypot(vx, vz) + 8));
+        lines.draw(w, a, y + (loose ? 0.03 : 0.012), b, cs * width, width * (p.bank * Math.cos(turn) - p.grade * Math.sin(turn)), sn * width, 1 - (1 - Math.min(0.85, mark)) ** (loose ? 1.4 : 2.2), loose ? stones[track.key] : null, dt * (Math.hypot(vx, vz) + 8));
       });
     });
     for (let i = state.cars.length; i < 4; i++) wind.windCars.value[i].setScalar(0);
