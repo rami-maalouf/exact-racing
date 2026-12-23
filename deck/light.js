@@ -54,6 +54,7 @@ export const light = {
   airCool: { value: new T.Vector3() },
   airWarm: { value: new T.Vector3() },
   airLayer: { value: new T.Vector2() },
+  lodShift: { value: 0 },
 };
 
 T.ShaderChunk.light = `
@@ -62,6 +63,11 @@ T.ShaderChunk.light = `
   uniform vec4 sunAtlas;
   uniform vec2 airLayer;
   uniform float skyHills;
+  #ifdef gl_FragDepthEXT
+    uniform float lodShift;
+    #undef texture2D
+    #define texture2D(map, uv) texture(map, uv, lodShift)
+  #endif
 
   // the sky along a ray, without the disc of the sun.
   vec3 skyLight(vec3 ray, float roughness) {
