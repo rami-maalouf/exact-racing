@@ -10,6 +10,12 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    // the alpha of the picture goes above one in a shadow, so that its edge stays calm.
+    blending: T.CustomBlending,
+    blendSrc: T.SrcAlphaFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: T.OneFactor,
+    blendDstAlpha: T.OneFactor,
     defines: id === "formula" ? { OPEN_WHEEL: 1 } : tall ? { SUV: 1 } : wing?.visible ? { WING: 1 } : {},
     uniforms: {
       ...light,

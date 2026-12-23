@@ -523,6 +523,7 @@ export function createView(canvas, settings) {
       cockpit?.view,
       moving,
       Math.max(0.5, 0.8 * scale),
+      dt,
     );
     // other work never stands beside the first seconds of a race.
     warm.beat(state.phase === "racing" && state.time < 6 ? 0 : 4);
