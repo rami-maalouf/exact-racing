@@ -56,11 +56,7 @@ export function carPicker(root, options, prepare, changed) {
     notice.hidden = !message;
     notice.textContent = message;
     choice.setAttribute("aria-busy", String(!!pending));
-    for (const button of root.querySelectorAll(
-      '#garage [data-action="launch"], #garage [data-action="watch"], #garage [data-action="online"]',
-    )) {
-      button.disabled = !!pending;
-    }
+    changed();
   }
   function cancel() {
     pending = null;
@@ -85,13 +81,12 @@ export function carPicker(root, options, prepare, changed) {
       return;
     }
     if (token !== pending) return;
-    cancel();
-    if (dialog.open) dialog.close();
     options.model = id;
     const url = new URL(location.href);
     url.searchParams.set("car", id);
     history.replaceState(history.state, "", url);
-    changed();
+    cancel();
+    if (dialog.open) dialog.close();
   }
   function act(action) {
     if (action === "models") open();

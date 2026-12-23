@@ -1,7 +1,6 @@
 import * as T from "../three.js";
 import { sun } from "../light.js";
 import { panel } from "../armco.js";
-import { grounds } from "./grounds.js";
 
 export function local(p, side, up = 0, along = 0) {
   const sn = Math.sin(p.h),
@@ -33,26 +32,6 @@ function footprint(track) {
   c.fillRect(0, 0, canvas.width, canvas.height);
   c.scale(canvas.width / width, canvas.height / depth);
   c.translate(-x, -z);
-  grounds(c, track);
-  // a compact occupancy grid keeps trunks out of parking bays and paths.
-  const mask = document.createElement("canvas");
-  mask.width = Math.ceil(width / 4);
-  mask.height = Math.ceil(depth / 4);
-  const occupancy = mask.getContext("2d");
-  occupancy.imageSmoothingQuality = "high";
-  occupancy.drawImage(canvas, 0, 0, mask.width, mask.height);
-  const cells = occupancy.getImageData(0, 0, mask.width, mask.height).data;
-  function paved(px, pz) {
-    const col = Math.floor(((px - x) * mask.width) / width),
-      row = Math.floor(((pz - z) * mask.height) / depth);
-    return (
-      col >= 0 &&
-      col < mask.width &&
-      row >= 0 &&
-      row < mask.height &&
-      cells[4 * (row * mask.width + col) + 1] > 95
-    );
-  }
   c.globalCompositeOperation = "multiply";
   const shade = new T.CanvasTexture(canvas);
   shade.flipY = false;
@@ -77,12 +56,21 @@ function footprint(track) {
       c.restore();
     }
   }
-  return { shade, atlas, shadow, paved };
+  // the land beyond the map repeats its border, so no shade may touch that.
+  function seal() {
+    c.resetTransform();
+    c.globalCompositeOperation = "source-over";
+    c.strokeStyle = "#ff0000";
+    c.lineWidth = 4;
+    c.strokeRect(0, 0, canvas.width, canvas.height);
+    shade.needsUpdate = true;
+  }
+  return { shade, atlas, shadow, seal };
 }
 
 export function kit(scene, track, texture) {
   const spa = track.key === "spa";
-  const { shade, atlas, shadow, paved } = footprint(track);
+  const { shade, atlas, shadow, seal } = footprint(track);
   const glass = new T.MeshStandardMaterial({
     color: 0x254456,
     metalness: 0.64,
@@ -102,7 +90,6 @@ export function kit(scene, track, texture) {
     }
   }
   function built(x, z) {
-    if (paved(x, z)) return true;
     const nearby = lots.get(column(x));
     if (!nearby) return false;
     return nearby.some(
@@ -282,7 +269,7 @@ export function kit(scene, track, texture) {
       }
     }
     batches.clear();
-    shade.needsUpdate = true;
+    seal();
   }
   function cull(camera) {
     const { x, z } = camera.position;

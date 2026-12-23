@@ -1,87 +1,59 @@
-import { wheels } from "./chassis.js";
+// the voice of the game. each picture leaves one row of numbers (sound/score.js), and the
+// audio thread turns the rows into sound (sound/mix.js). so a busy picture never makes
+// the sound stutter, and the sound costs the picture nearly nothing.
 
-// a firing pulse, its harmonics and filtered air, all following the simulated car.
+const file = (name) => new URL("./sound/" + name, import.meta.url).href;
+
 export function powerUnit() {
-  let audio, master, tone, motor, air, filter, tyres, rumble, skid, crash, chassis;
-  let lastHits = 0;
-  function start() {
-    if (audio) return audio.resume();
-    if (!window.AudioContext) return;
-    audio = new AudioContext();
-    master = audio.createGain();
-    master.gain.value = 0;
-    master.connect(audio.destination);
-    tone = audio.createOscillator();
-    const harmonics = [0, 1, 0.57, 0.31, 0.25, 0.18, 0.22, 0.12, 0.11, 0.09, 0.07, 0.06, 0.03];
-    tone.setPeriodicWave(
-      audio.createPeriodicWave(new Float32Array(harmonics.length), Float32Array.from(harmonics)),
-    );
-    motor = audio.createGain();
-    filter = audio.createBiquadFilter();
-    filter.Q.value = 0.42;
-    tone.connect(filter).connect(motor).connect(master);
-    tone.start();
-    const noise = audio.createBufferSource(),
-      samples = audio.sampleRate * 2;
-    noise.buffer = audio.createBuffer(1, samples, audio.sampleRate);
-    const channel = noise.buffer.getChannelData(0);
-    for (let i = 0; i < samples; i++) channel[i] = Math.random() * 2 - 1;
-    air = audio.createGain();
-    const wind = audio.createBiquadFilter();
-    wind.frequency.value = 940;
-    noise.loop = true;
-    noise.connect(wind).connect(air).connect(master);
-    function band(frequency, q) {
-      const band = audio.createBiquadFilter();
-      band.type = "bandpass";
-      band.frequency.value = frequency;
-      band.Q.value = q;
-      const gain = audio.createGain();
-      gain.gain.value = 0;
-      noise.connect(band).connect(gain).connect(master);
-      return { band, gain: gain.gain };
+  let audio, voice, write, silence, last = 0, heard = false;
+
+  // all of it comes with the first tap, so the start of the game does not wait for it.
+  async function build() {
+    const [{ score }, { size }] = await Promise.all([import("./sound/score.js"), import("./sound/row.js")]);
+    write = score();
+    silence = new Float32Array(size);
+    let node;
+    if (audio.audioWorklet) {
+      await audio.audioWorklet.addModule(file("worklet.js"));
+      node = new AudioWorkletNode(audio, "exact-racing", { numberOfInputs: 0, outputChannelCount: [2] });
+      voice = (row) => node.port.postMessage(row);
+      voice.load = (tape, rate) => node.port.postMessage({ tape, rate }, [tape.buffer]);
+    } else {
+      // a page without https has no audio thread. there the page itself plays the sound.
+      const { Mix } = await import("./sound/mix.js");
+      const mix = new Mix(audio.sampleRate);
+      node = audio.createScriptProcessor(2048, 1, 2);
+      node.onaudioprocess = ({ outputBuffer }) => {
+        const left = outputBuffer.getChannelData(0), right = outputBuffer.getChannelData(1);
+        for (let i = 0; i < left.length; i += 128) mix.play(left.subarray(i, i + 128), right.subarray(i, i + 128));
+      };
+      voice = (row) => mix.hear(row);
+      voice.load = (tape, rate) => mix.crowd.load(tape, rate);
     }
-    tyres = band(760, 1.4);
-    skid = band(1550, 9);
-    rumble = band(88, 1.15);
-    crash = band(1010, 0.65);
-    chassis = band(104, 1.1);
-    noise.start();
+    node.connect(audio.destination);
+    const reader = new OfflineAudioContext(1, 1, 24000);
+    const tape = await reader.decodeAudioData(await (await fetch(file("crowd.mp3"))).arrayBuffer());
+    voice.load(tape.getChannelData(0).slice(), tape.sampleRate);
   }
-  function update(state, enabled) {
-    if (!audio) return;
-    const c = state.cars[0],
-      t = audio.currentTime;
-    const audible = enabled && !state.paused && ["grid", "racing"].includes(state.phase);
-    master.gain.setTargetAtTime(audible ? 0.29 : 0, t, 0.05);
-    const hit = c.hits > lastHits;
-    lastHits = c.hits;
-    if (!audible) return;
-    const speed = Math.hypot(c.speed, c.lateral);
-    const motion = Math.min(1, speed / 25);
-    // a locked or spinning tyre is heard before the whole car slides.
-    const slide = Math.max(0, ...wheels.map((wheel) => Math.abs(c["slide" + wheel] ?? 0) - 1.3)) * 0.4;
-    const scrub = Math.min(1, Math.max(0, c.slip - 0.67, slide)) * motion;
-    tyres.gain.setTargetAtTime(motion * 0.09 + scrub * 0.28, t, 0.04);
-    skid.band.frequency.setTargetAtTime(1300 + scrub * 182 + speed * 3, t, 0.05);
-    skid.gain.setTargetAtTime(scrub * 0.74, t, 0.035);
-    rumble.band.frequency.setTargetAtTime(64 + speed * 1.15, t, 0.025);
-    rumble.gain.setTargetAtTime(motion * (c.gravel * 1.8 + c.kerb * 2.4), t, 0.016);
-    if (hit) {
-      const impulse = Math.min(1, 0.14 + c.impact / 14);
-      for (const [param, scale, release] of [
-        [crash.gain, 1.8, 0.047],
-        [chassis.gain, 4.4, 0.096],
-      ]) {
-        param.cancelScheduledValues(t);
-        param.setValueAtTime(impulse * scale, t);
-        param.exponentialRampToValueAtTime(0.001, t + 4 * release);
-      }
+
+  // a browser gives sound only after a tap or a key, so this runs inside one.
+  function start() {
+    if (!window.AudioContext) return;
+    if (!audio) {
+      audio = new AudioContext();
+      build().catch((error) => console.warn("The race has no sound.", error));
     }
-    tone.frequency.setTargetAtTime((c.rpm / 60) * (state.formula ? 1.5 : state.model === "g63" ? 2 : 1), t, 0.022);
-    motor.gain.setTargetAtTime(0.14 + 0.22 * c.throttle, t, 0.035);
-    air.gain.setTargetAtTime(speed * 0.004, t, 0.1);
-    filter.frequency.setTargetAtTime(560 + c.rpm * 0.108 + 500 * c.throttle, t, 0.035);
+    audio.resume();
+  }
+
+  // the cars were drawn a moment ago, and each carries the ride that the eye saw.
+  function update(on, state, options, track, now) {
+    if (!voice) return;
+    const audible = on && !state.paused && ["grid", "racing"].includes(state.phase);
+    if (audible) voice(write(state, options, track, Math.min(0.1, (now - last) / 1000)));
+    else if (heard) voice(silence);
+    heard = audible;
+    last = now;
   }
   return { start, update };
 }

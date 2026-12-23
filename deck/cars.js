@@ -1,8 +1,11 @@
 import * as T from "./three.js";
+import { light } from "./light.js";
+import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
 import { carLoader, motor } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
+import { exhaust } from "./exhaust.js";
 import { ride } from "./ride.js";
 import { colours } from "./team.js";
 
@@ -55,6 +58,14 @@ export function garage(lighting) {
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb };
+// the middle and the size of the glass over the left headlamp, in metres.
+const lenses = {
+  gt3: [[0.66, 0.67, 2], [0.175, 0.175, 0.2]],
+  m3: [[0.6, 0.675, 2.3], [0.21, 0.08, 0.16]],
+  g63: [[0.645, 0.905, 2.23], [0.14, 0.14, 0.12]],
+  vector: [[0.66, 0.6, 2.05], [0.2, 0.11, 0.22]],
+};
+lenses.touring = lenses.gt3;
 // the eye collects light for about this many seconds, so a fast wheel blurs.
 const glance = 1 / 100;
 // radians that the top of a front and a rear tyre leans towards the car.
@@ -86,20 +97,34 @@ function createCar(id, index, source, plate, lighting) {
     halfTrack: Math.abs(rear.x),
     width: rig.body.userData.widths[0] / 2,
   };
-  rig.body.traverse(lighting.coat);
-  const shadow = vehicleShadow(spec, rig, lighting.uniforms);
+  const { uniforms, stand } = standing(rig.body.userData.axles);
+  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { lens: lenses[id] }));
+  const discs = rig.wheels.map((wheel) => {
+    const heat = { value: 0 };
+    wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat }));
+    return heat;
+  });
+  const shadow = vehicleShadow(spec, rig, {
+    trackSun: light.sun,
+    trackShade: light.sunShade,
+    trackAtlas: light.sunAtlas,
+  });
   root.add(shadow, rig.body, rig.tyres, ...rig.wheels);
   const spin = rig.wheels.map(() => 0);
   const springs = ride(spec, contact);
+  const pipes = exhaust(id);
   const camber = cambers[id];
   function update(car, dt, distance, road, track) {
     const relative = road ? car.h - road.h : 0;
     shadow.material.uniforms.roadCurve.value.set(Math.sin(relative), Math.cos(relative), road?.curve ?? 0);
     rig.distance(distance);
-    if (road) springs.step(car, track, dt, road);
-    else springs.rest();
-    // the cameras, the sound and the dust follow the same springs.
+    if (road) {
+      springs.step(car, track, dt, road);
+      stand(road, car.s, car.offset);
+    } else springs.rest();
+    // the cameras, the sound and the dust follow the same springs and the same fire.
     car.ride = springs;
+    car.fire = pipes.step(car, dt);
     const { body, tyres } = springs;
     rig.wheels.forEach((wheel, i) => {
       const { x, z } = wheel.position, side = Math.sign(x);
@@ -114,6 +139,7 @@ function createCar(id, index, source, plate, lighting) {
       wheel.userData.hub.rotation.x = spin[i];
       wheel.userData.stand(spin[i], rig.radius - tyre.squash, side * wheel.rotation.z, tread * glance);
       wheel.userData.whirl((tread * glance) / rig.radius);
+      discs[i].value = car["disc" + tyre.name] ?? 0;
     });
     rig.body.position.y = body.up;
     rig.body.rotation.set(-body.nose, 0, -body.right);
@@ -121,7 +147,7 @@ function createCar(id, index, source, plate, lighting) {
   }
   // the driver's view replaces the low-detail seat, windows and driver.
   const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
-  return { root, update, rig, offset, contact, interior };
+  return { root, update, stand, rig, offset, contact, interior };
 }
 
 // +x is the left upright. a positive steering input turns right.
