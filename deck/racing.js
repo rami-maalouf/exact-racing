@@ -849,14 +849,14 @@ async function boot() {
     const replay = log.frame(dt);
     if (replay) {
       view.draw(replay.state, replay.options, replay.dt, now, replay.track);
-      engine.update(replay.state, options.sound);
+      engine.update(options.sound, replay.state, replay.options, replay.track, now);
       lastDraw = 0;
     } else if (state) {
       const resting = state.paused || state.phase === "finished";
       if (!resting || now - lastDraw > 120 || state !== previous) {
         const shown = moment(state, ghostCar, dt, track);
         view.draw(shown.state, options, dt, now, track, shown.ghost);
-        engine.update(shown.state, options.sound);
+        engine.update(options.sound, shown.state, options, track, now);
         lastDraw = now;
         previous = state;
       }

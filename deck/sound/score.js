@@ -1,0 +1,91 @@
+// writes the row of numbers for the ear from the state of the game and from the ride of
+// each drawn car.
+import { vehicleId } from "../models.js";
+import { kerbTeeth } from "../relief.js";
+import { position } from "../track.js";
+import { around } from "./around.js";
+import { models, own, rivals, size, tyres, views } from "./row.js";
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const loose = (t) => t.gravel + 0.5 * t.grass;
+
+export function score() {
+  const row = new Float32Array(size);
+  const surroundings = {};
+  let last = {}, impact = 0, cut = 0;
+
+  // the row of this picture. dt is the time since the last one.
+  return (state, options, track, dt) => {
+    const c = state.cars[0], { ride } = c, id = vehicleId(state);
+    if (state.time < last.time || state.time > last.time + 1 || id !== last.id || track !== last.track) cut++;
+    last = { time: state.time, id, track };
+    const speed = Math.hypot(c.speed, c.lateral ?? 0);
+    const set = (name, value) => (row[own[name]] = value ?? 0);
+    set("dt", dt);
+    set("live", 1);
+    set("cut", cut);
+    set("model", models.indexOf(id));
+    set("view", Math.max(0, views.indexOf(options.camera)));
+    set("back", options.behind ? 1 : 0);
+    set("rpm", c.rpm);
+    set("throttle", clamp(c.throttle ?? 0, 0, 1));
+    set("gear", c.gear);
+    set("slip", clamp(Math.max(c.tc ?? 0, c.esc ?? 0), 0, 1));
+    set("speed", speed);
+    set("tow", clamp(c.tow ?? 0, 0, 1));
+    set("scrape", ride.body.scrape);
+    set("bang", c.fire?.size);
+    set("bangAgo", c.fire?.ago);
+    // the impact of the simulation only fades, so a value that stays up is a wall that rubs.
+    const faded = impact * Math.exp(-6 * dt);
+    set("rub", c.impact > 0.05 && c.impact > faded + 0.02 ? clamp(speed / 25, 0, 1) : 0);
+    impact = c.impact;
+    set("knock", ride.knock.force);
+    set("knockX", ride.knock.y);
+    set("knockZ", ride.knock.x);
+    around(track, c, surroundings);
+    for (const name in surroundings) set(name, surroundings[name]);
+    set("cuts", surroundings.cuts * speed);
+    const [pitch, deep] = kerbTeeth(track);
+    tyres.forEach((at, i) => {
+      const t = ride.tyres[i];
+      row[at.use] = Math.hypot(c["angle" + t.name] ?? 0, c["slide" + t.name] ?? 0);
+      row[at.load] = t.load;
+      row[at.kerb] = t.kerb;
+      row[at.deep] = deep;
+      row[at.gravel] = t.gravel;
+      row[at.grass] = t.grass;
+      // the count starts again long before it gets too big for a row, at a multiple of
+      // the pattern of the teeth.
+      row[at.teeth] = (((t.s / pitch) % 4096) + 4096) % 4096;
+      row[at.blow] = t.blow;
+      row[at.ago] = t.ago;
+    });
+    // the ear stands behind the car, or it sits in it.
+    const here = position(track, c.s, c.offset), sn = Math.sin(c.h), cs = Math.cos(c.h);
+    const behind = row[own.view] ? 0 : 7;
+    rivals.forEach((at, i) => {
+      const other = state.cars[i + 1];
+      row[at.rpm] = other ? other.rpm : 0;
+      if (!other) return;
+      const there = position(track, other.s, other.offset);
+      const x = there.x - here.x + sn * behind, z = there.z - here.z - cs * behind;
+      row[at.right] = cs * x + sn * z;
+      row[at.ahead] = sn * x - cs * z;
+      row[at.turn] = Math.atan2(Math.sin(other.h - c.h), Math.cos(other.h - c.h));
+      row[at.throttle] = clamp(other.throttle ?? 0, 0, 1);
+      row[at.gear] = other.gear;
+      row[at.speed] = Math.hypot(other.speed, other.lateral ?? 0);
+      let use = 0, stones = 0;
+      for (const t of other.ride?.tyres ?? []) {
+        use = Math.max(use, Math.hypot(other["angle" + t.name] ?? 0, other["slide" + t.name] ?? 0));
+        stones = Math.max(stones, loose(t));
+      }
+      row[at.use] = use;
+      row[at.loose] = stones;
+      row[at.bang] = other.fire?.size ?? 0;
+      row[at.bangAgo] = other.fire?.ago ?? 0;
+    });
+    return row;
+  };
+}

@@ -52,6 +52,10 @@ Chase view sits low behind the car. The car turns first and the camera follows w
 
 Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback on or off. It covers kerbs, impacts, locked or spinning wheels and the ABS.
 
+## Sound
+
+The browser computes the sound while you drive, in its audio thread. Each engine has its own firing order, pipes, intake and gears. Each tyre has its own voice: it sings before it slides, rattles over the teeth of a kerb at their true rate and throws stones against the floor. The front axle meets a kerb first and the rear axle follows a wheelbase later. Pit walls, bridges, woods and the crowd change what you hear, and a rival passes with distance, direction and Doppler. The [mix](deck/sound/mix.js) reads one row of numbers per picture. Only the [voices of the crowd](deck/credits.txt) are recordings.
+
 | Action | PlayStation | Xbox |
 | --- | --- | --- |
 | Steer / look around | Left / right stick | Left / right stick |
@@ -117,7 +121,7 @@ On Costa Aurelia the [planner](logic/src/line.rs) compares five candidate paths.
 
 From 200 km/h, Formula stops in 67.27 m on asphalt. The original Vector GT takes 100.10 m on asphalt and 142.79 m on uniform gravel. These figures cover the two original fictional cars. See the [road car reference runs](docs/handling.md#road-cars) for the four real-world models. [Public data](docs/handling.md#braking-and-turning-references) informed braking strength and provided a check on lateral loads. [Recorded player inputs](docs/handling.md#replaying-player-telemetry) exposed a weakness in partial braking and let us check the response to rapid changes in steering and throttle.
 
-Cars follow the road surface. Gradient and crossfall affect acceleration, and crests and compressions change normal load. Contacts use rigid rectangles in plan view. The body pitches, rolls and heaves on its springs, but each wheel follows the road without its own suspension travel. Individual wheel impacts, rollovers, deformation, tyre pressure, fuel, weather and damage are outside this model. The [coastal road](deck/surface.js), [Grand Prix roads](deck/circuits/road.js), [tyre marks and debris](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
+Cars follow the road surface. Gradient and crossfall affect acceleration, and crests and compressions change normal load. Contacts use rigid rectangles in plan view. The body pitches, rolls and heaves on its springs. The simulation has no suspension travel for a single wheel. The picture derives it from the kerbs, seams and stones under each tyre ([ride](deck/ride.js)). Individual wheel impacts, rollovers, deformation, tyre pressure, fuel, weather and damage are outside this model. The [coastal road](deck/surface.js), [Grand Prix roads](deck/circuits/road.js), [smoke, dust and tyre marks](deck/traces.js), [shadows](deck/shadows.js) and [sound](deck/sound.js) render the simulation's output.
 
 ### Reference notes
 
