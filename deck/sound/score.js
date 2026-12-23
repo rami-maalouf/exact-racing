@@ -67,7 +67,8 @@ export function score() {
     const fly = state.helicopter;
     if (fly) {
       const x = fly.x - here.x, z = fly.z - here.z, far = Math.hypot(x, z, fly.y - here.y);
-      const loud = Math.min(1, 45 / far) ** 1.5, turn = (0.5 * (cs * x + sn * z)) / far;
+      // a driver at speed hears only the own car.
+      const loud = Math.min(1, 45 / far) ** 1.5 * (1 - 0.85 * clamp(speed / 30, 0, 1)), turn = (0.5 * (cs * x + sn * z)) / far;
       row[own.rotorL] = loud * Math.sqrt(0.5 - turn);
       row[own.rotorR] = loud * Math.sqrt(0.5 + turn);
     }

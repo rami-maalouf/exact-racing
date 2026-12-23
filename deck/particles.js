@@ -115,7 +115,8 @@ const fragmentShader = `
       float body = puff.b * mix(1.9 - 1.7 * puff.a, 1.25, smoothstep(-.25, .25, toSun.z));
       float lit = max(0., .55 * puff.b + .9 * dot(side, toSun.xy) + abs(toSun.z) * (body - puff.b));
       colour *= shine * lit + shade * (.62 + .6 * puff.b * puff.b);
-      cover *= puff.a * smoothstep(0., 1., above);
+      // light adds up before the eye sees it, so a thin veil counts for less.
+      cover = pow(cover * puff.a * smoothstep(0., 1., above), 1.35);
     } else if (kind < 1.5) {
       // no stone is round.
       r *= 1. + .4 * sin(3. * atan(at.y, at.x) + 40. * tile.x);
@@ -131,9 +132,10 @@ const fragmentShader = `
     if (kind < 1.5) colour = colour * haze + veil;
     gl_FragColor = vec4(colour, 1.);
     #include <colorspace_fragment>
-    // smoke covers what is behind it, and fire only adds its light.
+    // smoke covers what is behind it. fire adds its light, and covers a little, because the
+    // alpha also tells the picture that nothing of the last frame may stay here.
     gl_FragColor *= cover;
-    if (kind > 1.5) gl_FragColor.a = 0.;
+    if (kind > 1.5) gl_FragColor.a = min(.6, dot(colour, vec3(.3)) * cover);
   }`;
 
 export function particles(scene) {
@@ -151,7 +153,7 @@ export function particles(scene) {
   const material = new T.ShaderMaterial({
     uniforms, vertexShader, fragmentShader,
     transparent: true, depthWrite: false, premultipliedAlpha: true,
-    blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+    blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor,
   });
   const mesh = new T.Mesh(geometry, material);
   mesh.frustumCulled = false;

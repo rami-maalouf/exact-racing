@@ -1,59 +1,9 @@
-import * as T from "../three.js";
-import { wind } from "../wind.js";
 import { local, anchor } from "./kit.js";
-
-// a few strips of cloth can share one material across the hills and roofs.
-// the pole edge stays fixed. the loose edge folds in the wind, and hangs in a lull.
-function flags(ctx) {
-  const cloth = new T.ShaderMaterial({
-    side: T.DoubleSide,
-    uniforms: { ...wind },
-    vertexShader: `
-      #include <wind>
-      varying vec2 cloth;
-      varying float light;
-      void main() {
-        vec3 p=position;
-        // a passing car pulls at the cloth as well.
-        float push=length(breeze*gust(p.xz)+.1*wake(p.xz,220.))*2.3;
-        float end=uv.x, t=flutter*7.6-7.*end+.24*p.x+.12*p.z;
-        float fold=sin(t)+.4*sin(1.9*t-flutter*2.3+4.*uv.y), taut=smoothstep(.2,1.3,push);
-        p.xz+=vec2(-.14,.18)*end*fold*min(1.4,.35+.6*push);
-        p.xz-=vec2(.32,.26)*end*end*(1.-taut);
-        p.y+=end*(.09*cos(t*1.24)-(.75-.6*taut)*end);
-        light=.76+.19*cos(t)*min(1.,.3+.6*push);
-        cloth=uv;
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-      }`,
-    fragmentShader: `
-      varying vec2 cloth;
-      varying float light;
-      void main() {
-        vec3 red=vec3(.79,.013,.031), white=vec3(.91,.91,.86);
-        float y=mod(cloth.y,2.);
-        vec3 paint=y>.666?red:y>.333?white:cloth.y>3.?vec3(.017,.075,.31):red;
-        if(cloth.y<1.)paint=cloth.x<.33?vec3(.017):cloth.x<.667?vec3(1.,.69,.01):red;
-        gl_FragColor=vec4(paint*light,1.);
-        #include <colorspace_fragment>
-      }`,
-  });
-  function place(p, height, size, guest = false) {
-    ctx.beam(local(p, 0, -0.18), local(p, 0, height), 0.066, 0xb1b4b7, true, 425);
-    const point = (u, v) =>
-      new T.Vector3(p.x + size * 1.12 * u, p.y + height - 0.06 + (v - 1) * size, p.z + size * 0.91 * u);
-    const offset = guest ? 4 : ctx.spa ? 0 : 2;
-    for (let k = 0; k < 10; k++) {
-      const a = k / 10,
-        b = (k + 1) / 10;
-      ctx.quad(cloth, point(a, 0), point(b, 0), point(b, 1), point(a, 1), a, offset, 0.1, 1, 425);
-    }
-  }
-  return place;
-}
 
 export function banks(ctx, crowd, ground, trees) {
   const { spa, track, random } = ctx;
-  const flag = flags(ctx);
+  const { hoist } = ctx.flags,
+    home = spa ? "belgium" : "austria";
   // the spectator bank inside eau rouge has a short concrete terrace between
   // the service road and the catch fence, immediately below the steeper slope.
   if (spa) {
@@ -75,7 +25,7 @@ export function banks(ctx, crowd, ground, trees) {
           crowd.seat(base, -j * 0.9, d - length / 2, base.y + rise, 1.52 + 0.3 * random());
         }
       }
-      if (s % 24 === 7) flag({ ...local(base, -3.8, 1.4), h: base.h }, 4.35, 1.11, s === 991);
+      if (s % 24 === 7) hoist({ ...local(base, -3.8, 1.4), h: base.h }, 4.35, 1.11, s === 991 ? "holland" : home);
     }
     crowd.finish(520);
   }
@@ -110,7 +60,7 @@ export function banks(ctx, crowd, ground, trees) {
         crowd.seat(q, 0, 0, q.y - 0.05, 1.48 + 0.32 * random());
         count++;
         if (s - last > 24 && k < inner + 10) {
-          flag(q, 3.7 + random(), 1.35, random() < 0.36);
+          hoist(q, 3.7 + random(), 1.35, random() < 0.36 ? "holland" : home);
           last = s;
         }
       }
@@ -121,7 +71,7 @@ export function banks(ctx, crowd, ground, trees) {
     for (let i = 0; i < 7; i++) {
       const p = track.at(-12 + 43.4 * i);
       const roof = anchor(p, 22.12, (p.right.wall - 22.12) * p.bank + (i < 3 ? 10.85 : 12.87));
-      flag(roof, 5.3, 1.5);
+      hoist(roof, 5.3, 1.5, home, true);
     }
   }
 }

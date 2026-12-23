@@ -217,7 +217,7 @@ export function driverSeat() {
     local.copy(camera.quaternion).invert();
     camera.quaternion.multiply(view.quaternion);
 
-    camera.fov = clamp(
+    camera.fov = head.wide + clamp(
       T.MathUtils.radToDeg(2 * Math.atan((formula ? 1.378 : 1.21) / camera.aspect)),
       formula ? 65 : 56,
       formula ? 96 : 90,

@@ -88,6 +88,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/mirrors.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/instruments.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/picture.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/haze.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/chase.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/ground.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/neck.js"}},
