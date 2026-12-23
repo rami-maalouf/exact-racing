@@ -155,10 +155,13 @@ function featureStand(ctx, crowd) {
   ctx.structure(model, 1170);
 }
 
-export function grandstands(ctx) {
+export async function grandstands(ctx) {
   const { track, mesh, random } = ctx;
   const crowd = spectators(mesh, random);
   featureStand(ctx, crowd);
-  for (const site of stands[track.key]) bleacher(ctx, crowd, stand(track, site));
+  for (const site of stands[track.key]) {
+    await ctx.turn();
+    bleacher(ctx, crowd, stand(track, site));
+  }
   return crowd;
 }

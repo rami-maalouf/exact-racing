@@ -39,8 +39,7 @@ export function warmup(renderer, target) {
     while (!slice || performance.now() >= until) await later();
   }
 
-  // the driver has done its part when the chip has reached this point. the first draw with a shader asks the driver what is
-  // in it, and the page stands still until the driver has done all that was sent before. so it must have nothing left to do.
+  // the driver has done its part when the chip has reached this point.
   let sent = false;
   async function drained() {
     sent = false;
@@ -49,6 +48,17 @@ export function warmup(renderer, target) {
     do await later();
     while (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED);
     gl.deleteSync(fence);
+  }
+  // the first draw with a shader asks the driver what is in it, and the page stands still until the driver has done all
+  // that was sent before. so it gets one thing at a time: some new shaders, or one first draw.
+  let last = Promise.resolve();
+  function alone(step) {
+    return (last = last.then(async () => {
+      await turn();
+      if (sent) await drained();
+      step();
+      if (sent) await drained();
+    }));
   }
   function on(place, work) {
     const before = renderer.getRenderTarget();
@@ -62,8 +72,9 @@ export function warmup(renderer, target) {
     renderer.setRenderTarget(before);
   }
   function compile(object, scene, place) {
-    sent = true;
+    const { length } = renderer.info.programs;
     on(place, () => renderer.compile({ traverse: (visit) => visit(object), traverseVisible() {} }, eye, scene));
+    sent ||= renderer.info.programs.length > length;
   }
 
   // what the driver has code for: the shader, the layout of its corners, and the way its colour is mixed.
@@ -104,7 +115,8 @@ export function warmup(renderer, target) {
       if (!seen.has(material)) seen.set(material, built(material) && picturesOf(material).every(arrived));
       return seen.get(material);
     };
-    for (const { objects, scene } of queue) {
+    for (const group of queue) {
+      const { objects } = group;
       const some = [];
       let bytes = 0;
       for (const object of objects) {
@@ -117,13 +129,15 @@ export function warmup(renderer, target) {
         objects.delete(object);
         known.add(key);
         bytes += load(object, materials);
-        if (fresh || bytes > 1e6 || some.length > 30) return { some, scene, fresh };
+        if (fresh || bytes > 1e6 || some.length > 30) return { group, some, fresh };
       }
-      if (some.length) return { some, scene };
+      if (some.length) return { group, some, fresh: false };
     }
   }
 
-  function sketch({ some, scene }) {
+  function sketch({ group, some, fresh }) {
+    if (!queue.includes(group)) return;
+    sent ||= fresh;
     const undo = [];
     const set = (thing, key, value) => {
       const old = thing[key];
@@ -143,7 +157,7 @@ export function warmup(renderer, target) {
       }
     }
     set(renderer, "autoClear", false);
-    on(target, () => renderer.render(scene, eye));
+    on(target, () => renderer.render(group.scene, eye));
     for (const object of some) object.layers.disable(spare);
     for (const back of undo.reverse()) back();
   }
@@ -155,11 +169,10 @@ export function warmup(renderer, target) {
     while (queue.length) {
       await turn();
       const next = pick();
-      if (next?.fresh && sent) await drained();
-      if (next) sketch(next);
-      if (next?.fresh) await drained();
-      while (queue[0]?.all && !queue[0].objects.size) queue.shift().end();
       if (!next) await later();
+      else if (next.fresh) await alone(() => sketch(next));
+      else sketch(next);
+      while (queue[0]?.all && !queue[0].objects.size) queue.shift().end();
     }
     busy = false;
   }
@@ -175,16 +188,16 @@ export function warmup(renderer, target) {
     // the shaders are built side by side. but the graphics process reads them one after the other and shows no picture
     // meanwhile, so it gets a few at a time, and only one behind a picture.
     const { programs } = renderer.info;
-    let shaders = programs.length;
-    for (const object of objects) {
-      await turn();
-      if (!queue.includes(group)) return;
-      compile(object, scene, target);
-      group.objects.add(object);
+    while (objects.length && queue.includes(group)) {
+      await alone(() => {
+        const enough = programs.length + (slice > 4 ? 4 : 1);
+        do {
+          const object = objects.shift();
+          compile(object, scene, target);
+          group.objects.add(object);
+        } while (objects.length && programs.length < enough && performance.now() < until);
+      });
       work();
-      if (programs.length - shaders < (slice > 4 ? 4 : 1)) continue;
-      await drained();
-      shaders = programs.length;
     }
     group.all = true;
     work();
@@ -207,9 +220,10 @@ export function warmup(renderer, target) {
     compile(mesh, mesh, place);
     while (!built(material)) await later();
     await after;
-    await drained();
-    on(place, () => renderer.render(mesh, eye));
-    await drained();
+    await alone(() => {
+      sent = true;
+      on(place, () => renderer.render(mesh, eye));
+    });
   }
 
   // after a lost context the chip starts from nothing.

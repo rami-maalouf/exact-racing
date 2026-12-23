@@ -71,7 +71,8 @@ try {
       if (
         car &&
         camera.isPerspectiveCamera &&
-        !renderer.getRenderTarget() &&
+        // the mirrors and the preparation look through other lenses.
+        Math.abs(camera.aspect - innerWidth / innerHeight) < 0.01 &&
         document.querySelector("#hud")?.dataset.camera === "cockpit"
       ) {
         const blocked = [];

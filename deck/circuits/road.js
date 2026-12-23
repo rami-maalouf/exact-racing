@@ -482,8 +482,8 @@ function wallTexture(padded) {
   });
 }
 
-export function barriers(ctx) {
-  const { track, spa, beam, quad, paint, shadow, texture } = ctx;
+export async function barriers(ctx) {
+  const { track, spa, beam, quad, paint, shadow, texture, turn } = ctx;
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -505,6 +505,7 @@ export function barriers(ctx) {
   const p = track.points;
   const up = new T.Vector3(0, 1, 0);
   for (let i = 0; i < p.length; i++) {
+    if (i % 32 === 0) await turn();
     const a = p[i],
       b = p[(i + 1) % p.length],
       s = i * track.step;

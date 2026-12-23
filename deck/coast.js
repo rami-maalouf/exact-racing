@@ -32,13 +32,13 @@ export const loadCoast = () =>
 export const groundShade = () => shade;
 
 export async function coast(scene, turn) {
-  const updateSea = sea(scene);
+  const updateSea = await sea(scene, turn);
   await turn();
   farCoast(scene, strips);
   await turn();
   land(scene, ground);
   await turn();
-  town(scene, { ...built, ...ground });
+  await town(scene, { ...built, ...ground }, turn);
   await turn();
   const updatePlants = flora(scene, plants, garden);
   return (time, eye) => {

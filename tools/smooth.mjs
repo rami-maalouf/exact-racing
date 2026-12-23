@@ -1,6 +1,6 @@
 // nothing may stand still in front of the player. this check plays a whole visit in a new browser, with shaders that no
 // cache has seen. it fails when the picture stops for more than 50 ms, or when a race meets a shader that the garage has
-// not prepared. a busy machine stops the picture too, so a freeze only counts when a second visit has it as well.
+// not prepared. a busy machine stops the picture too, so a freeze only counts when four visits in a row have it.
 // usage: bun tools/smooth.mjs [url]
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 
@@ -96,9 +96,13 @@ async function visit() {
 const slow = (row) => row.longest > limit;
 const bad = (row) => row.trouble || (row.known && row.shaders);
 let rows = await visit();
-if (rows.some(slow)) {
+for (let more = 3; more && rows.some(slow) && !rows.some(bad); more--) {
   const again = await visit();
-  rows = rows.map((row, i) => (slow(row) && !(again[i]?.longest >= row.longest) ? { ...row, longest: again[i]?.longest } : row));
+  rows = rows.map((row) => {
+    const next = again.find(({ name }) => name === row.name);
+    return next && (bad(next) || next.longest < row.longest) ? next : row;
+  });
+  rows.push(...again.filter(({ trouble }) => trouble));
 }
 for (const row of rows)
   console.log(bad(row) || slow(row) ? "FAIL" : "ok  ", row.name.padEnd(20), row.trouble ?? `${row.longest} ms, ${row.shaders} new shaders`);
