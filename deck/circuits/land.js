@@ -230,10 +230,9 @@ const fragmentShader = `
   void main() {
     vec3 across = dFdx(world), down = dFdy(world), tone = survey(world.xz);
     vec3 open = sward(tone * .52 * blades(world.xz, across.xz, down.xz), world);
-    // between the tops of a forest the eye falls into its shade, and even more under its edge.
+    // between the tops of a forest the eye falls into its shade. behind its first trees it is dark.
     float crowns = texture2D(lawn, world.xz / 63.).g * 2.4 + texture2D(lawn, world.zx / 210.).g;
-    float steep = 1. - smoothstep(.35, .8, abs(normalize(cross(across, down)).y));
-    vec3 colour = mix(open, tone * .35 * crowns * (1. - .85 * steep), min(1., roof * 5.));
+    vec3 colour = mix(open, tone * .35 * crowns * smoothstep(.45, 1.2, roof + .3), min(1., roof * 9.));
     vec3 n = normalize(facing);
     vec3 shine = ambient(n) + sunlight * max(0., dot(n, sun)) * sunReach(world);
     gl_FragColor = vec4(air(colour * shine, world), 1.);

@@ -56,10 +56,12 @@ const card = {
   vertexShader: `
     ${common}
     uniform sampler2D kinds;
+    uniform float strong;
     attribute vec4 plant;
     attribute vec3 look;
     varying vec4 vAt;
     varying vec3 vThrough, vAdded;
+    flat varying vec3 vSky, vSun;
     flat varying vec4 vCells;
     flat varying vec4 vHow;
     void main() {
@@ -89,14 +91,16 @@ const card = {
       Air air = airTo(world);
       vThrough = air.through;
       vAdded = air.added;
+      vSky = ambient(OPEN);
+      vSun = sunlight * strong * cloudReach(plant.xyz);
       gl_Position = vHow.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
     ${common}
     uniform sampler2D sheet, shine;
-    uniform float strong;
     varying vec4 vAt;
     varying vec3 vThrough, vAdded;
+    flat varying vec3 vSky, vSun;
     flat varying vec4 vCells;
     flat varying vec4 vHow;
     void main() {
@@ -116,7 +120,7 @@ const card = {
       float cover = c.a * (1. + small * .3);
       if (cover < .5 || vHow.w < grain()) discard;
       float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
-      vec3 glow = ambient(OPEN) * (.5 + .5 * reach) + sunlight * (lit * lit * strong * reach);
+      vec3 glow = vSky * (.5 + .5 * reach) + vSun * (lit * lit * reach);
       gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
@@ -143,7 +147,7 @@ const leafy = {
       vCoord = vec3(uv * 2.0079, how.x * 255.);
       float reach = smoothstep(look.z - .08, look.z + .08, p.y + step(look.z, 0.));
       float far = distance(cameraPosition.xz, plant.xz);
-      vGlow = vec4(ambient(OPEN) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * (how.z * 5.1 * reach), smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vGlow = vec4(ambient(OPEN) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * (how.z * 5.1 * reach * cloudReach(plant.xyz)), smoothstep(${NEAR}., ${NEAR - 7}., far));
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `

@@ -153,7 +153,7 @@ for kind in spec["kinds"]:
     look = np.array([layers.index(l) for l in dress.layers])
     # wood: a round trunk, four sides for limbs, and a cross of ribbons for what is thinner than a hand.
     wood = [], [], []
-    for line, radius, _ in plant.tubes:
+    for line, radius, _ in getattr(plant, "bare", plant.tubes):
         thick = radius.max() / h
         sides, steps = (8, 9) if thick > 0.02 else (4, 3) if thick > 0.009 else (2, 1)
         pick = np.round(np.linspace(0, len(line) - 1, min(steps, len(line) - 1) + 1)).astype(int)

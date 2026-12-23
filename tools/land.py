@@ -21,6 +21,7 @@ from numba import njit, prange
 from PIL import Image
 from pyproj import Transformer
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 
 import survey
 
@@ -531,9 +532,12 @@ class Land:
         self.canopy = np.maximum(self.canopy, self.young * YOUNG)
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
         self.canopy[self.away < 2.5] = 0
-        # inside a forest the surface is a roof below the tops, and it starts behind the first rows of trees.
-        roof, self.dense, crowns = woods(self.canopy, CELL, 8)
+        # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
+        # trees stand free, because its side is made of large triangles.
+        roof, self.dense, crowns = woods(self.canopy, CELL, 14)
         self.wood = roof & (self.away > 9)
+        # metres from the edge of the forest, less than nothing outside of it.
+        self.inside = (nd.distance_transform_edt(self.dense) - nd.distance_transform_edt(~self.dense)).astype(np.float32) * CELL
         self.ground, self.near = ground, (ground + np.where(self.wood, crowns * 0.72, 0)).astype(np.float32)
         self.near_kind = np.where(self.under, 2, self.wood).astype(np.uint8)
 
@@ -641,16 +645,16 @@ class Land:
         trees = np.concatenate([trees, np.stack([column + self.x, foot, row + self.z, YOUNG * random.uniform(0.8, 1.4, len(row)), kind], 1)])
         print("  young", len(row), flush=True)
         print("  leafy", kind.mean().round(2), flush=True)
-        trees = np.concatenate([trees, self.undergrowth(random)])
+        trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random)])
         near = regard(self.eyes()[0], trees, self.near, self.x, self.z)
-        # from far away the roof of the forest is enough for the small ones.
-        seen = near * 0.01 < trees[:, 3]
+        # from far away the roof of the forest is enough, first for the trees behind its edge.
+        inside = self.at(self.inside, trees[:, 0], trees[:, 2])
+        seen = near * np.where(inside < 10, 0.012, 0.028) < trees[:, 3]
         trees, near = trees[seen], near[seen]
         trees[:, 4] = self.species(trees, near, random)
         # below this share of its height a tree stands in the shade of its neighbours.
         shade = shaded(self.ground + self.canopy * 0.85, SUN[self.key], 6, 240)
-        spot = (trees[:, 2] - self.z) / CELL, (trees[:, 0] - self.x) / CELL
-        lit = (nd.map_coordinates(shade, spot, order=1) - trees[:, 1]) / trees[:, 3]
+        lit = (self.at(shade, trees[:, 0], trees[:, 2]) - trees[:, 1]) / trees[:, 3]
         trees = np.concatenate([trees, np.clip(lit, 0, 1.2)[:, None] * 200], 1)
         # neighbours in the file are neighbours on the ground.
         column, row = ((trees[:, k] - o) // 128 for k, o in ((0, self.x), (2, self.z)))
@@ -658,27 +662,41 @@ class Land:
         print("  trees", len(near), "in sight", len(trees), flush=True)
         return trees
 
+    def at(self, layer, x, z):
+        return nd.map_coordinates(layer.astype(np.float32), [(z - self.z) / CELL, (x - self.x) / CELL], order=1)
+
+    def along(self, pace, first, last, random):
+        """places along the edge of every forest, from so many metres outside of it to so many inside."""
+        x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
+        x, z = (v + o + random.uniform(-0.45, 0.45, len(v)) * pace for v, o in ((x, self.x), (z, self.z)))
+        depth = self.at(self.inside, x, z)
+        there = (depth > first) & (depth < last) & (self.at(self.away, x, z) > 3.5)
+        return x[there], z[there]
+
+    def hidden(self, trees, leafy, random):
+        """the survey finds no crown under a taller one, but at the edge of a forest everybody sees the small trees."""
+        x, z = self.along(3, 0.5, 7, random)
+        room = cKDTree(trees[:, [0, 2]]).query(np.stack([x, z], 1))[0]
+        there = (room > 2.7) & (self.at(self.away, x, z) < 100) & (self.at(self.canopy, x, z) > 6)
+        x, z = x[there], z[there]
+        print("  under the edge", len(x), flush=True)
+        kind = nd.map_coordinates(leafy, [z - self.z, x - self.x], order=0) > 0
+        return np.stack([x, self.at(self.ground, x, z), z, self.at(self.canopy, x, z) * random.uniform(0.4, 0.85, len(x)), kind], 1)
+
     def undergrowth(self, random):
         """bushes and ferns along the edge of the forest, where its light is."""
-        inside = nd.distance_transform_edt(self.dense) * CELL
-        edge = np.where(inside > 0, inside, -nd.distance_transform_edt(~self.dense) * CELL)
-        x, z = np.mgrid[: NEAR * CELL : 2.6, : NEAR * CELL : 2.6].reshape(2, -1)
-        x, z = x + random.uniform(-1.2, 1.2, len(x)), z + random.uniform(-1.2, 1.2, len(z))
-        at = lambda layer: nd.map_coordinates(layer.astype(np.float32), [z / CELL, x / CELL], order=1)
-        there = (np.abs(at(edge) - 0.8) < 2.4) & (at(self.away) > 3.5)
-        x, z = x[there], z[there]
+        x, z = self.along(2.6, -1.6, 3.2, random)
         fern = random.random(len(x)) < 0.5
         high = np.where(fern, random.uniform(0.8, 1.5, len(x)), random.uniform(1.6, 5.0, len(x)))
-        return np.stack([x + self.x, at(self.ground), z + self.z, high, np.where(fern, 2, 1)], 1)
+        return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)
 
     def species(self, trees, near, random):
         """twice the kind of each tree, and one more for a tree that no driver sees from close by."""
-        spot = (trees[:, 2] - self.z) / CELL, (trees[:, 0] - self.x) / CELL
-        depth = nd.map_coordinates((nd.distance_transform_edt(self.dense) * CELL).astype(np.float32), spot, order=1)
+        depth = self.at(self.inside, trees[:, 0], trees[:, 2])
         def patch():
             """woods of one kind are some eighty metres wide."""
             field = nd.gaussian_filter(random.standard_normal(self.dense.shape).astype(np.float32), 18)
-            return nd.map_coordinates(field / field.std(), spot, order=1)
+            return self.at(field / field.std(), trees[:, 0], trees[:, 2])
         high, leafy, dice = trees[:, 3], trees[:, 4] > 0, random.random(len(trees))
         edge, larch, bare, white = depth < 5, patch() > (1.25 if self.key == "spa" else 0.95), patch() > 0.5, patch() > 0.8
         n = np.concatenate([np.linalg.norm(part[:, None, [0, 2]] - self.road[None, ::8, :2], axis=2).argmin(1) for part in np.array_split(trees, 40)]) * 8
@@ -748,14 +766,13 @@ class Land:
         hidden = 1 - np.clip(3 * nd.gaussian_filter(kept.astype(np.float32), 2), 0, 1)
         ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
-        within = near(self.depth)[..., None]
+        within = near(np.maximum(self.inside, 0))[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)
         crowns = np.stack([nd.gaussian_filter(colour[..., k], 6 / scale) for k in range(3)], -1)
         return ground + (crowns - ground) * np.clip((within - 6) / 3, 0, 1), inside
 
     def pictures(self, folder):
         key = self.key
-        self.depth = nd.distance_transform_edt(self.dense).astype(np.float32) * CELL
         visible = nd.binary_dilation(self.seen, iterations=4)
         far_visible = nd.binary_dilation(self.far_seen, iterations=2)
 
