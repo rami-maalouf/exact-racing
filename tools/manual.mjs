@@ -87,6 +87,21 @@ async function drive(car) {
           step();
         }),
     );
+    // the key goes up a moment later, and later still on a busy machine. so the push shows in the largest turn, not in
+    // the last one.
+    const turned = page.evaluate(
+      ([heading, until]) =>
+        new Promise((resolve) => {
+          let most = 0;
+          (function step() {
+            const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
+            most = Math.max(most, Math.abs(s.cars[0].h - heading));
+            if (s.time < until) requestAnimationFrame(step);
+            else resolve(most);
+          })();
+        }),
+      [before.cars[0].h, hit.time + 0.65],
+    );
     await page.keyboard.up("a");
     await shot("contact");
     assert.ok(steer > 0.8 && hit.cars[0].steer < 0);
@@ -104,7 +119,7 @@ async function drive(car) {
     assert.ok(endOn || Math.abs(other.yaw - before.cars[rival].yaw) > 0.1);
     const after = await wait(hit.time + 0.65);
     assert.equal(after.cars[0].steer, 0);
-    assert.ok(Math.abs(after.cars[0].h - before.cars[0].h) > 0.03);
+    assert.ok((await turned) > 0.03);
     assert.ok(Math.abs(after.cars[0].offset - driver.offset) > 0.3);
     await shot("deflected");
     console.log(
