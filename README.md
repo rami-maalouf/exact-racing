@@ -46,11 +46,11 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
 
-Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed. With reduced motion the lens stays fixed. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
+Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed. With reduced motion the lens stays fixed. **Motion blur** in the pause menu can be off, low or full. It starts low on a computer and off on a phone or with reduced motion. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 
 ## PlayStation, Xbox and touch controls
 
-Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback on or off. It covers kerbs, impacts, locked or spinning wheels and the ABS.
+Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback on or off. It follows the wheels that you see: a kerb on the left shakes the left hand, first for the front wheel and then for the rear one. Gravel, impacts, gear changes and sliding tyres have their own feel. A controller with motors in its triggers also pulses the brake when a wheel locks and the throttle when one spins.
 
 ## Sound
 

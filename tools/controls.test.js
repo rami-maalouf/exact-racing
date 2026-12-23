@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { axes, gamepad, layout } from "../deck/gamepad.js";
+import { driverSetup } from "../deck/setup.js";
 import { acrossScreen, turn } from "../deck/touch.js";
 
 function device(id = "Xbox Wireless Controller", index = 0) {
@@ -80,21 +81,76 @@ test("switch to an active pad, drop disconnected input, tolerate blocked and non
   expect(gamepad(() => { throw Error(); }).sample("drive").issue).toContain("blocked");
 });
 
-test("kerbs give short pulses and one impact triggers one stronger pulse", () => {
+// a car whose four tyres roll on asphalt. the order is front left, front right, rear left, rear right.
+function rolling(speed) {
+  const tyre = () => ({ kerb: 0, gravel: 0, grass: 0, blow: 0, load: 2.45 });
+  return { speed, gear: 3, hits: 0, impact: 0, throttle: 0, brake: 0, ride: { tyres: [tyre(), tyre(), tyre(), tyre()], body: { scrape: 0 } } };
+}
+function shaking(effects) {
   const p = device(), events = [];
-  p.vibrationActuator = { playEffect: (_, config) => events.push(config) };
+  p.vibrationActuator = { effects, playEffect: (kind, config) => events.push({ kind, ...config }) };
   const pad = gamepad(() => [p]);
   pad.sample("drive");
-  const car = { hits: 0, impact: 0, speed: 30, kerb: 0.8 };
-  pad.feedback(1000, car, true);
-  pad.feedback(1100, car, true);
+  let now = 1000;
+  // one picture later.
+  return { events, step: (car, enabled = true) => pad.feedback((now += 1000 / 60), car, enabled) };
+}
+
+test("a kerb shakes the hand of its side, first for the front wheel and then for the rear one", () => {
+  const { events, step } = shaking(), car = rolling(40), blow = (i) => {
+    car.ride.tyres[i].blow = 0.9;
+    step(car);
+    car.ride.tyres[i].blow = 0;
+  };
+  step(car);
+  expect(events).toHaveLength(0);
+  blow(0);
+  const front = events.at(-1);
+  expect(front.strongMagnitude).toBeGreaterThan(2 * front.weakMagnitude);
+  for (let i = 0; i < 12; i++) step(car);
+  const quiet = events.length;
+  step(car);
+  expect(events).toHaveLength(quiet);
+  blow(2);
+  expect(events.at(-1).strongMagnitude).toBeGreaterThan(0.8);
+  for (let i = 0; i < 12; i++) step(car);
+  blow(1);
+  expect(events.at(-1).weakMagnitude).toBeGreaterThan(2 * events.at(-1).strongMagnitude);
+});
+
+test("a wall is stronger than a gear, sliding tyres reach the triggers, and nothing plays when it is off", () => {
+  const { events, step } = shaking(["dual-rumble", "trigger-rumble"]), car = rolling(40);
+  step(car);
+  car.gear = 4;
+  step(car);
+  const gear = events.at(-1).strongMagnitude;
+  for (let i = 0; i < 20; i++) step(car);
   car.hits = 1;
-  car.impact = 14;
-  pad.feedback(1101, car, true);
-  pad.feedback(1102, car, true);
-  pad.feedback(1500, car, false);
-  expect(events.map(e => e.duration)).toEqual([60, 125]);
-  expect(events[0].strongMagnitude).toBeLessThan(events[1].strongMagnitude);
+  car.impact = 12;
+  step(car);
+  expect(events.at(-1).strongMagnitude).toBeGreaterThan(2 * gear);
+  for (let i = 0; i < 30; i++) step(car);
+  Object.assign(car, { brake: 1, slideFL: 4 });
+  events.length = 0;
+  for (let i = 0; i < 12; i++) step(car);
+  expect(events[0].kind).toBe("trigger-rumble");
+  expect(Math.max(...events.map((e) => e.leftTrigger))).toBeGreaterThan(0.4);
+  expect(Math.max(...events.map((e) => e.rightTrigger))).toBe(0);
+  events.length = 0;
+  for (let i = 0; i < 12; i++) step(car, false);
+  expect(events).toHaveLength(0);
+});
+
+test("the motion blur is kept between visits, and a broken value falls back", () => {
+  const box = {}, storage = { getItem: (key) => box[key] ?? null, setItem: (key, value) => (box[key] = value) };
+  const first = driverSetup(storage);
+  expect(first.blur).toBe("off");
+  first.cycleBlur();
+  expect(driverSetup(storage).blur).toBe("low");
+  first.cycleBlur();
+  expect(driverSetup(storage).blur).toBe("full");
+  box["exact-racing:setup"] = JSON.stringify({ blur: "wild" });
+  expect(driverSetup(storage).blur).toBe("off");
 });
 
 test("gravity projected across the display turns the same way in either landscape and portrait", () => {
