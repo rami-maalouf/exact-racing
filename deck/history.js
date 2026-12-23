@@ -3,13 +3,12 @@ import { nextCamera } from "./controls.js";
 import { circuit, circuits } from "./track.js";
 import { outline } from "./venues.js";
 import { playback } from "./recording.js";
-import { handling, sameEvent } from "./runs.js";
+import { handling, mode, sameEvent } from "./runs.js";
 import { aids } from "./chassis.js";
 import { physics } from "./grid.js";
 import { lapTable, lapTime, time } from "./timing.js";
 
 const car = (run) => modelInfo(vehicleId(run)).label;
-const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
 const session = (run) => mode(run) + (run.trial || run.legacy ? "" : " · P" + run.place);
 const date = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
@@ -119,10 +118,14 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     );
     const change = previous && !run.assisted ? Number((run.time - previous.time).toFixed(3)) : undefined;
     const playable = run.recorded && run.length === track.length;
+    // a ghost has to be a clean lap, so a recovery only leaves the analysis.
+    const raceable = playable && !run.online && !run.assisted;
     const note = run.legacy
       ? "The earlier version saved only your total time. No splits or replay were recorded."
       : run.assisted
-        ? "Demo or recovery used. Times only."
+        ? playable
+          ? "Recover car was used. You can study this run, but it holds no record and no place."
+          : "Started from a demo or recovered without a recording. Times only."
         : !playable
           ? "Only times are available for this run."
           : book.temporary(run)
@@ -155,8 +158,8 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
       ${
         playable
           ? `<div class="run-actions">
-        ${run.online ? "" : `<button data-log="challenge" class="primary">Race this ghost ${icon("arrow")}</button>`}
-        <button data-log="review" class="${run.online ? "primary" : ""}">${icon("watch")} Replay</button>
+        ${raceable ? `<button data-log="challenge" class="primary">Race this ghost ${icon("arrow")}</button>` : ""}
+        <button data-log="review" class="${raceable ? "" : "primary"}">${icon("watch")} Replay</button>
         <button data-log="telemetry">${icon("traces")} Telemetry</button>
       </div>`
           : ""
@@ -185,7 +188,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
       $(".log-empty").innerHTML = runs.length
         ? '<h3>No matching results</h3><button data-log="reset">Clear filters</button>'
         : `<div class="empty-mark">${icon("history")}</div><h3>Your first finish goes here</h3>
-           <p>Finish a race or time trial to save both laps and all six sectors. Drive without a recovery to unlock the replay and race your ghost.</p>`;
+           <p>Finish a race or time trial to save both laps and all six sectors. Every run you drive from the start also keeps its replay and telemetry.</p>`;
       return;
     }
     const best = new Map();

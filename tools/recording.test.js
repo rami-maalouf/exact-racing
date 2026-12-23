@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { pack, unpack } from "../deck/archive.js";
 import { playback, recorder } from "../deck/recording.js";
 import { bestRun, raceBook } from "../deck/runs.js";
 import { gap, time } from "../deck/timing.js";
@@ -116,15 +117,28 @@ describe("recording", () => {
     expect(drive.at(10).cars[0].h).toBeCloseTo(Math.PI);
   });
 
-  test("an interrupted recording or recovery keeps only results", () => {
+  test("a drive without its beginning keeps only results", () => {
     for (const start of [frame(0, 0, { auto: true }), frame(1, 2)]) {
       expect(record([start, frame(20, 200)]).run.recorded).toBe(false);
     }
-    const assisted = record([frame(0, 0), frame(20, 200, { assisted: true })]);
-    expect(assisted.run.recorded).toBe(false);
-    expect(assisted.run.sectors).toHaveLength(6);
-    expect(() => playback(assisted.run, null)).toThrow();
-    expect(() => playback(assisted.run, new Float32Array([0, 1, 2]))).toThrow();
+    // taken over from a demo: assisted, and nobody recorded the start.
+    const late = record([frame(0, 0, { auto: true }), frame(1, 2, { assisted: true }), frame(20, 200, { assisted: true })]);
+    expect(late.run.recorded).toBe(false);
+    expect(late.run.sectors).toHaveLength(6);
+    expect(() => playback(late.run, null)).toThrow();
+    expect(() => playback(late.run, new Float32Array([0, 1, 2]))).toThrow();
+  });
+
+  test("a recovery keeps the whole drive but never a record or a ghost", () => {
+    const { run, frames } = record([frame(0, 0), frame(5, 50), frame(6, 50, { assisted: true }), frame(20, 200, { assisted: true })]);
+    expect([run.recorded, run.assisted]).toEqual([true, true]);
+    const drive = playback(run, frames);
+    expect(drive.at(6).cars[0].s).toBe(50);
+    expect(drive.timeAt(125)).toBeCloseTo(13);
+    expect(bestRun([run], run)).toBeUndefined();
+    const saved = unpack(pack({ ...run, length: 100, hits: 0, peak: 36, time: 21 }, frames));
+    expect(saved.run).toMatchObject({ recorded: true, assisted: true });
+    expect(saved.frames).toEqual(frames);
   });
 
   test("the quickest recorded matching session wins even after a slower finish", () => {

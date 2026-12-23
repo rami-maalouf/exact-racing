@@ -38,7 +38,6 @@ export function summary(input) {
     !integer(hits, 0, 10000000) || !integer(peak, 0, 2000) ||
     !Array.isArray(sectors) || sectors.length !== 6 || !sectors.every(positive) ||
     Math.abs(sectors.reduce((total, t) => total + t, 0) - time) > 0.1 ||
-    (assisted && recorded) ||
     (online && (trial || !integer(input.drivers, 2, 4) || !integer(input.slot, 0, input.drivers - 1)))
   ) throw Error("Invalid splits or classification");
   if (input.aids !== undefined) {

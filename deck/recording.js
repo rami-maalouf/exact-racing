@@ -55,7 +55,7 @@ export function recorder() {
     level = Infinity,
     manual = true;
   function sample(state) {
-    const { time, phase, cars, assisted, paused } = state;
+    const { time, phase, cars, paused } = state;
     if (paused || state.auto) return;
     peak = Math.max(peak, Math.hypot(cars[0].speed, cars[0].lateral));
     // the grid still shows the defaults until the first tick reads the driver.
@@ -63,11 +63,10 @@ export function recorder() {
       level = Math.min(level, aidIndex(state.aids));
       manual &&= !!state.manual;
     }
-    // discard partial drives, including takeovers and recovery teleports.
-    if (assisted || (!used && time !== 0)) {
-      data = null;
-      return;
-    }
+    // a drive taken over from a demo has no beginning to line up with. a
+    // recovery only straightens the car, so the rest of that lap still counts
+    // as a recording. the result itself stays marked as assisted.
+    if (!used && time !== 0) return;
     // at crawl speed a millimetre can be worth several hundredths. keep
     // every moving tick at launch and as the car comes to rest.
     const fastSample =

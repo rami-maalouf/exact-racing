@@ -36,6 +36,7 @@ function transaction(db, write, perform) {
 // a time only means something beside others set with the same car behaviour.
 // runs from before the four tyre model have no number.
 export const handling = (run) => run.physics ?? 1;
+export const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
 export const sameEvent = (a, b) =>
   handling(a) === handling(b) && a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
 

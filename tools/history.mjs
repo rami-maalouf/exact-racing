@@ -104,8 +104,10 @@ try {
   const filter = (field, value) => page.locator(`#history select[aria-label="${field}"]`).selectOption(value);
   await filter("Circuit", "spielberg");
   assert.equal(await count(), 1);
-  assert.equal(await page.locator("[data-log=review]").count(), 0);
-  assert.match(await page.textContent(".run-note"), /Times only/);
+  // a recovery leaves the replay and the telemetry, but never a ghost.
+  assert.equal(await page.locator("[data-log=review], [data-log=telemetry]").count(), 2);
+  assert.equal(await page.locator("[data-log=challenge]").count(), 0);
+  assert.match(await page.textContent(".run-note"), /Recover car was used/);
   await filter("Session", "Race");
   assert.ok(await page.isVisible(".log-empty"));
   await log("reset");
