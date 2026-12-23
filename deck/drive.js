@@ -212,6 +212,9 @@ export function trackTextures() {
   };
 }
 
+// the car waits on the grid. at spa the stand takes the sun from it, so there it waits beyond.
+const waits = ({ key, start }) => start + (key === "spa" ? 78 : -41);
+
 export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -403,10 +406,10 @@ export function createView(canvas, settings) {
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
       const m = cars[0];
-      const pos = position(track, track.start - 41, -1.1);
+      const spot = waits(track), pos = position(track, spot, -1.1);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
-      m.stand(pos, track.start - 41, -1.1);
+      m.stand(pos, spot, -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
