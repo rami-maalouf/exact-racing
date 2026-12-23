@@ -3,6 +3,7 @@
 import { boat } from "./boats.js";
 import { along, cell, Mason, tone } from "./built.js";
 import { arcade, roadside } from "./roadside.js";
+import { saltworks } from "./saltworks.js";
 
 // the street on the quay wall stands this many metres above the road.
 const STREET = 4.3;
@@ -45,7 +46,7 @@ function fleet(mason, dice) {
   for (const [x, z] of [[598, -78], [640, -24], [576, -8], [690, -96], [622, 58], [586, 122], [720, 30], [-92, 66], [-138, 10], [-70, 168], [-168, 120], [74, 268], [18, 262], [96, 322], [404, 262], [452, 236]]) moor(x + dice() * 8, z, 4.3 + (dice() - 0.5) * 0.7, { kind: "yacht", long: 11 + dice() * 6 });
 }
 
-export function lay({ houses, quay, terraces }) {
+export function lay({ houses, quay, terraces, pans }) {
   const mason = new Mason();
   for (const house of houses) mason.house(house);
   arcade(mason, quay, STREET, {
@@ -60,6 +61,7 @@ export function lay({ houses, quay, terraces }) {
   const dice = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   fleet(mason, dice);
   roadside(mason, dice);
+  saltworks(mason, pans, dice);
   // olives stand on low terraces, each held by a wall of dry stone.
   for (const [step, ...line] of terraces) {
     const points = [];

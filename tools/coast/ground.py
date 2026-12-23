@@ -13,7 +13,7 @@ from scipy import ndimage as nd
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay
 from geo import data
-from near import EAST, NORTH, SOUTH, STREET, WEST, Views, beside, eyes, grid, land, quay, ring, rocks
+from near import EAST, NORTH, SOUTH, STREET, WEST, Views, ahead, beach, beside, eyes, grid, land, pans, quay, ring, rocks
 from place import SEA, SUN
 
 start = time.time()
@@ -22,7 +22,7 @@ out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
 
 STEP = 1.25  # metres from one terrace to the next
 # the low hills between the arms of the road: middle, half width along x and z, terraces.
-knolls = [(100, -178, 46, 40, 3), (404, 22, 58, 62, 5), (247, 172, 62, 52, 3), (424, -108, 30, 24, 2)]
+knolls = [(404, 22, 58, 62, 5), (247, 172, 62, 52, 3), (424, -108, 30, 24, 2)]
 
 def noise(shape, size, seed):
     """soft noise between -1 and 1 with features of about `size` metres."""
@@ -52,11 +52,15 @@ def surface():
     h = np.where((north > 0) & (wall < 3.4), 0.1, h)
     # the road and its verge lie on top of the land, also where the quay comes close.
     h = np.where(away < 14.8, np.minimum(h, 0), h)
-    return h.astype(np.float32), q.astype(np.float32), away, north, edge
+    # the floor of the salt pans lies under their water.
+    pan = ahead(pans)
+    h = np.where(pan > -0.3, np.minimum(h, np.maximum(-1.5, -0.03 - np.maximum(pan + 0.2, 0) * 1.6)), h)
+    return h.astype(np.float32), q.astype(np.float32), away, north, edge, pan.astype(np.float32)
 
 def fixed(north):
     """corners along the road and along the foot and the edge of the street, so that no long triangle cuts through them."""
     spots = [(x - WEST, z - NORTH) for side in (-13.6, 15.0) for x, z in beside(0, 2396, 9, side)]
+    spots += [(x - WEST, z - NORTH) for deep in (-0.6, 1.5) for x, z in beach(deep)]
     spots += [(x - WEST, z - NORTH) for grow in (5.2, 2.6, 0.4, -2.6, -6) for x, z in ring(grow)[:: 1 if grow > 0 else 2]]
     for deep in (2.4, 4.4):
         r, c = np.nonzero((np.abs(north - deep) < 0.5) & (north > 0))
@@ -128,8 +132,8 @@ def blocks(h, views):
     return np.round(rows * 10).astype(int).ravel().tolist()
 
 def shape():
-    h, q, away, north, edge = surface()
-    np.savez(data / "surface.npz", h=h, q=q, away=away, north=north, edge=edge)
+    h, q, away, north, edge, pan = surface()
+    np.savez(data / "surface.npz", h=h, q=q, away=away, north=north, edge=edge, pan=pan)
     x, z = grid()
     rows = np.load(data / "houses.npy")
     views = Views(nd.maximum_filter(h, 3))
@@ -139,7 +143,7 @@ def shape():
     # an error of one unit is about a pixel and a half for the nearest eye.
     want = np.clip(away * 0.008, 0.14, 3)
     want = np.where(seen, want, want * 6 + 2)
-    want = np.where((edge < -3) | (z < -540), 60, want)
+    want = np.where((edge < -3) | (z < -540) | (pan > 2), 60, want)
     points = net(h, want, fixed(np.where(z > -480, north, -1)))
     tri = Delaunay(points).simplices
     # drop what lies under the sea or far behind the hills.
@@ -156,7 +160,7 @@ def shape():
     y = np.where(np.abs(y) < 0.03, -0.074, y)
     steps = lambda v: np.diff(np.concatenate([[0], np.asarray(v)])).astype(int).tolist()
     lines = walls(q)
-    shape = {"x": steps(points[:, 0]), "z": steps(points[:, 1]), "y": steps(np.round(y * 20)), "face": steps(index.ravel()), "origin": [WEST + 0.5, NORTH + 0.5], "terraces": lines, "rocks": blocks(h, views)}
+    shape = {"x": steps(points[:, 0]), "z": steps(points[:, 1]), "y": steps(np.round(y * 20)), "face": steps(index.ravel()), "origin": [WEST + 0.5, NORTH + 0.5], "terraces": lines, "rocks": blocks(h, views), "pans": np.round(pans, 1).tolist()}
     path = out / "ground.json"
     path.write_text(json.dumps(shape, separators=(",", ":")))
     say(len(points), "corners", len(tri), "triangles", len(lines), "walls", sum(len(l) // 2 for l in lines), "corners in walls", path.stat().st_size, "bytes")

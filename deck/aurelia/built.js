@@ -58,8 +58,9 @@ export class Mason {
   faces = [];
   // what the sea mirrors: boats and lights, each with its size and its paint.
   afloat = [];
-  // thin round things, for deck/tubes.js.
+  // thin round things, for deck/tubes.js. the birds of the salt pans are such things too, and still water mirrors them.
   tubes = [];
+  flock = [];
   // corners run around the face, counter-clockwise from outside. each is
   // [x, y, z, across, up], the last two in metres along the face.
   face(corners, look) {
@@ -91,7 +92,7 @@ export class Mason {
           return [x + radius * Math.sin(a), height, z + radius * Math.cos(a)];
         };
         const [u, v] = [k * wide, up];
-        this.face([[...at(k + 1, r, y), u, v], [...at(k, r, y), u + wide, v], [...at(k, q, top), u + wide, v + rise], [...at(k + 1, q, top), u, v + rise]].reverse(), look);
+        this.face([[...at(k + 1, r, y), u, v], [...at(k, r, y), u + wide, v], [...at(k, q, top), u + wide, v + rise], [...at(k + 1, q, top), u, v + rise]], look);
       }
       up += rise;
     }
@@ -285,13 +286,15 @@ export class Mason {
       paint: new Uint8Array(count * 4),
       skin: new Uint8Array(count * 4),
       index: [],
+      // the faces that stand in still water once more, for their mirror.
+      sunk: [],
       size: [size, rows],
     };
     let i = 0;
     for (const f of this.faces) {
       const [a, b, c] = f.corners,
         n = unit(cross(sub(b, a), sub(c, a)));
-      for (let k = 2; k < f.corners.length; k++) mesh.index.push(i, i + k - 1, i + k);
+      for (let k = 2; k < f.corners.length; k++) for (const list of f.mirror ? [mesh.index, mesh.sunk] : [mesh.index]) list.push(i, i + k - 1, i + k);
       for (const [px, py, pz, u, v] of f.corners) {
         mesh.position.set([px, py, pz], i * 3);
         mesh.normal.set(n.map((value) => Math.round(value * 127)), i * 4);
@@ -307,6 +310,7 @@ export class Mason {
       }
     }
     mesh.index = new Uint32Array(mesh.index);
+    mesh.sunk = new Uint32Array(mesh.sunk);
     return mesh;
   }
 }

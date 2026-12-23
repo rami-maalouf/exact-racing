@@ -3,16 +3,19 @@ import { light } from "../light.js";
 import { layers } from "../layers.js";
 import { lay } from "./plan.js";
 import { tubes } from "../tubes.js";
+import { PAN } from "./saltworks.js";
+import { waves } from "./sea.js";
 
 const here = (name) => new URL(name, import.meta.url).href;
 
 // one material for all that is built: it picks a cell of the sheet for each bay
-// of each storey, paints it, and lights it with the picture of the light.
+// of each storey, paints it, and lights it with the picture of the light. `mirror` makes a second one from it, for what
+// stands upside down in the still water of the salt pans.
 function plaster(size) {
   const lamp = new T.TextureLoader().load(new URL("lamp.webp", import.meta.url).href);
   lamp.flipY = lamp.generateMipmaps = false;
   lamp.minFilter = T.LinearFilter;
-  return new T.ShaderMaterial({
+  const material = new T.ShaderMaterial({
     uniforms: {
       ...light,
       fronts: { value: layers(here("fronts.webp"), 128, 60, T.SRGBColorSpace) },
@@ -22,6 +25,9 @@ function plaster(size) {
     },
     vertexShader: `
       #include <light>
+      #ifdef STILL
+        #include <sink>
+      #endif
       attribute vec4 paint, skin;
       attribute vec2 coord, spot;
       uniform vec2 lampSize;
@@ -33,6 +39,9 @@ function plaster(size) {
       vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
       void main() {
         world = position;
+        #ifdef STILL
+          world.y = 2. * STILL - max(world.y, STILL);
+        #endif
         bay = coord;
         lampAt = spot / lampSize;
         look = skin * 255.;
@@ -45,14 +54,20 @@ function plaster(size) {
         vec3 right = abs(facing.y) > .9 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), facing));
         ahead = step(.77, dot(facing, sun));
         turned = step(0., dot(sun, right)) == ahead ? 1. : -1.;
-        Air a = airTo(position);
+        Air a = airTo(world);
         through = a.through;
         added = a.added;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+        #ifdef STILL
+          sink(world);
+        #endif
       }`,
     fragmentShader: `
       precision highp sampler2DArray;
       #include <light>
+      #ifdef STILL
+        #include <brine>
+      #endif
       varying vec2 bay, lampAt;
       varying vec3 world, through, added;
       flat varying vec4 look;
@@ -119,10 +134,24 @@ function plaster(size) {
           float blaze = pow(max(dot(ray, sun), 0.), 900.) * 30.;
           lit += glass * mirror * (skyLight(ray, .1) + sunlight * blaze * l.r) * min(1., open * 2.);
         }
-        gl_FragColor = vec4(lit * through + added, 1.);
+        lit = lit * through + added;
+        #ifdef STILL
+          vec4 w;
+          float reach;
+          vec3 spot = mix(cameraPosition, world, (cameraPosition.y - STILL) / (cameraPosition.y - world.y));
+          vec4 own = brine(spot.xz, normalize(cameraPosition - world), w, reach);
+          lit = own.rgb + lit * own.a;
+        #endif
+        gl_FragColor = vec4(lit, 1.);
         #include <colorspace_fragment>
       }`,
   });
+  const mirror = (time) => {
+    const still = material.clone();
+    Object.assign(still, { uniforms: { ...material.uniforms, waves: waves(), time }, defines: { STILL: `(${PAN})` }, side: T.BackSide, transparent: true, depthWrite: false });
+    return still;
+  };
+  return { material, mirror };
 }
 
 export function town(scene, lists) {
@@ -137,9 +166,24 @@ export function town(scene, lists) {
   put("paint", built.paint, 4, true);
   put("skin", built.skin, 4, true);
   shape.setIndex(new T.BufferAttribute(built.index, 1));
-  const mesh = new T.Mesh(shape, plaster(built.size));
+  const { material, mirror } = plaster(built.size);
+  const mesh = new T.Mesh(shape, material);
+  mesh.name = "town";
   mesh.frustumCulled = false;
   scene.add(mesh);
-  tubes(scene, mason.tubes);
-  return mason.afloat;
+  tubes(scene, [...mason.tubes, ...mason.flock]);
+  // the same faces and birds once more, upside down in the salt pans.
+  const upturned = ([x, y, z, r]) => [x, 2 * PAN - Math.max(y, PAN), z, r];
+  const reflect = (time) => {
+    const sunk = shape.clone();
+    for (const name in shape.attributes) sunk.setAttribute(name, shape.attributes[name]);
+    sunk.setIndex(new T.BufferAttribute(built.sunk, 1));
+    sunk.boundingSphere = new T.Sphere(new T.Vector3(130, 0, -140), 150);
+    const still = new T.Mesh(sunk, mirror(time));
+    still.name = "sunk town";
+    still.renderOrder = 1;
+    scene.add(still);
+    tubes(scene, mason.flock.map(([a, b, paint]) => [upturned(a), upturned(b), paint]), true);
+  };
+  return { afloat: mason.afloat, reflect };
 }

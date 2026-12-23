@@ -2,6 +2,7 @@ import * as T from "./three.js";
 import { sun } from "./light.js";
 import { farCoast } from "./aurelia/far.js";
 import { sea } from "./aurelia/sea.js";
+import { stillWater } from "./aurelia/stillwater.js";
 import { town } from "./aurelia/town.js";
 import { land } from "./aurelia/land.js";
 import { flora, loadFlora } from "./flora.js";
@@ -34,13 +35,16 @@ export const groundShade = () => shade;
 export function coast(scene) {
   farCoast(scene, strips);
   const updateLand = land(scene, ground);
-  const updateSea = sea(scene, town(scene, { ...built, ...ground }));
+  const { afloat, reflect } = town(scene, { ...built, ...ground });
+  const clock = sea(scene, afloat);
+  stillWater(scene, ground.pans, clock);
+  reflect(clock);
   const updatePlants = flora(scene, plants, garden),
     updatePeople = crowd(scene, visitors, people(visitors, built.quay));
   // who asks for less motion gets a slow sea.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   return (time, eye) => {
-    updateSea(calm.matches ? time * 0.15 : time);
+    clock.value = calm.matches ? time * 0.15 : time;
     updateLand(eye);
     updatePlants(eye);
     updatePeople(time, eye);

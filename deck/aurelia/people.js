@@ -56,13 +56,13 @@ export function people(set, quay) {
     put(x, 11 - 0.0135 * u * u, z, beside(1078, 0)[2] + Math.PI + loose(0.4), dice() < 0.12 ? set.fans : set.stand, 1, 1);
   }
   // the stands.
-  for (const { s, width, sun } of stands)
+  for (const { s, side, width, sun } of stands)
     for (let row = 0; row < 10; row++)
       for (let v = -width / 2 + 0.5; v < width / 2 - 0.3; v += 0.62) {
         // the way up between the seats.
         if (Math.abs(((v + width / 2) % 11) - 5.5) < 0.5 || dice() < 0.13) continue;
-        const [x, z, h] = beside(s, 16.2 + row + 0.66),
-          facing = h - Math.PI / 2;
+        const [x, z, h] = beside(s, side * (16.2 + row + 0.66)),
+          facing = h - (side * Math.PI) / 2;
         put(x + v * Math.sin(h), step(row), z - v * Math.cos(h), facing + loose(0.25), dice() < 0.02 ? set.fans : set.sit, sun, 0.55);
       }
   // the town looks down from the street on its wall.

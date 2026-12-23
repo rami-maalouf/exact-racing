@@ -51,9 +51,12 @@ function ripples(size) {
   map.needsUpdate = true;
   return map;
 }
+// the sea and the salt pans read the same tile.
+let tile;
+export const waves = () => (tile ??= { value: ripples(256) });
 
 // three trains of waves cross each other. gusts darken and roughen long patches of the water.
-const water = `
+export const water = `
   uniform sampler2D waves;
   uniform float time;
   // slope.xy and what is left of the roughness.zw
@@ -89,7 +92,7 @@ const water = `
 
 // one flat surface to the horizon. everything that makes it water is in the shader.
 export function sea(scene, afloat) {
-  const uniforms = { ...light, ...farMirror(), waves: { value: ripples(256) }, time: { value: 0 } };
+  const uniforms = { ...light, ...farMirror(), waves: waves(), time: { value: 0 } };
   const material = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -155,7 +158,7 @@ export function sea(scene, afloat) {
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(261, SEA, 36);
   scene.add(mesh, mirrors(afloat, uniforms));
-  return (time) => (uniforms.time.value = time);
+  return uniforms.time;
 }
 
 // boats and lights in the water. each lies on the surface as one card, from its foot
@@ -193,7 +196,11 @@ function mirrors(afloat, uniforms) {
         world.xz += eye * mix(-size.y * .5, reach + 2., position.y) + vec2(eye.y, -eye.x) * position.x * (vSize.x + 1. + far * .012);
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
         // the far side of the plane is water too, so it never flickers through the surface.
-        gl_Position.z -= .00002 * gl_Position.w;
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          gl_Position.z *= 1.004;
+        #else
+          gl_Position.z -= .00002 * gl_Position.w;
+        #endif
       }`,
     fragmentShader: `
       #include <light>

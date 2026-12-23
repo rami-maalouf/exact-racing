@@ -216,18 +216,18 @@ function chair(mason, [x, z, facing], foot, paint) {
 
 // a stand for the race: steps of wood on a frame of white tubes, under a striped awning that lets the light through.
 export const stands = [
-  { s: 677, width: 44, sun: 0 },
-  { s: 998, width: 46, sun: 1 },
+  { s: 677, side: -1, width: 44, sun: 0.9 },
+  { s: 998, side: 1, width: 46, sun: 1 },
 ];
 export const step = (row) => 1.4 + row * 0.62;
 const STEPS = 10;
-function stand(mason, { s, width }) {
+function stand(mason, { s, side, width }) {
   const { x, z, h } = track.at(s),
     c = Math.cos(h),
     n = Math.sin(h);
-  // metres to the right of the road, metres ahead, height.
-  const at = (u, v, y) => [x + u * c + v * n, y, z + u * n - v * c];
-  const toRoad = [-c, 0, -n],
+  // metres away from the road, metres ahead, height.
+  const at = (u, v, y) => [x + side * u * c + v * n, y, z + side * u * n - v * c];
+  const toRoad = [-c * side, 0, -n * side],
     half = width / 2;
   const wood = { skin: cell.plain, paint: [196, 164, 122], fine: 0.7 },
     cream_ = { skin: cell.plain, paint: [236, 226, 204], fine: 0.7 };
@@ -409,7 +409,7 @@ export function roadside(mason, dice) {
   const flags = (from, to, step, side) => {
     for (const [x, z, h] of row(from, to, step, side)) pennant(mason, x, z, h, paints[k++ % 3]);
   };
-  flags(28, 196, 14, 16.8);
+  flags(28, 196, 14, 15.6);
   flags(700, 738, 9, 16.4);
   flags(1326, 1374, 12, 15.8);
   flags(1836, 1872, 9, 15.8);

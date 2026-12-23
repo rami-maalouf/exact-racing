@@ -4,7 +4,8 @@ import { light } from "./light.js";
 // round iron and rope: rails, posts and masts. each is one card that turns to the eye and takes the light like a
 // tube. it never gets thinner than a pixel. it lets through what stands behind it instead, so it never breaks into
 // dots. each entry holds two ends, [x, y, z, half the thickness], and a paint from 0 to 255.
-export function tubes(scene, list) {
+// `still` is for those that stand upside down in still water, see aurelia/stillwater.js.
+export function tubes(scene, list, still = false) {
   const shape = new T.InstancedBufferGeometry();
   shape.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
   shape.setIndex([0, 1, 2, 0, 2, 3]);
@@ -18,8 +19,12 @@ export function tubes(scene, list) {
     uniforms: { ...light, pixel },
     transparent: true,
     side: T.DoubleSide,
+    defines: still ? { STILL: 1 } : {},
     vertexShader: `
       #include <light>
+      #ifdef STILL
+        #include <sink>
+      #endif
       attribute vec4 foot, tip;
       attribute vec3 paint;
       // the width of a pixel one metre from the eye.
@@ -42,6 +47,9 @@ export function tubes(scene, list) {
         through = a.through;
         added = a.added;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+        #ifdef STILL
+          sink(world);
+        #endif
       }`,
     fragmentShader: `
       #include <light>
@@ -57,6 +65,10 @@ export function tubes(scene, list) {
         vec3 n = normalize(across) * side + normalize(toward) * sqrt(1. - side * side);
         vec3 h = normalize(normalize(toward) + sun);
         vec3 lit = colour * (ambient(n) + beam * max(dot(n, sun), 0.)) + beam * .5 * pow(max(dot(n, h), 0.), 50.);
+        #ifdef STILL
+          // water at a low angle mirrors most of the light.
+          cover *= .7;
+        #endif
         gl_FragColor = vec4(lit * through + added, cover);
         #include <colorspace_fragment>
       }`,
@@ -64,7 +76,8 @@ export function tubes(scene, list) {
   const mesh = new T.Mesh(shape, material);
   mesh.frustumCulled = false;
   // after the far coast, and before smoke and glass, which do not know that it is there.
-  mesh.renderOrder = -0.5;
+  mesh.name = still ? "sunk tubes" : "tubes";
+  mesh.renderOrder = still ? 1 : -0.5;
   mesh.onBeforeRender = (renderer, _, camera) => {
     const target = renderer.getRenderTarget();
     pixel.value = 2 / (camera.projectionMatrix.elements[5] * (target ? target.height : renderer.domElement.height));

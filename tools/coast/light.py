@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from geo import data
-from near import EAST, NORTH, SOUTH, WEST
+from near import EAST, NORTH, PAN, SOUTH, WEST
 from place import SUN
 
 out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
@@ -161,14 +161,15 @@ def ground():
     x, z = np.meshgrid((np.arange(side) + 0.5) / side * frame - 100, (np.arange(side) + 0.5) / side * frame - 400)
     at = [z - NORTH - 0.5, x - WEST - 0.5]
     read = lambda grid: nd.map_coordinates(grid, at, order=1, mode="nearest")
-    h, edge, away, north, q = (read(near[k]) for k in ("h", "edge", "away", "north", "q"))
+    h, edge, away, north, q, pan = (read(near[k]) for k in ("h", "edge", "away", "north", "q", "pan"))
     gz, gx = np.gradient(nd.gaussian_filter(h, 1.0), frame / side)
     normal = np.stack([-gx, np.ones_like(gx), -gz], -1); normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
     # steep ground is lit like the flat ground beside it. the shader knows its slope.
     normal = np.where(normal[..., 1:2] < 0.75, [0.0, 1.0, 0.0], normal)
+    normal = np.where(pan[..., None] > 0, [0.0, 1.0, 0.0], normal)
     dry = edge > -4
     reach, sky = np.ones_like(h), np.ones_like(h)
-    place = np.stack([x, np.maximum(h, 0) + 0.06, z], -1)
+    place = np.stack([x, np.where(pan > 0.4, PAN + 0.05, np.maximum(h, 0) + 0.06), z], -1)
     a, b, _ = light(place[dry], normal[dry], 32, 8)
     reach[dry], sky[dry] = a, b
     soft = lambda size, seed: (lambda n: n / n.std())(nd.gaussian_filter(np.random.default_rng(seed).standard_normal(h.shape), size, mode="wrap"))
@@ -176,6 +177,8 @@ def ground():
     lush = np.where(q > 0.05, lush - 0.16, lush)  # tilled earth under the olives
     lush = np.where(north > 0, 0.55 + soft(5, 3) * 0.2, lush)
     lush = np.where(edge < 7, lush * np.clip(edge / 7, 0, 1), lush)
+    # salt keeps the ground bare beside the pans.
+    lush = np.where(pan > -5, lush * np.clip(-pan / 5, 0, 1), lush)
     # over the sea the same number tells how near the shore is: 1 there, and a third of it every fourteen metres.
     lush = np.where(edge < 0, np.exp(np.minimum(edge, 0) / 14), lush)
     if "--plain" in sys.argv: reach[:] = 1

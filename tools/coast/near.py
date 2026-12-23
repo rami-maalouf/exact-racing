@@ -34,6 +34,17 @@ def ring(grow=0.0):
     """the edge of that rock, or a line some metres outside it."""
     return [(294 + r * np.cos(a), 391 + 0.86 * r * np.sin(a)) for a in np.arange(0, 2 * np.pi, np.pi / 14) for r in [12.5 + 1.7 * np.sin(3 * a + 1) + 1.1 * np.sin(7 * a) + grow]]
 islet = ring()
+# salt pans fill the land inside of the first corners. their edge, clockwise from the pits: the straight, the third
+# corner, the run to the hairpin, and a tongue of land for the mill. the water stands a little below the road.
+PAN = -0.42
+pans = [(22, -16), (22, -196)] + beside(216, 446, 23, 18.6) + beside(500, 688, 14, 16.8) + beside(688, 688, 1, 36) + beside(722, 722, 1, 38) + [(112, -58), (101, -34), (97, -16)]
+def beach(inward, step=6.0):
+    """corners along the edge of the pans, some metres inside of it."""
+    line = np.array(pans + pans[:1]); spots = []
+    for (ax, az), (bx, bz) in zip(line, line[1:]):
+        long = np.hypot(bx - ax, bz - az); tx, tz = (bx - ax) / long, (bz - az) / long
+        for u in np.arange(0, long, step): spots.append((ax + tx * u - tz * inward, az + tz * u + tx * inward))
+    return spots
 # the quay wall below the old town. the street on it stands 4.3 metres above the road.
 quay = [(-118, -262), (-96, -272), (-66, -282), (-30, -286), (0, -289), (30, -293), (60, -301), (100, -305), (160, -311), (235, -310), (262, -299)]
 quay += [p for p in beside(985, 1100, 18, -20.5) if p[0] > 275]

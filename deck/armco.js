@@ -115,15 +115,17 @@ function strip(mesh, material) {
   };
 }
 
-// beside the sea the rail is open: a kerb of stone, posts and two tubes. the driver looks through it at the water.
+// beside the sea and the salt pans the rail is open: a kerb of stone, posts and two tubes. the driver looks through it at
+// the water.
 // on the outside of a corner the red and white wall stays, half as high, under the upper tube.
 const STONE = 0xcfc4ae,
   CREAM = [232, 224, 206];
-function open({ block, shadow, offset, pipes }, { a, b, middle, centre, length, padded, colour }) {
+const water = (s, side) => (side < 0 ? s > 1284 || s < 176 : (s > 145 && s < 445) || (s > 500 && s < 736));
+function open({ block, shadow, offset, pipes }, { a, b, side, middle, centre, length, padded, colour }) {
   const high = padded ? 0.52 : 0.18;
   block(centre, 0, 0, high / 2 - 0.05, padded ? 0.4 : 0.36, high + 0.1, length + 0.05, colour);
   const at = (p, y, r) => {
-    const [x, z] = offset(p, -12.2);
+    const [x, z] = offset(p, side * 12.2);
     return [x, y, z, r];
   };
   for (const y of padded ? [0.95] : [0.95, 0.56]) pipes.push([at(a, y, 0.04), at(b, y, 0.04), CREAM]);
@@ -155,9 +157,9 @@ export function guardrails(track, { scene, offset, mesh, block, shadow, texture,
       const centre = { x: (x + u) / 2, z: (z + v) / 2, h: Math.atan2(u - x, z - v) };
       const padded = Math.abs(a.bend) > 0.012 && side * a.bend < 0;
       const colour = padded ? (i % 3 ? white : red) : steel;
-      if (side < 0 && (s > 1284 || s < 176)) {
+      if (water(s, side)) {
         const middle = track.at((track.length * (i + 0.5)) / count);
-        open({ block, shadow, offset, pipes }, { a, b, middle, centre, length, padded, colour: padded ? colour : STONE });
+        open({ block, shadow, offset, pipes }, { a, b, side, middle, centre, length, padded, colour: padded ? colour : STONE });
         continue;
       }
       block(centre, 0, 0, 0.41, 0.45, 1.02, length + 0.065, colour);
@@ -169,7 +171,7 @@ export function guardrails(track, { scene, offset, mesh, block, shadow, texture,
       block(centre, -side * 0.23, 0, 0.94, 0.12, 0.055, length + 0.025, padded ? white : 0x969b99);
       shadow(centre, 0, 0, 1.12, length + 0.1, 0.46);
       // the high mesh protects people, so it only stands before the paddock and the stands. elsewhere the view stays open.
-      const guarded = side > 0 && (s < 145 || s > 2353 || (s > 640 && s < 715) || (s > 960 && s < 1035));
+      const guarded = side > 0 ? s < 145 || s > 2353 || (s > 960 && s < 1035) : s > 640 && s < 715;
       if (guarded) {
         net.add(i, offset(a, side * 12.44), offset(b, side * 12.44), 0.91, 3.94);
         block(centre, side * 0.24, 0, 3.93, 0.066, 0.064, length + 0.05, 0x434951);
