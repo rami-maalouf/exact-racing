@@ -5,16 +5,6 @@ Alps Field by Andreas Mischok
 The mountain skyline and the reflection map use the same panorama.
 https://polyhaven.com/a/alps_field
 
-Clean Asphalt by Dimitrios Savva
-Diffuse map and OpenGL normal map
-https://polyhaven.com/a/clean_asphalt
-
-Asphalt Track by Dimitrios Savva
-https://polyhaven.com/a/asphalt_track
-
-Gravel by Dimitrios Savva
-https://polyhaven.com/a/gravel
-
 Grass Path 2
 https://polyhaven.com/a/grass_path_2
 
