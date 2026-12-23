@@ -3,6 +3,7 @@ import { asphalt } from "./circuits/road.js";
 import * as T from "./three.js";
 import { coast, groundShade } from "./coast.js";
 import { light, sun } from "./light.js";
+import { wind } from "./wind.js";
 
 function offset(p, side, ahead = 0) {
   const c = Math.cos(p.h),
@@ -186,6 +187,31 @@ export function buildCircuit(scene, track, texture) {
   };
 }
 
+// people who rise one after another when a car comes, and sit down when it has gone. four
+// corners in a row belong to one person, so the number of the corner says who it is.
+function eager(material) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, wind);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
+      #include <wind>
+      float rise(vec2 ground) {
+        float own = fract(float(gl_VertexID / 4) * .618034), up = 0.;
+        if (own > .82) return 0.;
+        for (int i = 0; i < 4; i++) {
+          float speed = length(windCars[i].zw);
+          vec2 away = ground - windCars[i].xy;
+          float far = length(away);
+          if (speed < 4. || far > 220.) continue;
+          // seconds until the car is here. below zero it has passed.
+          float when = dot(away, windCars[i].zw) / (speed * speed);
+          up = max(up, (1. - smoothstep(1.2 + own, 2.2 + 1.6 * own, when)) * smoothstep(-3.4 + own, -2. + own, when) * (1. - smoothstep(130., 220., far)));
+        }
+        return up * (.2 + .16 * own + .1 * abs(sin(flutter * (4. + 2. * own) + 40. * own)));
+      }`).replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed.y += rise(position.xz);");
+  };
+  return material;
+}
+
 // atlas of seated spectators. each occupies a cutout within its own row.
 export function spectators(mesh, random) {
   const atlas = document.createElement("canvas");
@@ -278,7 +304,7 @@ export function spectators(mesh, random) {
       if (light.length) geometry.setAttribute("color", new T.Uint8BufferAttribute(light, 3, true));
       mesh(
         geometry,
-        new T.MeshBasicMaterial({ map, vertexColors: light.length > 0, alphaTest: 0.38, side: T.DoubleSide }),
+        eager(new T.MeshBasicMaterial({ map, vertexColors: light.length > 0, alphaTest: 0.38, side: T.DoubleSide })),
         range,
       );
       light.length = pos.length = uv.length = idx.length = 0;

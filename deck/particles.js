@@ -83,7 +83,8 @@ const vertexShader = `
       float far = length(trail);
       vec3 along = far > 1e-4 ? trail / far : vec3(cos(seed * 6.3), sin(seed * 6.3), 0.);
       view = middle + along * position.y * (size + far) + cross(ray, along) * position.x * size;
-      if (kind == 1.) tint.a *= min(1., 1.6 * size / (size + far) + .25) * (1. - smoothstep(.8, 1., t));
+      // a crumb right before the lens would look like a rock.
+      if (kind == 1.) tint.a *= min(1., 1.6 * size / (size + far) + .25) * (1. - smoothstep(.8, 1., t)) * smoothstep(1., 3., -middle.z);
       else tint.rgb *= mix(vec3(1.), vec3(1., .42, .16), t) * (1. - t) * (1. - t);
     }
     if (kind < 1.5) {

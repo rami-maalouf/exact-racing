@@ -9,6 +9,7 @@ import { garage } from "./cars.js";
 import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { layGround } from "./surface.js";
+import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
 import { loadGrandstands } from "./circuits/grandstands.js";
@@ -168,7 +169,8 @@ export function createView(canvas, settings) {
   const { build: buildCar, prepare } = garage(lighting);
   const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
-    traces = tyreTraces(fleetGroup);
+    traces = tyreTraces(fleetGroup),
+    alive = life(fleetGroup);
   const teams = new Map(),
     ghosts = new Map();
   let scale = 1,
@@ -304,6 +306,7 @@ export function createView(canvas, settings) {
     lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
+    alive(state, track, dt);
     environment?.(menu ? previewTime : state.time, camera, state);
     if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
     else renderer.render(scene, camera);
