@@ -174,7 +174,7 @@ export function driverSeat() {
   const materials = finishes();
   const reflection = rearView();
   const seats = new Map();
-  let current;
+  let current, player;
   const local = new T.Quaternion();
   const view = new T.PerspectiveCamera(70, 1, 28, 2200);
   const eye = view.position;
@@ -184,6 +184,7 @@ export function driverSeat() {
     const c = cars[0];
     if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.texture));
     current = seats.get(formula);
+    player = car;
     const { turn, update } = current;
     const { body } = car.rig;
     const id = vehicleId(state);
@@ -217,7 +218,7 @@ export function driverSeat() {
       formula ? 96 : 90,
     );
   }
-  function draw(renderer, scene, camera, player, now, scale) {
+  function draw(renderer, scene, camera, now, scale) {
     const { root, sun, mirrors } = current;
     sun.position.copy(sunlight).applyQuaternion(local);
     root.environment = scene.environment;
