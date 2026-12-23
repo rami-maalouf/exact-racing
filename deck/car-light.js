@@ -42,7 +42,8 @@ const mirrors = `
   // a polished panel sees more. a ray that falls meets the road with its lines, its shade and
   // the shadow of the car. any other ray meets the strip of tools/roadside.mjs, which stands
   // 16 m to the sides and 9 m above the road and bends with it. the sky fills the gaps.
-  vec3 around(vec3 world, vec3 ray) {
+  // solar is the sun that reaches the panel itself.
+  vec3 around(vec3 world, vec3 ray, float solar) {
     vec3 side = cross(way, rise), at = world - base;
     vec3 r = vec3(dot(ray, side), dot(ray, rise), dot(ray, way));
     vec3 p = vec3(dot(at, side), max(.03, dot(at, rise)), dot(at, way));
@@ -57,10 +58,15 @@ const mirrors = `
     vec2 size = vec2(textureSize(roadside, 0));
     vec2 uv = vec2((s - row * 2040.) * 2. + 8., row * 128. + clamp(texel.y, .5, 127.5)) / size;
     vec4 beside = textureGrad(roadside, uv, clamp(dFdx(texel), -16., 16.) / size, clamp(dFdy(texel), -16., 16.) / size);
-    float near = max(dot(ray, sun), 0.), bent = dot(fwidth(ray), fwidth(ray));
-    float hard = 4000. / (1. + 1000. * bent);
-    vec3 glare = vec3(1., .9, .75) * (.01 * hard * pow(near, hard) + .6 * pow(near, 24.)) * sunReach(world, p.y);
-    vec3 far = mix(skyLight(ray) * (1. + exp(-7. * max(ray.y, 0.))) + glare, beside.rgb, beside.a);
+    float hard = 4000. / (1. + 1000. * dot(fwidth(ray), fwidth(ray)));
+    float edge = max(.004, fwidth(r.y)), falls = smoothstep(edge, -edge, r.y);
+    vec3 far = beside.rgb;
+    if (falls < 1. && beside.a < .99) {
+      float near = max(dot(ray, sun), 0.);
+      vec3 glare = vec3(1., .9, .75) * (.01 * hard * pow(near, hard) + .6 * pow(near, 24.)) * solar;
+      far = mix(skyLight(ray) * (1. + exp(-7. * max(ray.y, 0.))) + glare, beside.rgb, beside.a);
+    }
+    if (falls == 0.) return far;
 
     float fall = p.y / max(-r.y, .004);
     vec2 hit = p.xz + r.xz * fall;
@@ -71,8 +77,7 @@ const mirrors = `
     ground = mix(ground, vec3(.6), smoothstep(.2, .08, abs(x - spot.z + .12)));
     ground *= ambient(rise) + sunlight * max(0., dot(sun, rise)) * open * sunReach(world + ray * min(fall, 90.));
     ground = mix(ground, beside.rgb, smoothstep(8., 20., x));
-    float edge = max(.004, fwidth(r.y));
-    return mix(far, ground, smoothstep(edge, -edge, r.y));
+    return mix(far, ground, falls);
   }
 `;
 
@@ -89,7 +94,7 @@ const lights = `
   #ifdef USE_CLEARCOAT
     clearcoatSpecularDirect *= solar;
     look = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);
-    clearcoatRadiance += open * around(vAirWorld, look);
+    clearcoatRadiance += open * around(vAirWorld, look, solar);
   #else
     // clear glass stands over the lamps.
     float glass = max(traits.w, smoothstep(1., .93, length((vec3(abs(vPanel.x), vPanel.yz) - lensAt) / lensSize)));
@@ -97,7 +102,7 @@ const lights = `
       vec3 dome = traits.w > 0. ? geometryNormal : normalize(vAway);
       float edge = .06 + .8 * pow(1. - saturate(dot(dome, geometryViewDir)), 5.);
       look = inverseTransformDirection(reflect(-geometryViewDir, dome), viewMatrix);
-      totalEmissiveRadiance += glass * edge * around(vAirWorld, look);
+      totalEmissiveRadiance += glass * edge * around(vAirWorld, look, solar);
     }
   #endif
 `;
