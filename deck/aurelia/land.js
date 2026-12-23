@@ -1,6 +1,7 @@
 import * as T from "../three.js";
 import { light } from "../light.js";
 import { layers } from "../layers.js";
+import { boulders } from "./boulders.js";
 
 // the ground beside the road. tools/coast/ground.py makes the net from real
 // heights and packs the scans, tools/coast/light.py casts the light.
@@ -26,14 +27,24 @@ T.ShaderChunk.earth = `
   vec3 rockColour(vec3 r, vec3 world) {
     // beds of paler and redder stone, a few metres thick and slightly tilted.
     float bed = sin((world.y + world.x * .06 + world.z * .03) * 1.1) * .5 + sin((world.y - world.x * .02) * .37 + 1.) * .5;
-    return mix(vec3(.50, .43, .33), vec3(.60, .37, .19), clamp(r.b + bed * .16, 0., 1.)) * r.r * 2.;
+    return mix(vec3(.50, .445, .365), vec3(.53, .37, .235), clamp(r.b + bed * .16, 0., 1.)) * r.r * 2.;
+  }
+  // the sea keeps the foot of a rock dark and wet.
+  vec3 stoneLight(vec3 colour, vec3 r, vec3 world, vec3 n, float open, float reach) {
+    float wet = smoothstep(-1.7, -2.5, world.y + (r.r - .5) * .8);
+    colour *= mix(vec3(1.), vec3(.36, .37, .34), wet);
+    float beam = max(0., dot(n, sun) + .34 * (r.g - .5)) * r.g * 2.;
+    vec3 v = normalize(cameraPosition - world), h = normalize(v + sun);
+    return colour * (ambient(n) * open + sunlight * beam * reach) + sunlight * reach * wet * .25 * pow(max(dot(n, h), 0.), 40.);
   }`;
 
 export function land(scene, shape) {
+  const uniforms = { ...light, earth: { value: layers(new URL("earth.webp", import.meta.url).href, 256, 3) } };
+  boulders(scene, shape.rocks, uniforms);
   const mesh = new T.Mesh(
     net(shape),
     new T.ShaderMaterial({
-      uniforms: { ...light, earth: { value: layers(new URL("earth.webp", import.meta.url).href, 256, 3) } },
+      uniforms,
       vertexShader: `
       #include <light>
       varying vec3 world, facing, through, added;
@@ -70,6 +81,8 @@ export function land(scene, shape) {
           r = mix(r, s, steep);
           colour = mix(colour, rockColour(s, world), steep);
         }
+        // the sea keeps the foot of the land dark and wet.
+        colour *= mix(vec3(1.), vec3(.36, .37, .34), smoothstep(-1.7, -2.5, world.y + (soil.r - .5) * .8));
         float beam = max(0., dot(n, sun) + .34 * (r.g - .5)) * r.g * 2.;
         vec3 lit = colour * (ambient(n) * (.12 + 1.05 * plan.g * plan.g) + sunlight * beam * smoothstep(.42, 1., plan.r) * cloudReach(world) + sunlight * vec3(.05, .036, .022) * steep);
         gl_FragColor = vec4(lit * through + added, 1.);

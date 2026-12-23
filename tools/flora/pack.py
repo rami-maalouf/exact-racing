@@ -56,8 +56,9 @@ for kind, (views, tall) in spec["kinds"].items():
     middle = shots[0][0].shape[1] / 2
     reach = max(b - a for a, b in bounds) / 2 / scale
     outline[kind] = []
-    for _, _, alpha in shots:
-        row, column = np.nonzero(alpha > 0.5)
+    for tint, _, alpha in shots:
+        # only the leaves. the limbs below them are not a part of the crown.
+        row, column = np.nonzero((alpha > 0.5) & (tint[..., 1] > tint[..., 0]))
         outline[kind].append(np.stack([(column + 0.5 - middle) / scale, high - (row + 0.5) / scale], 1))
     size = (round(reach * 2 * tall / high) + 2 * PAD, tall + 2 * PAD)
     rows, points = [], []

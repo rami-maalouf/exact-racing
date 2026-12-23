@@ -119,6 +119,8 @@ def surface(h, rows):
 def waterfront():
     """the row of houses on the harbour of the last corners, with their fronts to the road and to the evening sun."""
     paints = [(236, 146, 98), (246, 214, 150), (222, 112, 92), (244, 232, 200), (238, 184, 104), (206, 96, 72), (240, 170, 140), (250, 222, 168), (198, 206, 190)]
+    # salt and sun have paled them.
+    paints = [tuple(round(0.72 * v + 0.28 * w) for v, w in zip(paint, (232, 218, 196))) for paint in paints]
     line = np.array([(x, z, h) for (x, z), h in zip(beside(2094, 2262, 1, 21.2), road()[2094:2263, 3])])
     run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))])
     dice, at, rows, last = np.random.default_rng(23), 0.0, [], -1

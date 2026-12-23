@@ -38,11 +38,11 @@ function lighthouse(mason, x, z, foot, size) {
 
 // boats at the quay of the old harbour with their sterns to the promenade, and some at anchor.
 function fleet(mason, dice) {
-  const moor = (x, z, turn, mast) => boat(mason, { x, z, turn, dice, mast });
-  for (let z = -238; z < -62; z += 4.7 + dice() * 0.8) moor(-36 - dice() * 2, z, -Math.PI / 2 + (dice() - 0.5) * 0.06);
-  for (let z = -226; z < -110; z += 5.2) for (const side of [-1, 1]) moor(-84 + side * 8.5, z, (side * Math.PI) / 2 + (dice() - 0.5) * 0.08);
+  const moor = (x, z, turn, more) => boat(mason, { x, z, turn, dice, ...more });
+  for (let z = -238; z < -62; z += dice() < 0.2 ? 11 : 5.2 + dice() * 0.8) moor(-28.5 - dice() * 1.5, z, -Math.PI / 2 + (dice() - 0.5) * 0.06);
+  for (let z = -226; z < -110; z += 5.8) for (const side of [-1, 1]) moor(-84 + side * 8.5, z, (side * Math.PI) / 2 + (dice() - 0.5) * 0.08);
   mason.box({ x: -84, z: -168, w: 2.4, d: 130, low: -3.3, high: -2.25, skin: cell.slab, paint: stone, fine: 0.5 });
-  for (const [x, z] of [[598, -78], [640, -24], [576, -8], [690, -96], [622, 58], [586, 122], [720, 30], [-92, 66], [-138, 10], [-70, 168], [-168, 120], [74, 268], [18, 262], [96, 322], [404, 262], [452, 236]]) moor(x + dice() * 8, z, 4.3 + (dice() - 0.5) * 0.7, dice() < 0.8);
+  for (const [x, z] of [[598, -78], [640, -24], [576, -8], [690, -96], [622, 58], [586, 122], [720, 30], [-92, 66], [-138, 10], [-70, 168], [-168, 120], [74, 268], [18, 262], [96, 322], [404, 262], [452, 236]]) moor(x + dice() * 8, z, 4.3 + (dice() - 0.5) * 0.7, { kind: "yacht", long: 11 + dice() * 6 });
 }
 
 export function lay({ houses, quay, terraces }) {
@@ -54,7 +54,7 @@ export function lay({ houses, quay, terraces }) {
     backs: [cell.shop, cell.door, cell.shop + 1, cell.arch, cell.shop + 2, cell.portal, cell.garage].map((skin) => ({ skin })),
   });
   belfry(mason, 81.5, -386.6, 0.28, 26);
-  lighthouse(mason, 294, 390, 0, 1);
+  lighthouse(mason, 294, 390, 1, 1);
   mason.afloat.push({ x: 294, z: 404, along: [1, 0], long: 5, wide: 5, high: 9, paint: [244, 238, 224], mast: 23, thick: 2 });
   let seed = 17;
   const dice = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;

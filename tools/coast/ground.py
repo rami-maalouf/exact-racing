@@ -13,7 +13,7 @@ from scipy import ndimage as nd
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay
 from geo import data
-from near import EAST, NORTH, SOUTH, STREET, WEST, Views, beside, eyes, grid, land, quay
+from near import EAST, NORTH, SOUTH, STREET, WEST, Views, beside, eyes, grid, land, quay, ring, rocks
 from place import SEA, SUN
 
 start = time.time()
@@ -54,7 +54,8 @@ def surface():
 
 def fixed(north):
     """corners along the road and along the foot and the edge of the street, so that no long triangle cuts through them."""
-    spots = [(x - WEST, z - NORTH) for side in (-15.0, 15.0) for x, z in beside(0, 2396, 9, side)]
+    spots = [(x - WEST, z - NORTH) for side in (-13.6, 15.0) for x, z in beside(0, 2396, 9, side)]
+    spots += [(x - WEST, z - NORTH) for grow in (5.2, 2.6, 0.4, -2.6, -6) for x, z in ring(grow)[:: 1 if grow > 0 else 2]]
     for deep in (2.4, 4.4):
         r, c = np.nonzero((np.abs(north - deep) < 0.5) & (north > 0))
         order = np.random.default_rng(4).permutation(len(r)); kept = []
@@ -100,12 +101,37 @@ def walls(q):
             lines.append([k, *(v for p in points for v in p)])
     return lines
 
+def blocks(h, views):
+    """blocks of rock along the edge of the land, around the rock of the lighthouse and along the mole: x, y, z and size in decimetres."""
+    dice, rows = np.random.default_rng(31), []
+    def lay(x, z, y, size):
+        rows.append([x + dice.normal(0, 0.35), y, z + dice.normal(0, 0.35), size])
+    line = np.array(rocks(1296, 2074, 1))
+    out = np.gradient(line, axis=0); out = np.column_stack([-out[:, 1], out[:, 0]]) / np.hypot(*out.T)[:, None]
+    middle = np.array([(261.0, 36.0)])
+    out *= np.sign(((line - middle) * out).sum(1, keepdims=True))
+    for deep, y, step, small, large in ((1.6, -0.75, 3.1, 0.6, 1.1), (3.2, -1.75, 3.1, 0.7, 1.4), (5.2, -2.75, 2.6, 0.7, 1.7)):
+        for k in np.arange(dice.uniform(0, step), len(line) - 1, step * 0.9): lay(*(line[int(k)] + out[int(k)] * (deep + dice.uniform(-0.6, 0.6))), y + dice.uniform(-0.3, 0.2), dice.uniform(small, large))
+    for grow, y, step, small, large in ((-0.6, 0.0, 1, 0.8, 1.5), (1.4, -1.2, 1, 0.9, 1.9), (3.4, -2.6, 1, 0.9, 2.1)):
+        for x, z in ring(grow + dice.uniform(-0.3, 0.3))[::step]: lay(x + dice.normal(0, 0.5), z + dice.normal(0, 0.5), y + dice.uniform(-0.3, 0.2), dice.uniform(small, large))
+    mole = np.array([(146, 296), (92, 276), (30, 262), (-34, 236)], float)
+    for (ax, az), (bx, bz) in zip(mole, mole[1:]):
+        long = np.hypot(bx - ax, bz - az); tx, tz = (bx - ax) / long, (bz - az) / long
+        for side, y in ((2.9, -2.1), (4.3, -2.9)):
+            for u in np.arange(0, long, 2.3): lay(ax + tx * u + tz * side, az + tz * u - tx * side, y + dice.uniform(-0.2, 0.3), dice.uniform(0.9, 1.7))
+    rows = np.array(rows)
+    seen, close = views.sees(rows[:, 0], rows[:, 1] + rows[:, 3] * 0.7, rows[:, 2])
+    rows = rows[(seen > 1) & (rows[:, 1] + rows[:, 3] < 1.4)]
+    say(len(seen), "blocks,", len(rows), "of them seen")
+    return np.round(rows * 10).astype(int).ravel().tolist()
+
 def shape():
     h, q, away, north, edge = surface()
     np.savez(data / "surface.npz", h=h, q=q, away=away, north=north, edge=edge)
     x, z = grid()
     rows = np.load(data / "houses.npy")
-    seen_far = nd.zoom(Views(nd.maximum_filter(h, 3)).sees(x[::4, ::4].ravel(), h[::4, ::4].ravel() + 0.5, z[::4, ::4].ravel())[0].reshape(x[::4, ::4].shape).astype(np.float32), 4, order=0)[: h.shape[0], : h.shape[1]]
+    views = Views(nd.maximum_filter(h, 3))
+    seen_far = nd.zoom(views.sees(x[::4, ::4].ravel(), h[::4, ::4].ravel() + 0.5, z[::4, ::4].ravel())[0].reshape(x[::4, ::4].shape).astype(np.float32), 4, order=0)[: h.shape[0], : h.shape[1]]
     seen = nd.maximum_filter(seen_far > 0, 13)
     say("seen", int(seen.sum()), "square metres")
     # an error of one unit is about a pixel and a half for the nearest eye.
@@ -128,7 +154,7 @@ def shape():
     y = np.where(np.abs(y) < 0.03, -0.074, y)
     steps = lambda v: np.diff(np.concatenate([[0], np.asarray(v)])).astype(int).tolist()
     lines = walls(q)
-    shape = {"x": steps(points[:, 0]), "z": steps(points[:, 1]), "y": steps(np.round(y * 20)), "face": steps(index.ravel()), "origin": [WEST + 0.5, NORTH + 0.5], "terraces": lines}
+    shape = {"x": steps(points[:, 0]), "z": steps(points[:, 1]), "y": steps(np.round(y * 20)), "face": steps(index.ravel()), "origin": [WEST + 0.5, NORTH + 0.5], "terraces": lines, "rocks": blocks(h, views)}
     path = out / "ground.json"
     path.write_text(json.dumps(shape, separators=(",", ":")))
     say(len(points), "corners", len(tri), "triangles", len(lines), "walls", sum(len(l) // 2 for l in lines), "corners in walls", path.stat().st_size, "bytes")

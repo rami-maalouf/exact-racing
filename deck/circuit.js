@@ -126,7 +126,7 @@ export function buildCircuit(scene, track, texture) {
     blue = 0x22333d;
   const roll = asphalt({ track, texture, mesh });
   // continuous safety rail and braking distance boards.
-  guardrails(track, { texture, offset, mesh, block, shadow, steel, red, white, black });
+  guardrails(track, { scene, texture, offset, mesh, block, shadow, steel, red, white, black });
   const boards = [50, 100, 150].map((n) => banner(String(n), "#fffbed", "#131922", 1.65));
   for (const [corner, side, count] of [
     [250, -1, 3],

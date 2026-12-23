@@ -51,7 +51,7 @@ def group(kinds_, x, z, wide, count, low, high, **more):
 # --- the promenade: a row of palms between the road and the sea, with a gap where the start lights hang.
 for z in np.arange(128, -240, -16.0):
     if -2 < z < 14: continue
-    plant("palm", -19.4, z, dice.uniform(8.6, 10.6), foot=-0.05)
+    plant("palm", -16.8, z, dice.uniform(8.6, 10.6), foot=-0.05)
     # the other side of the road has its own row, from the pits to the first corner.
     if z < -20: plant("palm", 19.6, z + 8, dice.uniform(8.0, 9.8), foot=-0.05)
 for x, z in beside(2100, 2256, 17, 16.6): plant("palm", x, z, dice.uniform(6.2, 7.4), foot=0.0)
@@ -68,14 +68,16 @@ for k, s in enumerate(np.arange(6, run[-1] - 8, 9.0)):
         elif dice.random() < 0.55: plant(str(dice.choice(["oleander", "oleander-white"])), px, pz, dice.uniform(1.4, 2.0), foot=STREET - 0.05, gap=0.5)
 
 # --- the pines: over the road from the bay to the lighthouse, and around the hairpin. the sea shows between the trunks.
-along("umbrella", 1484, 1706, 13, -15.9, 10.5, 13.5, loose=0.5, gaps=0.22)
+# they stand on the noses of rock, and between two groups the driver sees the open water.
+for first, last in ((1482, 1506), (1562, 1580), (1634, 1672), (1711, 1722)): along("umbrella", first, last, 11, -16.3, 10.5, 13.5, loose=0.4)
 along("umbrella-tall", 1478, 1690, 15, 17.0, 12, 15, loose=1.2, gaps=0.15)
 along("umbrella", 1470, 1700, 14, 25.0, 9, 13, loose=2.5, gaps=0.2)
 # behind the cafe, so that their crowns stand over its roof.
 for x, z in beside(738, 806, 9, 35): plant(str(dice.choice(["umbrella", "umbrella-tall"])), x + dice.normal(0, 1.5), z + dice.normal(0, 1.5), dice.uniform(12, 15.5))
 for x, z in beside(730, 742, 6, 20): plant("cypress", x, z, dice.uniform(8, 11), gap=0.4)
 group(["umbrella", "umbrella-tall"], 404, 22, 34, 12, 9, 13)
-group(["umbrella"], 294, 372, 26, 6, 8, 11)
+plant("umbrella", 285.4, 385.5, 7.2, gap=0.4)
+plant("umbrella", 303.2, 396.5, 6.0, gap=0.4)
 along("umbrella-tall", 930, 1010, 16, 18.0, 11, 14, gaps=0.15)
 along("umbrella", 1185, 1290, 18, 19, 9, 12, gaps=0.2)
 along("umbrella", 285, 440, 26, 22, 9, 12, loose=3, gaps=0.2)
@@ -120,7 +122,7 @@ for (r, c), n, far in zip(spots.tolist(), seen, close):
     before = len(rows)
     plant(str(dice.choice(["bush", "agave", "olive"], p=[0.8, 0.12, 0.08])), c + WEST + 0.5, r + NORTH + 0.5, dice.uniform(1.0, 2.6), gap=0.9)
     left -= len(rows) - before
-for first, last, side in ((1300, 1470, -16.2), (1712, 1800, -16.4), (1905, 2075, -16.4)):
+for first, last, side in ((1300, 1470, -15.6), (1712, 1800, -15.4), (1905, 2075, -15.6)):
     along("agave", first, last, 7, side, 0.9, 1.5, loose=0.8, gaps=0.3, gap=0.6)
 for first, last, side in ((62, 190, 15.6), (300, 470, 15.8), (850, 960, 15.8), (1190, 1300, 15.8), (1960, 2060, 15.8)):
     along("oleander", first, last, 3, side, 1.7, 2.5, loose=0.3, gaps=0.12, gap=0.5)

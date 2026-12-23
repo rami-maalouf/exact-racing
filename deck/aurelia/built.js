@@ -58,6 +58,8 @@ export class Mason {
   faces = [];
   // what the sea mirrors: boats and lights, each with its size and its paint.
   afloat = [];
+  // thin round things, for deck/tubes.js.
+  tubes = [];
   // corners run around the face, counter-clockwise from outside. each is
   // [x, y, z, across, up], the last two in metres along the face.
   face(corners, look) {

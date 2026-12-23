@@ -36,11 +36,6 @@ const common = `
   }
 `;
 
-// which of two pictures a pixel shows while they change. the frames add up to both.
-const mixed = `
-  ${common}
-  float dice() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }`;
-
 const card = {
   vertexShader: `
     ${common}
@@ -81,7 +76,7 @@ const card = {
       gl_Position = vHow.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
-    ${mixed}
+    ${common}
     uniform sampler2D sheet, shine;
     uniform float strong;
     varying vec4 vAt;
@@ -104,7 +99,8 @@ const card = {
       vec2 texel = vec2(textureSize(sheet, 0));
       float small = max(0., .5 * log2(max(dot(dx * texel, dx * texel), dot(dy * texel, dy * texel))));
       float cover = c.a * (1. + small * .3);
-      if (cover < .5 || dice() >= vHow.w) discard;
+      // where the leaves take over, the picture shrinks from its edge.
+      if (cover < mix(1.02, .5, vHow.w)) discard;
       float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
       vec3 glow = ambient(OPEN) + sunlight * (lit * lit * strong * reach);
       gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
@@ -136,7 +132,7 @@ const leafy = {
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
-    ${mixed}
+    ${common}
     precision highp sampler2DArray;
     uniform sampler2DArray leaves;
     varying vec3 vCoord;
@@ -147,7 +143,8 @@ const leafy = {
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
       float small = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * float(textureSize(leaves, 0).x * textureSize(leaves, 0).x)));
       float cover = c.a * (1. + small * .3);
-      if (cover < .36 || dice() < 1. - vGlow.w) discard;
+      // the leaves grow in while the picture still stands.
+      if (cover < mix(1.02, .36, vGlow.w)) discard;
       gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), 1.);
       #include <colorspace_fragment>
     }`,

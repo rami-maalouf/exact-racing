@@ -239,17 +239,19 @@ function harbour(mason, dice) {
   // walls hold the land over the water, and the ground behind them is paved.
   const block = { skin: cell.ashlar, paint: [232, 220, 198], fine: 0.7 },
     paved = { skin: cell.slab, paint: [238, 226, 204], fine: 0.5 };
-  for (const line of [row(2262, 2084, 8, -19.7), [[-25.9, -246], [-25.9, -114], [-25.9, 18], [-25.9, 149]]]) along(line, (long, at) => mason.band(at, long, 0, -4.4, 0.24, block));
+  for (const line of [row(2262, 2084, 8, -17.4), [[-19.4, -246], [-19.4, -114], [-19.4, 18], [-19.4, 149]]]) along(line, (long, at) => mason.band(at, long, 0, -4.4, 0.04, block));
   const inner = row(2084, 2262, 8, -13.2),
-    outer = row(2084, 2262, 8, -19.3);
+    outer = row(2084, 2262, 8, -17.4);
   for (let i = 0; i + 1 < inner.length; i++) {
     const [a, b, c, d] = [inner[i], inner[i + 1], outer[i + 1], outer[i]];
-    mason.toward([[a[0], 0.04, a[1], 0, i * 8], [b[0], 0.04, b[1], 0, i * 8 + 8], [c[0], 0.04, c[1], 6, i * 8 + 8], [d[0], 0.04, d[1], 6, i * 8]], [0, 1, 0], paved);
+    mason.toward([[a[0], 0.04, a[1], 0, i * 8], [b[0], 0.04, b[1], 0, i * 8 + 8], [c[0], 0.04, c[1], 4.2, i * 8 + 8], [d[0], 0.04, d[1], 4.2, i * 8]], [0, 1, 0], paved);
   }
-  for (let z = -246; z < 149; z += 79) mason.toward([[-25.4, 0.04, z, 0, 0], [-13.2, 0.04, z, 12.2, 0], [-13.2, 0.04, z + 79, 12.2, 79], [-25.4, 0.04, z + 79, 0, 79]], [0, 1, 0], paved);
-  for (let s = 2078; s < 2258; s += 4.6 + dice() * 0.8) {
-    const [x, z, h] = beside(s, -27.5 - dice() * 1.5);
-    boat(mason, { x, z, turn: h - Math.PI / 2 + (dice() - 0.5) * 0.08, dice, mast: dice() < 0.8 });
+  for (let z = -246; z < 149; z += 79) mason.toward([[-19.4, 0.04, z, 0, 0], [-13.2, 0.04, z, 6.2, 0], [-13.2, 0.04, z + 79, 6.2, 79], [-19.4, 0.04, z + 79, 0, 79]], [0, 1, 0], paved);
+  for (let s = 2078; s < 2258; s += 4.2 + dice() * 1.2) {
+    // the small boats of the fishermen lie between the yachts, close to the wall.
+    const small = dice() < 0.55,
+      [x, z, h] = beside(s, small ? -21.6 : -25.4 - dice() * 1.4);
+    boat(mason, { x, z, turn: h - Math.PI / 2 + (dice() - 0.5) * 0.1, dice, ...(small && { kind: "pointu" }) });
   }
   const mole = [[146, 296], [92, 276], [30, 262], [-34, 236]];
   for (let i = 0; i + 1 < mole.length; i++) {
@@ -262,14 +264,51 @@ function harbour(mason, dice) {
   spin([[0.8, 7], [0.8, 8.5], [1, 8.6], [0.1, 9.6]], [40, 130, 92]);
 }
 
+// iron for the ropes of the boats.
+function bollard(mason, x, z) {
+  mason.turned({ x, z, sides: 6, rings: [[0.14, 0], [0.09, 0.07], [0.09, 0.22], [0.16, 0.27], [0.12, 0.33], [0.01, 0.35]], skin: cell.plain, paint: [92, 88, 78], fine: 0.6 });
+}
+
+// a low way on arches through the sea, to the rock of the lighthouse.
+function causeway(mason, from, to, wide = 2.6) {
+  const look = { skin: cell.ashlar, paint: stone, fine: 1 };
+  const [foot, crown, top, steps] = [-3, -0.55, 0.22, 8];
+  along([from, to], (long, at) => {
+    const origin = at(0, 0, 0),
+      inward = at(0, 1, 0).map((v, i) => v - origin[i]);
+    const count = Math.max(1, Math.round(long / 6.4)),
+      bay = long / count,
+      half = bay / 2 - 0.7;
+    for (let k = 0; k < count; k++) {
+      const middle = (k + 0.5) * bay;
+      const ring = Array.from({ length: steps + 1 }, (_, i) => [middle - half * Math.cos((Math.PI * i) / steps), foot + (crown - foot) * Math.sin((Math.PI * i) / steps)]);
+      for (const [deep, way] of [[0, inward.map((v) => -v)], [wide, inward]]) {
+        const put = (...points) => mason.toward(points.map(([u, y]) => [...at(u, deep, y), u, y]), way, look);
+        put([k * bay, -4.5], [middle - half, -4.5], [middle - half, top], [k * bay, top]);
+        put([middle + half, -4.5], [(k + 1) * bay, -4.5], [(k + 1) * bay, top], [middle + half, top]);
+        for (let i = 0; i < steps; i++) put(ring[i], ring[i + 1], [ring[i + 1][0], top], [ring[i][0], top]);
+      }
+      for (let i = 0; i < steps; i++) {
+        const [[u, y], [v, w]] = [ring[i], ring[i + 1]];
+        mason.toward([[...at(u, 0, y), 0, i], [...at(v, 0, w), 0, i + 1], [...at(v, wide, w), wide, i + 1], [...at(u, wide, y), wide, i]], [0, -1, 0], look);
+      }
+    }
+    mason.toward([[...at(0, 0, top), 0, 0], [...at(long, 0, top), long, 0], [...at(long, wide, top), long, wide], [...at(0, wide, top), 0, wide]], [0, 1, 0], { ...look, skin: cell.slab });
+    railing(mason, (u, d, y) => at(u, d + 0.05, y), long, top, white, 2.6);
+    railing(mason, (u, d, y) => at(u, wide - 0.15 + d, y), long, top, white, 2.6);
+  });
+}
+
 export function roadside(mason, dice) {
   pits(mason);
   bridge(mason, 1078);
   cafe(mason);
   harbour(mason, dice);
-  // the promenade: a white railing over the sea, and lanterns between the palms.
-  along([[-25.3, -244], [-25.3, 148]].toReversed(), (long, at) => railing(mason, at, long, 0, white, 2.8));
-  for (let z = 120; z > -240; z -= 32) lantern(mason, -21.8, z);
+  causeway(mason, [292.4, 351], [292.4, 382]);
+  // the promenade: lanterns between the palms, and bollards for the boats along its edge.
+  for (let z = 120; z > -240; z -= 32) lantern(mason, -16.8, z);
+  for (let z = 142; z > -244; z -= 14) bollard(mason, -18.9, z);
+  for (const [x, z] of row(2090, 2258, 14, -16.9)) bollard(mason, x, z);
   for (const [s, side] of [[752, 18.2], [772, 18.2], [792, 18.2]]) lantern(mason, ...beside(s, side).slice(0, 2), 2.5);
   for (let s = 2092; s < 2262; s += 28) lantern(mason, ...beside(s, 15.4).slice(0, 2));
   // flags of the event along the straight, over the hairpin and at the bay.
