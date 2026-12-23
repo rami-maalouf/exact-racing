@@ -214,26 +214,33 @@ const fragmentShader = `
   varying vec3 facing;
   varying float roof;
 
-  // the picture from above around the circuit, and the one around the horizon beyond it.
-  vec3 survey(vec2 p) {
-    vec2 at = (p - nearBox.xy) * nearBox.zw;
-    vec2 edge = min(at, 1. - at) / nearBox.zw;
-    // its two sides meet in the north, so the size of a pixel comes from the ground.
-    vec2 way = p - farRing.xy, u = dFdx(p), v = dFdy(p), turn = vec2(-way.y, way.x) / 6.283185;
+  // the country around the horizon. its two sides meet in the north, so the size of a pixel comes from the ground.
+  vec3 country(vec2 p, vec2 u, vec2 v) {
+    vec2 way = p - farRing.xy, turn = vec2(-way.y, way.x) / 6.283185;
     float r = dot(way, way);
     mat2 spread = mat2(turn, way * farRing.w) / r;
     vec2 ring = vec2(atan(way.x, -way.y) / 6.283185, .5 * log(r / (farRing.z * farRing.z)) * farRing.w);
-    vec3 wide = textureGrad(far, ring, u * spread, v * spread).rgb;
-    return mix(wide, meadow(p), smoothstep(0., 60., min(edge.x, edge.y)));
+    return textureGrad(far, ring, u * spread, v * spread).rgb;
   }
 
   void main() {
-    vec3 across = dFdx(world), down = dFdy(world), tone = survey(world.xz);
-    vec3 open = sward(tone * .52 * blades(world.xz, across.xz, down.xz), world);
-    // between the tops of a forest the eye falls into its shade. behind its first trees it is dark.
-    float crowns = texture2D(lawn, world.xz / 63.).g * 2.4 + texture2D(lawn, world.zx / 210.).g;
-    vec3 colour = mix(open, tone * .35 * crowns * mix(.14, 1., smoothstep(.5, 1., roof)), min(1., roof * 9.));
-    vec3 n = normalize(facing);
+    vec2 p = world.xz, u = dFdx(p), v = dFdy(p), at = (p - nearBox.xy) * nearBox.zw, edge = min(at, 1. - at) / nearBox.zw;
+    float inside = smoothstep(0., 60., min(edge.x, edge.y)), wood = min(1., roof * 9.), rise = fwidth(world.y);
+    float level = 3. + lodShift + .5 * log2(max(dot(u, u), dot(v, v)));
+    vec3 n = normalize(facing), tone = meadow(p), colour = vec3(0.);
+    if (inside < 1.) tone = mix(country(p, u, v), tone, inside);
+    if (wood < 1.) {
+      // some metres of dry grass, then some of clover. on a slope the mower goes along it, there and back.
+      float patches = textureLod(lawn, p / 170., level - 1.4).g;
+      vec3 grass = tone * mix(vec3(1.17, 1.04, .86), vec3(.83, .96, .9), smoothstep(.18, .32, patches));
+      grass *= 1. + .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * smoothstep(.7, .2, rise);
+      colour = (1. - wood) * sward(grass * .52 * blades(p, u, v), world);
+    }
+    if (wood > 0.) {
+      // between the tops of a forest the eye falls into its shade. behind its first trees it is dark.
+      float crowns = textureLod(lawn, p / 63., level).g * 2.4 + textureLod(lawn, p.yx / 210., level - 1.7).g;
+      colour += wood * tone * .35 * crowns * mix(.14, 1., smoothstep(.5, 1., roof));
+    }
     vec3 shine = ambient(n) + sunlight * max(0., dot(n, sun)) * sunReach(world);
     gl_FragColor = vec4(air(colour * shine, world), 1.);
     #include <colorspace_fragment>
