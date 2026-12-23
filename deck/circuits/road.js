@@ -350,9 +350,9 @@ export function asphalt(ctx) {
     geo.setIndex(idx);
     mesh(geo, material, 1180);
   }
-  return ({ cars, paused }) => {
-    const { h, speed } = cars[0];
-    ground.rush.value.set(Math.sin(h), -Math.cos(h)).multiplyScalar(paused ? 0 : speed);
+  return ({ cars: [car], paused }) => {
+    if (paused || !car) return ground.rush.value.set(0, 0);
+    ground.rush.value.set(Math.sin(car.h), -Math.cos(car.h)).multiplyScalar(car.speed);
   };
 }
 

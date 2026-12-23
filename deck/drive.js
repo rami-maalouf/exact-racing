@@ -136,9 +136,9 @@ export function trackTextures(manager) {
   function texture(name, repeat = 1) {
     const key = name + ":" + repeat;
     if (!textures.has(key)) {
-      const tree = name.includes("tree") || name === "firs",
+      const tree = name.includes("tree") || name === "firs" || name.endsWith("-side"),
         road = name.endsWith("-road");
-      const dir = road || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
+      const dir = road || name === "firs" || /-(view|side)$/.test(name) ? "./circuits/" : "./coast/";
       const src = dir + name + (tree || road ? ".webp" : ".jpg");
       const tex = loader.load(new URL(src, import.meta.url).href);
       if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
@@ -162,7 +162,7 @@ export function createView(canvas, settings) {
   });
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
-  let scene, environment, selected, reflections;
+  let scene, environment, selected;
   const lighting = circuitLight();
   const { build: buildCar, prepare } = garage(lighting);
   const { texture, textures } = trackTextures();
@@ -212,8 +212,7 @@ export function createView(canvas, settings) {
       const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
       environment = build(scene, track, texture);
       bindShade(scene.userData.projection);
-      lighting.bind(scene.userData.projection);
-      reflections = track.key === "aurelia" ? null : texture(track.key + "-view");
+      lighting.bind(track, texture);
       scene.add(fleetGroup);
       chase.reset();
       previewTime = 0;
@@ -233,9 +232,6 @@ export function createView(canvas, settings) {
     const menu = state.phase === "menu";
     const id = vehicleId(menu ? options : state);
     const cars = fleet(id);
-    if (cars[0].rig.paint.envMap !== reflections) {
-      for (const car of cars) car.rig.reflect(reflections);
-    }
     for (const model of ghosts.values()) model.root.visible = false;
     for (const [name, team] of teams) {
       team.forEach(
@@ -249,6 +245,7 @@ export function createView(canvas, settings) {
       const pos = position(track, track.start - 41, -1.1);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
+      m.stand(pos, track.start - 41, -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       const distance = mobile ? 8.75 : 9.25;
