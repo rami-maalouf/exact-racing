@@ -50,7 +50,8 @@ export function garage(lighting) {
     return pending.get(asset);
   }
   const build = (id, index) => createCar(id, index, sources.get(vehicle(id).asset), plate, lighting);
-  return { prepare, build };
+  const loaded = (id) => sources.has(vehicle(id).asset);
+  return { prepare, loaded, build };
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb };

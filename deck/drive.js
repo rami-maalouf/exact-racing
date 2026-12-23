@@ -192,7 +192,7 @@ export function createView(canvas, settings) {
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   let scene, environment, selected, reflections;
   const lighting = circuitLight();
-  const { build: buildCar, prepare } = garage(lighting);
+  const { build: buildCar, loaded, prepare } = garage(lighting);
   const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
     traces = tyreTraces(fleetGroup);
@@ -208,7 +208,8 @@ export function createView(canvas, settings) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   let lastPhase,
     lastTime = 0,
-    previewTime = 0;
+    previewTime = 0,
+    retry = 0;
   function fleet(id) {
     if (!teams.has(id)) {
       const cars = Array.from({ length: 4 }, (_, i) => buildCar(id, i));
@@ -287,6 +288,17 @@ export function createView(canvas, settings) {
     );
   }
   function draw(state, options, dt, now, track, ghost) {
+    const menu = state.phase === "menu";
+    const id = vehicleId(menu ? options : state);
+    // the simulation can name a car the garage has not fetched. hold the last
+    // frame while it loads: an error here would stop the game's frame loop.
+    if (!loaded(id)) {
+      if (now >= retry) {
+        retry = now + 2000;
+        prepare(id).catch(() => {});
+      }
+      return;
+    }
     let previousMaterials, seated;
     if (track !== selected) {
       fleetGroup.removeFromParent();
@@ -315,8 +327,6 @@ export function createView(canvas, settings) {
         }
       }
     }
-    const menu = state.phase === "menu";
-    const id = vehicleId(menu ? options : state);
     const cars = fleet(id);
     if (cars[0].rig.paint.envMap !== reflections) {
       for (const car of cars) car.rig.reflect(reflections);
