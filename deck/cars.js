@@ -25,7 +25,7 @@ function badge() {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  const panel = new T.Mesh(new T.PlaneGeometry(0.36, 0.144), new T.MeshBasicMaterial({ map }));
+  const panel = new T.Mesh(new T.PlaneGeometry(0.36, 0.144), new T.MeshStandardMaterial({ map, roughness: 0.5 }));
   panel.rotation.y = Math.PI;
   return panel;
 }
@@ -57,7 +57,7 @@ export function garage(lighting) {
   return { prepare, build };
 }
 
-const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb };
+const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb, vector: 0xd8240e, formula: 0xd8240e };
 // the middle and the size of the glass over the left headlamp, in metres.
 const lenses = {
   gt3: [[0.66, 0.67, 2], [0.175, 0.175, 0.2]],
@@ -97,11 +97,14 @@ function createCar(id, index, source, plate, lighting) {
     halfTrack: Math.abs(rear.x),
     width: rig.body.userData.widths[0] / 2,
   };
-  const { uniforms, stand } = standing(rig.body.userData.axles);
-  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { lens: lenses[id] }));
+  const hull = new T.Vector3(contact.width - 0.1, 2 * rig.radius + 0.06, 2.15);
+  if (formula) hull.set(0.3, 0.6, 2);
+  const { uniforms, stand } = standing(rig.body.userData.axles, hull);
+  // the cover of the spare wheel is black, too.
+  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { lens: lenses[id], plain: id === "g63" }));
   const discs = rig.wheels.map((wheel) => {
     const heat = { value: 0 };
-    wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat }));
+    wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat, plain: formula }));
     return heat;
   });
   const shadow = vehicleShadow(spec, rig, {

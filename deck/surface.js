@@ -99,6 +99,9 @@ const wear = `
     gl_FragColor=vec4(1.-exp(-rubber),loose,tone,skid);
   }`;
 
+// the paint and the cabin of the cars take their grain from the same stones.
+export const grit = { value: null };
+
 // the graphics card draws both pictures itself, so that nobody has to download
 // them. the stones throw their shadows along the sun of the circuit.
 export function layGround(renderer, textures) {
@@ -130,7 +133,8 @@ export function layGround(renderer, textures) {
   };
   const rough = draw(bed, 1024, 1024);
   textures.get("stones:1")?.renderTarget.dispose();
-  textures.set("stones:1", draw(stones, 1024, 1024, { bed: { value: rough.texture }, sun: { value: sun } }).texture);
+  grit.value = draw(stones, 1024, 1024, { bed: { value: rough.texture }, sun: { value: sun } }).texture;
+  textures.set("stones:1", grit.value);
   if (!textures.has("wear:1")) textures.set("wear:1", draw(wear, 1024, 1024).texture);
   rough.dispose();
   quad.geometry.dispose();
