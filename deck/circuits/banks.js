@@ -51,7 +51,7 @@ function flags(ctx) {
   return place;
 }
 
-export function banks(ctx, crowd, ground, trees) {
+export function banks(ctx, people, ground, wood) {
   const { spa, track, random } = ctx;
   const flag = flags(ctx);
   // the spectator bank inside eau rouge has a short concrete terrace between
@@ -72,12 +72,11 @@ export function banks(ctx, crowd, ground, trees) {
         ctx.block(base, -j * 0.9, 0, -2.8, 1.06, rise + 2.8, length + 0.19, 0x747475);
         for (let d = 0.31; d < length; d += 0.65) {
           if (random() < 0.13) continue;
-          crowd.seat(base, -j * 0.9, d - length / 2, base.y + rise, 1.52 + 0.3 * random());
+          people.seat(base, -j * 0.9, d - length / 2, base.y + rise);
         }
       }
       if (s % 24 === 7) flag({ ...local(base, -3.8, 1.4), h: base.h }, 4.35, 1.11, s === 991);
     }
-    crowd.finish(520);
   }
   // vary spacing along the slopes and leave service roads and forest clear.
   const slopes = spa
@@ -91,31 +90,11 @@ export function banks(ctx, crowd, ground, trees) {
         [1540, 1760, -1, 18, 35],
         [1892, 2190, -1, 19, 44],
       ];
-  for (const [from, to, side, inner, outer] of slopes) {
-    let count = 0,
-      last = from;
-    for (let s = from; s < to; s += 0.82) {
-      const p = track.at(s);
-      const wall = side < 0 ? p.left.wall : p.right.wall;
-      const aisle = (s - from) % 29;
-      if (aisle < 2.5) continue;
-      for (let k = inner; k < outer; k += 1.29) {
-        if (random() < 0.34) continue;
-        const d = side * (wall + k + 0.75 * random());
-        const q = local(p, d, 0, random() * 0.66);
-        if (ctx.built(q.x, q.z) || trees(q.x, q.z) > 5) continue;
-        q.y = ground(q.x, q.z);
-        if (q.y < p.y + 0.4) continue;
-        q.h = p.h + (random() - 0.5) * 0.45;
-        crowd.seat(q, 0, 0, q.y - 0.05, 1.48 + 0.32 * random());
-        count++;
-        if (s - last > 24 && k < inner + 10) {
-          flag(q, 3.7 + random(), 1.35, random() < 0.36);
-          last = s;
-        }
-      }
-    }
-    if (count) crowd.finish(550);
+  for (const slope of slopes) {
+    const places = people.slope(slope, ground, wood);
+    // a big flag for every hundred people.
+    for (let i = 20; i < places.length; i += 100)
+      flag({ ...places[i], h: 0 }, 3.7 + random(), 1.35, random() < 0.36);
   }
   if (!spa) {
     for (let i = 0; i < 7; i++) {

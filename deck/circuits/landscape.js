@@ -24,7 +24,7 @@ export async function landscape(ctx, build) {
     if (i % 4096 === 0) await turn();
     taken.add(spot(x, z));
   }
-  await build(land.ground, (x, z) => (taken.has(spot(x, z)) ? 9 : 0));
+  await build(land.ground, (x, z) => taken.has(spot(x, z)));
   const grow = await vegetation(ctx, land.trees, ctx.built);
   return (camera) => {
     show(camera);
