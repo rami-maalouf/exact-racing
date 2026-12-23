@@ -294,6 +294,7 @@ export function daylight(scene, key, texture) {
       }`,
     }),
   );
+  sky.name = "sky";
   sky.renderOrder = 1;
   sky.frustumCulled = false;
   scene.add(sky);

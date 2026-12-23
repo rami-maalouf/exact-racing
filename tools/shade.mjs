@@ -1,0 +1,313 @@
+// bake what the ground sees of the sun and of the sky, once along each circuit. the game builds its own scene, and
+// the sun takes a picture of it, square by square: what the sun does not see lies in the shade. the open sky is the
+// mean of many such pictures, from all over the sky. run it again after a change of the scenery or of a sun.
+// usage: bun tools/shade.mjs [spa spielberg]     SHOTS=<folder> keeps the plain pictures
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PNG } from "pngjs";
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+
+const deck = fileURLToPath(new URL("../deck/", import.meta.url));
+
+async function bake({ key }) {
+  const T = await import("/deck/three.js");
+  const { circuits } = await import("/deck/track.js");
+  const { roadContact } = await import("/deck/ground.js");
+  const { trackTextures } = await import("/deck/drive.js");
+  const { loadGrandstands } = await import("/deck/circuits/grandstands.js");
+  const { buildGrandPrix } = await import("/deck/circuits/venue.js");
+  const { bindShade, daylight, sun } = await import("/deck/light.js");
+  const { layGround } = await import("/deck/surface.js");
+  const track = circuits.find((t) => t.key === key);
+  const scene = new T.Scene();
+  const renderer = new T.WebGLRenderer();
+  const gl = renderer.getContext();
+  await loadGrandstands();
+  const manager = new T.LoadingManager();
+  const ready = new Promise((resolve, reject) => {
+    manager.onLoad = resolve;
+    manager.onError = reject;
+  });
+  const { texture, textures } = trackTextures(manager);
+  daylight(scene, key, texture);
+  layGround(renderer, textures);
+  const update = buildGrandPrix(scene, track, texture);
+  const { atlas, shade } = scene.userData.projection;
+  bindShade(scene.userData.projection);
+  await ready;
+  scene.getObjectByName("sky").removeFromParent();
+
+  const { width, height } = shade.image;
+  const metre = { x: width * atlas.z, z: height * atlas.w };
+  const size = 4096,
+    low = -400,
+    high = 1200;
+  const plan = () =>
+    new T.WebGLRenderTarget(width, height, {
+      type: T.HalfFloatType,
+      format: T.RGBAFormat,
+      depthTexture: new T.DepthTexture(width, height, T.FloatType),
+    });
+
+  // the ground: the road with its verges as the wheels feel it, and the lowest face that looks up everywhere else.
+  // seen from below in a mirror, that face comes first.
+  const below = new T.OrthographicCamera();
+  below.matrixAutoUpdate = below.matrixWorldAutoUpdate = false;
+  below.position.set(track.at(0).x, 0, track.at(0).z);
+  below.matrixWorld.identity();
+  below.projectionMatrix.set(
+    -2 * atlas.z,
+    0,
+    0,
+    1 + 2 * atlas.x * atlas.z,
+    0,
+    0,
+    2 * atlas.w,
+    -1 - 2 * atlas.y * atlas.w,
+    0,
+    2 / (high - low),
+    0,
+    -1 - (2 * low) / (high - low),
+    0,
+    0,
+    0,
+    1,
+  );
+  below.projectionMatrixInverse.copy(below.projectionMatrix).invert();
+  const land = plan(),
+    road = plan();
+  const show = (at) => {
+    update(0, { position: at }, { phase: "menu", time: 0, cars: [{ s: 0, h: 0, offset: 0, speed: 0 }] });
+    scene.traverse((o) => (o.visible = true));
+  };
+  show(new T.Vector3());
+  renderer.setRenderTarget(land);
+  renderer.render(scene, below);
+
+  const places = [],
+    faces = [],
+    across = 14,
+    step = 2;
+  const stations = Math.ceil(track.length / step);
+  for (let i = 0; i <= stations; i++) {
+    const s = (i * step) % track.length,
+      { left, right } = track.at(s);
+    for (let j = 0; j <= across; j++) {
+      const p = roadContact(track, s, -left.wall + ((left.wall + right.wall) * j) / across);
+      places.push(p.x, p.y, p.z);
+      const k = i * (across + 1) + j;
+      if (i < stations && j < across)
+        faces.push(k, k + 1, k + across + 1, k + 1, k + across + 2, k + across + 1);
+    }
+  }
+  const ribbon = new T.BufferGeometry();
+  ribbon.setAttribute("position", new T.Float32BufferAttribute(places, 3));
+  ribbon.setIndex(faces);
+  const way = new T.Scene();
+  const strip = new T.Mesh(ribbon, new T.MeshBasicMaterial({ side: T.DoubleSide }));
+  strip.frustumCulled = false;
+  way.add(strip);
+  renderer.setRenderTarget(road);
+  renderer.render(way, below);
+
+  // one picture along a ray, then a test of every point of the ground in the square against its depth.
+  const seen = new T.WebGLRenderTarget(size, size, {
+    depthTexture: new T.DepthTexture(size, size, T.FloatType),
+  });
+  const sum = new T.WebGLRenderTarget(width, height, { type: T.FloatType, depthBuffer: false });
+  const given = {
+    land: { value: land.depthTexture },
+    road: { value: road.depthTexture },
+    depth: { value: seen.depthTexture },
+    toRay: { value: new T.Matrix4() },
+    share: { value: new T.Vector4() },
+    slack: { value: 0 },
+  };
+  const count = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: given,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: "void main() { gl_Position = vec4(position, 1.); }",
+      fragmentShader: `
+      uniform sampler2D land, road;
+      uniform highp sampler2D depth;
+      uniform mat4 toRay;
+      uniform vec4 share;
+      uniform float slack;
+      float ground(vec2 at) {
+        ivec2 size = textureSize(road, 0), p = clamp(ivec2(at), ivec2(0), size - 1);
+        p.x = size.x - 1 - p.x;
+        float y = texelFetch(road, p, 0).r;
+        return mix(${low}., ${high}., y < 1. ? y : texelFetch(land, p, 0).r);
+      }
+      void main() {
+        float lit = 0.;
+        for (int i = 0; i < 16; i++) {
+          vec2 at = gl_FragCoord.xy - .5 + (vec2(i % 4, i / 4) + .5) / 4.;
+          vec4 p = toRay * vec4(at.x / ${metre.x} + ${atlas.x}, ground(at) + .04, at.y / ${metre.z} + ${atlas.y}, 1.);
+          p.xyz = p.xyz * .5 + .5;
+          lit += step(p.z - slack, texture2D(depth, p.xy).r);
+        }
+        gl_FragColor = share * lit / 16.;
+      }`,
+    }),
+  );
+  count.frustumCulled = false;
+  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const lens = new T.OrthographicCamera();
+  const box = new T.Box3(),
+    corner = new T.Vector3();
+  function look(ray, x, z, w, h, share) {
+    // the square of the ground, with room for the slopes in it.
+    const p = [
+      x / metre.x + atlas.x,
+      (x + w) / metre.x + atlas.x,
+      z / metre.z + atlas.y,
+      (z + h) / metre.z + atlas.y,
+    ];
+    lens.position.set((p[0] + p[1]) / 2, level, (p[2] + p[3]) / 2);
+    lens.up.set(0, 0, 1);
+    lens.lookAt(corner.copy(lens.position).sub(ray));
+    lens.updateMatrixWorld();
+    box.makeEmpty();
+    for (let i = 0; i < 8; i++) {
+      box.expandByPoint(
+        corner
+          .set(p[i & 1], level + (i & 2 ? 90 : -90), p[2 + (i >> 2)])
+          .applyMatrix4(lens.matrixWorldInverse),
+      );
+    }
+    Object.assign(lens, {
+      left: box.min.x,
+      right: box.max.x,
+      bottom: box.min.y,
+      top: box.max.y,
+      near: -4000,
+      far: 4000,
+    });
+    lens.updateProjectionMatrix();
+    show(lens.position);
+    renderer.setRenderTarget(seen);
+    renderer.render(scene, lens);
+    given.toRay.value.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse);
+    given.share.value.set(...share);
+    given.slack.value = 0.12 / 8000;
+    sum.viewport.set(x, z, w, h);
+    sum.scissor.set(x, z, w, h);
+    sum.scissorTest = true;
+    renderer.setRenderTarget(sum);
+    renderer.autoClear = false;
+    renderer.render(count, flat);
+    renderer.autoClear = true;
+    gl.finish();
+  }
+  let level = 0;
+  // the mean height of the road near a square. a square far from the road needs no light.
+  function near(x, z, w, h) {
+    const cx = (x + w / 2) / metre.x + atlas.x,
+      cz = (z + h / 2) / metre.z + atlas.y;
+    let best = Infinity;
+    for (const p of track.points) {
+      const d = Math.hypot(
+        Math.max(0, Math.abs(p.x - cx) - w / 2 / metre.x),
+        Math.max(0, Math.abs(p.z - cz) - h / 2 / metre.z),
+      );
+      if (d < best) [best, level] = [d, p.y];
+    }
+    return best < 150;
+  }
+  renderer.setRenderTarget(sum);
+  renderer.clear();
+  let pictures = 0;
+  const start = performance.now();
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  function squares(side, rays, each) {
+    for (let z = 0; z < height; z += side) {
+      for (let x = 0; x < width; x += side) {
+        const w = Math.min(side, width - x),
+          h = Math.min(side, height - z);
+        if (!near(x, z, w, h)) continue;
+        for (let i = 0; i < rays; i++, pictures++) look(each(i), x, z, w, h, each.share);
+      }
+    }
+  }
+  const ray = new T.Vector3(),
+    a = new T.Vector3(),
+    b = new T.Vector3();
+  a.crossVectors(sun, new T.Vector3(0, 1, 0)).normalize();
+  b.crossVectors(sun, a);
+  const discs = 4;
+  const disc = (i) => {
+    const r = 0.0047 * Math.sqrt((i + 0.5) / discs),
+      turn = i * golden;
+    return ray
+      .copy(sun)
+      .addScaledVector(a, r * Math.cos(turn))
+      .addScaledVector(b, r * Math.sin(turn))
+      .normalize();
+  };
+  disc.share = [1 / discs, 0, 0, 0];
+  squares(256, discs, disc);
+  const sky = 64;
+  const over = (i) => {
+    const r = Math.sqrt((i + 0.5) / sky),
+      turn = i * golden;
+    return ray.set(r * Math.cos(turn), Math.sqrt(1 - r * r), r * Math.sin(turn));
+  };
+  over.share = [0, 1 / sky, 0, 0];
+  squares(1024, sky, over);
+  const data = new Float32Array(width * height * 4);
+  renderer.readRenderTargetPixels(sum, 0, 0, width, height, data);
+  if (gl.isContextLost()) throw Error("lost the rendering context");
+  const bytes = new Uint8Array(width * height * 2);
+  for (let i = 0; i < width * height; i++) {
+    bytes[i * 2] = Math.round(255 * Math.min(1, data[i * 4]));
+    bytes[i * 2 + 1] = Math.round(255 * Math.sqrt(Math.min(1, data[i * 4 + 1])));
+  }
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return {
+    data: btoa(text),
+    width,
+    height,
+    pictures,
+    seconds: Math.round((performance.now() - start) / 100) / 10,
+  };
+}
+
+const browser = await chromium.launch({ channel: "chromium", headless: true });
+const folder = mkdtempSync(join(tmpdir(), "shade-"));
+try {
+  for (const key of process.argv.length > 2 ? process.argv.slice(2) : ["spa", "spielberg"]) {
+    const page = await browser.newPage();
+    page.on("console", (m) => m.type() === "error" && console.error(m.text().slice(0, 900)));
+    await page.route("**/*", (route) => {
+      const { origin, pathname } = new URL(route.request().url());
+      if (origin !== "https://race.invalid" || !pathname.startsWith("/deck/")) return route.abort();
+      return route.fulfill({ path: join(deck, pathname.slice(6)) });
+    });
+    await page.goto("https://race.invalid/deck/credits.txt");
+    const { data, width, height, pictures, seconds } = await page.evaluate(bake, { key });
+    const bytes = Buffer.from(data, "base64");
+    const image = new PNG({ width, height });
+    for (let i = 0; i < width * height; i++) {
+      image.data.fill(bytes[i * 2], i * 4, i * 4 + 3);
+      image.data[i * 4 + 3] = bytes[i * 2 + 1];
+    }
+    const file = join(process.env.SHOTS ?? folder, key + "-shade.png");
+    writeFileSync(file, PNG.sync.write(image));
+    console.log(`${key} ${width} x ${height}, ${pictures} pictures in ${seconds} s`);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  rmSync(folder, { recursive: true });
+}
