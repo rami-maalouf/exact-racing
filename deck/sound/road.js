@@ -35,8 +35,10 @@ export class Corner {
     this.first = this.second = this.tone = this.driftA = this.driftB = this.flutter = 0;
     this.sing = this.howl = this.level = this.height = this.lastSlope = 0;
     this.hit = this.age = this.click = 0;
-    // the electronics let the four wheels go one after the other.
-    this.beat = 0.23 * i;
+    // the electronics let left and right go in turn, never quite on time. most of it is in front.
+    this.beat = 0.5 * (i % 2);
+    this.bite = i < 2 ? 1 : 0.4;
+    this.haste = 14;
     this.length = Math.round(0.0045 * rate);
   }
 
@@ -76,8 +78,12 @@ export class Corner {
     if (abs > 0.05 && speed > 2) {
       // fourteen times a second the brakes let go and bite again: the tread chirps and the pedal knocks.
       const was = this.beat % 1;
-      this.beat = was + (14 * n) / rate;
-      if (this.beat >= 1 && !this.hit) this.strike((0.04 + 0.14 * abs) * Math.min(1, speed / 45), Math.floor(((1 - was) * rate) / 14));
+      this.beat = was + (this.haste * n) / rate;
+      if (this.beat >= 1 && !this.hit) {
+        const luck = noise.next();
+        this.strike((0.05 + 0.17 * abs) * this.bite * (0.8 + 0.4 * luck) * Math.min(1, speed / 45), Math.floor(((1 - was) * rate) / this.haste));
+        this.haste = 14 * (1 + 0.22 * luck);
+      }
       if (this.beat % 1 > 0.5) this.sing *= 1 - 0.8 * abs;
       else this.howl += 0.3 * abs * near * pace;
     }

@@ -136,8 +136,8 @@ test("each wheel knocks fourteen times a second while the electronics hold the b
   const beat = (car) => {
     const loud = [];
     shell({ brake: 1, throttle: 0, ...car }, ([{ bone }]) => loud.push(bone.reduce((sum, v) => sum + v * v, 0)));
-    // one value for each block, so the beat is as many times slower than in the sound.
-    return tone(loud, 14 * 128);
+    // one value for each block, so the beat is as many times slower than in the sound. it is never quite on time.
+    return [11, 12, 13, 14, 15, 16, 17].reduce((sum, hz) => sum + tone(loud, hz * 128), 0);
   };
   expect(beat({ abs: 0.03 })).toBeGreaterThan(50 * beat({ abs: 0 }));
 });
