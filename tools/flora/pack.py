@@ -12,10 +12,11 @@ import json, pathlib, sys
 import numpy as np, OpenEXR
 from PIL import Image
 from scipy import ndimage as nd
-import grow
+import grow, forest
 
 folder, name = pathlib.Path(sys.argv[1]), sys.argv[2]
 spec = grow.sets[name]
+gain = spec.get("gain", 1)  # a circuit whose ground is brighter than in nature needs brighter plants
 deck = pathlib.Path(__file__).resolve().parents[2] / "deck" / spec["deck"]
 bearing, height = np.radians(spec["sun"])
 sun = np.array([np.sin(bearing) * np.cos(height), np.cos(bearing) * np.cos(height), np.sin(height)])
@@ -49,7 +50,8 @@ for kind, (views, tall) in spec["kinds"].items():
     half, high, _ = np.load(folder / f"{kind}.npy")
     shots, bounds = [], []
     for view in range(views):
-        sky, alpha = read(folder / f"{kind}-{view}-sky.exr"); lit, _ = read(folder / f"{kind}-{view}-sun.exr")
+        (sky, alpha), (lit, _) = (read(folder / f"{kind}-{view}-{light}.exr") for light in ("sky", "sun"))
+        sky, lit = sky * gain, lit * gain
         across = np.nonzero(alpha.max(0) > 0.05)[0]
         bounds.append((across[0], across[-1] + 1)); shots.append((sky, lit, alpha))
     scale = shots[0][0].shape[0] / high  # pixels to a metre
@@ -101,16 +103,16 @@ side, strip, layers = spec["leaf"], [], []
 asked = list(dict.fromkeys(l for k in spec["kinds"] if k in grow.dresses for l in grow.dresses[k](grow.kinds[k]()).layers))
 tone = {}
 for layer in asked:
-    colour, alpha = read(folder / f"clump-{layer}-0-sky.exr")
+    colour, alpha = read(folder / f"clump-{layer}-0-sky.exr"); colour = colour * gain
     step = alpha.shape[0] // side
     pool = lambda plane: plane[: side * step, : side * step].reshape(side, step, side, step, -1).mean((1, 3))
     a = pool(alpha[..., None])[..., 0]
     c = bleed(pool(colour * alpha[..., None]) / np.maximum(a, 1e-3)[..., None], a)
     tone[layer] = c[a > 0.5].mean(0)
     strip.append(np.dstack([byte(encode(c)), byte(a)])); layers.append(layer)
-for layer, file in (("bark", "pine_bark"), ("scars", "palm_tree_bark")):
-    scan = Image.open(pathlib.Path("/Volumes/Exact/cache/realism/flora") / f"{file}.jpg").convert("RGB").resize((side, side), Image.LANCZOS)
-    c = np.asarray(scan) / 255.0
+wears = {kind: grow.skins.get(kind, "bark") for kind in spec["kinds"] if kind in grow.dresses}
+for layer in dict.fromkeys(wears.values()):
+    c = grow.barks[layer](side)
     tone[layer] = ((c + 0.055) / 1.055).__pow__(2.4).mean((0, 1))
     strip.append(np.dstack([byte(c), np.full((side, side), 255, np.uint8)])); layers.append(layer)
 Image.fromarray(np.concatenate(strip)).save(deck / "leaves.webp", quality=72, method=6, alpha_quality=60, exact=True)
@@ -160,7 +162,7 @@ for kind in spec["kinds"]:
         else:
             along = grow.unit(line[pick][1:] - line[pick][:-1]); u = grow.unit(np.cross(along, [0.2, 0.3, 0.9])) * radius[pick].mean() * 1.6
             faces = np.stack([line[pick][:-1] - u, line[pick][:-1] + u, line[pick][1:] + u, line[pick][1:] - u], 1); uv = np.tile([[0, 0], [1, 0], [1, 1], [0, 1]], (len(faces), 1, 1)).astype(float)
-        wood[0].append(faces); wood[1].append(np.stack([uv[..., 0], uv[..., 1] * (0.8 if kind != "palm" else 0.5)], -1)); wood[2].append(np.full(len(faces), layers.index("scars" if kind == "palm" else "bark")))
+        wood[0].append(faces); wood[1].append(np.stack([uv[..., 0], uv[..., 1] * (0.8 if kind != "palm" else 0.5)], -1)); wood[2].append(np.full(len(faces), layers.index(wears[kind])))
     trunk, wrap, skin = (np.concatenate(w) if w else np.zeros((0, 4, d)[:n]) for w, d, n in zip(wood, (3, 2, 0), (3, 3, 1)))
     leaves, _ = grow.faces(plant)
     blockers = np.concatenate([leaves, plant.wood(8)[0]]) if len(plant.tubes) else leaves
@@ -191,7 +193,7 @@ for kind, t in table.items():
     views = t["views"]
     if len(views) == 5: views = views + [[views[8 - k][0], views[8 - k][1], -1] for k in (5, 6, 7)]
     rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "hull": [[round(x * (t["size"][0] - 2 * PAD) / t["size"][0], 3), y] for x, y in t["hull"]], "near": kinds.get(kind)}
-(deck / "flora.json").write_text(json.dumps({"sun": round(strong, 3), "leaf": side, "layers": len(layers), "kinds": rows}, separators=(",", ":")))
+(deck / "flora.json").write_text(json.dumps({"sun": round(strong, 3), "bearing": spec["sun"][0], "leaf": side, "layers": len(layers), "kinds": rows}, separators=(",", ":")))
 (folder / "crowns.json").write_text(json.dumps(crowns))
 for f in ("flora.webp", "flora-sun.webp", "leaves.webp", "flora.bin", "flora.json"): print(f, (deck / f).stat().st_size)
 print("sheet", WIDE, tall, "sun up to", round(strong, 2), {k: v[1] for k, v in kinds.items()})

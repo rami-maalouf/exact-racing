@@ -160,19 +160,21 @@ export function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds,
   return { corners, normals, index: index.subarray(0, drawn), blocks, ground };
 }
 
-// where every tree of the survey stands: x, foot, z, height and kind.
+// where every plant of the survey stands, as deck/flora.js wants it.
 function grow({ grove: [x, y, z], parts: { trees } }) {
-  const count = trees.length / 8;
+  const count = trees.length / 9;
   const out = [];
   let i = 0,
     j = 0,
     up = 0;
   for (let n = 0; n < count; n++) {
-    const step = (row) => trees[row * count + n] + 256 * trees[(row + 3) * count + n];
+    const byte = (row) => trees[row * count + n],
+      step = (row) => byte(row) + 256 * byte(row + 3);
     i = (i + step(0)) & 65535;
     up = (up + step(1)) & 65535;
     j = (j + step(2)) & 65535;
-    out.push([x + i / 4, y + up / 8, z + j / 4, trees[6 * count + n] / 4, trees[7 * count + n]]);
+    const turn = (i ^ j) & 1 ? 1 : -1;
+    out.push([x + i / 4, y + up / 8, z + j / 4, byte(6) / 5, byte(7) / 2, turn, byte(8) / 200]);
   }
   return out;
 }

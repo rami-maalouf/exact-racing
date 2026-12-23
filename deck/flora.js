@@ -8,7 +8,8 @@ import { layers } from "./layers.js";
 //
 // a plant is a row: [x, foot, z, height, kind, turn, lit]. a turn of minus one
 // mirrors the plant across the line to the sun, so its light stays right. below
-// `lit`, a share of its height, something else keeps the sun away.
+// `lit`, a share of its height, something else keeps the sun and half of the sky
+// away. half a kind more, and the plant stays a picture also beside the road.
 const BLOCK = 160; // metres. the camera skips a block that it does not see.
 const NEAR = 58; // from here to the eye a plant has leaves.
 const AGAIN = 5; // choose the near plants again after so many metres.
@@ -29,6 +30,10 @@ const common = `
   uniform float wind, clock;
   // the picture has the light of the open sky. the sun comes on top.
   const vec3 OPEN = vec3(0., .25, 0.);
+  // a pattern to change from one picture to another without a jump.
+  #ifdef gl_FragDepthEXT
+    float grain() { return .02 + .96 * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))); }
+  #endif
   vec3 sway(vec3 root, float height, float up, float loose) {
     float s = root.x * .13 + root.z * .09;
     vec2 gust = vec2(sin(clock * 1.1 + s) + .5 * sin(clock * 2.7 + s * 3.), .6 * cos(clock * .9 + s * 1.7));
@@ -70,7 +75,7 @@ const card = {
       vAt = vec4(vec2(x * a.w - a.z, x * b.w - b.z) / (2. * cell.z) + .5, corner.y, blend).xzyw;
       vCells = vec4(a.xy, b.xy);
       // close to the eye the leaves take over.
-      vHow = vec4(cell.xy, look.z, nearest > 0. ? smoothstep(nearest - 11., nearest - 7., far) : 1.);
+      vHow = vec4(cell.xy, look.z, nearest > 0. && fract(look.x) < .25 ? smoothstep(nearest - 11., nearest - 7., far) : 1.);
       Air air = airTo(world);
       vThrough = air.through;
       vAdded = air.added;
@@ -99,11 +104,10 @@ const card = {
       vec2 texel = vec2(textureSize(sheet, 0));
       float small = max(0., .5 * log2(max(dot(dx * texel, dx * texel), dot(dy * texel, dy * texel))));
       float cover = c.a * (1. + small * .3);
-      cover = clamp((cover - .5) / max(fwidth(cover), .06) + .5, 0., 1.) * vHow.w;
-      if (cover < .08) discard;
+      if (cover < .5 || vHow.w < grain()) discard;
       float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
-      vec3 glow = ambient(OPEN) + sunlight * (lit * lit * strong * reach);
-      gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, cover);
+      vec3 glow = ambient(OPEN) * (.5 + .5 * reach) + sunlight * (lit * lit * strong * reach);
+      gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -114,21 +118,22 @@ const leafy = {
     attribute vec4 plant;
     attribute vec3 look;
     attribute vec4 how;
+    uniform vec2 drawn;
     varying vec3 vCoord;
     varying vec4 vGlow;
     varying vec3 vWorld;
     void main() {
       vec3 p = position * 2.048;
-      vec2 s = normalize(sun.xz);
-      // the mirror stands on the line to the sun.
-      if (look.y < 0.) { vec2 across = vec2(-s.y, s.x); p.xz -= 2. * dot(p.xz, across) * across; }
+      // turn the plant from the sun of its pictures to the sun of the circuit.
+      vec2 s = normalize(sun.xz), across = vec2(-s.y, s.x);
+      p.xz = s * dot(p.xz, drawn) + across * dot(p.xz, vec2(-drawn.y, drawn.x)) * look.y;
       vec3 world = plant.xyz + p * plant.w;
       world += sway(plant.xyz, plant.w, max(p.y, 0.), how.w);
       vWorld = world;
       vCoord = vec3(uv * 2.0079, how.x * 255.);
       float reach = smoothstep(look.z - .08, look.z + .08, p.y + step(look.z, 0.));
       float far = distance(cameraPosition.xz, plant.xz);
-      vGlow = vec4(ambient(OPEN) * how.y * 2.55 + sunlight * (how.z * 5.1 * reach), smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vGlow = vec4(ambient(OPEN) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * (how.z * 5.1 * reach), smoothstep(${NEAR}., ${NEAR - 7}., far));
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
@@ -143,9 +148,8 @@ const leafy = {
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
       float small = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * float(textureSize(leaves, 0).x * textureSize(leaves, 0).x)));
       float cover = c.a * (1. + small * .3);
-      cover = clamp((cover - .36) / max(fwidth(cover), .06) + .5, 0., 1.) * vGlow.w;
-      if (cover < .08) discard;
-      gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), cover);
+      if (cover < .36 || vGlow.w < grain()) discard;
+      gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -175,9 +179,10 @@ export function flora(scene, set, plants) {
     shine: { value: picture("flora-sun.webp", T.RedFormat, T.NoColorSpace) },
     strong: { value: set.sun },
     leaves: { value: leaves },
+    drawn: { value: new T.Vector2(Math.sin(T.MathUtils.degToRad(set.bearing)), -Math.cos(T.MathUtils.degToRad(set.bearing))) },
   };
   const material = (shader, more) =>
-    new T.ShaderMaterial({ ...shader, uniforms: { ...uniforms, ...more }, side: T.DoubleSide, alphaToCoverage: true });
+    new T.ShaderMaterial({ ...shader, uniforms: { ...uniforms, ...more }, side: T.DoubleSide });
 
   // a view that only stands still far away asks for no leaves.
   const far = material(card, { nearest: { value: 0 } });

@@ -1,0 +1,192 @@
+# the trees of the ardennes and of styria, on the kit of grow.py.
+import numpy as np
+from grow import Plant, Dress, GOLDEN, across, broad, clump, clumps_on, leaves, unit
+import grow
+
+GREY, RUST, WHITE = (0.155, 0.135, 0.115), (0.150, 0.105, 0.078), (0.55, 0.53, 0.48)
+
+# --- twigs
+def comb(dice, green, count=30, hang=0.35, long=0.42, wide=0.075):
+    """a spruce twig: a flat comb whose teeth hang, with lighter tips."""
+    t, turn = np.linspace(0.04, 1, count), np.where(np.arange(count) % 2, 1.0, -1.0)
+    way = unit(np.stack([turn * (0.85 - 0.35 * t), 0.75 + 0 * t, -hang - dice.uniform(0, 0.45, count)], 1))
+    tone = np.where(dice.random((count, 1)) < 0.25, 1.9, dice.uniform(0.5, 1.25, (count, 1)))
+    return leaves(np.stack([0 * t, t * 0.86, 0 * t], 1), way, across(way, dice), long * (1.15 - 0.7 * t), wide, np.array(green) * tone)
+
+old, new = lambda dice: comb(dice, (0.042, 0.066, 0.029)), lambda dice: comb(dice, (0.104, 0.148, 0.048))
+airy = lambda dice: comb(dice, (0.094, 0.142, 0.042), 30, 0.75, 0.32, 0.060)
+
+def string(dice, count=26):
+    """a birch twig that hangs, with small leaves."""
+    t, a = np.linspace(0.05, 1, count), GOLDEN * np.arange(count)
+    way = unit(np.stack([np.cos(a), 0.55 + 0 * t, np.sin(a)], 1))
+    green = np.array([0.108, 0.156, 0.040]) * np.where(dice.random((count, 1)) < 0.3, 0.4, dice.uniform(0.7, 1.5, (count, 1)))
+    return leaves(np.stack([0.05 * np.sin(4 * t), t * 0.92, 0.05 * np.cos(3 * t)], 1), way, across(way, dice), 0.150, 0.105, green)
+
+def leafy(green, wide=0.15, long=0.22, count=30):
+    """a third of the leaves is almost dark, the rest is dull."""
+    def twig(dice):
+        face, tint = broad(dice, count, green, wide, long)
+        return face, tint * np.where(dice.random((count, 1)) < 0.33, 0.45, 1.15)
+    return twig
+
+beechen, maple, hazel = leafy((0.076, 0.120, 0.034)), leafy((0.096, 0.142, 0.038), 0.20, 0.24), leafy((0.086, 0.134, 0.038), 0.22, 0.28)
+
+# --- trees
+def spruce(seed, height=26.0, bare=0.02, wide=0.135, step=0.50, twigs=(old, new), hang=0.75, sparse=1.0, bark=RUST):
+    """picea abies: rows of limbs that fall and lift their tips, with curtains of twigs under them."""
+    p = Plant(seed, height); dice, h = p.dice, height
+    t = np.linspace(0, 1, 10)
+    lean = lambda f: np.stack([0.006 * h * np.sin(3 * f + seed), 0.006 * h * np.sin(2.3 * f + 2 * seed), f * h * 0.985], -1)
+    p.tube(lean(t), h * (0.0125 * (1 - t) ** 0.8 + 0.0008), tint=bark)
+    p.limbs = []
+    rows = int(h * (1 - bare) / step)
+    inner, outer = [[], [], []], [[], [], []]
+    for k in range(rows):
+        f = bare + (1 - bare) * (k + dice.uniform(-0.45, 0.45)) / rows
+        down = np.clip((1 - f) / (1 - bare), 0.015, 1)
+        # a crown has its widest row low down, and single limbs that reach out of it.
+        reach = h * wide * min(1, (down * 1.5) ** 0.85) * (1 - 0.25 * max(0, down - 0.8) / 0.2) + 0.12
+        for j in range(5 + (down > 0.3)):
+            if dice.random() > sparse: continue
+            a = j * 6.2832 / (5 + (down > 0.3)) + k * GOLDEN + dice.normal(0, 0.22)
+            long = reach * (dice.uniform(0.45, 1.05) + 0.25 * (dice.random() < 0.15))
+            out = np.array([np.cos(a), np.sin(a), 0.0])
+            rise, lift = 0.80 - 1.45 * min(1, down * 1.5) + dice.normal(0, 0.16), 0.34 * min(1, down * 1.6)
+            s = np.linspace(0, 1, 6)[:, None]
+            line = lean(np.array(max(f + dice.uniform(-0.5, 0.5) * step / h, 0.004))) + out * long * s + np.array([0, 0, 1.0]) * long * (rise * s + lift * s**3)
+            if long > 0.5: p.tube(line, np.linspace(h * 0.0022 * down + 0.012, 0.006, 6), tint=bark)
+            p.limbs.append((line, long, down))
+            count = max(4, int(long / 0.17))
+            at = np.linspace(0.12, 1, count)
+            place = np.stack([np.interp(at, s[:, 0], line[:, c]) for c in range(3)], 1)
+            turn = np.where(np.arange(count) % 2, 1.0, -1.0)[:, None] * (1.15 - 0.75 * at[:, None])
+            way = out * 0.8 + np.array([-np.sin(a), np.cos(a), 0]) * turn + [0, 0, -hang * down] + dice.normal(0, 0.16, (count, 3))
+            size = (0.38 + 0.26 * long * (1.1 - at)) * dice.uniform(0.8, 1.2, count)
+            for bucket, mine in ((inner, at < 0.6), (outer, at >= 0.6)):
+                for store, value in zip(bucket, (place, way, size)): store.append(value[mine])
+    # the leader and its little crown.
+    k = np.arange(18); a = k * GOLDEN
+    outer[0].append(lean(0.955 + 0.045 * k / 18)); outer[1].append(np.stack([np.cos(a) * 0.5, np.sin(a) * 0.5, 0.9 + 0 * a], 1)); outer[2].append(0.55 - 0.02 * k)
+    for twig, bucket in zip(twigs, (inner, outer)): p.tuft(twig, *(np.concatenate(v) for v in bucket))
+    # dry sticks stay on a bare stem.
+    for f in dice.uniform(0.10, max(bare, 0.1001), int(60 * max(0, bare - 0.1))):
+        a, root = dice.uniform(0, 6.28), lean(np.array(f))
+        p.tube(np.stack([root, root + [np.cos(a) * 0.9, np.sin(a) * 0.9, -0.15]]), [0.02, 0.006], tint=GREY)
+    return p
+
+def birch(seed, height=17.0):
+    """betula: a thin white stem, rising limbs, and a thin crown that hangs."""
+    p = Plant(seed, height); dice, h = p.dice, height
+    t = np.linspace(0, 1, 12)
+    stem = lambda f: np.stack([0.030 * h * np.sin(2.2 * f + seed), 0.025 * h * np.sin(1.7 * f + 2 * seed), f * h * 0.97], -1)
+    p.tube(stem(t), h * (0.0085 * (1 - t) + 0.0007), tint=WHITE)
+    place, way = [], []
+    for k in range(46):
+        f = 0.30 + 0.66 * (k + dice.uniform(-0.4, 0.4)) / 46
+        a, up = k * GOLDEN + dice.normal(0, 0.3), 1.15 - 0.4 * f
+        long = h * 0.20 * np.sin(np.pi * np.clip((f - 0.20) / 0.80, 0, 1) ** 0.62) * dice.uniform(0.6, 1.25) + 0.35
+        out = np.array([np.cos(a), np.sin(a), 0.0])
+        root = stem(np.array(f))
+        line = p.branch(root, root + out * long + [0, 0, long * up], h * 0.0022, h * 0.0006, sag=0.10, steps=5, tint=(0.24, 0.20, 0.17))
+        for _ in range(max(4, int(long * 13))):
+            spot = line[0] + (line[-1] - line[0]) * dice.uniform(0.25, 1.05) + dice.normal(0, 0.20, 3) * long * 0.5
+            place.append(spot); way.append(out * 0.35 + dice.normal(0, 0.45, 3) + [0, 0, -0.75])
+        p.pads.append((*(line[-2] - [0, 0, long * 0.12]), long * 0.42, long * 0.50))
+    p.tuft(string, place, way, dice.uniform(0.7, 1.25, len(place)))
+    return p
+
+def dome(seed, height, twig, bare=0.16, wide=0.36, lobes=14, pads=13, leaf=0.60, rows=95, bark=GREY):
+    """a leafy crown out of lobes. between them the eye falls into the dark."""
+    p = Plant(seed, height); dice, h = p.dice, height
+    fork = np.array([0.012 * h * np.sin(seed), 0.012 * h * np.cos(seed), h * (bare + 0.14)])
+    t = np.linspace(0, 1, 6)[:, None]
+    p.tube(fork * t, h * (0.0155 - 0.004 * t[:, 0] + 0.006 * np.exp(-9 * t[:, 0])), tint=bark)
+    crown = [p.branch(fork, [0.03 * h * np.cos(seed), 0.03 * h * np.sin(seed), h * 0.80], h * 0.011, h * 0.003, sag=0.02, tint=bark)]
+    middle = (1 + bare) / 2 + 0.02
+    for k in range(lobes):
+        z = 1 - 2 * (k + 0.5) / lobes
+        a, r = k * GOLDEN + dice.normal(0, 0.2), np.sqrt(max(0, 1 - z * z))
+        size = h * wide * dice.uniform(0.34, 0.62)
+        ball = np.array([np.cos(a) * r * (h * wide - size * 0.75), np.sin(a) * r * (h * wide - size * 0.75), h * middle + z * (h * (1 - bare) / 2 - size * 0.72)])
+        knots = np.concatenate([c[1:] for c in crown])
+        limb = p.branch(knots[np.argmin(((knots - ball) ** 2).sum(1) + 4 * np.maximum(0, knots[:, 2] - ball[2]) ** 2)], ball, h * 0.0065, h * 0.0018, sag=0.05, tint=bark)
+        if k < 6: crown.append(limb)
+        for i in range(pads):
+            u = 1 - 1.75 * (i + 0.5) / pads
+            b, s = i * GOLDEN + dice.uniform(0, 6.28), np.sqrt(1 - u * u)
+            spot = ball + np.array([np.cos(b) * s, np.sin(b) * s, u * 0.85]) * size * dice.uniform(0.62, 0.86)
+            p.pad(twig, spot, size * dice.uniform(0.34, 0.52), size * dice.uniform(0.22, 0.34), rows, leaf, lift=0.45, under=-0.7)
+    return p
+
+def fern(seed, height=1.1):
+    """a bed of fern and bramble: arching plumes from many roots."""
+    p = Plant(seed, height); dice = p.dice
+    count = 120
+    root = np.stack([dice.uniform(-1.3, 1.3, count), dice.uniform(-1.3, 1.3, count), dice.uniform(0, 0.12, count)], 1)
+    a = dice.uniform(0, 6.28, count)
+    p.tuft(lambda d: comb(d, (0.090, 0.140, 0.036), 34, 0.10, 0.34, 0.080), root, np.stack([np.cos(a) * 0.7, np.sin(a) * 0.7, dice.uniform(0.5, 1.5, count)], 1), dice.uniform(0.7, 1.1, count))
+    p.pads = [(*r, 0.45, 0.45) for r in root[:9] + [0, 0, 0.35]]
+    return p
+
+grow.kinds |= {
+    "spruce": lambda: spruce(3), "spruce-wide": lambda: spruce(8, 23.0, 0.01, 0.165, hang=0.95), "pole": lambda: spruce(5, 28.0, 0.42, 0.105), "pole-thin": lambda: spruce(12, 25.0, 0.55, 0.100, sparse=0.8),
+    "spruce-young": lambda: spruce(6, 9.0, 0.01, 0.20, 0.34), "larch": lambda: spruce(9, 25.0, 0.14, 0.150, 0.56, (airy, airy), 0.9, 0.92, GREY),
+    "birch": lambda: birch(4), "beech": lambda: dome(5, 24.0, beechen, 0.06, 0.26, 17, 12), "beech-tall": lambda: dome(7, 27.0, beechen, 0.38, 0.18, 12, 12), "maple": lambda: dome(9, 15.0, maple, 0.10, 0.32, 14, 11, 0.42, 80),
+    "hazel": lambda: dome(11, 4.6, hazel, -0.22, 0.50, 12, 7, 0.34, 48), "fern": lambda: fern(2),
+}
+
+# --- beside the road
+def ridges(plant, layer, every=2, wide=0.62, steps=2):
+    """each limb is a ridge, and its twigs hang from it on both sides."""
+    d, dice = Dress(), np.random.default_rng(7)
+    for line, long, down in plant.limbs[::every]:
+        t = np.linspace(0, 1, steps + 1)
+        spine = np.stack([np.interp(t, np.linspace(0, 1, len(line)), line[:, c]) for c in range(3)], 1)
+        spine[-1] += (spine[-1] - spine[-2]) * 0.18
+        side = unit(np.cross(line[-1] - line[0], [0, 0, 1.0]))
+        half = max(long, 0.8) * wide * dice.uniform(0.85, 1.15)
+        for sign in (-1, 1):
+            edge = spine + side * sign * half * 0.72 - np.array([0, 0, 1.0]) * half * (0.25 + 0.65 * down)
+            for i in range(steps):
+                d.corners.append(np.stack([spine[i], edge[i], edge[i + 1], spine[i + 1]])[None])
+                d.coords.append(np.array([[[0.5, t[i]], [0.5 + sign / 2, t[i]], [0.5 + sign / 2, t[i + 1]], [0.5, t[i + 1]]]]))
+                d.layers.append(layer)
+    return d
+
+def one_limb(twigs, wide=0.62):
+    """a limb from above, as wide as its square."""
+    p = Plant(3, 1.0); dice = p.dice
+    at = np.linspace(0.02, 0.93, 34)
+    turn = np.where(np.arange(34) % 2, 1.0, -1.0)
+    for twig, mine in zip(twigs, (at < 0.6, at >= 0.6)):
+        p.tuft(twig, np.stack([0 * at, 0 * at, at], 1)[mine], np.stack([turn * (1.0 - 0.55 * at), dice.normal(0, 0.12, 34), 0.62 + 0 * at], 1)[mine], ((0.60 - 0.36 * at) * dice.uniform(0.85, 1.15, 34))[mine])
+    return p
+
+grow.dresses |= {kind: (lambda p, layer=layer, every=every: ridges(p, layer, every)) for kind, layer, every in (("spruce", "bough", 2), ("spruce-wide", "bough", 2), ("pole", "bough", 1), ("pole-thin", "bough", 1), ("spruce-young", "bough", 1), ("larch", "larch", 1))}
+grow.dresses |= {kind: (lambda p, layer=layer, each=each: clumps_on(p, layer, each, 1.0, under=-0.6)) for kind, layer, each in (("birch", "birch", 7), ("beech", "beech", 5), ("beech-tall", "beech", 6), ("maple", "maple", 5), ("hazel", "hazel", 4), ("fern", "fern", 5))}
+grow.clumps |= {
+    "bough": lambda: one_limb((old, new)), "larch": lambda: one_limb((airy, airy)), "birch": lambda: clump(string, 34, 0.62, 0.8), "beech": lambda: clump(beechen, 170, 0.19), "maple": lambda: clump(maple, 120, 0.22), "hazel": lambda: clump(hazel, 80, 0.26), "fern": lambda: clump(lambda d: comb(d, (0.090, 0.140, 0.036), 34, 0.10, 0.34, 0.08), 22, 0.62, 2.0),
+}
+
+# --- bark. the stems of birches are painted here, the others share one scan.
+def paper(side):
+    """white bark with dark dashes across the stem and black scars."""
+    dice = np.random.default_rng(3)
+    skin = np.ones((side, side, 3)) * [0.80, 0.78, 0.73] * dice.normal(1, 0.03, (side, 1, 1))
+    for _ in range(150):
+        y, x, long, dark = dice.integers(0, side - 3), dice.integers(0, side), dice.integers(4, 26), dice.uniform(0.35, 0.8)
+        skin[y : y + dice.integers(1, 4), (x + np.arange(long)) % side] *= dark
+    return skin
+
+grow.barks |= {
+    "rust": lambda side: grow.scan("pine_bark")(side) * [0.80, 0.84, 0.88], "grey": lambda side: grow.scan("pine_bark")(side).mean(-1, keepdims=True) ** 0.7 * [0.72, 0.71, 0.66], "paper": paper,
+}
+grow.skins |= {kind: "grey" for kind in ("larch", "beech", "beech-tall", "maple", "hazel", "fern")} | {kind: "rust" for kind in ("spruce", "spruce-wide", "pole", "pole-thin", "spruce-young")} | {"birch": "paper"}
+
+# one set for both circuits: its sun stands between theirs, and its views count from the sun.
+sets = grow.sets
+sets["forest"] = {
+    "deck": "forest", "sun": (233, 42), "leaf": 160, "gain": 1.7,
+    "kinds": {"spruce": (5, 256), "spruce-wide": (5, 240), "pole": (5, 256), "pole-thin": (5, 232), "spruce-young": (5, 128), "larch": (5, 240), "birch": (5, 208), "beech": (5, 232), "beech-tall": (5, 256), "maple": (5, 184), "hazel": (5, 88), "fern": (5, 40)},
+}

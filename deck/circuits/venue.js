@@ -1,4 +1,5 @@
 import { loadCoast } from "../coast.js";
+import { loadFlora } from "../flora.js";
 import { kit } from "./kit.js";
 import { loadLand } from "./land.js";
 import { landscape } from "./landscape.js";
@@ -16,8 +17,8 @@ const loading = new Map(),
 export function prepareVenue(key) {
   if (ready.has(key)) return Promise.resolve();
   if (!loading.has(key)) {
-    const parts = key === "aurelia" ? [loadCoast()] : [loadLand(key), loadStand(key)];
-    const task = Promise.all(parts).then(([land]) => ready.set(key, land));
+    const parts = key === "aurelia" ? [loadCoast()] : [loadLand(key), loadStand(key), loadFlora(new URL("../forest/", import.meta.url))];
+    const task = Promise.all(parts).then((found) => ready.set(key, found));
     loading.set(key, task);
     // a failed circuit can be tried again after a moment, but not in every frame.
     task.then(
@@ -33,7 +34,7 @@ export function buildGrandPrix(scene, track, texture) {
   const ctx = kit(scene, track, texture);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens, flags;
-  ctx.land = ready.get(track.key);
+  [ctx.land, , ctx.forest] = ready.get(track.key);
   ready.delete(track.key);
   const show = landscape(ctx, (ground, trees) => {
     const crowd = grandstands(ctx);
@@ -48,7 +49,7 @@ export function buildGrandPrix(scene, track, texture) {
   ctx.finish();
   return (time, camera, state) => {
     ctx.cull(camera);
-    show(camera);
+    show(time, camera);
     roll(state);
     update(state);
     screens(state);
