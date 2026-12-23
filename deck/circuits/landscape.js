@@ -14,7 +14,7 @@ const airAhead = `
 
 // a card for every tree of the survey that somebody on the lap can see.
 async function vegetation(ctx, trees, blocked) {
-  const { mesh, texture, random, shadow, turn } = ctx;
+  const { mesh, texture, random, turn } = ctx;
   const groups = new Map();
   const firs = texture("firs");
   const mats = [firs, texture("tree_small_02"), texture("island_tree_02")].map(
@@ -71,7 +71,6 @@ async function vegetation(ctx, trees, blocked) {
       brightness,
       (type ? 1.12 : 0.86) + 0.29 * random(),
     );
-    if (height > 6) shadow({ x: px, z: pz }, height * 0.48, height * 0.44, height * 0.49, 0.28, true);
   }
   for (const [i, [x, y, z, height, leafy]] of trees.entries()) {
     if (i % 256 === 0) await turn();

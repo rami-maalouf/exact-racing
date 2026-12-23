@@ -226,13 +226,14 @@ const fragmentShader = `
 
   void main() {
     vec3 across = dFdx(world), down = dFdy(world), tone = survey(world.xz);
-    vec3 open = sward(tone * .52 * blades(world.xz, across.xz, down.xz), world);
+    vec3 grass = sward(tone * .52 * blades(world.xz, across.xz, down.xz), world);
     // between the tops of a forest the eye falls into its shade, and even more under its edge.
     float crowns = texture2D(lawn, world.xz / 63.).g * 2.4 + texture2D(lawn, world.zx / 210.).g;
     float steep = 1. - smoothstep(.35, .8, abs(normalize(cross(across, down)).y));
-    vec3 colour = mix(open, tone * .35 * crowns * (1. - .85 * steep), min(1., roof * 5.));
+    vec3 colour = mix(grass, tone * .35 * crowns * (1. - .85 * steep), min(1., roof * 5.));
     vec3 n = normalize(facing);
-    vec3 shine = ambient(n) + sunlight * max(0., dot(n, sun)) * sunReach(world);
+    vec2 open = reach(world);
+    vec3 shine = ambient(n) * open.y + sunlight * (max(0., dot(n, sun)) * open.x);
     gl_FragColor = vec4(air(colour * shine, world), 1.);
     #include <colorspace_fragment>
   }`;

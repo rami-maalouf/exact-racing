@@ -1,9 +1,10 @@
-// bake what the ground sees of the sun and of the sky, once along each circuit. the game builds its own scene, and
-// the sun takes a picture of it, square by square: what the sun does not see lies in the shade. the open sky is the
-// mean of many such pictures, from all over the sky. run it again after a change of the scenery or of a sun.
-// usage: bun tools/shade.mjs [spa spielberg]     SHOTS=<folder> keeps the plain pictures
+// bake what the ground gets from the sun and from the open sky, once around each circuit. the game builds its own
+// scene, and the sun takes a picture of it, square by square: what the sun does not see lies in the shade. the open sky
+// is the mean of many such pictures, from all over the sky. both go into one number, which reach() in deck/light.js
+// takes apart again. run it after a change of the scenery or of a sun.
+// usage: bun tools/shade.mjs [spa spielberg]     needs cwebp
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,31 +18,28 @@ async function bake({ key }) {
   const { circuits } = await import("/deck/track.js");
   const { roadContact } = await import("/deck/ground.js");
   const { trackTextures } = await import("/deck/drive.js");
-  const { loadGrandstands } = await import("/deck/circuits/grandstands.js");
   const { buildGrandPrix } = await import("/deck/circuits/venue.js");
-  const { bindShade, daylight, sun } = await import("/deck/light.js");
+  const { daylight, sun } = await import("/deck/light.js");
   const { layGround } = await import("/deck/surface.js");
   const track = circuits.find((t) => t.key === key);
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer();
   const gl = renderer.getContext();
-  await loadGrandstands();
-  const manager = new T.LoadingManager();
-  const ready = new Promise((resolve, reject) => {
-    manager.onLoad = resolve;
-    manager.onError = reject;
-  });
-  const { texture, textures } = trackTextures(manager);
+  const { texture, textures, loaded } = trackTextures();
   daylight(scene, key, texture);
-  layGround(renderer, textures);
-  const update = buildGrandPrix(scene, track, texture);
-  const { atlas, shade } = scene.userData.projection;
-  bindShade(scene.userData.projection);
-  await ready;
+  // nobody looks at the stones of the road here.
+  layGround(async () => {}, textures);
+  const update = await buildGrandPrix(scene, track, texture);
+  await loaded();
   scene.getObjectByName("sky").removeFromParent();
 
-  const { width, height } = shade.image;
-  const metre = { x: width * atlas.z, z: height * atlas.w };
+  // the same frame as in the game, with this many texels in a metre.
+  const fine = 1.65,
+    { x: west, y: south, z, w } = scene.userData.projection.atlas,
+    north = south + 1 / w,
+    width = Math.ceil(fine / z),
+    height = Math.ceil(-fine / w),
+    metre = { x: width * z, z: -height * w };
   const size = 4096,
     low = -400,
     high = 1200;
@@ -59,14 +57,14 @@ async function bake({ key }) {
   below.position.set(track.at(0).x, 0, track.at(0).z);
   below.matrixWorld.identity();
   below.projectionMatrix.set(
-    -2 * atlas.z,
+    (-2 * metre.x) / width,
     0,
     0,
-    1 + 2 * atlas.x * atlas.z,
+    1 + (2 * west * metre.x) / width,
     0,
     0,
-    2 * atlas.w,
-    -1 - 2 * atlas.y * atlas.w,
+    (2 * metre.z) / height,
+    -1 - (2 * north * metre.z) / height,
     0,
     2 / (high - low),
     0,
@@ -152,7 +150,7 @@ async function bake({ key }) {
         float lit = 0.;
         for (int i = 0; i < 16; i++) {
           vec2 at = gl_FragCoord.xy - .5 + (vec2(i % 4, i / 4) + .5) / 4.;
-          vec4 p = toRay * vec4(at.x / ${metre.x} + ${atlas.x}, ground(at) + .04, at.y / ${metre.z} + ${atlas.y}, 1.);
+          vec4 p = toRay * vec4(at.x / ${metre.x} + ${west}, ground(at) + .04, at.y / ${metre.z} + ${north}, 1.);
           p.xyz = p.xyz * .5 + .5;
           lit += step(p.z - slack, texture2D(depth, p.xy).r);
         }
@@ -167,12 +165,7 @@ async function bake({ key }) {
     corner = new T.Vector3();
   function look(ray, x, z, w, h, share) {
     // the square of the ground, with room for the slopes in it.
-    const p = [
-      x / metre.x + atlas.x,
-      (x + w) / metre.x + atlas.x,
-      z / metre.z + atlas.y,
-      (z + h) / metre.z + atlas.y,
-    ];
+    const p = [x / metre.x + west, (x + w) / metre.x + west, z / metre.z + north, (z + h) / metre.z + north];
     lens.position.set((p[0] + p[1]) / 2, level, (p[2] + p[3]) / 2);
     lens.up.set(0, 0, 1);
     lens.lookAt(corner.copy(lens.position).sub(ray));
@@ -212,8 +205,8 @@ async function bake({ key }) {
   let level = 0;
   // the mean height of the road near a square. a square far from the road needs no light.
   function near(x, z, w, h) {
-    const cx = (x + w / 2) / metre.x + atlas.x,
-      cz = (z + h / 2) / metre.z + atlas.y;
+    const cx = (x + w / 2) / metre.x + west,
+      cz = (z + h / 2) / metre.z + north;
     let best = Infinity;
     for (const p of track.points) {
       const d = Math.hypot(
@@ -268,19 +261,72 @@ async function bake({ key }) {
   renderer.readRenderTargetPixels(sum, 0, 0, width, height, data);
   if (gl.isContextLost()) throw Error("lost the rendering context");
   const bytes = new Uint8Array(width * height * 2);
-  for (let i = 0; i < width * height; i++) {
-    bytes[i * 2] = Math.round(255 * Math.min(1, data[i * 4]));
-    bytes[i * 2 + 1] = Math.round(255 * Math.sqrt(Math.min(1, data[i * 4 + 1])));
-  }
+  for (let i = 0; i < width * height * 2; i++)
+    bytes[i] = Math.round(255 * Math.min(1, data[(i >> 1) * 4 + (i & 1)]));
   let text = "";
   for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return {
-    data: btoa(text),
-    width,
-    height,
-    pictures,
-    seconds: Math.round((performance.now() - start) / 100) / 10,
-  };
+  const seconds = Math.round((performance.now() - start) / 100) / 10;
+  const line = track.points.map(({ x, z, half }) => [
+    (x - west) * metre.x,
+    (z - north) * metre.z,
+    half * metre.x,
+  ]);
+  return { text: btoa(text), width, height, metre: metre.x, line, pictures, seconds };
+}
+
+// the mean of a square around each texel, twice, which is close to round.
+function blur(from, width, height, r) {
+  let last = from;
+  for (const [size, lines, next, line] of [
+    [width, height, 1, width],
+    [height, width, width, 1],
+    [width, height, 1, width],
+    [height, width, width, 1],
+  ]) {
+    const to = new Float32Array(from.length);
+    for (let k = 0; k < lines; k++) {
+      const at = (i) => k * line + Math.max(0, Math.min(size - 1, i)) * next;
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += last[at(i)];
+      for (let i = 0; i < size; i++) {
+        to[at(i)] = sum / (2 * r + 1);
+        sum += last[at(i + r + 1)] - last[at(i - r)];
+      }
+    }
+    last = to;
+  }
+  return last;
+}
+
+// single leaves far from the road only cost bytes, and the land beyond the picture lies in the sun.
+function finish({ text, width, height, metre, line }) {
+  const bytes = Buffer.from(text, "base64"),
+    light = Float32Array.from(
+      { length: width * height },
+      (_, i) => (0.7 * bytes[i * 2] + 0.3 * bytes[i * 2 + 1]) / 255,
+    ),
+    soft = blur(light, width, height, 2),
+    softer = blur(light, width, height, 5),
+    image = new PNG({ width, height }),
+    cell = 8;
+  const mix = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  for (let v = 0; v < height; v += cell)
+    for (let u = 0; u < width; u += cell) {
+      let away = Infinity;
+      for (const [x, z, half] of line)
+        away = Math.min(away, Math.hypot(u + cell / 2 - x, v + cell / 2 - z) - half);
+      away /= metre;
+      for (let j = v; j < Math.min(height, v + cell); j++)
+        for (let i = u; i < Math.min(width, u + cell); i++) {
+          const k = j * width + i;
+          let c = mix(light[k], soft[k], (away - 30) / 15);
+          c = mix(c, softer[k], (away - 60) / 30);
+          c = mix(c, 1, (away - 110) / 30);
+          image.data.fill(Math.round(255 * Math.sqrt(c)), k * 4, k * 4 + 3);
+          image.data[k * 4 + 3] = 255;
+        }
+    }
+  return PNG.sync.write(image);
 }
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -292,19 +338,19 @@ try {
     await page.route("**/*", (route) => {
       const { origin, pathname } = new URL(route.request().url());
       if (origin !== "https://race.invalid" || !pathname.startsWith("/deck/")) return route.abort();
-      return route.fulfill({ path: join(deck, pathname.slice(6)) });
+      // the shade that is made here may not be there yet. any other picture stands in for it.
+      return route.fulfill({ path: join(deck, pathname.slice(6).replace(/\w+-shade/, "firs")) });
     });
     await page.goto("https://race.invalid/deck/credits.txt");
-    const { data, width, height, pictures, seconds } = await page.evaluate(bake, { key });
-    const bytes = Buffer.from(data, "base64");
-    const image = new PNG({ width, height });
-    for (let i = 0; i < width * height; i++) {
-      image.data.fill(bytes[i * 2], i * 4, i * 4 + 3);
-      image.data[i * 4 + 3] = bytes[i * 2 + 1];
-    }
-    const file = join(process.env.SHOTS ?? folder, key + "-shade.png");
-    writeFileSync(file, PNG.sync.write(image));
-    console.log(`${key} ${width} x ${height}, ${pictures} pictures in ${seconds} s`);
+    const plain = await page.evaluate(bake, { key });
+    const file = join(folder, key + ".png"),
+      out = join(deck, "circuits", key + "-shade.webp");
+    writeFileSync(file, finish(plain));
+    execFileSync("cwebp", ["-quiet", "-m", "6", "-q", "55", file, "-o", out]);
+    const { width, height, pictures, seconds } = plain;
+    console.log(
+      `${key} ${width} x ${height}, ${pictures} pictures in ${seconds} s, ${statSync(out).size >> 10} KB`,
+    );
     await page.close();
   }
 } finally {
