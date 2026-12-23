@@ -1,110 +1,24 @@
 import * as T from "./three.js";
-import { light, sun } from "./light.js";
+import { sun } from "./light.js";
+import { farCoast } from "./aurelia/far.js";
+import { sea } from "./aurelia/sea.js";
+import { town } from "./aurelia/town.js";
 
 // the shaders of the road still take the sun from here.
 export { sun };
 
-export function coast(scene, { mesh, box, stone, random, texture }) {
-  const sea = new T.Mesh(
-    new T.PlaneGeometry(3800, 3800),
-    new T.ShaderMaterial({
-      uniforms: {
-        ...light,
-        waves: { value: texture("concrete_wall_004_Diffuse") },
-        time: { value: 0 },
-      },
-      vertexShader: `
-      varying vec3 p;
-      void main(){
-        p = (modelMatrix * vec4(position, 1.)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p,1.);
-      }`,
-      fragmentShader: `
-      #include <light>
-      varying vec3 p;
-      uniform sampler2D waves;
-      uniform float time;
-      void main() {
-        vec3 view = cameraPosition - p;
-        vec3 d = normalize(view);
-        vec2 q = p.xz * vec2(.047,.16);
-        float n = texture2D(waves, q + vec2(.0,time*.018)).r
-                + texture2D(waves, q.yx * .36 - time*.011).r;
-        float line = clamp(.41 + (n-.65) * 1.25 + sin(p.z*.7+time+n*16.)*.16,0.,1.);
-        vec3 sea = mix(vec3(.009,.15,.23),vec3(.035,.47,.54),line);
-        float shine = pow(max(0., dot(reflect(-d,vec3(0.,1.,0.)),sun)),16.);
-        sea += vec3(1.,.86,.61) * shine * smoothstep(.79,1.,line);
-        gl_FragColor = vec4(air(sea,p),1.);
-        #include <colorspace_fragment>
-      }`,
-    }),
-  );
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.set(180, -2.8, 0);
-  scene.add(sea);
+// the shape of the land comes with the page, so it stands in the first picture.
+let strips, built;
+const load = (name) => fetch(new URL(name, import.meta.url)).then((answer) => answer.json());
+export const ready = Promise.all([
+  load("./aurelia/far.json").then((shape) => (strips = shape)),
+  load("./aurelia/town.json").then((lists) => (built = lists)),
+]);
 
-  // walls use a repeating window bay so every storey gets shutters, a sill and a balcony.
-  const windows = document.createElement("canvas");
-  windows.width = windows.height = 128;
-  const c = windows.getContext("2d");
-  function paint(x, y, w, h, colour) {
-    c.fillStyle = colour;
-    c.fillRect(x, y, w, h);
-  }
-  paint(0, 0, 128, 128, "#fffbed");
-  paint(29, 16, 74, 81, "#bda38c");
-  paint(40, 21, 48, 74, "#38454b");
-  paint(42, 27, 44, 43, "#70818a");
-  paint(63, 21, 3, 73, "#e9dece");
-  paint(19, 21, 19, 74, "#345350");
-  paint(90, 21, 19, 74, "#345350");
-  paint(15, 101, 94, 15, "#90785f");
-  for (let i = 0; i < 14; i++) paint(21 + i * 6, 73, 2, 25, "#292d31");
-  paint(20, 72, 87, 4, "#34404d");
-  paint(16, 97, 96, 6, "#fffbed");
-  const map = new T.CanvasTexture(windows);
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.colorSpace = T.SRGBColorSpace;
-  const walls = [],
-    faces = [],
-    wallUV = [],
-    tints = [];
-  for (let i = 0; i < 190; i++) {
-    const east = random() < 0.5;
-    const rise = 88 * random();
-    const x = east ? 614 + rise : -30 + random() * 590;
-    const z = east ? -244 + random() * 470 : -390 - rise;
-    const h = rise * 0.11 + 4 + random() * 9;
-    const w = 7 + random() * 9,
-      depth = 6 + random() * 6;
-    const paint = new T.Color([0xc69e87, 0xd5cabc, 0xe5ccaa, 0xb6afa4, 0xe6dbc1][i % 5]);
-    const corners = [
-      [x - w / 2, z - depth / 2],
-      [x - w / 2, z + depth / 2],
-      [x + w / 2, z + depth / 2],
-      [x + w / 2, z - depth / 2],
-    ];
-    for (let j = 0; j < 4; j++) {
-      const a = corners[j],
-        b = corners[(j + 1) % 4],
-        k = walls.length / 3;
-      walls.push(a[0], -1, a[1], b[0], -1, b[1], b[0], h, b[1], a[0], h, a[1]);
-      const bays = Math.round((j % 2 ? w : depth) / 3),
-        storeys = Math.ceil(h / 3.3);
-      wallUV.push(0, 0, bays, 0, bays, storeys, 0, storeys);
-      faces.push(k, k + 1, k + 2, k, k + 2, k + 3);
-      for (let v = 0; v < 4; v++) tints.push(paint.r, paint.g, paint.b);
-    }
-    box(x, h + 0.42, z, w + 0.5, 0.84, depth + 0.5, i % 5 ? 0xa75438 : 0xe0c1a2);
-    if (i % 2) box(x + 2, h + 1, z, 1, 2, 1, 0xffeace);
-  }
-  const villas = new T.BufferGeometry();
-  villas.setAttribute("position", new T.Float32BufferAttribute(walls, 3));
-  villas.setAttribute("uv", new T.Float32BufferAttribute(wallUV, 2));
-  villas.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
-  villas.setIndex(faces);
-  villas.computeVertexNormals();
-  mesh(villas, new T.MeshLambertMaterial({ map, vertexColors: true }));
+export function coast(scene, { mesh, box, stone, random, texture }) {
+  const updateSea = sea(scene);
+  farCoast(scene, strips);
+  town(scene, built);
 
   // a lighthouse just offshore is visible as the cars rejoin the main straight.
   const white = 0xfff0d4,
@@ -194,7 +108,5 @@ export function coast(scene, { mesh, box, stone, random, texture }) {
   const sail = new T.BufferGeometry();
   sail.setAttribute("position", new T.Float32BufferAttribute(sails, 3));
   mesh(sail, new T.MeshBasicMaterial({ color: 0xfff9ed, side: T.DoubleSide }));
-  return (time) => {
-    sea.material.uniforms.time.value = time;
-  };
+  return updateSea;
 }
