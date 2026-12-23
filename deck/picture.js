@@ -139,6 +139,17 @@ const gather = `
     mean /= 5.;
     vec3 spread = sqrt(max(square / 5. - mean * mean, 0.));
 
+    // where all samples around a pixel agree, as in the sky, the past has nothing
+    // to add. a fine line on a car may still lie between them.
+    bool alike = widest(spread) < .008 * mean.x;
+    vec2 xy = at * 2. - 1.;
+    for (int i = 0; i < bodies; i++)
+      if (all(greaterThan(xy, area[i].xy)) && all(lessThan(xy, area[i].zw))) alike = false;
+    if (alike) {
+      gl_FragColor = vec4(sqrt(max(join(colour), 0.)) + grain(gl_FragCoord.xy + 5.588238 * turn) / 1023., 1.);
+      return;
+    }
+
     // follow the nearest thing around the pixel, so that its edge moves with it.
     reach(mid);
     reach(mid + ivec2(1, 1));
@@ -188,10 +199,29 @@ const gather = `
     gl_FragColor = vec4(sum + grain(gl_FragCoord.xy + 5.588238 * turn) / 1023., min(ceil(3. * weight / memory - .2) / 3., 1.));
   }`;
 
+// the eye gets used to the light. it goes a third of the way from what it saw in
+// the last picture back to the usual light of the place, and a third of a stop at
+// most. the alpha of the two small pictures below carries how far it has come.
+const adapt = `
+  uniform sampler2D glow;
+  uniform float usual;
+  uniform vec2 pace;
+  flat varying float eye;
+  void carry() {
+    float level = 0.;
+    for (int i = 0; i < 32; i++) {
+      vec2 p = vec2(.25, .4) + vec2(.5, .35) * (vec2(i % 8, i / 8) + .5) / vec2(8., 4.);
+      level += sqrt(dot(textureLod(glow, p, 0.).rgb, vec3(.2126, .7152, .0722))) / 32.;
+    }
+    float want = clamp((usual - 2. * log2(level + .02)) * .35, -.35, .35);
+    eye = dot(pace, vec2(textureLod(glow, vec2(.5), 0.).a - .5, want)) + .5;
+  }`;
+
 // bright light spreads in the lens and in the eye: first the average of four by
 // four pixels, then one wide veil from its smaller and smaller copies.
 const spill = `
   uniform sampler2D picture;
+  flat varying float eye;
   varying vec2 at;
   ${squeeze}
   void main() {
@@ -201,51 +231,28 @@ const spill = `
       vec3 c = textureLod(picture, at + (vec2(i & 1, i >> 1) * 2. - 1.) * step, 0.).rgb;
       sum += min(free(c * c), 16.);
     }
-    gl_FragColor = vec4(sum * .25, 1.);
+    gl_FragColor = vec4(sum * .25, eye);
   }`;
 const spread = `
   uniform sampler2D bright;
   varying vec2 at;
   // four reads between the texels give a smooth curve in place of squares.
-  vec3 soft(float lod) {
+  vec4 soft(float lod) {
     vec2 size = vec2(textureSize(bright, int(lod)));
     vec2 p = at * size - .5, c = floor(p), f = p - c, g = 1. - f;
     vec2 a = g * g * g / 6., d = f * f * f / 6., b = 2. / 3. - .5 * f * f * (2. - f), e = 1. - a - b - d;
     vec2 low = a + b, high = e + d;
     vec4 o = vec4(c - .5 + b / low, c + 1.5 + d / high) / size.xyxy;
-    return (textureLod(bright, o.xy, lod).rgb * low.x + textureLod(bright, o.zy, lod).rgb * high.x) * low.y
-      + (textureLod(bright, o.xw, lod).rgb * low.x + textureLod(bright, o.zw, lod).rgb * high.x) * high.y;
+    return (textureLod(bright, o.xy, lod) * low.x + textureLod(bright, o.zy, lod) * high.x) * low.y
+      + (textureLod(bright, o.xw, lod) * low.x + textureLod(bright, o.zw, lod) * high.x) * high.y;
   }
   void main() {
-    gl_FragColor = vec4(.32 * soft(1.) + .26 * soft(2.) + .2 * soft(3.) + .13 * soft(4.) + .09 * soft(5.), 1.);
+    gl_FragColor = .32 * soft(1.) + .26 * soft(2.) + .2 * soft(3.) + .13 * soft(4.) + .09 * soft(5.);
   }`;
-
-// the eye gets used to the light. it goes a third of the way from what it sees
-// back to the usual light of the place, and a third of a stop at most.
-const adapt = `
-  uniform sampler2D bright, eye;
-  uniform float usual, pace;
-  void main() {
-    float level = 0., lod = log2(float(textureSize(bright, 0).x) / 24.);
-    for (int i = 0; i < 32; i++) {
-      vec2 p = vec2(.25, .4) + vec2(.5, .35) * (vec2(i % 8, i / 8) + .5) / vec2(8., 4.);
-      level += sqrt(dot(textureLod(bright, p, lod).rgb, vec3(.2126, .7152, .0722))) / 32.;
-    }
-    level = 2. * log2(level + .02);
-    float want = clamp((usual - level) * .35, -.35, .35);
-    gl_FragColor = vec4(mix(texelFetch(eye, ivec2(0), 0).r, want, pace), level, 0., 1.);
-  }`;
-// the whole picture has one exposure, so the corners of the triangle read it.
-const expose = `
-  uniform sampler2D eye;
-  uniform float exposure;
-  flat varying float gain;
-  void carry() { gain = exposure * exp2(texelFetch(eye, ivec2(0), 0).r); }`;
 
 const develop = `
   uniform sampler2D picture, glow;
-  uniform float sharp;
-  flat varying float gain;
+  uniform float sharp, exposure;
   varying vec2 at;
   ${squeeze}
   ${follow}
@@ -258,7 +265,8 @@ const develop = `
     vec3 e = texelFetch(picture, ivec2(min(p.x + 1, end.x), p.y), 0).rgb, w = texelFetch(picture, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
     vec3 least = min(c, min(min(n, s), min(e, w))), top = max(c, max(max(n, s), max(e, w)));
     c = clamp(c + (c - .25 * (n + s + e + w)) * sharp, least, top);
-    c = mix(free(c * c), textureLod(glow, at, 0.).rgb, .03) * gain;
+    vec4 veil = textureLod(glow, at, 0.);
+    c = mix(free(c * c), veil.rgb, .03) * exposure * exp2(veil.a - .5);
     // what is brighter than white loses its colour, as on film.
     c += max(peak(c) - 1., 0.) * .06;
     // the contrast and the colour of a photograph taken at the same place and hour.
@@ -331,15 +339,12 @@ export function picture(renderer) {
     minFilter: T.LinearMipmapNearestFilter,
   });
   const glow = new T.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
-  const point = { type, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter };
-  const eyes = [new T.WebGLRenderTarget(1, 1, point), new T.WebGLRenderTarget(1, 1, point)];
   light.lastPicture.value = bright.texture;
   let depths = [];
 
   const turn = { value: 0 },
     shown = { value: null },
-    eye = { value: null },
-    pace = { value: 1 };
+    pace = { value: new T.Vector2() };
   const list = (make) => ({ value: Array.from({ length: most }, make) });
   const given = {
     light: { value: drawn.texture },
@@ -361,13 +366,15 @@ export function picture(renderer) {
   };
   for (const [name, value] of Object.entries(film)) given[name] = { value };
   const add = pass(given, gather),
-    catchLight = pass({ picture: shown }, spill),
+    catchLight = pass(
+      { picture: shown, glow: { value: glow.texture }, pace, usual: light.usual },
+      spill,
+      adapt,
+    ),
     veil = pass({ bright: { value: bright.texture } }, spread),
-    look = pass({ bright: { value: bright.texture }, eye, pace, usual: light.usual }, adapt),
     finish = pass(
-      { ...given, picture: shown, glow: { value: glow.texture }, exposure: light.exposure, eye },
+      { ...given, picture: shown, glow: { value: glow.texture }, exposure: light.exposure },
       develop,
-      expose,
     );
 
   // the lens and the place of the camera turn a point into a place on the
@@ -375,8 +382,10 @@ export function picture(renderer) {
   const lens = () => ({ now: new T.Matrix4(), last: new T.Matrix4(), inverse: new T.Matrix4() });
   const world = lens(),
     seat = lens();
-  let fresh = true;
-  // the last picture says nothing about the next one after a cut.
+  // the last picture says nothing about the next one after a cut. the eye takes
+  // the usual light for the first picture and is used to the new place in the second one.
+  let fresh = true,
+    used = false;
   const forget = () => (fresh = true);
   function aim(lens, camera) {
     lens.last.copy(lens.now);
@@ -495,18 +504,17 @@ export function picture(renderer) {
     }
     add(history[k]);
     shown.value = history[k].texture;
+    const stay = used && !fresh ? Math.exp(-dt / 0.9) : 0;
+    pace.value.set(stay, fresh ? 0 : 1 - stay);
     catchLight(bright);
     veil(glow);
-    eye.value = eyes[1 - k].texture;
-    pace.value = fresh ? 1 : 1 - Math.exp(-dt / 0.9);
-    look(eyes[k]);
-    eye.value = eyes[k].texture;
     finish(null);
+    used = !fresh;
     fresh = false;
   }
   // the passes meet their targets once before the first picture.
   const prepare = (paint) => {
-    const targets = [history[0], bright, glow, eyes[0], null];
+    const targets = [history[0], bright, glow, null];
     return Promise.all(materials.map((material, i) => paint(material, targets[i])));
   };
   return { target: drawn, prepare, resize, draw, forget };
