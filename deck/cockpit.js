@@ -1,11 +1,11 @@
 import { vehicle, vehicleId } from "./models.js";
 import * as T from "./three.js";
 import { fittings, finishes, black, charcoal, steel, ivory } from "./cockpit-kit.js";
-import { sun as sunlight } from "./light.js";
+import { light } from "./light.js";
 import { steering } from "./wheel.js";
 import { rearView, glass } from "./mirrors.js";
 import { instruments } from "./instruments.js";
-import { seatDepth } from "./picture.js";
+import { depthFor } from "./picture.js";
 
 const clamp = T.MathUtils.clamp;
 
@@ -158,7 +158,8 @@ function model(materials, formula, reflection) {
   const root = new T.Scene();
   root.name = formula ? "Formula seat" : "GT seat";
   const sun = new T.DirectionalLight(0xfff1de, formula ? 2.45 : 0.92);
-  root.add(sun, new T.HemisphereLight(0xd7e3fc, 0x7f7069, 1.65));
+  const sky = new T.HemisphereLight(0xffffff, 0x7f7069, 1.65);
+  root.add(sun, sky);
   const dash = fittings(root, materials);
   if (formula) tub(root, dash);
   else cabin(dash);
@@ -166,7 +167,7 @@ function model(materials, formula, reflection) {
   dash.build();
   const { wheel, turn } = steering(root, materials, formula);
   const update = instruments(formula ? wheel : root, formula);
-  return { root, turn, update, sun, mirrors };
+  return { root, turn, update, sun, sky, mirrors };
 }
 
 export function driverSeat() {
@@ -176,7 +177,8 @@ export function driverSeat() {
   const reflection = rearView();
   const seats = new Map();
   let current, player;
-  const local = new T.Quaternion();
+  const local = new T.Quaternion(),
+    frame = new T.Matrix4();
   const view = new T.PerspectiveCamera(70, 1, 28, 2200);
   const eye = view.position;
   const hidden = [];
@@ -219,8 +221,10 @@ export function driverSeat() {
     );
   }
   function draw(renderer, scene, camera, now, scale) {
-    const { root, sun, mirrors } = current;
-    sun.position.copy(sunlight).applyQuaternion(local);
+    const { root, sun, sky, mirrors } = current;
+    sun.position.copy(light.sun.value).applyQuaternion(local);
+    sun.color.setRGB(...light.sunlight.value);
+    sky.color.setRGB(...light.skyAbove.value).multiplyScalar(2.4);
     root.environment = scene.environment;
     root.environmentIntensity = 0.36;
     view.fov = camera.fov;
@@ -228,7 +232,6 @@ export function driverSeat() {
     view.updateProjectionMatrix();
     // the picture shifts both cameras by the same part of a pixel.
     for (const i of [8, 9]) view.projectionMatrix.elements[i] = camera.projectionMatrix.elements[i];
-    const gl = renderer.getContext();
     const auto = renderer.autoClear,
       count = renderer.info.autoReset;
     if (count) renderer.info.reset();
@@ -242,13 +245,15 @@ export function driverSeat() {
       }
       // the two cameras share one eye position and lens. a depth range of its
       // own keeps the outside model's solid deck from covering the driver's hands.
-      gl.depthRange(seatDepth, 1);
+      depthFor(renderer, "world");
       renderer.render(scene, camera);
       renderer.autoClear = false;
-      gl.depthRange(0, seatDepth);
+      depthFor(renderer, "seat");
+      light.lightFrame.value.setFromMatrix4(frame.makeRotationFromQuaternion(local).transpose());
       renderer.render(root, view);
     } finally {
-      gl.depthRange(0, 1);
+      depthFor(renderer);
+      light.lightFrame.value.identity();
       for (const part of hidden) part.visible = true;
       hidden.length = 0;
       renderer.autoClear = auto;

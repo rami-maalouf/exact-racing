@@ -71,15 +71,36 @@ export function wires(c) {
   }
 }
 
+// barriers keep what hit them. rubber runs along them where cars touched, dirt climbs from
+// their feet, and no two stretches are alike. the marks are those of the road, but shorter.
+export function weather(material, wear) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.wear = { value: wear };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <map_pars_fragment>", "#include <map_pars_fragment>\nuniform sampler2D wear;")
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        vec3 mark = texture2D(wear, vec2(.42 + .16 * vMapUv.y, vMapUv.x * .43)).rgb;
+        float hit = smoothstep(.42, .52, texture(wear, vec2(.13, vMapUv.x * .031), 4.).b);
+        float scrape = hit * smoothstep(.1, .5, mark.r) * smoothstep(0., .25, vMapUv.y) * smoothstep(1., .7, vMapUv.y);
+        float dirt = smoothstep(.6, 0., vMapUv.y) * (.3 + mark.b);
+        diffuseColor.rgb *= (.75 + .5 * mark.b) * (1. - .8 * scrape);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11, .09, .062), min(.85, dirt));`,
+      );
+  };
+  return material;
+}
+
 function strip(mesh, material) {
   const pos = [],
     uv = [],
     idx = [];
   return {
-    add(a, b, bottom, top) {
+    add(i, a, b, bottom, top) {
       const k = pos.length / 3;
       pos.push(a[0], bottom, a[1], b[0], bottom, b[1], b[0], top, b[1], a[0], top, a[1]);
-      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      uv.push(i, 0, i + 1, 0, i + 1, 1, i, 1);
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
     },
     finish() {
@@ -93,8 +114,9 @@ function strip(mesh, material) {
   };
 }
 
-export function guardrails(track, { offset, mesh, block, shadow, steel, red, white, black }) {
-  const rails = strip(mesh, new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide }));
+export function guardrails(track, { offset, mesh, block, shadow, texture, steel, red, white, black }) {
+  const iron = new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide });
+  const rails = strip(mesh, weather(iron, texture("wear")));
   const wire = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
     transparent: true,
@@ -116,7 +138,7 @@ export function guardrails(track, { offset, mesh, block, shadow, steel, red, whi
       const padded = Math.abs(a.bend) > 0.012 && side * a.bend < 0;
       block(centre, 0, 0, 0.41, 0.45, 1.02, length + 0.065, padded ? (i % 3 ? white : red) : steel);
       if (!padded) {
-        rails.add(offset(a, side * 11.91), offset(b, side * 11.91), -0.01, 0.93);
+        rails.add(i, offset(a, side * 11.91), offset(b, side * 11.91), -0.01, 0.93);
       } else {
         block(centre, -side * 0.24, 0, 0.1, 0.075, 0.12, length + 0.03, black);
       }
@@ -125,7 +147,7 @@ export function guardrails(track, { offset, mesh, block, shadow, steel, red, whi
       // the high mesh protects people, so it only stands before the paddock and the stands. elsewhere the view stays open.
       const guarded = side > 0 && (s < 145 || s > 2353 || (s > 640 && s < 715) || (s > 960 && s < 1035));
       if (guarded) {
-        net.add(offset(a, side * 12.44), offset(b, side * 12.44), 0.91, 3.94);
+        net.add(i, offset(a, side * 12.44), offset(b, side * 12.44), 0.91, 3.94);
         block(centre, side * 0.24, 0, 3.93, 0.066, 0.064, length + 0.05, 0x434951);
         block(centre, side * 0.24, 0, 2.48, 0.043, 0.033, length + 0.05, 0x313537);
         block(a, side * 12.44, 0, 2.02, 0.13, 4.1, 0.12, 0x485056);
