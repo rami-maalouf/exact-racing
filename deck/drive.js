@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
-import { bindShade, daylight } from "./light.js";
+import { bindShade, daylight, moveSky } from "./light.js";
 import { follower } from "./follow.js";
 import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
@@ -9,6 +9,7 @@ import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { picture } from "./picture.js";
 import { layGround } from "./surface.js";
+import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { position } from "./track.js";
 import { buildGrandPrix, prepareVenue, venueReady } from "./circuits/venue.js";
@@ -32,7 +33,13 @@ export function placeCars(fleet, state, dt, track) {
     const road = roadContact(track, car.s, car.offset);
     pose(model.root, road, car.h);
     model.root.translateZ(model.offset);
-    model.update(car, state.paused ? 0 : dt, model.root.position.distanceTo(player.root.position), road, track);
+    model.update(
+      car,
+      state.paused ? 0 : dt,
+      model.root.position.distanceTo(player.root.position),
+      road,
+      track,
+    );
   }
   return player;
 }
@@ -111,7 +118,6 @@ function racingLine(scene, camera) {
 function disposeCircuit(scene, textures) {
   const resources = new Set();
   const materials = new Set();
-  if (scene.environment) resources.add(scene.environment);
   resources.add(scene.userData.projection.shade);
   scene.traverse((object) => {
     if (object.geometry) resources.add(object.geometry);
@@ -136,13 +142,16 @@ export function trackTextures(manager) {
   function texture(name, repeat = 1) {
     const key = name + ":" + repeat;
     if (!textures.has(key)) {
-      const tree = name.includes("tree") || name === "firs",
+      const tree = name.includes("tree") || name === "firs" || name.endsWith("-side"),
         road = name.endsWith("-road"),
-        lawn = name === "lawn";
-      const dir = road || lawn || name === "firs" || name.endsWith("-view") ? "./circuits/" : "./coast/";
-      const src = dir + name + (tree || road || lawn ? ".webp" : ".jpg");
+        lawn = name === "lawn",
+        sky = name.startsWith("sky-");
+      const dir = road || lawn || name === "firs" || /-(view|side)$/.test(name) ? "./circuits/" : "./coast/";
+      const src = sky
+        ? name.replace("sky-", "./sky/") + ".webp"
+        : dir + name + (tree || road || lawn ? ".webp" : ".jpg");
       const tex = loader.load(new URL(src, import.meta.url).href);
-      if (!tree) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!tree && !sky) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
@@ -160,17 +169,20 @@ export function createView(canvas, settings) {
     antialias: false,
     alpha: false,
     depth: false,
+    // the same precision far away as close by, so that a sign never flickers through its board.
+    reversedDepthBuffer: true,
     powerPreference: "high-performance",
   });
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   const film = picture(renderer);
-  let scene, environment, selected, reflections;
+  let scene, environment, selected;
   const lighting = circuitLight();
   const { build: buildCar, prepare: prepareCar } = garage(lighting);
   const { texture, textures } = trackTextures();
   const line = racingLine(fleetGroup, camera),
-    traces = tyreTraces(fleetGroup);
+    traces = tyreTraces(fleetGroup),
+    alive = life(fleetGroup);
   const teams = new Map(),
     ghosts = new Map();
   let scale = 1,
@@ -178,8 +190,10 @@ export function createView(canvas, settings) {
     height = 0,
     average = 16.7,
     lastAdjust = 0;
-  const chase = follower(camera);
-  let lastPhase,
+  const chase = follower(camera),
+    calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let lastShot,
+    lastPhase,
     lastTime = 0,
     previewTime = 0;
   function fleet(id) {
@@ -221,8 +235,7 @@ export function createView(canvas, settings) {
       const build = track.key === "aurelia" ? buildCircuit : buildGrandPrix;
       environment = build(scene, track, texture);
       bindShade(scene.userData.projection);
-      lighting.bind(scene.userData.projection);
-      reflections = track.key === "aurelia" ? null : texture(track.key + "-view");
+      lighting.bind(track, texture);
       scene.add(fleetGroup);
       chase.reset();
       previewTime = 0;
@@ -240,10 +253,10 @@ export function createView(canvas, settings) {
     }
     const menu = state.phase === "menu";
     const id = vehicleId(menu ? options : state);
+    const back = state.time < lastTime || state.cut;
+    const shot = [track.key, id, menu || options.camera, options.behind].join();
+    if (shot !== lastShot || back) film.forget();
     const cars = fleet(id);
-    if (cars[0].rig.paint.envMap !== reflections) {
-      for (const car of cars) car.rig.reflect(reflections);
-    }
     for (const model of ghosts.values()) model.root.visible = false;
     for (const [name, team] of teams) {
       team.forEach(({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)));
@@ -255,6 +268,7 @@ export function createView(canvas, settings) {
       const pos = position(track, track.start - 41, -1.1);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
+      m.stand(pos, track.start - 41, -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       const distance = mobile ? 8.75 : 9.25;
@@ -280,7 +294,7 @@ export function createView(canvas, settings) {
       );
       chase.reset();
     } else {
-      if (state.phase === "grid" || state.time < lastTime || state.cut) chase.reset();
+      if (state.phase === "grid" || back) chase.reset();
       camera.clearViewOffset();
       const player = placeCars(cars, state, dt, track);
       cockpit = chase.follow(player, state, options, dt, now, track, { width, height });
@@ -305,11 +319,15 @@ export function createView(canvas, settings) {
       }
     }
     camera.updateProjectionMatrix();
+    lastShot = shot;
     lastPhase = state.phase;
     lastTime = state.time;
     line(state, options.behind ? "off" : options.line, track);
     traces(state, dt, camera, track, cars[0].contact);
-    environment?.(menu ? previewTime : state.time, camera, state);
+    alive(state, track, dt);
+    const seconds = menu ? previewTime : state.time;
+    moveSky(calm.matches ? 0 : seconds);
+    environment?.(seconds, camera, state);
     const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
     for (const model of ghosts.values()) if (model.root.visible) moving.push(model.root);
     film.draw(
@@ -317,7 +335,6 @@ export function createView(canvas, settings) {
         if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
         else renderer.render(scene, camera);
       },
-      scene,
       camera,
       cockpit?.view,
       moving,

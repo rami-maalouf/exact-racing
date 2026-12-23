@@ -12,10 +12,10 @@ from scipy import ndimage as nd
 from shapely.geometry import shape, box as rectangle
 from shapely import affinity
 from geo import buildings, data, fetch
-from near import EAST, NORTH, SOUTH, WEST, Views, land, quay
+from near import EAST, LASER, NORTH, SOUTH, WEST, Views, land, outline, quay
 from place import SEA, town
 
-W, S, E, N, STEP = 1062000, 6307200, 1063200, 6308900, 0.5
+W, S, E, N, STEP = LASER
 start = time.time()
 say = lambda *words: print(f"{time.time() - start:6.1f}s", *words, flush=True)
 
@@ -106,10 +106,6 @@ def houses():
 # the paint of the houses, as the eye sees it, with the share of each: cream, ochre, rose, brick, straw, white and stone.
 paints = [((238, 216, 176), 16), ((243, 228, 196), 14), ((226, 176, 104), 12), ((216, 160, 88), 8), ((232, 190, 128), 8), ((226, 158, 128), 9), ((216, 138, 110), 6), ((232, 178, 152), 6), ((204, 108, 78), 4), ((242, 216, 144), 7), ((240, 234, 222), 5), ((206, 188, 160), 5)]
 SIDES = [(0, -1), (1, 0), (0, 1), (-1, 0)]  # north, east, south and west of a box that is not turned
-
-def outline(x, z, w, d, turn):
-    c, s = np.cos(turn), np.sin(turn)
-    return [(x + u * c - v * s, z + u * s + v * c) for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]
 
 def surface(h, rows):
     """the land with the houses on it."""

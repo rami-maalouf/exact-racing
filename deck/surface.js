@@ -114,7 +114,7 @@ export function layGround(renderer, textures) {
       fragmentShader,
     });
     renderer.setRenderTarget(picture);
-    renderer.render(quad, new T.Camera());
+    renderer.render(quad, new T.OrthographicCamera());
     quad.material.dispose();
     return picture;
   };

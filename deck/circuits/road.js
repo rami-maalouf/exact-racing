@@ -1,13 +1,14 @@
 import * as T from "../three.js";
 import { light, sun } from "../light.js";
 import { ground } from "../surface.js";
-import { panel, wires, zinc } from "../armco.js";
+import { panel, weather, wires, zinc } from "../armco.js";
 import { paths } from "../survey/apex.js";
+import { seams } from "../relief.js";
 import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.4, 0.36, 0.31], spielberg: [0.25, 0.24, 0.22], aurelia: [0.4, 0.34, 0.25] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31] };
 
 function surface({ track, texture, land }) {
   return new T.ShaderMaterial({
@@ -27,12 +28,13 @@ function surface({ track, texture, land }) {
     vertexShader: `
       attribute vec4 road;
       attribute vec4 shoulder;
-      attribute vec2 trim;
-      varying vec2 finish;
+      attribute vec4 trim;
+      varying vec3 finish;
+      flat varying float seam;
       varying vec4 strip,verge;
       varying vec3 world,up;
       void main(){
-        strip=road;verge=shoulder;finish=trim;world=position;up=normal;
+        strip=road;verge=shoulder;finish=trim.xyz;seam=trim.w;world=position;up=normal;
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
@@ -40,7 +42,8 @@ function surface({ track, texture, land }) {
       #include <ground>
       #include <turf>
       varying vec4 strip,verge;
-      varying vec2 finish;
+      varying vec3 finish;
+      flat varying float seam;
       varying vec3 world,up;
       uniform sampler2D past;
       uniform float start,lap,turns;
@@ -55,6 +58,33 @@ function surface({ track, texture, land }) {
       float across(float d,float r) { return stripe(d,r,wide); }
       float along(float s,float r) { return stripe(s,r,far); }
       float beyond(float d) { return clamp(.5+d/wide,0.,1.); }
+      // a bed of gravel. rakes leave furrows along the road, the ground below has soft
+      // waves, and cars that came off have ploughed through it. at holds the metres along
+      // the lap and from the start of the bed. lean tips the ground along and away.
+      vec3 bedding(vec2 at,float tone,out vec2 lean) {
+        float path=(at.x-3.*at.y)/29.,id=floor(path);
+        vec2 luck=fract(sin(id*vec2(12.99,78.23))*43758.5);
+        float wheel=abs(abs((path-id-.3-.4*luck.x)*9.2)-.82),ploughed=step(.45,luck.y);
+        float rut=ploughed*(1.-smoothstep(.12,.24+wide,wheel));
+        float heap=ploughed*(1.-smoothstep(.24,.5+wide,wheel))-rut;
+        float furrow=(at.y+.3*sin(at.x*.19)+.1*sin(at.x*.7+at.y*2.))*14.;
+        lean=.16*vec2(sin(at.x*.8+1.7*sin(at.y*.5)),cos(at.y*.9+1.3*sin(at.x*.27)));
+        lean.y+=(.22+.16*sin(at.x*.13+at.y*.9))*cos(furrow)*(1.-smoothstep(.1,.35,wide))*(1.-rut);
+        return gravel*tone*(1.-.45*rut+.2*heap)*(.3+.7*smoothstep(0.,.16,at.y));
+      }
+      // a locked car slides straight on while the road bends away. its marks leave the
+      // driven line in a soft curve, two and two. from is the distance from that line.
+      float skids(float s,float from) {
+        float sum=0.;
+        for(float i=0.;i<3.;i++) {
+          float count=floor(turns*(1.9-.3*i)),cell=s/lap*count+.37*i,id=floor(cell),t=cell-id;
+          vec2 luck=fract(sin((mod(id,count)+37.*i)*vec2(12.99,78.23))*43758.5);
+          float wheel=abs(from-3.*luck.y+1.5-24.*(luck.x-.5)*t*t)-.78;
+          float mark=smoothstep(0.,.08,t)*smoothstep(.98,.6,t)*luck.y;
+          sum=max(sum,mark*across(wheel,.1+.05*luck.x));
+        }
+        return sum;
+      }
       float segment(vec2 p,vec2 a,vec2 b) {
         vec2 axis=b-a;
         float t=clamp(dot(p-a,axis)/dot(axis,axis),0.,1.);
@@ -123,6 +153,8 @@ function surface({ track, texture, land }) {
         float kerb=verge.z,outside=edge-kerb,bed=finish.x;
         vec2 dx=dFdx(world.xz),dy=dFdy(world.xz);
         vec2 px=vec2(dFdx(s),dFdx(d)),py=vec2(dFdy(s),dFdy(d));
+        // the way to the right of the road, as a direction in the world.
+        vec2 right=normalize((dx*py.x-dy*px.x)*sign(px.y*py.x-py.y*px.x)),lean=vec2(0.),tip;
         float trail=length(rush)*shutter,still=length(vec2(px.x,py.x));
         wide=length(vec2(px.y,py.y));far=still+trail;
         streak(dx,dy);
@@ -149,6 +181,12 @@ function surface({ track, texture, land }) {
         colour*=1.-.6*used.g*(1.-dark)/(1.+12.*trail);
         float relief=1.-.55*max(rubber,dark*.6);
         float polish=.05+.04*(1.-dark);
+        // where one layer of tarmac meets the next, tar closes the gap.
+        float tar=along(s-seam,.08),gap=along(s-seam+.05*sin(d*1.7),.011);
+        colour*=1.-.5*tar-.4*gap;
+        relief*=1.-.7*tar;polish+=.3*tar;
+        float skid=loose?0.:skids(s,d-strip.w)*finish.z;
+        colour*=1.-.55*skid;
         #ifdef SPA
           if(s>1390.&&s<2390.) {
             // drainage cuts on kemmel. they turn into their mean before they alias.
@@ -161,6 +199,10 @@ function surface({ track, texture, land }) {
         // keep the wrap discontinuity far from the stripes. derivatives
         // across that join would otherwise paint a phantom line on the road.
         float paint=across(edge+.12,.094);
+        #ifdef SPA
+          // a white lip of concrete runs along the foot of each kerb.
+          paint=max(paint,across(edge+.14,.15)*min(1.,kerb*3.));
+        #endif
         float dist=s>lap*.5?s-lap:s;
         if(edge<.02 && dist>-100. && dist<start+260.){
           // timing stripe, starting line, staggered boxes and launch marks. the boxes
@@ -208,18 +250,27 @@ function surface({ track, texture, land }) {
           // grass creeps over the edge of the pavement and dies back from it.
           float rim=x-verge.x;
           if(abs(rim)<.4) rim+=.5*textureGrad(lawn,world.xz*.8,dx*.8,dy*.8).g-.125;
-          vec3 lit=colour;
+          vec3 lit=colour,concrete=vec3(.3,.285,.26);
+          // paint on concrete chips off in small plates, and tyres leave rubber on it.
+          vec4 plate=vec4(0.);
+          float chip=0.,scuff=0.;
+          if(!loose&&rim<=0.) {
+            plate=stone(vec2(d,s),px.yx,py.yx,23.);
+            chip=smoothstep(.62,.4,plate.z+.25*used.b);
+            scuff=max(skid,.8*textureGrad(wear,vec2(edge/10.24+.64,s*scale.x+.4),px.yx*scale.yx,py.yx*scale.yx).r);
+          }
           if(outside<0.&&kerb>0.){
             vec3 coat=white;
             #ifdef SPA
               coat=yellow;
             #endif
             float u=edge/max(.01,kerb);
-            float joint=along(mod(s+1.,2.)-1.,.012);
-            float rib=sin(6.28318*(s*3.+.11*u))*(1.-smoothstep(.055,.24,far));
-            float weight=smoothstep(.64,.92,u);
+            float joint=max(along(mod(s+1.,2.)-1.,.014),across(edge-.012,.012));
+            float tooth=6.28318*(s*3.+.11*u),sharp=1.-smoothstep(.055,.24,far);
+            float rib=sin(tooth)*sharp;
+            float block=fract(sin(floor(s*.5+.5)*12.99)*43758.5);
             vec3 slab=mix(coat,red,clamp(.5-(abs(mod(s,4.)-3.)-1.)/far,0.,1.));
-            slab=mix(vec3(.3,.285,.26),slab,step(.5,finish.y));
+            slab=mix(concrete,slab,step(.5,finish.y));
             #ifdef SPA
               // the red outside bead caps the concrete blocks at the gravel traps.
               if(verge.w>.5 && u>.73) slab=red*(.88+.12*rib)*(1.-.55*across((u-.74)*kerb,.018));
@@ -239,11 +290,13 @@ function surface({ track, texture, land }) {
                 slab*=1.-.27*across((u-.36)*kerb,.012)-.64*(1.-smoothstep(.007,.021,pin));
               }
             #endif
-            lit=slab*(.72+.28*rock.z)*(1.-.24*weight+.048*rib)*(1.-.4*joint)*(1.-.5*rubber);
-            relief=.45;
+            lit=mix(slab,concrete,.75*chip)*(.8+.2*rock.z)*(.86+.2*block+.05*rib)*(1.-.7*joint)*(1.-.6*scuff);
+            lit=mix(lit,vec3(.15,.12,.08),.55*smoothstep(.72,1.,u));
+            lean.x=.2*cos(tooth)*sharp;
+            relief=.45;polish=.5;
           } else if(outside<bed&&bed>0.) {
-            lit=gravel*rock.z*(.62+.5*used.b)*(.66+.34*smoothstep(0.,.21,min(outside,bed-outside)));
-            relief=1.6;polish=.4;
+            lit=bedding(vec2(s,outside),rock.z*(.62+.4*used.b),lean);
+            relief=1.2;polish=.5;
           } else if(rim<=0.) {
             vec3 runoff=vec3(.17,.16,.147)*rock.z*(.6+.4*used.b);
             #ifdef SPA
@@ -273,7 +326,8 @@ function surface({ track, texture, land }) {
               runoff=green;
             #endif
             if (start>0.&&d>0.&&dist<300.&&dist>-58.) runoff=colour;
-            lit=runoff*(.8+.2*rock.z);
+            lit=mix(runoff,concrete*.6,.8*smoothstep(.95,.35,plate.z+.5*used.b-.25))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
+            polish=.3;
           } else {
             float room=verge.y-verge.x;
             vec3 tips=blades(world.xz,dx,dy);
@@ -283,13 +337,17 @@ function surface({ track, texture, land }) {
             grass*=1.+.11*clamp(way*1.6/max(wide,.2),-1.,1.);
             // roots, dry stalks and soil show where the grass ends.
             grass=mix(grass,vec3(.15,.112,.06)*(.45+.55*tips.g),.85-.85*smoothstep(0.,.22,rim));
-            lit=mix(grass,gravel*rock.z*(.62+.5*used.b),beyond(verge.w-.5));
-            relief=verge.w>.5?1.6:.5;polish=.6;
+            lit=grass;relief=.5;polish=.6;
+            if(verge.w>.5) {
+              lit=bedding(vec2(s,x-verge.x),rock.z*(.62+.4*used.b),lean);
+              relief=1.2;
+            }
           }
           lit*=.59+.41*smoothstep(-.6,1.45,verge.y-x);
           colour=mix(colour,lit,cover);
         }
-        vec3 normal=normalize(up-vec3(rock.x,0.,rock.y)*relief);
+        tip=vec2(right.y,-right.x)*lean.x+right*sign(d)*lean.y+rock.xy*relief;
+        vec3 normal=normalize(up-vec3(tip.x,0.,tip.y));
         gl_FragColor=vec4(air(groundLight(colour,normal,polish+unseen(dx,dy,size)*relief*relief,mix(1.,rock.z,min(1.,relief)),max(0.,1.+(rock.w-1.)*relief),world),world),1.);
         #include <colorspace_fragment>
       }`,
@@ -325,6 +383,9 @@ export function asphalt(ctx) {
       const line = driven(track, i % n);
       // costa aurelia has a kerb all the way round, but only the bends are painted.
       const painted = kerbed || Math.abs(p.bend) >= 0.004 || Math.abs(track.at(s + 21).bend) >= 0.007;
+      // cars lock their wheels before and in the bends, and now and then on a straight.
+      const marked = 0.25 + 0.75 * Math.min(1, 130 * Math.max(Math.abs(p.bend), Math.abs(track.at(s + 34).bend)));
+      const joint = seams[track.key].reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a), -99);
       const a = Math.cos(p.h),
         b = Math.sin(p.h);
       const normal = [-p.grade * b - p.bank * a, 1, p.grade * a - p.bank * b];
@@ -339,7 +400,7 @@ export function asphalt(ctx) {
           normals.push(...normal);
           road.push(d, s, p.half, line);
           verge.push(v.paved, v.wall, v.kerb, v.gravel);
-          trim.push(v.strip, painted ? 1 : 0);
+          trim.push(v.strip, painted ? 1 : 0, marked, joint);
           if (i > start && j) {
             const k = first + j;
             if (sign > 0) idx.push(k - 11, k - 10, k, k - 11, k, k - 1);
@@ -354,16 +415,16 @@ export function asphalt(ctx) {
       ["normal", normals, 3],
       ["road", road, 4],
       ["shoulder", verge, 4],
-      ["trim", trim, 2],
+      ["trim", trim, 4],
     ]) {
       geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
     }
     geo.setIndex(idx);
     mesh(geo, material, 1180);
   }
-  return ({ cars, paused }) => {
-    const { h, speed } = cars[0];
-    ground.rush.value.set(Math.sin(h), -Math.cos(h)).multiplyScalar(paused ? 0 : speed);
+  return ({ cars: [car], paused }) => {
+    if (paused || !car) return ground.rush.value.set(0, 0);
+    ground.rush.value.set(Math.sin(car.h), -Math.cos(car.h)).multiplyScalar(car.speed);
   };
 }
 
@@ -422,8 +483,10 @@ function wallTexture(padded) {
 }
 
 export function barriers(ctx) {
-  const { track, spa, beam, quad, paint, shadow } = ctx;
-  const steel = new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide });
+  const { track, spa, beam, quad, paint, shadow, texture } = ctx;
+  const worn = (map, color = 0xffffff) =>
+    weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
+  const steel = worn(panel(864, 144, zinc));
   const net = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
     transparent: true,
@@ -433,12 +496,12 @@ export function barriers(ctx) {
   net.forceSinglePass = true;
   const map = wallTexture(true);
   const cushions = [spa ? 0xf8c325 : 0xf6f4f0, 0xbf231f].map((color) => ({
-    face: new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }),
+    face: worn(map, color),
     lid: paint(color),
   }));
   const base = paint(0x444a43),
     cap = paint(0x9c9fa3),
-    pit = new T.MeshLambertMaterial({ color: 0xb7b6b0, map: wallTexture(false), side: T.DoubleSide });
+    pit = worn(wallTexture(false), 0xb7b6b0);
   const p = track.points;
   const up = new T.Vector3(0, 1, 0);
   for (let i = 0; i < p.length; i++) {

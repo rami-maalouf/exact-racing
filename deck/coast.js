@@ -4,18 +4,21 @@ import { farCoast } from "./aurelia/far.js";
 import { sea } from "./aurelia/sea.js";
 import { town } from "./aurelia/town.js";
 import { land } from "./aurelia/land.js";
+import { flora, loadFlora } from "./flora.js";
 
 // the shaders of the road still take the sun from here.
 export { sun };
 
 // a view loads the shape of the land once, before it draws for the first time.
-let strips, built, ground, shade;
+let strips, built, ground, shade, plants, garden;
 const load = (name) => fetch(new URL(name, import.meta.url)).then((answer) => answer.json());
 export const loadCoast = () =>
   Promise.all([
     load("./aurelia/far.json").then((shape) => (strips = shape)),
     load("./aurelia/town.json").then((lists) => (built = lists)),
     load("./aurelia/ground.json").then((shape) => (ground = shape)),
+    load("./aurelia/garden.json").then((rows) => (garden = rows)),
+    loadFlora(new URL("./aurelia/", import.meta.url)).then((set) => (plants = set)),
     new T.ImageBitmapLoader()
       .setOptions({ colorSpaceConversion: "none" })
       .loadAsync(new URL("./aurelia/shade.webp", import.meta.url).href)
@@ -30,5 +33,9 @@ export function coast(scene) {
   farCoast(scene, strips);
   land(scene, ground);
   town(scene, { ...built, ...ground });
-  return updateSea;
+  const updatePlants = flora(scene, plants, garden);
+  return (time, eye) => {
+    updateSea(time);
+    updatePlants(time, eye);
+  };
 }

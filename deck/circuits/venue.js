@@ -32,7 +32,7 @@ export const venueReady = (key) => ready.has(key);
 export function buildGrandPrix(scene, track, texture) {
   const ctx = kit(scene, track, texture);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
-  let screens, flags;
+  let screens;
   ctx.land = ready.get(track.key);
   ready.delete(track.key);
   const show = landscape(ctx, (ground, trees) => {
@@ -40,7 +40,7 @@ export function buildGrandPrix(scene, track, texture) {
     paddock(ctx);
     landmarks(ctx, ground);
     screens = support(ctx, ground);
-    flags = banks(ctx, crowd, ground, trees);
+    banks(ctx, crowd, ground, trees);
   });
   const roll = asphalt(ctx);
   barriers(ctx);
@@ -52,6 +52,5 @@ export function buildGrandPrix(scene, track, texture) {
     roll(state);
     update(state);
     screens(state);
-    flags(time);
   };
 }

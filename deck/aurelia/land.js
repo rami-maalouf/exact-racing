@@ -1,6 +1,6 @@
 import * as T from "../three.js";
 import { light } from "../light.js";
-import { layers } from "./layers.js";
+import { layers } from "../layers.js";
 
 // the ground beside the road. tools/coast/ground.py makes the net from real
 // heights and packs the scans, tools/coast/light.py casts the light.
@@ -33,7 +33,7 @@ export function land(scene, shape) {
   const mesh = new T.Mesh(
     net(shape),
     new T.ShaderMaterial({
-      uniforms: { ...light, earth: { value: layers("earth.webp", 256, 3) } },
+      uniforms: { ...light, earth: { value: layers(new URL("earth.webp", import.meta.url).href, 256, 3) } },
       vertexShader: `
       #include <light>
       varying vec3 world, facing, through, added;
@@ -53,8 +53,10 @@ export function land(scene, shape) {
       void main() {
         vec3 n = normalize(facing);
         // a cliff takes the light of the open ground in front of it.
-        vec2 front = world.xz + n.xz * smoothstep(.12, .5, 1. - n.y) * 5.;
-        vec3 plan = texture2D(sunShade, (front - sunAtlas.xy) * sunAtlas.zw).rgb;
+        // it sees one row of that picture from its foot to its top, so soft shadows look better there than sharp ones.
+        float upright = smoothstep(.12, .5, 1. - n.y);
+        vec2 front = world.xz + n.xz * upright * 5.;
+        vec3 plan = texture(sunShade, (front - sunAtlas.xy) * sunAtlas.zw, upright * 3.5).rgb;
         vec3 grass = texture(earth, vec3(world.xz / 15., 1.)).rgb;
         vec3 soil = texture(earth, vec3(world.xz / 4.3, 2.)).rgb;
         // dry earth, then straw, then green.
@@ -69,7 +71,7 @@ export function land(scene, shape) {
           colour = mix(colour, rockColour(s, world), steep);
         }
         float beam = max(0., dot(n, sun) + .34 * (r.g - .5)) * r.g * 2.;
-        vec3 lit = colour * (ambient(n) * (.12 + 1.05 * plan.g * plan.g) + sunlight * beam * sunReach(vec3(front.x, 0., front.y)) + sunlight * vec3(.05, .036, .022) * steep);
+        vec3 lit = colour * (ambient(n) * (.12 + 1.05 * plan.g * plan.g) + sunlight * beam * smoothstep(.42, 1., plan.r) * cloudReach(world) + sunlight * vec3(.05, .036, .022) * steep);
         gl_FragColor = vec4(lit * through + added, 1.);
         #include <colorspace_fragment>
       }`,

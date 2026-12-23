@@ -122,6 +122,19 @@ def light(place, normal, rays, beams):
         parts = pool.map(cast, jobs, chunksize=1)
     return [np.concatenate(p) for p in zip(*parts)]
 
+def stand():
+    """the share of the height of each plant that stands in the shade of the hill and the houses."""
+    path = out / "garden.json"
+    rows = json.loads(path.read_text())
+    solid, *_ = worlds
+    tall = np.array([r[:4] for r in rows], float)
+    steps = np.array([0.08, 0.25, 0.42, 0.6, 0.78, 0.95])
+    place = np.repeat(tall[:, None, :3], len(steps), 1); place[..., 1] += tall[:, 3:4] * steps
+    free = solid.run(place.reshape(-1, 3).astype(np.float32), np.tile(sun, (place.shape[0] * len(steps), 1)).astype(np.float32), query="OCCLUDED") == -1
+    dark = np.cumprod(~free.reshape(-1, len(steps)), 1).sum(1) / len(steps)
+    path.write_text(json.dumps([r[:6] + [round(float(d), 2)] for r, d in zip(rows, dark)], separators=(",", ":")))
+    say("garden.json", len(rows), "plants,", int((dark > 0.9).sum()), "in the shade")
+
 def save(name, planes, quality):
     path = out / name
     Image.fromarray((np.clip(np.stack(planes, -1), 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, quality=quality, method=6, use_sharp_yuv=True)
@@ -169,4 +182,4 @@ def ground():
     save("shade.webp", [0.42 + 0.58 * reach, np.sqrt(np.clip(sky, 0, 1)), np.clip(lush, 0, 1)], 78)
 
 if __name__ == "__main__":
-    walls(); ground()
+    ready(); stand(); walls(); ground()
