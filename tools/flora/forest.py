@@ -25,11 +25,20 @@ def string(dice, count=26):
     green = LEAF * np.array([0.136, 0.160, 0.038]) * np.where(dice.random((count, 1)) < 0.3, 0.4, dice.uniform(0.7, 1.5, (count, 1)))
     return leaves(np.stack([0.05 * np.sin(4 * t), t * 0.92, 0.05 * np.cos(3 * t)], 1), way, across(way, dice), 0.150, 0.105, green)
 
-def leafy(green, wide=0.15, long=0.22, count=30):
-    """a third of the leaves is almost dark, the rest is dull."""
+def brush(green, thin, count):
+    """a shoot of a conifer: needles all around a twig, so narrow that the sky comes through beside it."""
+    def twig(dice):
+        t, a = np.linspace(0, 1, count), GOLDEN * np.arange(count)
+        way = unit(np.stack([np.cos(a), 0.8 + 0 * t, np.sin(a)], 1))
+        tone = np.where(t[:, None] > 0.8, 1.5, dice.uniform(0.6, 1.2, (count, 1)))
+        return leaves(np.stack([0 * t, t * 0.95, 0 * t], 1), way, across(way, dice), thin, thin * 0.5, LEAF * np.array(green) * tone)
+    return twig
+
+def leafy(green, wide=0.15, long=0.22, count=30, dark=0.45):
+    """a third of the leaves is darker, the rest is dull."""
     def twig(dice):
         face, tint = broad(dice, count, green, wide, long)
-        return face, LEAF * tint * np.where(dice.random((count, 1)) < 0.33, 0.45, 1.15)
+        return face, LEAF * tint * np.where(dice.random((count, 1)) < 0.33, dark, 1.15)
     return twig
 
 beechen, maple, hazel = leafy((0.092, 0.122, 0.032)), leafy((0.114, 0.144, 0.035), 0.20, 0.24), leafy((0.100, 0.136, 0.035), 0.22, 0.28)
@@ -134,11 +143,47 @@ def fern(seed, height=1.1):
     p.pads = [(*r, 0.45, 0.45) for r in root[:9] + [0, 0, 0.35]]
     return p
 
+def seeds(colour):
+    """the loose head of a grass or a dock: small husks around the end of its stalk."""
+    def twig(dice, count=26):
+        t, a = np.linspace(0, 1, count), GOLDEN * np.arange(count)
+        way = unit(np.stack([np.cos(a), 1.4 + 0 * t, np.sin(a)], 1))
+        return leaves(np.stack([0 * t, t * 0.9, 0 * t], 1), way, across(way, dice), 0.30 - 0.16 * t, 0.13 - 0.05 * t, np.array(colour) * dice.uniform(0.6, 1.4, (count, 1)))
+    return twig
+
+def tuft(seed, height, blades, stalks, wide=0.45):
+    """long grass beside the road. blades and stalks come as (count, length, width, lean, bow, colours, colour of the head)."""
+    p = Plant(seed, height); dice = p.dice
+    for count, long, thin, lean, bow, colours, head in (*blades, *stalks):
+        a, r = dice.uniform(0, 2 * np.pi, count), np.sqrt(dice.random(count))
+        spot = np.stack([np.cos(a) * r * wide, np.sin(a) * r * wide, 0 * a], 1)
+        turn, tilt = a + dice.normal(0, 0.8, count), lean * (0.25 + r) + dice.normal(0, 0.09, count)
+        long, bow = height * long * dice.uniform(0.55, 1.0, count), bow * dice.uniform(0.4, 1.6, count)
+        line = [spot]
+        for k in range(3):
+            way = np.stack([np.sin(tilt) * np.cos(turn), np.sin(tilt) * np.sin(turn), np.cos(tilt)], 1)
+            line.append(line[-1] + way * long[:, None] / 3); tilt = tilt + bow / 2
+        side = across(unit(line[1] - spot), dice) * thin / 2
+        tint = LEAF * np.array(colours)[dice.integers(0, len(colours), count)] * dice.uniform(0.7, 1.3, (count, 1))
+        for k, (a, b) in enumerate(((1, 0.95), (0.95, 0.65), (0.65, 0.35 if head else 0))):
+            # the end of a blade dries first.
+            p.tufts.append((None, np.stack([line[k] - side * a, line[k] + side * a, line[k + 1] + side * b, line[k + 1] - side * b], 1), tint * (1 + k * np.array([0.22, 0.10, 0.05])), None))
+        if head: p.tuft(seeds(LEAF * np.array(head[0])), line[3] - way * 0.02, way, head[1] * dice.uniform(0.7, 1.2, count))
+    return p
+
+GREEN, STRAW = [(0.078, 0.112, 0.026), (0.100, 0.132, 0.034), (0.128, 0.138, 0.044)], [(0.250, 0.200, 0.098), (0.300, 0.245, 0.130), (0.170, 0.150, 0.066)]
+def verge(name):
+    """green grass with ripe heads, dry grass, and the docks and nettles that no mower reaches."""
+    if name == "grass": return tuft(3, 0.70, [(620, 0.80, 0.011, 0.55, 0.55, GREEN, None), (120, 0.75, 0.010, 0.75, 0.8, STRAW, None)], [(46, 1.0, 0.006, 0.22, 0.16, STRAW, ((0.27, 0.21, 0.12), 0.13))])
+    if name == "straw": return tuft(5, 0.70, [(240, 0.62, 0.011, 0.60, 0.6, GREEN, None), (460, 0.80, 0.010, 0.60, 0.7, STRAW, None)], [(80, 1.0, 0.006, 0.26, 0.20, STRAW, ((0.31, 0.24, 0.13), 0.14))], 0.5)
+    return tuft(8, 1.15, [(420, 0.55, 0.012, 0.50, 0.6, GREEN, None), (150, 0.42, 0.050, 0.75, 0.9, GREEN[:2], None)], [(26, 0.98, 0.010, 0.20, 0.08, [(0.105, 0.070, 0.038)], ((0.135, 0.058, 0.032), 0.36)), (20, 0.8, 0.008, 0.3, 0.12, GREEN, ((0.12, 0.13, 0.05), 0.20))], 0.5)
+
 grow.kinds |= {
     "spruce": lambda: spruce(3), "spruce-wide": lambda: spruce(8, 23.0, 0.01, 0.165, hang=0.95), "pole": lambda: spruce(5, 28.0, 0.42, 0.105), "pole-thin": lambda: spruce(12, 25.0, 0.55, 0.100, sparse=0.8),
     "spruce-young": lambda: spruce(6, 9.0, 0.01, 0.20, 0.34), "larch": lambda: spruce(9, 25.0, 0.14, 0.150, 0.56, (airy, airy), 0.9, 0.92, GREY),
     "birch": lambda: birch(4), "beech": lambda: dome(5, 24.0, beechen, 0.06, 0.26, 17, 12), "beech-tall": lambda: dome(7, 27.0, beechen, 0.38, 0.18, 12, 12), "maple": lambda: dome(9, 15.0, maple, 0.10, 0.32, 14, 11, 0.42, 80),
     "hazel": lambda: dome(11, 4.6, hazel, -0.22, 0.50, 12, 7, 0.34, 48), "fern": lambda: fern(2),
+    "grass": lambda: verge("grass"), "straw": lambda: verge("straw"), "weeds": lambda: verge("weeds"),
 }
 
 # --- beside the road
@@ -171,16 +216,29 @@ def crown(plant, layer, each, size, fall=0.0):
         d.card(layer, np.array([x, y, z]) + out * [wide, wide, high] * 0.5 - way * tall[:, None] * 0.42, way, side, tall, tall)
     return d
 
-def one_limb(twigs, count=30):
-    """a limb of a conifer from above, as wide as its square: fingers with air between their tips."""
+def one_limb(old, new, count=34, forks=5):
+    """a limb of a conifer from above, as wide as its square: narrow shoots that fork, with air between them."""
     p = Plant(3, 1.0); dice = p.dice
-    p.tube([[0, 0.05, 0], [0.012, 0.05, 0.5], [0, 0.05, 0.96]], [0.016, 0.010, 0.004], tint=GREY)
-    at = np.linspace(0.0, 0.94, count) ** 0.94
-    turn = np.where(np.arange(count) % 2, 1.0, -1.0) * (1.12 - 0.62 * at) + dice.normal(0, 0.08, count)
-    long = (0.60 - 0.40 * at) * dice.uniform(0.72, 1.12, count)
-    for twig, mine in zip(twigs, (at < 0.55, at >= 0.55)):
-        way = np.stack([np.sin(turn), dice.normal(0, 0.10, count), np.cos(turn) + 0.15], 1)
-        p.tuft(twig, np.stack([0 * at, dice.uniform(-0.04, 0.02, count), at], 1)[mine], way[mine], long[mine])
+    p.tube([[0, 0.05, 0], [0.012, 0.05, 0.5], [0, 0.05, 0.96]], [0.012, 0.008, 0.003], tint=GREY)
+    rows = [[], [], []], [[], [], []]
+    def shoot(root, turn, long, fresh):
+        for store, value in zip(rows[fresh], (root, [np.sin(turn), dice.normal(0, 0.10), np.cos(turn)], long)): store.append(value)
+        return np.array([np.sin(turn), 0, np.cos(turn)]) * long
+    for k in range(count):
+        at = 0.97 * (k + 0.5) / count
+        sign, root = 1 if k % 2 else -1, np.array([0, dice.uniform(-0.04, 0.02), at])
+        turn = sign * (1.15 - 0.70 * at) + dice.normal(0, 0.09)
+        long = (0.56 - 0.38 * at) * dice.uniform(0.62, 1.10)
+        way = shoot(root, turn, long, at > 0.6)
+        for i in range(forks):
+            u = (i + 1) / (forks + 0.6)
+            shoot(root + way * u, turn + (0.72 if i % 2 else -0.72) + dice.normal(0, 0.1), long * (0.52 - 0.34 * u) * dice.uniform(0.8, 1.25), u > 0.45)
+    for green, (root, way, long) in zip((old, new), rows):
+        long = np.array(long)
+        # needles are as long on a small shoot as on a large one.
+        for small in (True, False):
+            mine = (long < 0.14) == small
+            p.tuft(brush(green, *((0.27, 60) if small else (0.105, 150))), np.array(root)[mine], np.array(way)[mine], long[mine])
     return p
 
 def bough(twig, size=0.20, shoots=15, step=0.085, fall=0.0, seed=2):
@@ -206,7 +264,7 @@ def bough(twig, size=0.20, shoots=15, step=0.085, fall=0.0, seed=2):
 grow.dresses |= {kind: (lambda p, layer=layer, most=most: ridges(p, layer, most)) for kind, layer, most in (("spruce", "bough", 160), ("spruce-wide", "bough", 160), ("pole", "bough", 150), ("pole-thin", "bough", 130), ("spruce-young", "bough", 140), ("larch", "larch", 160))}
 grow.dresses |= {kind: (lambda p, layer=layer, each=each, size=size, fall=fall: crown(p, layer, each, size, fall)) for kind, layer, each, size, fall in (("birch", "birch", 5, 1.2, 1.5), ("beech", "beech", 2, 1.4, 0), ("beech-tall", "beech", 2, 1.45, 0), ("maple", "maple", 2, 1.4, 0), ("hazel", "hazel", 2, 1.45, 0), ("fern", "fern", 5, 1.0, 0))}
 grow.clumps |= {
-    "bough": lambda: one_limb((old, new)), "larch": lambda: one_limb((airy, airy), 24), "birch": lambda: bough(string, 0.34, 11, 0.12, 0.9), "beech": lambda: bough(beechen, 0.22, 18, 0.066), "maple": lambda: bough(maple, 0.25, 15, 0.080), "hazel": lambda: bough(hazel, 0.25, 13, 0.090), "fern": lambda: clump(lambda d: comb(d, (0.090, 0.140, 0.036), 34, 0.10, 0.34, 0.08), 16, 0.66, 2.4),
+    "bough": lambda: one_limb((0.060, 0.084, 0.034), (0.100, 0.130, 0.040)), "larch": lambda: one_limb((0.078, 0.104, 0.032), (0.092, 0.118, 0.034), 24, 4), "birch": lambda: bough(string, 0.34, 11, 0.12, 0.9), "beech": lambda: bough(leafy((0.092, 0.122, 0.032), dark=0.75), 0.22, 18, 0.066), "maple": lambda: bough(leafy((0.114, 0.144, 0.035), 0.20, 0.24, dark=0.75), 0.25, 15, 0.080), "hazel": lambda: bough(leafy((0.100, 0.136, 0.035), 0.22, 0.28, dark=0.75), 0.25, 13, 0.090), "fern": lambda: clump(lambda d: comb(d, (0.090, 0.140, 0.036), 34, 0.10, 0.34, 0.08), 16, 0.66, 2.4),
 }
 
 # --- bark. the stems of birches are painted here, the others share one scan.
@@ -228,5 +286,6 @@ grow.skins |= {kind: "grey" for kind in ("larch", "beech", "beech-tall", "maple"
 sets = grow.sets
 sets["forest"] = {
     "deck": "forest", "sun": (248, 27), "leaf": 160, "gain": 3.0,
-    "kinds": {"spruce": (5, 256), "spruce-wide": (5, 240), "pole": (5, 256), "pole-thin": (5, 232), "spruce-young": (5, 128), "larch": (5, 240), "birch": (5, 208), "beech": (5, 232), "beech-tall": (5, 256), "maple": (5, 184), "hazel": (5, 88), "fern": (5, 40)},
+    "kinds": {"spruce": (5, 256), "spruce-wide": (5, 240), "pole": (5, 256), "pole-thin": (5, 232), "spruce-young": (5, 128), "larch": (5, 240), "birch": (5, 208), "beech": (5, 232), "beech-tall": (5, 256), "maple": (5, 184), "hazel": (5, 88), "fern": (5, 40),
+              "grass": (5, 64), "straw": (5, 64), "weeds": (5, 88)},
 }
