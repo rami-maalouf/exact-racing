@@ -45,7 +45,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   await ctx.finish(turn);
   return (time, camera, state) => {
     ctx.cull(camera);
-    show(time, camera);
+    show(camera);
     roll(state);
     update(state);
     screens(state);

@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
+import { wind } from "./wind.js";
 import { layers } from "./layers.js";
 
 // the plants of a circuit. tools/flora drew each kind from eight sides in the sun
@@ -10,12 +11,9 @@ import { layers } from "./layers.js";
 // mirrors the plant across the line to the sun, so its light stays right. below
 // `lit`, a share of its height, something else keeps the sun and half of the sky
 // away. half a kind more, and the plant stays a picture also beside the road.
-const BLOCK = 160; // metres. the camera skips a block that it does not see.
+const BLOCK = 160; // metres. the camera skips a block that it does not see. a small garden has larger ones.
 const NEAR = 58; // from here to the eye a plant has leaves.
 const AGAIN = 5; // choose the near plants again after so many metres.
-
-// one breeze for all plants: metres that the top of a ten metre tree moves, and seconds.
-export const breeze = { wind: { value: 0.07 }, clock: { value: 0 } };
 
 export async function loadFlora(folder) {
   const get = async (name, how) => (await fetch(new URL(name, folder)))[how]();
@@ -38,20 +36,17 @@ async function picture(file, format, colorSpace) {
 
 const common = `
   #include <light>
-  uniform float wind, clock;
+  #include <wind>
   // the picture has the light of the open sky. the sun comes on top.
   const vec3 OPEN = vec3(0., .25, 0.);
-  // a pattern to change from one picture to another without a jump.
-  #ifdef gl_FragDepthEXT
-    float grain() { return .02 + .96 * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))); }
-  #endif
   // no two trees of a kind have the same green.
   vec3 own(vec3 root) { return mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
+  // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
-    float s = root.x * .13 + root.z * .09;
-    vec2 gust = vec2(sin(clock * 1.1 + s) + .5 * sin(clock * 2.7 + s * 3.), .6 * cos(clock * .9 + s * 1.7));
-    float flutter = loose * sin(clock * 5.3 + s * 40. + up * 9.);
-    return vec3(gust.x + flutter * .6, flutter * .5, gust.y) * (wind * height * .1 * up * up);
+    float phase = root.x * .7 + root.z;
+    vec2 lean = bend(root.xz, up * height, 7. * height, phase);
+    float shake = loose * sin(flutter * 5.3 + phase * 40. + up * 9.) * height * up * .0025;
+    return vec3(lean.x + shake, shake, lean.y);
   }`;
 
 const card = {
@@ -108,7 +103,8 @@ const card = {
     void main() {
       vec2 size = vHow.xy;
       float down = clamp(1. - vAt.y, 0., 1.);
-      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size, dx = dFdx(vAt.xy) * size, dy = dFdy(vAt.xy) * size;
+      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size;
+      vec2 dx = dFdx(vAt.xy) * size * exp2(lodShift), dy = dFdy(vAt.xy) * size * exp2(lodShift);
       vec4 c = textureGrad(sheet, at, dx, dy);
       float lit = textureGrad(shine, at, dx, dy).r;
       if (vAt.w > 0.) {
@@ -120,7 +116,8 @@ const card = {
       vec2 texel = vec2(textureSize(sheet, 0));
       float small = max(0., .5 * log2(max(dot(dx * texel, dx * texel), dot(dy * texel, dy * texel))));
       float cover = c.a * (1. + small * .3);
-      if (cover < .5 || vHow.w < grain()) discard;
+      // where the leaves take over, the picture shrinks from its edge.
+      if (cover < mix(1.02, .5, vHow.w)) discard;
       float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
       vec3 glow = vSky * (.5 + .5 * reach) + vSun * (lit * lit * reach);
       gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
@@ -162,11 +159,12 @@ const leafy = {
     varying vec4 vGlow;
     varying vec3 vWorld;
     void main() {
-      vec4 c = texture(leaves, vCoord);
+      vec4 c = texture(leaves, vCoord, lodShift);
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
       float small = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * float(textureSize(leaves, 0).x * textureSize(leaves, 0).x)));
       float cover = c.a * (1. + small * .3);
-      if (cover < .36 || vGlow.w < grain()) discard;
+      // the leaves grow in while the picture still stands.
+      if (cover < mix(1.02, .36, vGlow.w)) discard;
       gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), 1.);
       #include <colorspace_fragment>
     }`,
@@ -191,7 +189,7 @@ export async function flora(scene, set, plants, turn) {
   const bearing = T.MathUtils.degToRad(set.bearing);
   const uniforms = {
     ...light,
-    ...breeze,
+    ...wind,
     kinds: { value: kinds },
     sheet: { value: sheet },
     shine: { value: shine },
@@ -207,11 +205,12 @@ export async function flora(scene, set, plants, turn) {
     twigs = material(leafy);
 
   // the plants of each block, and those of each kind that get leaves beside the road.
-  const blocks = new Map(),
+  const size = plants.length < 4000 ? BLOCK * 2 : BLOCK,
+    blocks = new Map(),
     close = names.map(() => []);
   for (const [i, row] of plants.entries()) {
     if (i % 2048 === 0) await turn();
-    const key = Math.floor(row[0] / BLOCK) * 4096 + Math.floor(row[2] / BLOCK);
+    const key = Math.floor(row[0] / size) * 4096 + Math.floor(row[2] / size);
     if (!blocks.has(key)) blocks.set(key, []);
     blocks.get(key).push(row);
     if (set.kinds[names[row[4]]]?.near) close[row[4]].push(row);
@@ -292,8 +291,7 @@ export async function flora(scene, set, plants, turn) {
 
   let x = Infinity,
     z = Infinity;
-  return (seconds, eye) => {
-    breeze.clock.value = seconds;
+  return (eye) => {
     if (!eye || Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
     for (const { mine, room, parts, geometry } of stands) {

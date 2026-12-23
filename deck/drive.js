@@ -9,6 +9,7 @@ import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { picture } from "./picture.js";
 import { layGround } from "./surface.js";
+import { portraits } from "./crowd.js";
 import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position } from "./track.js";
@@ -281,7 +282,8 @@ export function createView(canvas, settings) {
   // the film gets its real size with the first picture.
   film.resize(16, 16);
   const warm = warmup(renderer, film.target);
-  let developed = film.prepare(warm.paint);
+  const develop = () => Promise.all([film.prepare(warm.paint), portraits(warm.paint)]);
+  let developed = develop();
   let stage;
   // the work on a circuit ends at its next step when a newer one has taken its place.
   const still = (own) => {
@@ -528,7 +530,7 @@ export function createView(canvas, settings) {
   canvas.addEventListener("webglcontextrestored", () => {
     reload();
     warm.forget();
-    developed = film.prepare(warm.paint);
+    developed = develop();
     if (stage) raise(stage.track);
   });
   return { draw, prepare, settled };
