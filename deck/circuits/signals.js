@@ -47,7 +47,7 @@ function distances(ctx) {
 }
 
 function gantry(ctx, s, banner, start) {
-  const { track, block, beam, sign, shadow } = ctx;
+  const { track, block, beam, sign } = ctx;
   const p = track.at(s);
   const lo = -p.left.wall - 0.89,
     hi = p.right.wall + 0.97;
@@ -65,7 +65,6 @@ function gantry(ctx, s, banner, start) {
     }
     for (let k = 0; k < 6; k++)
       beam(local(base, 0, 1.4 + k * 0.95, 0.61), local(base, 0, 2.35 + k * 0.95, -0.61), 0.11, alloy);
-    shadow(base, 0.91, 2.31, floor * 0.5, 0.57);
   }
   block(p, centre, 0, floor, width + 1.14, height, 1.47, dark, 0, 910);
   block(p, centre, 0, floor - 0.11, width + 1.22, 0.11, 1.5, white);
@@ -82,7 +81,6 @@ function gantry(ctx, s, banner, start) {
   }
   const span = width + 0.96;
   sign(p, centre, -0.749, floor + 0.06, span, height - 0.12, banner);
-  shadow({ ...local(p, centre), h: p.h }, width + 1, 5.53, top - 1, 0.76);
   if (!start) return;
   block(p, 0, -0.33, floor - 1.19, 5.4, 1.23, 0.59, 0x11151a);
   block(p, 0, -0.62, floor - 0.12, 5.49, 0.11, 0.64, 0x1c2024);

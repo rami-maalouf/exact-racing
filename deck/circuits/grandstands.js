@@ -10,7 +10,7 @@ const silver = 0xb5b9b9,
 const rows = { steel: 0x767e88, blue: 0x265f9b, red: 0x952a27, black: 0x263641 };
 
 function roof(ctx, p, length, depth, level, type) {
-  const { block, beam, shadow } = ctx;
+  const { block, beam } = ctx;
   const top = type === "red" ? 0xb92a2d : silver;
   const front = 3.5;
   const back = -depth - 1.5;
@@ -39,19 +39,17 @@ function roof(ctx, p, length, depth, level, type) {
     block(p, front - 0.9, a, drop(front) - 0.67, 0.54, 0.38, 0.85, 0x33373a);
     block(p, front - 0.6, a, drop(front) - 0.6, 0.1, 0.23, 0.65, 0xd4d3bf);
   }
-  shadow({ ...local(p, mid), h: p.h }, front - back, length, level, 0.65);
 }
 
 function bleacher(ctx, crowd, p) {
   // p is the front edge of a level bank, looking into the direction of travel.
-  const { block, beam, clear, shadow, random } = ctx;
+  const { block, beam, clear, random } = ctx;
   const { length, depth, rows: count, first: height, seats: style } = p;
   const half = length / 2;
   const level = height + count * rise;
   const top = level + 5.1;
   const centre = { ...local(p, -depth * 0.5), h: p.h };
   clear(centre, depth + 5, length);
-  shadow(centre, depth + 1, length, 4, 0.42);
   const darkSeat = 0x333b45;
   for (let i = 0; i < count; i++) {
     const side = -(i + 0.5) * tread;
@@ -110,12 +108,10 @@ export async function loadStand(key) {
 
 function featureStand(ctx, crowd) {
   const p = sites[ctx.track.key];
-  const { random, clear, shadow } = ctx;
+  const { random, clear } = ctx;
   const centre = { ...local(p, -p.width / 2, 0, p.mid), h: p.h };
   clear(centre, p.width, p.length);
-  shadow(centre, p.width, p.length, p.roof, 0.65);
   if (!ctx.spa) {
-    shadow({ ...local(p, -11), h: p.h }, 20, 92, 26, 0.54);
     const title = ctx.label("SPIELBERG", "#d6d9dd", "#172f46", 5, true);
     ctx.sign(p, -14.38, -46.077, 23.07, 8.74, 1.75, title);
     const back = { ...p, h: p.h + Math.PI };
