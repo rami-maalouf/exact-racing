@@ -18,9 +18,9 @@ import { wind } from "./wind.js";
 // - sun is the share of the sun at that place, or -1 to ask the shade picture of the circuit. only those who ask throw
 //   a shadow on the ground. sky is the share of the open sky: about 0.4 under the roof of a stand.
 // - walk is how many metres somebody of set.walk goes ahead before they come back.
-const NEAR = 38; // metres. from here to the eye a person is a body,
-const MANY = 96; // but no more than this many.
-const SHADE = 120; // metres. further away nobody sees a shadow of a person.
+const NEAR = 32; // metres. from here to the eye a person is a body, and a picture has a pixel for each pixel of a fine screen.
+const MANY = 72; // but no more than this many.
+const SHADE = 75; // metres. further away nobody sees a shadow of a person.
 const SIDES = 8;
 const [WIDE, HIGH, ROW] = [36, 88, 24]; // the size of one picture, and pictures in a row.
 const TOPS = [0xe9e6dc, 0xf3f1ea, 0x9fbfd9, 0xd8482f, 0xe8b23a, 0x24344f, 0x7fae98, 0xe7b7a5, 0xf0dfb8, 0x4d7fa8, 0xb9c4c9, 0x8f3b35];
@@ -354,7 +354,7 @@ const shade = (set) => ({
       world.xz -= to * (position.y * size.y * grown * length(sun.xz) / sun.y);
       world.y += .035;
       vAt = (cellOf(kind, int(side)) + vec2(position.x * .5 + .5, position.y)) / SHEET;
-      vDeep = who.y < 0. ? .6 * sunReach(here.xyz) * smoothstep(${SHADE}., ${SHADE - 40}., far) : 0.;
+      vDeep = who.y < 0. ? .6 * sunReach(here.xyz) * smoothstep(${SHADE}., ${SHADE - 30}., far) : 0.;
       gl_Position = vDeep > .01 ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
@@ -453,12 +453,13 @@ export function crowd(scene, set, people) {
   };
   const rows = people.map((p) => [...p, ...[-1, 1, 0].slice(p.length - 5)]);
 
-  const cards = new T.InstancedBufferGeometry();
-  cards.setAttribute("position", new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
-  cards.setIndex([0, 1, 2, 0, 2, 3]);
-  cards.setAttribute("place", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((p) => p.slice(0, 4))), 4));
-  cards.setAttribute("who", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((p) => p.slice(4, 8))), 4));
-  cards.instanceCount = rows.length;
+  // two triangles for each person, with their own corners: a graphics card is slow with thousands of tiny instances.
+  const cards = new T.BufferGeometry();
+  const four = (values) => new Float32Array(rows.flatMap((p) => [0, 1, 2, 3].flatMap((k) => values(p, k))));
+  cards.setAttribute("position", new T.BufferAttribute(four((p, k) => [k % 3 ? 1 : -1, k > 1 ? 1 : 0, 0]), 3));
+  cards.setAttribute("place", new T.BufferAttribute(four((p) => p.slice(0, 4)), 4));
+  cards.setAttribute("who", new T.BufferAttribute(four((p) => p.slice(4, 8)), 4));
+  cards.setIndex(rows.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
   const all = new T.Mesh(cards, new T.ShaderMaterial({ ...far(set), uniforms, side: T.DoubleSide }));
   all.onBeforeRender = (renderer) => {
     all.onBeforeRender = () => {};

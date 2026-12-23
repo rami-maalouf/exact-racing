@@ -40,7 +40,7 @@ T.ShaderChunk.earth = `
 
 export function land(scene, shape) {
   const uniforms = { ...light, earth: { value: layers(new URL("earth.webp", import.meta.url).href, 256, 3) } };
-  boulders(scene, shape.rocks, uniforms);
+  const updateBlocks = boulders(scene, shape.rocks, uniforms);
   const mesh = new T.Mesh(
     net(shape),
     new T.ShaderMaterial({
@@ -91,4 +91,5 @@ export function land(scene, shape) {
     }),
   );
   scene.add(mesh);
+  return updateBlocks;
 }

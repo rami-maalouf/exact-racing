@@ -1,7 +1,7 @@
 import * as T from "../three.js";
 
 // a block of limestone: a ball, cut flat by some planes. every block of the shore is this one, turned and pressed.
-function block() {
+function block(detail) {
   let seed = 7;
   const dice = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const cuts = Array.from({ length: 13 }, () => {
@@ -10,34 +10,34 @@ function block() {
       r = Math.sqrt(1 - y * y);
     return [new T.Vector3(r * Math.cos(a), y, r * Math.sin(a)), 0.66 + dice() * 0.24];
   });
-  const shape = new T.IcosahedronGeometry(1, 1),
-    place = shape.attributes.position,
-    p = new T.Vector3();
-  for (let i = 0; i < place.count; i++) {
-    p.fromBufferAttribute(place, i).normalize();
-    p.multiplyScalar(Math.min(1, ...cuts.map(([way, far]) => (p.dot(way) > 0.05 ? far / p.dot(way) : 1))));
-    place.setXYZ(i, p.x, p.y, p.z);
+  // the faces share their corners, so the graphics card turns each corner once.
+  const ball = new T.IcosahedronGeometry(1, detail).attributes.position,
+    p = new T.Vector3(),
+    known = new Map(),
+    place = [],
+    index = [];
+  for (let i = 0; i < ball.count; i++) {
+    p.fromBufferAttribute(ball, i).normalize();
+    const key = p.toArray().map((v) => v.toFixed(3)).join();
+    if (!known.has(key)) {
+      known.set(key, known.size);
+      p.multiplyScalar(Math.min(1, ...cuts.map(([way, far]) => (p.dot(way) > 0.05 ? far / p.dot(way) : 1))));
+      place.push(p.x, p.y, p.z);
+    }
+    index.push(known.get(key));
   }
-  // soft normals over sharp edges: each corner looks a little outward, so a small block does not sparkle.
-  shape.computeVertexNormals();
-  const n = shape.attributes.normal,
-    q = new T.Vector3();
-  for (let i = 0; i < n.count; i++) {
-    q.fromBufferAttribute(n, i).addScaledVector(p.fromBufferAttribute(place, i), 0.35).normalize();
-    n.setXYZ(i, q.x, q.y, q.z);
-  }
-  return shape;
+  return { place: new T.Float32BufferAttribute(place, 3), index: new T.Uint16BufferAttribute(index, 1) };
 }
 
 // `rows` holds x, y, z and size of each block, in decimetres.
 export function boulders(scene, rows, uniforms) {
-  const { position, normal } = block().attributes;
+  const shapes = [block(1), block(0)];
   const material = new T.ShaderMaterial({
       uniforms,
       vertexShader: `
       #include <light>
       attribute vec4 spot;
-      varying vec3 world, facing, through, added;
+      varying vec3 world, outward, through, added;
       varying float open;
       vec3 spin(vec3 p, vec4 q) { return p + 2. * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
       void main() {
@@ -46,7 +46,7 @@ export function boulders(scene, rows, uniforms) {
         vec4 q = normalize(own - .5);
         vec3 press = vec3(1., .62 + .22 * own.x, .78 + .3 * own.y);
         vec3 p = spin(position, q) * press;
-        facing = normalize(spin(normal, q) / press);
+        outward = p / (press * press);
         world = spot.xyz + p * spot.w;
         open = clamp(.62 + p.y * .75, .25, 1.);
         Air a = airTo(world);
@@ -58,17 +58,19 @@ export function boulders(scene, rows, uniforms) {
       precision highp sampler2DArray;
       #include <light>
       #include <earth>
-      varying vec3 world, facing, through, added;
+      varying vec3 world, outward, through, added;
       varying float open;
       void main() {
-        vec3 n = normalize(facing), r = rock(world, n);
+        // flat faces over sharp edges, but each one looks a little outward, so a small block does not sparkle.
+        vec3 n = normalize(normalize(cross(dFdx(world), dFdy(world))) + .35 * normalize(outward)), r = rock(world, n);
         vec3 lit = stoneLight(rockColour(r, world), r, world, n, open, sunReach(world));
         gl_FragColor = vec4(lit * through + added, 1.);
         #include <colorspace_fragment>
       }`,
     });
-  // a stretch of the shore that the eye does not see is not drawn.
-  const parts = new Map();
+  // a stretch of the shore that the eye does not see is not drawn, and one far away has a quarter of the triangles.
+  const parts = new Map(),
+    stretches = [];
   for (let i = 0; i < rows.length; i += 4) {
     const row = rows.slice(i, i + 4).map((v) => v / 10),
       key = `${Math.floor(row[0] / 130)} ${Math.floor(row[2] / 130)}`;
@@ -76,14 +78,21 @@ export function boulders(scene, rows, uniforms) {
     parts.get(key).push(row);
   }
   for (const part of parts.values()) {
-    const shape = new T.InstancedBufferGeometry();
-    shape.setAttribute("position", position);
-    shape.setAttribute("normal", normal);
-    shape.setAttribute("spot", new T.InstancedBufferAttribute(new Float32Array(part.flat()), 4));
-    shape.instanceCount = part.length;
-    const box = new T.Box3().setFromPoints(part.map(([x, y, z]) => new T.Vector3(x, y, z)));
-    shape.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    shape.boundingSphere.radius += 3;
-    scene.add(new T.Mesh(shape, material));
+    const spot = new T.InstancedBufferAttribute(new Float32Array(part.flat()), 4);
+    const ball = new T.Box3().setFromPoints(part.map(([x, y, z]) => new T.Vector3(x, y, z))).getBoundingSphere(new T.Sphere());
+    ball.radius += 3;
+    const [near, far] = shapes.map(({ place, index }) => {
+      const shape = new T.InstancedBufferGeometry();
+      shape.setAttribute("position", place).setAttribute("spot", spot).setIndex(index);
+      shape.instanceCount = part.length;
+      shape.boundingSphere = ball;
+      const mesh = new T.Mesh(shape, material);
+      scene.add(mesh);
+      return mesh;
+    });
+    stretches.push({ near, far, ball });
   }
+  return (eye) => {
+    if (eye) for (const { near, far, ball } of stretches) far.visible = !(near.visible = ball.distanceToPoint(eye) < 45);
+  };
 }

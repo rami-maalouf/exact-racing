@@ -33,7 +33,7 @@ export const groundShade = () => shade;
 
 export function coast(scene) {
   farCoast(scene, strips);
-  land(scene, ground);
+  const updateLand = land(scene, ground);
   const updateSea = sea(scene, town(scene, { ...built, ...ground }));
   const updatePlants = flora(scene, plants, garden),
     updatePeople = crowd(scene, visitors, people(visitors, built.quay));
@@ -41,6 +41,7 @@ export function coast(scene) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   return (time, eye) => {
     updateSea(calm.matches ? time * 0.15 : time);
+    updateLand(eye);
     updatePlants(eye);
     updatePeople(time, eye);
   };

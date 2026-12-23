@@ -10,7 +10,7 @@ import { layers } from "./layers.js";
 // a plant is a row: [x, foot, z, height, kind, turn, lit]. a turn of minus one
 // mirrors the plant across the line to the sun, so its light stays right. below
 // `lit`, a share of its height, something else keeps the sun away.
-const BLOCK = 160; // metres. the camera skips a block that it does not see.
+const BLOCK = 160; // metres. the camera skips a block that it does not see. a small garden has larger ones.
 const NEAR = 58; // from here to the eye a plant has leaves.
 const AGAIN = 5; // choose the near plants again after so many metres.
 
@@ -180,9 +180,10 @@ export function flora(scene, set, plants) {
   const cards = material(card);
   const shape = new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3));
   const fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7];
-  const blocks = new Map();
+  const blocks = new Map(),
+    size = plants.length < 4000 ? BLOCK * 2 : BLOCK;
   for (const row of plants) {
-    const key = `${Math.floor(row[0] / BLOCK)} ${Math.floor(row[2] / BLOCK)}`;
+    const key = `${Math.floor(row[0] / size)} ${Math.floor(row[2] / size)}`;
     if (!blocks.has(key)) blocks.set(key, []);
     blocks.get(key).push(row);
   }
