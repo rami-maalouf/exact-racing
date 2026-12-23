@@ -20,6 +20,15 @@ body {
   opacity: 0;
   pointer-events: none;
 }
+/* the engine draws an empty picture of its own at each step of the simulation, and writes the state of the race as a
+   long text. nobody sees them. so the picture is tiny, and the text takes no part in the layout. */
+#exact-root [data-testid="world"] {
+  width: 16px !important;
+  height: 16px !important;
+}
+#exact-root [data-testid="race-state"] {
+  display: none !important;
+}
 #racing {
   --accent: #ff542a;
   --cream: #faf8f1;

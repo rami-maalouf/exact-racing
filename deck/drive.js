@@ -140,7 +140,6 @@ function disposeCircuit(scene, textures) {
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
   if (/^(firs|lawn)$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
-  if (name.endsWith("-view")) return "./circuits/" + name + ".jpg";
   return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
 }
 
@@ -245,7 +244,12 @@ export function createView(canvas, settings) {
     lastTime = 0,
     previewTime = 0;
 
-  let panelEdge = 0;
+  // to ask for the size in each picture would cost a layout each time.
+  let panelEdge = 0,
+    stale = true;
+  const measure = () => (stale = true);
+  window.addEventListener("resize", measure);
+  new ResizeObserver(measure).observe(canvas);
   function resize() {
     panelEdge = 0;
     width = canvas.clientWidth;
@@ -369,6 +373,13 @@ export function createView(canvas, settings) {
   // resolves when nothing is left to do for the cars that were asked for.
   const settled = () => Promise.all(stage.tasks);
 
+  // a picture that would look like the last one is not drawn. the film and the camera need a second to settle before.
+  // a browser may lose the picture of a page that it hides.
+  let sight,
+    changed = 0,
+    lost = false;
+  document.addEventListener("visibilitychange", () => (lost = true));
+
   // draws a picture, or gives back false while this car or this circuit is on its way.
   function draw(state, options, dt, now, track, ghost) {
     let cockpit;
@@ -376,10 +387,17 @@ export function createView(canvas, settings) {
     const id = vehicleId(menu ? options : state);
     if (stage?.track !== track || !stage.ready || !stage.shown.has(id)) {
       warm.beat(12);
+      lost = true;
       return false;
     }
     const { scene } = stage;
-    if (canvas.clientWidth !== width || canvas.clientHeight !== height) resize();
+    if (stale) {
+      stale = false;
+      if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
+        resize();
+        lost = true;
+      }
+    }
     if (state.phase === "racing" && !state.paused && dt > 0 && dt < 0.2) {
       average = average * 0.96 + dt * 40;
       if (now - lastAdjust > 2800) {
@@ -394,6 +412,15 @@ export function createView(canvas, settings) {
     // stay behind the car until the driver's seat is ready.
     const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
     const shot = [track.key, id, menu || options.camera, options.behind, seated].join();
+    const still = !dt || state.paused || state.phase === "finished";
+    const seen = [shot, state.time, options.previewAngle, options.line, !!ghost && ghosts.get(id)?.ready].join();
+    if (!still || back || lost || seen !== sight) changed = now;
+    sight = seen;
+    lost = false;
+    if (now - changed > 1000) {
+      warm.beat(4);
+      return true;
+    }
     if (shot !== lastShot || back) film.forget();
     const cars = teams.get(id);
     for (const model of ghosts.values()) model.root.visible = false;
