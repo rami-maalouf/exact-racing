@@ -139,8 +139,8 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (/^(firs|lawn)$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
-  return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
+  if (/^lawn$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
+  return "./coast/" + name + ".jpg";
 }
 
 // a picture is unpacked beside the game, so that its first draw only has to copy it. a game without one of its
@@ -205,7 +205,7 @@ export function trackTextures() {
       const tex = new T.Texture();
       tex.source = source;
       tex.flipY = false;
-      if (!/tree|^firs$|^sky-|-side$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!/^sky-|-side$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
       if (road) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
