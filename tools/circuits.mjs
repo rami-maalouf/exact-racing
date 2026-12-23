@@ -86,6 +86,7 @@ async function select(t) {
   );
 }
 async function checkStand(track) {
+  await page.waitForSelector("#racing.drawn");
   // verify the exported bays with the same loader the driver uses. a misplaced
   // instance leaves spectators suspended in midair even when the file loads.
   const report = await page.evaluate(async (key) => {

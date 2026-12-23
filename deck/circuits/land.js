@@ -41,7 +41,7 @@ async function picture(name) {
 
 // two triangles cover the whole square. a triangle with a set bit splits at the middle of its
 // longest side. it is named by the two ends of that side and then its right angle.
-export function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds, low, high } }) {
+export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds, low, high } }, turn) {
   const total = kinds.length;
   const col = new Uint16Array(total),
     row = new Uint16Array(total),
@@ -99,7 +99,9 @@ export function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds,
     }
   }
   const stack = [d, a, b, 1, a, d, c, 1];
+  let steps = 0;
   while (stack.length) {
+    if (steps++ % 4096 === 0) await turn();
     const level = stack.pop(),
       c = stack.pop(),
       b = stack.pop(),
@@ -177,13 +179,13 @@ function grow({ grove: [x, y, z], parts: { trees } }) {
   return out;
 }
 
-export async function loadLand(key) {
+export async function loadLand(key, turn) {
   const [head, near, far] = await Promise.all([
     shape(key),
     picture(key + "-near.webp"),
     picture(key + "-far.webp"),
   ]);
-  return { ...head, ...unfold(head), trees: grow(head), pictures: { near, far } };
+  return { ...head, ...(await unfold(head, turn)), trees: grow(head), pictures: { near, far } };
 }
 
 const vertexShader = `

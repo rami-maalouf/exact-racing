@@ -35,6 +35,7 @@ function footprint(track) {
   c.globalCompositeOperation = "multiply";
   const shade = new T.CanvasTexture(canvas);
   shade.flipY = false;
+  shade.format = T.RedFormat;
   const atlas = new T.Vector4(x, z, 1 / width, 1 / depth);
   // project stationary structures into one world-space light mask.
   function shadow(p, w, d, height, alpha = 0.4, round = false) {
@@ -250,8 +251,9 @@ export function kit(scene, track, texture) {
       1,
     );
   }
-  function finish() {
+  async function finish(turn) {
     for (const g of batches.values()) {
+      await turn();
       if (g.items) {
         const group = new T.InstancedMesh(g.geometry, matte, g.items.length / 2);
         for (let i = 0; i < group.count; i++) {

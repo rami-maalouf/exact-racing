@@ -1,0 +1,69 @@
+// draws the quiet picture that stands in the garage until the scene is there: the same view, small and soft.
+// run it after a change of what the garage shows.
+import { writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { circuits } from "../deck/track.js";
+import { reach } from "../deck/framing.js";
+
+const unit = 400,
+  width = (reach.left + reach.right) * unit,
+  height = (reach.up + reach.down) * unit;
+// the lens of the garage, opened until it shows everything that any window can show.
+const lens = {
+  distance: 9.25,
+  span: width / 2 / unit,
+  x: reach.left * unit - width / 2,
+  y: reach.up * unit - height / 2,
+};
+
+async function capture({ key, width, height }) {
+  const { createView } = await import("/deck/drive.js");
+  const { circuit } = await import("/deck/track.js");
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = `width:${width}px;height:${height}px`;
+  document.body.replaceChildren(canvas);
+  const view = createView(canvas, document.body);
+  await view.prepare("gt3", key);
+  for (let i = 0; i < 20; i++)
+    view.draw({ phase: "menu", time: 0, cars: [] }, { model: "gt3", previewAngle: 0 }, 0, i * 16, circuit(key));
+  const small = Object.assign(document.createElement("canvas"), { width: 240, height: (240 * height) / width });
+  const ink = small.getContext("2d");
+  ink.imageSmoothingQuality = "high";
+  // the sharp picture below fills the edge, where the soft one fades out.
+  for (const filter of ["none", "blur(5px)"]) {
+    ink.filter = filter;
+    ink.drawImage(canvas, 0, 0, small.width, small.height);
+  }
+  return small.toDataURL("image/webp", 0.7);
+}
+
+const browser = await chromium.launch({ channel: "chromium", headless: true });
+try {
+  const rules = [];
+  for (const { key } of circuits) {
+    const page = await browser.newPage();
+    await page.route("**/*", (route) => {
+      const { origin, pathname } = new URL(route.request().url());
+      if (origin !== "https://race.invalid" || !pathname.startsWith("/deck/")) return route.abort();
+      if (pathname === "/deck/framing.js")
+        return route.fulfill({
+          contentType: "text/javascript",
+          body: `export const framing = () => (${JSON.stringify(lens)});`,
+        });
+      return route.fulfill({ path: fileURLToPath(new URL(".." + pathname, import.meta.url)) });
+    });
+    await page.goto("https://race.invalid/deck/credits.txt");
+    const data = await page.evaluate(capture, { key, width, height });
+    if (data.length < 400) throw Error("empty picture for " + key);
+    rules.push(`[data-venue="${key}"] #still {\n  background-image: url("${data}");\n}`);
+    console.log(key, data.length, "characters");
+    await page.close();
+  }
+  await writeFile(
+    new URL("../deck/stills.css", import.meta.url),
+    "/* made by tools/stills.mjs. the garage before its scene is there. */\n" + rules.join("\n") + "\n",
+  );
+} finally {
+  await browser.close();
+}
