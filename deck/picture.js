@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
+import { shutter } from "./shutter.js";
 
 // the world and the driver's seat are drawn as linear light into one target.
 // each frame looks between the samples of the frame before it, and the frames
@@ -31,15 +32,14 @@ const squeeze = `
   vec3 free(vec3 c) { return c / max(1. - peak(c), .002); }
   float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5; }`;
 
-const gather = `
-  uniform sampler2D light, depth, past, pastDepth;
-  uniform vec4 frame, pastFrame, area[${most}];
+// where things were in the last frame.
+const motion = `
+  uniform sampler2D depth;
+  uniform vec4 frame, area[${most}];
   uniform mat4 back, seatBack, toBody[${most}], fromBody[${most}];
   uniform vec3 low[${most}], high[${most}];
   uniform int bodies;
-  uniform float seat, memory, moving, narrow, slack, rest, turn;
-  varying vec2 at;
-  ${squeeze}
+  uniform float seat, rest;
 
   // how near a point is: 0 is the far end of the range and 1 the eye.
   #ifdef USE_REVERSED_DEPTH_BUFFER
@@ -69,6 +69,16 @@ const gather = `
     }
     return back * clip;
   }
+`;
+
+const gather = `
+  uniform sampler2D light, past, pastDepth;
+  uniform vec4 pastFrame;
+  uniform float memory, moving, narrow, slack, turn;
+  varying vec2 at;
+  ${squeeze}
+
+  ${motion}
 
   vec3 split(vec3 c) { return vec3(dot(c, vec3(.25, .5, .25)), c.r - c.b, c.g - .5 * (c.r + c.b)); }
   vec3 join(vec3 c) { float t = c.x - .5 * c.z; return vec3(t + .5 * c.y, t + c.z, t - .5 * c.y); }
@@ -192,19 +202,70 @@ const spread = `
 
 const develop = `
   uniform sampler2D picture, glow;
-  uniform float exposure, sharp;
+  // open: the part of the way since the last frame that the shutter sees.
+  uniform float exposure, sharp, open;
   varying vec2 at;
   ${squeeze}
+  ${motion}
+
+  float nearAt(vec2 uv) {
+    return nearness(texelFetch(depth, clamp(ivec2(uv * frame.xy + frame.zw), ivec2(0), ivec2(frame.xy) - 1), 0).r);
+  }
+  // the seat, or the car that the eye follows.
+  bool rides(vec2 uv) {
+    vec2 xy = uv * 2. - 1.;
+    bool car = bodies > 0 && all(greaterThan(xy, area[0].xy)) && all(lessThan(xy, area[0].zw));
+    if (!car && seat == 0.) return false;
+    float n = nearAt(uv);
+    if (n > 1. - seat) return true;
+    if (!car) return false;
+    vec4 p = toBody[0] * vec4(xy, clipDepth(n / (1. - seat)), 1.);
+    p /= p.w;
+    return all(greaterThan(p.xyz, low[0])) && all(lessThan(p.xyz, high[0]));
+  }
+  // how many pixels a point moves while the shutter is open. the sky has nothing to draw.
+  vec2 travel(vec2 size) {
+    float n = nearAt(at);
+    if (n <= 0.) return vec2(0.);
+    vec4 was = before(at, n);
+    if (was.w <= 0.) return vec2(0.);
+    vec2 way = (at - was.xy / was.w * .5 - .5) * open * size;
+    return way * min(1., .05 * size.y / max(length(way), 1.));
+  }
   void main() {
-    // give the edges back what the moving samples soften, but never more than
-    // the pixels around them have.
-    ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(picture, 0) - 1;
-    vec3 c = texelFetch(picture, p, 0).rgb;
-    vec3 n = texelFetch(picture, ivec2(p.x, min(p.y + 1, end.y)), 0).rgb, s = texelFetch(picture, ivec2(p.x, max(p.y - 1, 0)), 0).rgb;
-    vec3 e = texelFetch(picture, ivec2(min(p.x + 1, end.x), p.y), 0).rgb, w = texelFetch(picture, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
-    vec3 least = min(c, min(min(n, s), min(e, w))), top = max(c, max(max(n, s), max(e, w)));
-    c = clamp(c + (c - .25 * (n + s + e + w)) * sharp, least, top);
-    c = mix(free(c * c), textureLod(glow, at, 0.).rgb, .03) * exposure;
+    vec2 size = vec2(textureSize(picture, 0)), way = open > 0. ? travel(size) : vec2(0.);
+    float far = length(way);
+    vec3 c = texelFetch(picture, ivec2(gl_FragCoord.xy), 0).rgb;
+    // while the shutter is open the eye moves on, and a point draws a line. the four pixels
+    // of a square begin at four places. what travels with the eye must not run into it.
+    vec2 odd = mod(floor(gl_FragCoord.xy), 2.);
+    vec4 line = vec4(0.);
+    if (far > 1.5) {
+      float start = (odd.x + 2. * abs(odd.x - odd.y) + .5) / 4.;
+      bool mine = rides(at);
+      line = vec4(c * c, 1.) * .25;
+      for (float i = 0.; i < 4.; i++) {
+        vec2 uv = at + way * ((i + start) / 4. - .5) / size;
+        if (!mine && rides(uv)) continue;
+        vec3 s = textureLod(picture, uv, 0.).rgb;
+        line += vec4(s * s, 1.);
+      }
+    } else {
+      // give the edges back what the moving samples soften, but never more than
+      // the pixels around them have.
+      ivec2 p = ivec2(gl_FragCoord.xy), end = ivec2(size) - 1;
+      vec3 n = texelFetch(picture, ivec2(p.x, min(p.y + 1, end.y)), 0).rgb, s = texelFetch(picture, ivec2(p.x, max(p.y - 1, 0)), 0).rgb;
+      vec3 e = texelFetch(picture, ivec2(min(p.x + 1, end.x), p.y), 0).rgb, w = texelFetch(picture, ivec2(max(p.x - 1, 0), p.y), 0).rgb;
+      vec3 least = min(c, min(min(n, s), min(e, w))), top = max(c, max(max(n, s), max(e, w)));
+      c = clamp(c + (c - .25 * (n + s + e + w)) * sharp * (1. - far / 1.5), least, top);
+    }
+    c *= c;
+    // the square shares what its pixels found.
+    vec4 all4 = line;
+    all4 += dFdx(all4) * (.5 - odd.x) * dFdx(odd.x);
+    all4 += dFdy(all4) * (.5 - odd.y) * dFdy(odd.y);
+    if (line.a > 0.) c = all4.rgb / all4.a;
+    c = mix(free(c), textureLod(glow, at, 0.).rgb, .03) * exposure;
     // what is brighter than white loses its colour, as on film.
     c += max(peak(c) - 1., 0.) * .06;
     // the contrast and the colour of a photograph taken at the same place and hour.
@@ -276,7 +337,8 @@ export function picture(renderer) {
   let depths = [];
 
   const turn = { value: 0 },
-    shown = { value: null };
+    shown = { value: null },
+    open = { value: 0 };
   const list = (make) => ({ value: Array.from({ length: most }, make) });
   const given = {
     light: { value: drawn.texture },
@@ -301,7 +363,7 @@ export function picture(renderer) {
     catchLight = pass({ picture: shown }, spill),
     veil = pass({ bright: { value: bright.texture } }, spread),
     finish = pass(
-      { picture: shown, glow: { value: glow.texture }, exposure: light.exposure, sharp: given.sharp },
+      { ...given, picture: shown, glow: { value: glow.texture }, exposure: light.exposure, open },
       develop,
     );
 
@@ -335,6 +397,8 @@ export function picture(renderer) {
         );
       });
       box.expandByScalar(0.03);
+      // the wheels are not in the body, but they travel with it. they end on the road.
+      box.min.y = Math.min(box.min.y, 0.07);
       boxes.set(body, { box, now: body.matrixWorld.clone(), last: new T.Matrix4() });
     }
     return boxes.get(body);
@@ -371,7 +435,7 @@ export function picture(renderer) {
 
   // paint draws the world through the camera, and the seat in front of it. a
   // share below one draws fewer samples for the same picture.
-  function draw(paint, camera, view, moving, share) {
+  function draw(paint, camera, view, moving, share, dt) {
     const width = Math.round(drawn.width * share),
       height = Math.round(drawn.height * share);
     const k = ++turn.value & 1,
@@ -418,6 +482,7 @@ export function picture(renderer) {
     given.depth.value = depths[k];
     given.pastDepth.value = depths[1 - k];
     given.past.value = history[1 - k].texture;
+    open.value = fresh || dt <= 0 ? 0 : shutter.value / dt;
     if (fresh) {
       renderer.setRenderTarget(history[1 - k]);
       renderer.setClearAlpha(0);

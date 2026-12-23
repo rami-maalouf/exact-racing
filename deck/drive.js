@@ -339,6 +339,7 @@ export function createView(canvas, settings) {
       cockpit?.view,
       moving,
       Math.max(0.5, 0.8 * scale),
+      dt,
     );
     // wait for the new scene to acquire shared shaders before releasing the old materials.
     previousMaterials?.forEach((material) => material.dispose());

@@ -88,6 +88,7 @@ function helicopter(scene) {
     new T.CircleGeometry(5.3, 40).rotateX(-Math.PI / 2).translate(0, 1.62, 0.1),
     new T.ShaderMaterial({
       uniforms: { ...wind }, transparent: true, depthWrite: false, side: T.DoubleSide,
+      blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
       vertexShader: `
         varying vec2 at;
         void main() {
@@ -99,7 +100,7 @@ function helicopter(scene) {
         varying vec2 at;
         void main() {
           float line = abs(sin(1.5 * atan(at.y, at.x) + 23. * flutter));
-          gl_FragColor = vec4(vec3(.03), .1 + .4 * pow(line, 30.));
+          gl_FragColor = vec4(vec3(.03), .2 + .55 * pow(line, 30.));
           #include <colorspace_fragment>
         }`,
     }),
@@ -173,7 +174,8 @@ function birds(scene) {
       fragmentShader: `
         varying vec3 ink, haze, veil;
         void main() {
-          gl_FragColor = vec4(ink * haze + veil, 1.);
+          // nothing of a bird stays where it was in the last frame.
+          gl_FragColor = vec4(ink * haze + veil, .3);
           #include <colorspace_fragment>
         }`,
     }),
