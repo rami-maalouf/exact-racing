@@ -1,0 +1,137 @@
+import * as T from "../three.js";
+import { light } from "../light.js";
+import { layers } from "./layers.js";
+import { lay } from "./plan.js";
+
+// one material for all that is built: it picks a cell of the sheet for each bay
+// of each storey, paints it, and lights it with the picture of the light.
+function plaster(size) {
+  const lamp = new T.TextureLoader().load(new URL("lamp.webp", import.meta.url).href);
+  lamp.flipY = lamp.generateMipmaps = false;
+  lamp.minFilter = T.LinearFilter;
+  return new T.ShaderMaterial({
+    uniforms: {
+      ...light,
+      fronts: { value: layers("fronts.webp", 128, 60, T.SRGBColorSpace) },
+      relief: { value: layers("relief.webp", 128, 60) },
+      lamp: { value: lamp },
+      lampSize: { value: new T.Vector2(...size) },
+    },
+    vertexShader: `
+      #include <light>
+      attribute vec4 paint, skin;
+      attribute vec2 coord, spot;
+      uniform vec2 lampSize;
+      varying vec2 bay, lampAt;
+      varying vec3 world, through, added;
+      flat varying vec4 look;
+      flat varying vec3 colour, beam, facing;
+      flat varying float shutter, turned, ahead;
+      vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
+      void main() {
+        world = position;
+        bay = coord;
+        lampAt = spot / lampSize;
+        look = skin * 255.;
+        // the sheet holds plaster that sends back four fifths of the light.
+        colour = linear(paint.rgb) * 1.25;
+        shutter = paint.a * 255.;
+        facing = normalize(normal);
+        beam = sunlight * max(dot(facing, sun), 0.);
+        // the sheet knows the sun from the left and from straight ahead. from the right is the left in a mirror.
+        vec3 right = abs(facing.y) > .9 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), facing));
+        ahead = step(.77, dot(facing, sun));
+        turned = step(0., dot(sun, right)) == ahead ? 1. : -1.;
+        Air a = airTo(position);
+        through = a.through;
+        added = a.added;
+        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      precision highp sampler2DArray;
+      #include <light>
+      varying vec2 bay, lampAt;
+      varying vec3 world, through, added;
+      flat varying vec4 look;
+      flat varying vec3 colour, beam, facing;
+      flat varying float shutter, turned, ahead;
+      uniform sampler2DArray fronts, relief;
+      uniform sampler2D lamp;
+
+      // the paint of shutters: greens of this coast first, then brown, cream, blue, olive and white.
+      const vec3 tones[8] = vec3[8](vec3(.07, .25, .13), vec3(.13, .36, .27), vec3(.22, .45, .46), vec3(.33, .15, .08),
+        vec3(.70, .64, .52), vec3(.10, .24, .42), vec3(.27, .36, .18), vec3(.90, .87, .80));
+      const int windows[32] = int[32](0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 5, 5, 6, 6, 7, 7);
+
+      uint dice(uint a, uint b, uint c) {
+        uint h = a * 374761393u + b * 668265263u + c * 2246822519u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return h ^ (h >> 16);
+      }
+      // which cell of the sheet this bay shows.
+      float cell(ivec2 at) {
+        int skin = int(look.x + .5);
+        if (skin > 31) return float(skin);
+        uint house = uint(look.y + .5);
+        uint column = dice(house, uint(at.x + 64), 7u);
+        uint here = dice(house, uint(at.x + 64), uint(at.y + 64));
+        if (at.y == 0 && look.z > .5) {
+          uint k = column % 12u;
+          return k < 4u ? 40. + float(k % 3u) : k < 5u ? 43. : k < 8u ? 44. : k < 9u ? 45. : k < 10u ? 46. : 47.;
+        }
+        // a stair or a neighbour behind the wall leaves a whole column without windows.
+        if (column % 7u == 0u) return column % 5u == 0u ? 33. : 32.;
+        if (column % 13u == 1u) return 35.;
+        return float(skin + windows[here % 32u]);
+      }
+
+      void main() {
+        ivec2 which = ivec2(floor(bay));
+        float layer = cell(which);
+        vec3 at = vec3(bay.x * turned, -bay.y, layer);
+        vec3 c = texture(fronts, at).rgb;
+        vec3 r = texture(relief, at).rgb;
+        vec3 l = texture2D(lamp, lampAt).rgb;
+        float wall = smoothstep(.74, .92, r.b);
+        float leaf = 1. - smoothstep(.1, .18, abs(r.b - .66));
+        // the ground floor is darker where hands and rain reach it, with a course of stone above.
+        vec3 plaster = colour;
+        if (look.x < 31.5) plaster *= which.y == 0 ? .74 : 1. - .16 * smoothstep(.5, 0., bay.y - 1.);
+        if (look.x < 31.5 && abs(bay.y - 1.02) < .035) plaster = vec3(.95, .86, .70);
+        c *= mix(vec3(1.), plaster, wall) * mix(vec3(1.), tones[int(shutter + .5) & 7] * 1.7, leaf);
+        float share = mix(r.r, r.g, ahead) * 2.;
+        float open = l.g * l.g;
+        vec3 lit = c * (skyAbove * open + beam * share * l.r + sunlight * vec3(1., .82, .62) * l.b * l.b * .5);
+        float glass = 1. - smoothstep(.06, .26, r.b);
+        if (glass > 0.) {
+          // no two panes hang quite straight, so each shows another piece of the sky.
+          uint h = dice(uint(look.y + .5), uint(which.x + 64), uint(which.y + 80));
+          vec3 lean = vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 255. - .5;
+          vec3 way = normalize(world - cameraPosition);
+          vec3 n = normalize(facing + lean * .05);
+          vec3 ray = reflect(way, n);
+          float mirror = .06 + .94 * pow(1. - max(dot(-way, n), 0.), 5.);
+          float blaze = pow(max(dot(ray, sun), 0.), 900.) * 30.;
+          lit += glass * mirror * (skyLight(ray, .1) + sunlight * blaze * l.r) * min(1., open * 2.);
+        }
+        gl_FragColor = vec4(lit * through + added, 1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+export function town(scene, lists) {
+  const built = lay(lists).finish(512);
+  const shape = new T.BufferGeometry();
+  const put = (name, array, size, normalized = false) => shape.setAttribute(name, new T.BufferAttribute(array, size, normalized));
+  put("position", built.position, 3);
+  put("normal", built.normal, 4, true);
+  put("coord", built.coord, 2);
+  put("spot", built.spot, 2);
+  put("paint", built.paint, 4, true);
+  put("skin", built.skin, 4, true);
+  shape.setIndex(new T.BufferAttribute(built.index, 1));
+  const mesh = new T.Mesh(shape, plaster(built.size));
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+}
