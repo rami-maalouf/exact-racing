@@ -57,6 +57,14 @@ export function garage(lighting) {
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb };
+// the middle and the size of the glass over the left headlamp, in metres.
+const lenses = {
+  gt3: [[0.66, 0.67, 2], [0.175, 0.175, 0.2]],
+  m3: [[0.6, 0.675, 2.3], [0.21, 0.08, 0.16]],
+  g63: [[0.645, 0.905, 2.23], [0.14, 0.14, 0.12]],
+  vector: [[0.66, 0.6, 2.05], [0.2, 0.11, 0.22]],
+};
+lenses.touring = lenses.gt3;
 // the eye collects light for about this many seconds, so a fast wheel blurs.
 const glance = 1 / 100;
 // radians that the top of a front and a rear tyre leans towards the car.
@@ -88,8 +96,13 @@ function createCar(id, index, source, plate, lighting) {
     halfTrack: Math.abs(rear.x),
     width: rig.body.userData.widths[0] / 2,
   };
-  const { uniforms, stand } = standing();
-  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms));
+  const { uniforms, stand } = standing(rig.body.userData.axles);
+  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { lens: lenses[id] }));
+  const discs = rig.wheels.map((wheel) => {
+    const heat = { value: 0 };
+    wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat }));
+    return heat;
+  });
   const shadow = vehicleShadow(spec, rig, {
     trackSun: light.sun,
     trackShade: light.sunShade,
@@ -123,6 +136,7 @@ function createCar(id, index, source, plate, lighting) {
       wheel.userData.hub.rotation.x = spin[i];
       wheel.userData.stand(spin[i], rig.radius - tyre.squash, side * wheel.rotation.z, tread * glance);
       wheel.userData.whirl((tread * glance) / rig.radius);
+      discs[i].value = car["disc" + tyre.name] ?? 0;
     });
     rig.body.position.y = body.up;
     rig.body.rotation.set(-body.nose, 0, -body.right);

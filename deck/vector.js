@@ -128,6 +128,8 @@ export function motor(source, tag, lettering) {
         }
         rubber.color.setRGB(1.46, 1.46, 1.46);
       }
+      // every brake has its own heat.
+      if (mesh.material.name === "Rim") mesh.material = mesh.material.clone();
       if (mesh.material.name === "Rubber") {
         const tread = tyre(mesh.material);
         mesh.material = tread.material;
