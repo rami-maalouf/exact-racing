@@ -258,7 +258,7 @@ impl Car {
             // squeeze the pedal towards the target instead of tapping at it.
             let target = (force + engine) / (spec.thrust(v) + engine);
             let pedal = if v > 9. && target > 0. {
-                self.throttle + 0.22 * (target - self.throttle)
+                self.throttle + 0.45 * (target - self.throttle)
             } else {
                 target
             };
