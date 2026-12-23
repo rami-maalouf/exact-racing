@@ -7,6 +7,7 @@ import { asphalt, barriers } from "./road.js";
 import { grandstands, loadStand } from "./grandstands.js";
 import { paddock } from "./paddock.js";
 import { signals } from "./signals.js";
+import { flags } from "./flags.js";
 import { landmarks } from "./landmarks.js";
 import { support } from "./support.js";
 import { banks } from "./banks.js";
@@ -22,6 +23,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   ]);
   parts.catch(() => {});
   const ctx = { ...kit(scene, track, texture), turn };
+  ctx.flags = flags(ctx);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens, bodies;
   [ctx.land, , ctx.forest, bodies] = await parts;
@@ -55,5 +57,6 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
     roll(state);
     update(state);
     screens(state);
+    ctx.flags.update(state);
   };
 }

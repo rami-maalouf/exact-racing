@@ -1,6 +1,7 @@
 // what lives around the road: the helicopter of the television, which follows the car, and
 // birds that sit beside the road and leave when a car comes. the processor moves one point
 // for each of them, the graphics card does the rest.
+import { haze } from "./haze.js";
 import { light } from "./light.js";
 import * as T from "./three.js";
 import { position } from "./track.js";
@@ -88,6 +89,7 @@ function helicopter(scene) {
     new T.CircleGeometry(5.3, 40).rotateX(-Math.PI / 2).translate(0, 1.62, 0.1),
     new T.ShaderMaterial({
       uniforms: { ...wind }, transparent: true, depthWrite: false, side: T.DoubleSide,
+      blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
       vertexShader: `
         varying vec2 at;
         void main() {
@@ -99,13 +101,14 @@ function helicopter(scene) {
         varying vec2 at;
         void main() {
           float line = abs(sin(1.5 * atan(at.y, at.x) + 23. * flutter));
-          gl_FragColor = vec4(vec3(.03), .1 + .4 * pow(line, 30.));
+          gl_FragColor = vec4(vec3(.03), .2 + .55 * pow(line, 30.));
           #include <colorspace_fragment>
         }`,
     }),
   );
   const group = new T.Group();
   group.add(body, rotor);
+  group.visible = false;
   scene.add(group);
   const { at, pace, push, step } = flight(), nose = new T.Vector3();
   let turn = 0;
@@ -113,6 +116,7 @@ function helicopter(scene) {
     const car = state.cars[0];
     step(state, track, dt);
     group.position.copy(at);
+    group.visible = true;
     // it looks where it flies, and at the car when it hangs still. it leans into what pushes it.
     const speed = pace.length(), p = position(track, car.s, car.offset);
     nose.set(p.x - at.x, 0, p.z - at.z).normalize().multiplyScalar(4).add(pace);
@@ -173,7 +177,8 @@ function birds(scene) {
       fragmentShader: `
         varying vec3 ink, haze, veil;
         void main() {
-          gl_FragColor = vec4(ink * haze + veil, 1.);
+          // nothing of a bird stays where it was in the last frame.
+          gl_FragColor = vec4(ink * haze + veil, .3);
           #include <colorspace_fragment>
         }`,
     }),
@@ -222,6 +227,7 @@ export function life(scene) {
   const fly = helicopter(scene), flutter = birds(scene);
   // after the picture knows where the cars are. the sound finds the helicopter in the state.
   return (state, track, dt) => {
+    haze.heat(state, track);
     if (state.paused) dt = 0;
     state.helicopter = fly(state, track, dt);
     flutter(state, track, dt);

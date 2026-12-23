@@ -512,7 +512,7 @@ export function createView(canvas, settings) {
     moveSky(calm.matches ? 0 : seconds);
     stage.update(seconds, camera, state);
     const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
-    for (const model of ghosts.values()) if (model.root.visible) moving.push(model.root);
+    for (const model of ghosts.values()) if (model.root.visible) moving.push(model.body);
     film.draw(
       () => {
         if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);
