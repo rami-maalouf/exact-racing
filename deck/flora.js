@@ -36,6 +36,10 @@ const common = `
   }
 `;
 
+// the picture and the leaves of a plant change places through a fine screen.
+const screen = `
+  float screen() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }`;
+
 const card = {
   vertexShader: `
     ${common}
@@ -77,6 +81,7 @@ const card = {
     }`,
   fragmentShader: `
     ${common}
+    ${screen}
     uniform sampler2D sheet, shine;
     uniform float strong;
     varying vec4 vAt;
@@ -98,9 +103,7 @@ const card = {
       // a small picture of a thin plant loses its outline, so give it back.
       vec2 texel = vec2(textureSize(sheet, 0));
       float small = max(0., .5 * log2(max(dot(dx * texel, dx * texel), dot(dy * texel, dy * texel))));
-      float cover = c.a * (1. + small * .3);
-      // where the leaves take over, the picture shrinks from its edge.
-      if (cover < mix(1.02, .5, vHow.w)) discard;
+      if (c.a * (1. + small * .3) < .5 || vHow.w < screen()) discard;
       float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
       vec3 glow = ambient(OPEN) + sunlight * (lit * lit * strong * reach);
       gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
@@ -133,6 +136,7 @@ const leafy = {
     }`,
   fragmentShader: `
     ${common}
+    ${screen}
     precision highp sampler2DArray;
     uniform sampler2DArray leaves;
     varying vec3 vCoord;
@@ -142,9 +146,7 @@ const leafy = {
       vec4 c = texture(leaves, vCoord, lodShift);
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
       float small = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * float(textureSize(leaves, 0).x * textureSize(leaves, 0).x)));
-      float cover = c.a * (1. + small * .3);
-      // the leaves grow in while the picture still stands.
-      if (cover < mix(1.02, .36, vGlow.w)) discard;
+      if (c.a * (1. + small * .3) < .36 || vGlow.w < screen()) discard;
       gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), 1.);
       #include <colorspace_fragment>
     }`,
