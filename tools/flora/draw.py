@@ -1,6 +1,6 @@
-# runs in blender: draws plants from all sides, once under an open sky and once in
-# the sun of a circuit. each circuit has one sun, so its light is in the picture.
-#   blender -b -P tools/flora/draw.py -- <folder> <bearing of the sun> <height of the sun> <kinds> [views] [pixels] [samples]
+# runs in blender: draws the plants of a circuit from all sides, once under an open
+# sky and once in its sun. each circuit has one sun, so the light is in the picture.
+#   blender -b -P tools/flora/draw.py -- <folder> <set of grow.py> [samples] [only these kinds, with commas]
 import math, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bpy, numpy as np
@@ -8,8 +8,9 @@ from mathutils import Vector
 import grow
 
 words = sys.argv[sys.argv.index("--") + 1:]
-folder, bearing, height = pathlib.Path(words[0]), math.radians(float(words[1])), math.radians(float(words[2]))
-names, views, tall, samples = words[3].split(","), *(int(v) for v in (words[4:] + ["8", "320", "64"][len(words) - 4:]))
+folder, spec, samples = pathlib.Path(words[0]), grow.sets[words[1]], int((words[2:] + ["96"])[0])
+bearing, height = (math.radians(v) for v in spec["sun"])
+only = words[3].split(",") if len(words) > 3 else None
 folder.mkdir(parents=True, exist_ok=True)
 start = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -75,25 +76,31 @@ scene.render.use_persistent_data = True
 scene.render.image_settings.file_format = "OPEN_EXR"; scene.render.image_settings.color_mode = "RGBA"; scene.render.image_settings.color_depth = "16"
 scene.view_settings.view_transform = "Raw"
 
-for name in names:
-    plant = grow.kinds[name]()
-    parts = [solid("leaves", *grow.faces(plant), leaf)]
+# the clumps for the plants beside the road need one view and no sun. the light on them comes from the packer.
+asked = list(dict.fromkeys(l for kind in spec["kinds"] if kind in grow.dresses for l in grow.dresses[kind](grow.kinds[kind]()).layers))
+work = [(kind, grow.kinds[kind], views, tall * 2, ("sky", "sun")) for kind, (views, tall) in spec["kinds"].items()] + [(f"clump-{layer}", grow.clumps[layer], 1, spec["leaf"] * 3, ("sky",)) for layer in asked]
+for name, make, views, tall, lights in work:
+    if only and name not in only: continue
+    plant = make()
+    leaves = grow.faces(plant)
+    parts = [solid("leaves", *leaves, leaf)]
     bark = plant.wood(14)
     if len(bark[0]): parts.append(solid("wood", bark[0], bark[1], wood))
-    place = np.concatenate([np.concatenate([v for v in (grow.faces(plant)[0].reshape(-1, 3), bark[0].reshape(-1, 3))])])
+    place = np.concatenate([leaves[0].reshape(-1, 3), bark[0].reshape(-1, 3)])
     # one frame for all views: as wide as the widest, and the ground is its lower edge.
-    half, high = float(np.hypot(place[:, 0], place[:, 1]).max()) * 1.02, float(place[:, 2].max()) * 1.01
+    half, high = (0.5, 1.0) if views == 1 else (float(np.hypot(place[:, 0], place[:, 1]).max()) * 1.02, float(place[:, 2].max()) * 1.01)
     scale = tall / high
     scene.render.resolution_x, scene.render.resolution_y = 2 * round(half * scale), tall
     lens.ortho_scale = max(2 * half, high)
     for view in range(views):
-        a = bearing + view * 2 * math.pi / views
+        # a clump faces south, a plant is seen from every eighth of a turn, beginning at the side of the sun.
+        a = math.pi if views == 1 else bearing + view * math.pi / 4
         camera.location = (math.sin(a) * 150, math.cos(a) * 150, high / 2)
         camera.rotation_euler = (math.pi / 2, 0, math.pi - a)
-        for light in ("sky", "sun"):
+        for light in lights:
             lamp.energy, back.inputs[1].default_value = (0, 1) if light == "sky" else (math.pi, 0)
             scene.render.filepath = str(folder / f"{name}-{view}-{light}.exr")
             bpy.ops.render.render(write_still=True)
     np.save(folder / f"{name}.npy", np.array([half, high, plant.height]))
     print(f"{time.time() - start:6.1f}s drew {name}: {len(parts[0].data.polygons)} leaves", flush=True)
-    for part_ in parts: bpy.data.objects.remove(part_, do_unlink=True)
+    for part in parts: bpy.data.objects.remove(part, do_unlink=True)

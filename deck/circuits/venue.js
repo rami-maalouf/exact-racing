@@ -11,13 +11,13 @@ import { banks } from "./banks.js";
 export function buildGrandPrix(scene, track, texture) {
   const ctx = kit(scene, track, texture);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
-  let screens, flags;
+  let screens;
   landscape(ctx, (ground, trees) => {
     const crowd = grandstands(ctx);
     paddock(ctx);
     landmarks(ctx, ground);
     screens = support(ctx, ground);
-    flags = banks(ctx, crowd, ground, trees);
+    banks(ctx, crowd, ground, trees);
   });
   const roll = asphalt(ctx);
   barriers(ctx);
@@ -28,6 +28,5 @@ export function buildGrandPrix(scene, track, texture) {
     roll(state);
     update(state);
     screens(state);
-    flags(time);
   };
 }

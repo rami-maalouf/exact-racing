@@ -3,6 +3,7 @@ import { vehicleShadow } from "./shadows.js";
 import { carLoader, motor } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
+import { exhaust } from "./exhaust.js";
 import { ride } from "./ride.js";
 import { colours } from "./team.js";
 
@@ -91,6 +92,7 @@ function createCar(id, index, source, plate, lighting) {
   root.add(shadow, rig.body, rig.tyres, ...rig.wheels);
   const spin = rig.wheels.map(() => 0);
   const springs = ride(spec, contact);
+  const pipes = exhaust(id);
   const camber = cambers[id];
   function update(car, dt, distance, road, track) {
     const relative = road ? car.h - road.h : 0;
@@ -98,8 +100,9 @@ function createCar(id, index, source, plate, lighting) {
     rig.distance(distance);
     if (road) springs.step(car, track, dt, road);
     else springs.rest();
-    // the cameras, the sound and the dust follow the same springs.
+    // the cameras, the sound and the dust follow the same springs and the same fire.
     car.ride = springs;
+    car.fire = pipes.step(car, dt);
     const { body, tyres } = springs;
     rig.wheels.forEach((wheel, i) => {
       const { x, z } = wheel.position, side = Math.sign(x);

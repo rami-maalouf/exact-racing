@@ -1,274 +1,197 @@
+// what the tyres leave behind: rubber on the road, ruts in the gravel, and everything
+// that they throw into the air. it all starts at the contact patch of the wheel that the
+// ride (ride.js) moves, so what a player sees fly is what the car feels and sounds like.
+import { ring as marks } from "./marks.js";
+import { particles } from "./particles.js";
 import * as T from "./three.js";
+import { blow, wind } from "./wind.js";
 
-const clamp = T.MathUtils.clamp;
-
-// one bounded ring of contact patches for the whole field. adjacent quads
-// share the exact tyre edges even when the body rotates through a spin.
-function rubber(scene) {
-  const capacity = 2048;
-  const geometry = new T.BufferGeometry();
-  const positions = new T.BufferAttribute(new Float32Array(capacity * 12), 3).setUsage(T.DynamicDrawUsage);
-  const tint = new T.BufferAttribute(new Float32Array(capacity * 16), 4).setUsage(T.DynamicDrawUsage);
-  const indices = [],
-    uv = [];
-  for (let i = 0; i < capacity; i++) {
-    const k = i * 4;
-    indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
-    uv.push(0, 0, 1, 0, 0, 1, 1, 1);
-  }
-  geometry.setIndex(indices);
-  geometry.setAttribute("position", positions);
-  geometry.setAttribute("color", tint);
-  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  const image = document.createElement("canvas");
-  image.width = 128;
-  image.height = 32;
-  const c = image.getContext("2d");
-  for (let x = 0; x < 128; x++) {
-    const edge = Math.min(1, x / 14, (127 - x) / 14);
-    c.fillStyle = "rgba(9,10,12," + edge * (0.87 + 0.11 * Math.sin(x * 3.7)) + ")";
-    c.fillRect(x, 0, 1, 32);
-  }
-  const map = new T.CanvasTexture(image);
-  map.colorSpace = T.SRGBColorSpace;
-  const material = new T.MeshBasicMaterial({
-    map,
-    vertexColors: true,
-    side: T.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-  });
-  material.forceSinglePass = true;
-  const mesh = new T.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -2;
-  mesh.visible = false;
-  scene.add(mesh);
-  let cursor = 0,
-    count = 0;
-  return {
-    clear() {
-      cursor = count = 0;
-      mesh.visible = false;
-    },
-    add(w, x, y, z, dx, dy, dz, alpha) {
-      const k = cursor * 4;
-      positions.setXYZ(k, w.x - w.dx, w.y - w.dy, w.z - w.dz);
-      positions.setXYZ(k + 1, w.x + w.dx, w.y + w.dy, w.z + w.dz);
-      positions.setXYZ(k + 2, x - dx, y - dy, z - dz);
-      positions.setXYZ(k + 3, x + dx, y + dy, z + dz);
-      for (let i = 0; i < 4; i++) tint.setXYZW(k + i, 1, 1, 1, i < 2 ? w.alpha : alpha);
-      for (const attribute of [positions, tint]) {
-        attribute.addUpdateRange(k * attribute.itemSize, 4 * attribute.itemSize);
-        attribute.needsUpdate = true;
-      }
-      cursor = (cursor + 1) % capacity;
-      count = Math.min(count + 1, capacity);
-      geometry.setDrawRange(0, count * 6);
-      mesh.visible = true;
-    },
-  };
-}
-
-// a single translucent batch holds drifting particles and short-lived sparks.
-function spray(scene) {
-  const pool = Array.from({ length: 96 }, () => ({ life: 0 }));
-  const plane = new T.PlaneGeometry(1, 1);
-  const opacity = new T.InstancedBufferAttribute(new Float32Array(pool.length), 1);
-  plane.setAttribute("opacityScale", opacity);
-  const material = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `
-      attribute float opacityScale;
-      varying vec2 xy;
-      varying vec4 tint;
-      void main() {
-        xy=uv*2.-1.;
-        tint=vec4(instanceColor,opacityScale);
-        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-      }`,
-    fragmentShader: `
-      varying vec2 xy;
-      varying vec4 tint;
-      void main() {
-        float r=dot(xy,xy);
-        // a pale veil over a dark road counts for more in linear light.
-        gl_FragColor=vec4(tint.rgb,pow(tint.a*(1.-smoothstep(.0,1.,r)),1.35));
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new T.InstancedMesh(plane, material, pool.length);
-  mesh.frustumCulled = false;
-  mesh.visible = false;
-  mesh.renderOrder = 1;
-  scene.add(mesh);
-  const axis = new T.Object3D();
-  const smoke = new T.Color(0xdce0e5),
-    dust = new T.Color(0xd2b28d),
-    fire = new T.Color(0xffbd62);
-  let index = 0;
-  return {
-    clear() {
-      for (const p of pool) p.life = 0;
-      mesh.visible = false;
-    },
-    emit(x, ground, z, vx, vz, kind, amount) {
-      const p = pool[index];
-      index = (index + 1) % pool.length;
-      p.spark = kind === "spark";
-      p.duration = p.spark ? 0.14 + Math.random() * 0.2 : 0.47 + Math.random() * 0.34;
-      p.life = p.duration;
-      p.x = x;
-      p.z = z;
-      p.ground = ground;
-      p.y = p.spark ? 0.27 : 0.23;
-      p.vx = vx + (Math.random() - 0.5) * (p.spark ? 8 : 1.4);
-      p.vz = vz + (Math.random() - 0.5) * (p.spark ? 8 : 1.4);
-      p.vy = p.spark ? Math.random() * 2.5 : 0.45 + Math.random() * 0.81;
-      p.colour = p.spark ? fire : kind === "dust" ? dust : smoke;
-      p.alpha = amount;
-    },
-    draw(dt, camera) {
-      let count = 0;
-      for (const p of pool) {
-        if (p.life <= 0) continue;
-        p.life -= dt;
-        if (p.life <= 0) continue;
-        p.x += p.vx * dt;
-        p.z += p.vz * dt;
-        p.y += p.vy * dt;
-        if (p.spark) p.vy -= 9.81 * dt;
-        if (p.y < 0) {
-          p.life = 0;
-          continue;
-        }
-        const t = 1 - p.life / p.duration;
-        const size = p.spark ? 0.118 : 0.71 + 1.72 * t;
-        axis.position.set(p.x, p.ground + p.y, p.z);
-        axis.scale.set(size, p.spark ? 0.048 : size * 0.84, 1);
-        axis.quaternion.copy(camera.quaternion);
-        axis.updateMatrix();
-        mesh.setMatrixAt(count, axis.matrix);
-        mesh.setColorAt(count, p.colour);
-        opacity.setX(count, p.alpha * (1 - t) * (p.spark ? 1 : Math.min(1, t * 11)));
-        count++;
-      }
-      mesh.visible = count > 0;
-      mesh.count = count;
-      if (!count) return;
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = opacity.needsUpdate = true;
-    },
-  };
-}
+const { clamp, smoothstep } = T.MathUtils;
+const spread = (width) => (Math.random() - 0.5) * width;
+const colour = (r, g, b) => new T.Color().setRGB(r, g, b);
+const smoke = colour(0.8, 0.81, 0.84), rubber = colour(0.03, 0.03, 0.033), fire = colour(9, 5.4, 2.1);
+const flame = colour(1.6, 0.52, 0.1), root = colour(0.3, 0.55, 1.7), soot = colour(0.16, 0.15, 0.14);
+const turf = [colour(0.1, 0.14, 0.035), colour(0.075, 0.1, 0.03), colour(0.1, 0.07, 0.04)];
+const straw = colour(0.36, 0.33, 0.2);
+// the traps of the ardennes are pale and creamy, those of styria grey, and the coast has sand.
+const stones = { spa: colour(0.6, 0.53, 0.42), spielberg: colour(0.47, 0.46, 0.43), aurelia: colour(0.62, 0.48, 0.31) };
+// single stones are paler or darker than the dust of all.
+const gravel = Object.fromEntries(Object.entries(stones).map(([key, tone]) => [key, [0.5, 0.95, 1.4].map((k) => tone.clone().multiplyScalar(k))]));
+// angles in radians at which a tyre gives its best, to turn a share of the grip into metres.
+const best = 0.11;
+// metres from the eye beyond which nobody sees what a tyre throws.
+const far = 170;
 
 export function tyreTraces(scene) {
-  const marks = rubber(scene),
-    air = spray(scene);
-  const cars = [];
+  const lines = marks(scene), air = particles(scene), cars = [];
   let lastTime = -1;
+
+  // a number of births in this frame that keeps its remainder for the next one.
+  function births(w, name, rate, dt) {
+    w[name] = (w[name] ?? Math.random()) + rate * Math.min(dt, 0.05);
+    const count = Math.floor(w[name]);
+    w[name] -= count;
+    return count;
+  }
+
+  function throwUp(w, t, c, dt, track, x, y, z, vx, vz, sn, cs, slip, use, spinning) {
+    const speed = Math.abs(c.speed), rear = t.x < 0, side = t.y < 0 ? -1 : 1;
+    const loose = Math.min(1, t.gravel + t.grass);
+    const stone = stones[track.key], chips = gravel[track.key];
+    // smoke: rubber that slides under load, more when it is hot.
+    const heat = clamp(((c["surface" + t.name] ?? 95) - 55) / 60, 0.3, 1);
+    const burn = smoothstep(use, 1.3, 3) * smoothstep(slip, 3, 13) * (1 - loose) * heat * Math.min(1.4, t.load / 2.45);
+    for (let n = births(w, "smoke", 34 * burn, dt); n > 0; n--) {
+      const big = 0.7 + 0.6 * Math.random();
+      air.add(
+        "cloud", x - sn * 0.12, y + 0.1, z + cs * 0.12,
+        vx * 0.3 - sn * spinning * 0.16 + spread(1.3), 0.35 + 0.6 * Math.random(), vz * 0.3 + cs * spinning * 0.16 + spread(1.3),
+        (0.9 + 1.5 * burn) * big, 0.42, (1.1 + 2.1 * burn) * big, 0.08 + 0.21 * burn, y, smoke,
+      );
+    }
+    // after the gravel a tyre carries stones and dust back to the road for a while.
+    w.dirt = Math.max(t.gravel, (w.dirt ?? 0) * Math.exp(-dt * (0.25 + speed / 45)));
+    const carried = t.gravel > 0.5 ? 1 : 0.22 * w.dirt * (1 - loose);
+    const plough = Math.min(1, slip / 9);
+    if (carried > 0.03 && speed + Math.abs(spinning) > 2.5) {
+      const dust = carried * (rear ? 17 : 6) * (Math.min(1, speed / 16) + 0.7 * plough);
+      for (let n = births(w, "dust", dust, dt); n > 0; n--) {
+        const big = 0.7 + 0.6 * Math.random();
+        air.add(
+          "cloud", x - sn * 0.2, y + 0.12, z + cs * 0.2,
+          vx * 0.42 + spread(2.4), 0.5 + 1.1 * Math.random(), vz * 0.42 + spread(2.4),
+          (1.5 + 1.3 * Math.random()) * big, 0.6, (1.7 + 0.03 * speed) * big, (0.3 + 0.24 * plough) * Math.min(1, 2 * carried), y, stone,
+        );
+      }
+      const bits = carried * Math.min(130, speed * 3.4 + Math.abs(spinning) * 6 + 80 * plough);
+      const across = c.lateral + c.yaw * t.x;
+      for (let n = births(w, "stones", bits, dt); n > 0; n--) {
+        const kick = Math.random() ** 1.6, back = spinning * 0.5 * Math.random();
+        air.add(
+          "chip", x + cs * spread(0.24), y + 0.03, z + sn * spread(0.24),
+          vx * (0.25 + 0.6 * Math.random()) - sn * back + cs * (across * 0.4 * kick + side * 1.4 * Math.random()) + spread(1.6),
+          0.6 + kick * (1.6 + 0.11 * speed + 0.12 * Math.abs(spinning)),
+          vz * (0.25 + 0.6 * Math.random()) + cs * back + sn * (across * 0.4 * kick + side * 1.4 * Math.random()) + spread(1.6),
+          0.9 + 0.6 * Math.random(), 0.011 + 0.022 * Math.random() ** 3, 0, 1, y, chips[Math.floor(3 * Math.random())],
+        );
+      }
+    }
+    if (t.grass > 0.4 && speed > 4) {
+      for (let n = births(w, "turf", Math.min(34, speed * 0.7 + 30 * plough), dt); n > 0; n--) {
+        const kick = Math.random();
+        air.add(
+          "chip", x + cs * spread(0.26), y + 0.03, z + sn * spread(0.26),
+          vx * (0.2 + 0.5 * Math.random()) + spread(2.4), 0.8 + kick * (1.4 + 0.09 * speed), vz * (0.2 + 0.5 * Math.random()) + spread(2.4),
+          0.8 + 0.5 * Math.random(), 0.02 + 0.05 * Math.random() ** 2, 0, 1, y, turf[Math.floor(3 * Math.random())],
+        );
+      }
+      for (let n = births(w, "hay", (rear ? 7 : 3) * Math.min(1, speed / 25), dt); n > 0; n--)
+        air.add("cloud", x, y + 0.1, z, vx * 0.4 + spread(2), 0.5 + Math.random(), vz * 0.4 + spread(2), 1.1 + Math.random(), 0.5, 1.7, 0.13, y, straw);
+    }
+    // a kerb is never clean. its first tooth knocks the dust off.
+    if (t.blow > 0.3 && t.kerb > 0.3 && speed > 18) {
+      for (let n = 0; n < 2; n++)
+        air.add("cloud", x, y + 0.08, z, vx * 0.45 + spread(1.5), 0.3 + 0.5 * Math.random(), vz * 0.45 + spread(1.5), 0.8 + 0.5 * Math.random(), 0.35, 1.3, 0.1, y, stone);
+    }
+    // crumbs of rubber lie beside the line that everybody drives.
+    const p = track.at(t.s), out = Math.abs(t.side) / p.half;
+    if (out > 0.72 && out < 1 && speed > 14 && !loose) {
+      for (let n = births(w, "crumbs", 5 * Math.min(1, speed / 40), dt); n > 0; n--)
+        air.add("chip", x, y + 0.03, z, vx * (0.3 + 0.4 * Math.random()) + spread(2), 0.7 + 2.4 * Math.random(), vz * (0.3 + 0.4 * Math.random()) + spread(2), 0.8, 0.012 + 0.016 * Math.random(), 0, 1, y, rubber);
+    }
+  }
+
+  // sparks from the floor of the formula car and from a body on a wall.
+  function strike(history, c, dt, x, y, z, vx, vz, sn, cs, { grade, bank }) {
+    const { body, knock } = c.ride, right = -c.ride.tyres[0].y;
+    for (let n = births(history, "floor", 4200 * body.scrape * Math.min(1, Math.abs(c.speed) / 40), dt); n > 0; n--) {
+      const along = -0.9 + 1.1 * Math.random(), across = spread(0.34), keep = 0.55 + 0.42 * Math.random();
+      air.add(
+        "spark", x + sn * along + cs * across, y + 0.02 + grade * along + bank * across, z - cs * along + sn * across,
+        vx * keep + spread(3.4), 0.3 + 3 * Math.random() ** 2, vz * keep + spread(3.4),
+        0.2 + 0.6 * Math.random() ** 2, 0.004 + 0.009 * Math.random() ** 3, 0, 1, y, fire,
+      );
+    }
+    const wall = knock.force > 1.5 ? Math.min(60, 8 * knock.force) : 0;
+    if (wall) history.at = [Math.sign(knock.y || 1) * Math.min(right + 0.12, Math.abs(knock.y) + 0.2), knock.x];
+    // the impact of the simulation only fades. a value that stays up is a body that rubs.
+    const rubs = history.at && c.impact > 0.05 && c.impact > (history.impact ?? 0) * Math.exp(-6 * dt) + 0.02;
+    history.impact = c.impact;
+    const count = Math.floor(wall) + births(history, "rail", rubs ? 5 * Math.min(18, Math.abs(c.speed)) : 0, dt);
+    for (let n = count; n > 0; n--) {
+      const [across, along] = history.at, keep = 0.35 + 0.5 * Math.random(), away = -Math.sign(across) * 3.5 * Math.random();
+      air.add(
+        "spark", x + cs * across + sn * along, y + 0.25 + 0.4 * Math.random() + grade * along + bank * across, z + sn * across - cs * along,
+        vx * keep + cs * away + spread(3), 0.5 + 3.5 * Math.random(), vz * keep + sn * away + spread(3),
+        0.2 + 0.5 * Math.random(), 0.01 + 0.012 * Math.random(), 0, 1, y, fire,
+      );
+    }
+  }
+
+  // a bang in the pipes: a short flame, blue at its root, and a puff of soot.
+  function burst({ ends, size, ago }, x, y, z, vx, vz, sn, cs, { grade, bank }) {
+    for (const [right, up, along] of ends) {
+      const a = x + sn * along + cs * right, b = z - cs * along + sn * right, high = y + up + grade * along + bank * right;
+      const out = Math.abs(right) > 0.8 ? Math.sign(right) * 5 : 0, back = out ? 0 : 7;
+      for (let n = 0; n < 4; n++) {
+        const push = 0.3 + 0.7 * Math.random();
+        air.add(
+          "flame", a, high, b, vx - sn * back * push + cs * out * push + spread(0.8), 0.5 * Math.random(), vz + cs * back * push + sn * out * push + spread(0.8),
+          0.05 + 0.09 * size * Math.random() - ago * 0.5, 0.11 + 0.1 * size, 0.55 * size, 1, y, n ? flame : root,
+        );
+      }
+      air.add("cloud", a, high, b, vx * 0.7, 0.4, vz * 0.7, 0.6, 0.16, 0.7, 0.1 * size, y, soot);
+    }
+  }
+
   return (state, dt, camera, track, contact) => {
+    if (!state.paused) blow(Math.max(0, Math.min(0.1, dt)));
     const reset = state.phase === "menu" || state.phase === "grid" || state.time < lastTime || state.cut;
     lastTime = state.time;
     if (reset) {
       if (cars.length) {
-        marks.clear();
+        lines.clear();
         air.clear();
         cars.length = 0;
+      }
+      if (state.phase !== "menu") {
+        lines.load();
+        air.load();
       }
       return;
     }
     if (state.paused || state.phase !== "racing" || dt <= 0) return;
-    // use the visible tread centres and widths, including the chassis offset.
-    const { rear, front, halfTrack, width } = contact;
-    for (let i = 0; i < state.cars.length; i++) {
-      const c = state.cars[i];
-      const history = (cars[i] ??= {
-        hits: 0,
-        slide: 0,
-        wheels: [
-          { side: -1, rate: 0, key: "slideRL" },
-          { side: 1, rate: 0, key: "slideRR" },
-          { side: -1, rate: 0, key: "slideFL", front: true },
-          { side: 1, rate: 0, key: "slideFR", front: true },
-        ],
+    const { width } = contact;
+    air.begin(Math.min(0.1, dt));
+    state.cars.forEach((c, i) => {
+      const history = (cars[i] ??= { wheels: c.ride.tyres.map(() => ({})) });
+      const p = track.at(c.s), sn = Math.sin(c.h), cs = Math.cos(c.h), turn = c.h - p.h;
+      const x = p.x + c.offset * Math.cos(p.h), z = p.z + c.offset * Math.sin(p.h);
+      const vx = sn * c.speed + cs * c.lateral, vz = -cs * c.speed + sn * c.lateral;
+      wind.windCars.value[i].set(x, z, vx, vz);
+      const near = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < far ** 2;
+      const floor = p.y + c.offset * p.bank;
+      air.along(vx, p.grade * c.speed + p.bank * c.lateral, vz, 0);
+      if (near && c.fire.size) burst(c.fire, x, floor, z, vx, vz, sn, cs, p);
+      air.along(vx, p.grade * c.speed + p.bank * c.lateral, vz, Math.min(0.1, dt));
+      if (near) strike(history, c, dt, x, floor, z, vx, vz, sn, cs, p);
+      c.ride.tyres.forEach((t, k) => {
+        const w = history.wheels[k], a = x + sn * t.x + cs * t.y, b = z - cs * t.x + sn * t.y;
+        const y = p.y + t.side * p.bank + p.grade * (t.x * Math.cos(turn) - t.y * Math.sin(turn)) + Math.max(0, t.ground);
+        // how fast the rubber moves over the ground, along the car and across it.
+        const spinning = (c["spin" + t.name] ?? c.speed) - c.speed;
+        const angle = c["angle" + t.name] ?? 0, use = Math.hypot(angle, c["slide" + t.name] ?? 0);
+        const slip = Math.hypot(spinning, best * Math.min(6, Math.abs(angle)) * c.speed);
+        if (near) throwUp(w, t, c, dt, track, a, y, b, vx, vz, sn, cs, slip, use, spinning);
+        // rubber stays where the tyre slides under load. a tyre in the gravel digs.
+        const loose = t.gravel > 0.5, weight = Math.min(1.5, t.load / 2.45);
+        const mark = loose
+          ? 0.34 + 0.3 * Math.min(1, slip / 8)
+          : t.grass > 0.4 ? 0 : 0.6 * smoothstep(use, 1.12, 2.4) * smoothstep(slip, 1.2, 7) * weight ** 0.7;
+        lines.draw(w, a, y + (loose ? 0.03 : 0.012), b, cs * width, width * (p.bank * Math.cos(turn) - p.grade * Math.sin(turn)), sn * width, Math.min(0.85, mark), loose ? stones[track.key] : null, dt * (Math.hypot(vx, vz) + 8));
       });
-      const p = track.at(c.s);
-      const sn = Math.sin(c.h),
-        cs = Math.cos(c.h);
-      const x = p.x + c.offset * Math.cos(p.h),
-        z = p.z + c.offset * Math.sin(p.h);
-      const relative = c.h - p.h;
-      const speed = Math.abs(c.speed);
-      // a drift marks the road with the rear pair. a locked or spinning tyre
-      // leaves its own line, at either end of the car.
-      const sideways = Math.abs(c.lateral - c.yaw * rear);
-      const slip = c.rearSlip;
-      const sliding = slip > 1.1 && sideways > 2.3 && speed > 5 && dt < 0.16;
-      history.slide = sliding ? history.slide + dt : 0;
-      const strength = history.slide > 0.08 ? clamp((slip - 1.05) * 0.97, 0.14, 1) : 0;
-      const near = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < 105 ** 2;
-      const vx = (sn * c.speed + cs * c.lateral) * 0.13,
-        vz = (-cs * c.speed + sn * c.lateral) * 0.13;
-      const barrier = (c.offset < 0 ? p.left : p.right).wall;
-      if (near && c.hits > history.hits && c.impact > 8 && Math.abs(c.offset) > barrier - 2.9) {
-        const wall = Math.sign(c.offset) * (barrier - 0.17);
-        for (let j = 0; j < 9; j++)
-          air.emit(
-            p.x + wall * Math.cos(p.h) - rear * Math.sin(p.h),
-            p.y + p.bank * wall - p.grade * rear,
-            p.z + wall * Math.sin(p.h) + rear * Math.cos(p.h),
-            vx - Math.sign(wall) * Math.cos(p.h) * 2,
-            vz - Math.sign(wall) * Math.sin(p.h) * 2,
-            "spark",
-            1,
-          );
-      }
-      history.hits = c.hits;
-      for (const w of history.wheels) {
-        const lateral = w.side * halfTrack;
-        const behind = w.front ? -front : rear;
-        const skid = dt < 0.16 && (speed > 4 || c.throttle > 0.3) ? Math.abs(c[w.key] ?? 0) : 0;
-        const trail = Math.max(w.front ? 0 : strength, skid > 1.5 ? clamp((skid - 1.5) * 0.45, 0.14, 1) : 0);
-        const a = x - sn * behind + cs * lateral,
-          b = z + cs * behind + sn * lateral;
-        const side = c.offset - behind * Math.sin(relative) + lateral * Math.cos(relative);
-        const edge = Math.abs(side);
-        const y =
-          p.y + side * p.bank - p.grade * (behind * Math.cos(relative) + lateral * Math.sin(relative)) + 0.012;
-        const dy = width * (p.bank * Math.cos(relative) - p.grade * Math.sin(relative));
-        const alpha = edge < p.half - 0.02 ? trail * 0.61 : 0;
-        const distance = w.x == null ? 0 : Math.hypot(a - w.x, b - w.z);
-        if (
-          (w.alpha || alpha) &&
-          distance < Math.min(8, 1 + dt * (speed + sideways + 5)) &&
-          distance > 0.035
-        ) {
-          marks.add(w, a, y, b, cs * width, dy, sn * width, alpha);
-        }
-        w.x = a;
-        w.y = y;
-        w.dy = dy;
-        w.z = b;
-        w.dx = cs * width;
-        w.dz = sn * width;
-        w.alpha = alpha;
-
-        const verge = side < 0 ? p.left : p.right;
-        const past = edge - p.half - verge.kerb;
-        const dirt = !w.front && speed > 5 && (edge > verge.paved || (past > 0 && past < verge.strip));
-        const rate = dirt ? Math.min(36, speed * 1.38) : alpha * 55;
-        if (!near || !rate) {
-          w.rate = 0;
-          continue;
-        }
-        w.rate += Math.min(dt, 0.08) * rate;
-        if (w.rate >= 1) {
-          w.rate %= 1;
-          air.emit(a, y, b, vx, vz, dirt ? "dust" : "smoke", dirt ? 0.36 : alpha * 0.19);
-        }
-      }
-    }
-    air.draw(Math.min(0.1, dt), camera);
+    });
+    for (let i = state.cars.length; i < 4; i++) wind.windCars.value[i].setScalar(0);
+    air.draw(Math.min(0.1, dt), camera, track.at(state.cars[0].s));
   };
 }
