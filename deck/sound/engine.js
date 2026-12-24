@@ -131,7 +131,7 @@ export class Engine {
     const load = this.load;
     // unburnt fuel in a hot pipe goes off after the throttle closes.
     this.heat += (load * revs - this.heat) * (load > 0.3 ? 3 : 1.1) * seconds;
-    const pops = load < 0.25 && revs > 0.33 ? kind.crackle * smooth(this.heat, 0.12, 0.7) * (shifting ? 0.5 : 0.2) : 0;
+    const pops = load < 0.25 && revs > 0.33 ? kind.crackle * smooth(this.heat, 0.12, 0.7) * (shifting ? 0.5 : 0.42) : 0;
 
     const power = (0.24 + 0.76 * load ** 0.8) * (0.42 + 0.58 * revs);
     const rough = kind.wild + 0.5 * (1 - load) * (1 - revs) ** 2 + 0.1 * (1 - load);

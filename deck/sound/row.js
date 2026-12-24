@@ -8,6 +8,8 @@ const car = [
   // the engine, the place of the ear and one while the driver looks back.
   "model", "view", "back",
   "rpm", "throttle", "gear", "slip", "speed", "tow", "scrape", "rub",
+  // how many g a hollow of the road adds to the weight, or a crest takes away.
+  "dip",
   // the pedal, and how much the electronics work against wheels that lock.
   "brake", "abs",
   // fire in the pipes: its size, and its age at the end of the frame.
