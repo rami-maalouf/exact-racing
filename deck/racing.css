@@ -920,6 +920,13 @@ body {
   .timing small {
     font-size: 10px;
   }
+  /* the start gantry with its red lamps stands behind the clock. only the count stays in front of it. */
+  .timing:has(#lights:not(:empty)) {
+    background: none;
+  }
+  .timing:has(#lights:not(:empty)) :is(#clock, #split) {
+    display: none;
+  }
   .inset {
     display: none;
   }
