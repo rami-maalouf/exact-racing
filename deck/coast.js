@@ -54,7 +54,7 @@ export async function coast(scene, turn) {
   stillWater(scene, ground.pans, ripples);
   reflect(ripples);
   await turn();
-  const updatePlants = flora(scene, plants, garden);
+  const updatePlants = await flora(scene, plants, garden, turn);
   await turn();
   const updatePeople = await crowd(scene, visitors, people(visitors, built.quay), turn);
   // who asks for less motion gets a slow sea.

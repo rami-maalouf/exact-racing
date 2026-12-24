@@ -140,8 +140,8 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (/^(firs|lawn)$|-(road|side|shade)$/.test(name)) return "./circuits/" + name + ".webp";
-  return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
+  if (/^lawn$|-(road|side|shade)$/.test(name)) return "./circuits/" + name + ".webp";
+  return "./coast/" + name + ".jpg";
 }
 
 // a picture is unpacked beside the game, so that its first draw only has to copy it. a game without one of its
@@ -209,7 +209,7 @@ export function trackTextures() {
       const tex = new T.Texture();
       tex.source = source;
       tex.flipY = false;
-      if (!/tree|^firs$|^sky-|-side$|-shade$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      if (!/^sky-|-(side|shade)$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
       tex.colorSpace = road || shade || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
       if (road || shade) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
@@ -243,6 +243,12 @@ export function createView(canvas, settings) {
     reversedDepthBuffer: true,
     powerPreference: "high-performance",
   });
+  // three reads the depth of a reversed buffer the wrong way round. what is near goes first here, so that it hides the
+  // rest, and what the light goes through goes last to first.
+  const order = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder;
+  const shader = (a, b) => a.material.id - b.material.id || a.materialVariant - b.materialVariant;
+  renderer.setOpaqueSort((a, b) => order(a, b) || shader(a, b) || b.z - a.z || a.id - b.id);
+  renderer.setTransparentSort((a, b) => order(a, b) || a.z - b.z || a.id - b.id);
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   const film = picture(renderer);

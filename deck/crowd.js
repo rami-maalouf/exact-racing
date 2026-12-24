@@ -180,12 +180,12 @@ const body = `
 
 // what somebody wears: grey cloth takes a colour above and another below the waist.
 const clothes = `
-  const vec3 TOPS[${TOPS.length}] = vec3[](${list(TOPS)});
+  uniform vec3 tops[${TOPS.length}];
   const vec3 LOWS[${LOWS.length}] = vec3[](${list(LOWS)});
   vec3 dressed(vec3 c, float top, float low, float seed) {
     float a = fract(seed * 7.31), b = fract(seed * 23.7), tone = max(0., fract(seed * 61.3) * 2.2 - 1.2);
     vec3 skin = c * mix(vec3(1.), vec3(.4, .31, .27), tone);
-    return skin * (1. - top - low) + c * 2.5 * (TOPS[int(a * ${TOPS.length}.)] * top + LOWS[int(b * ${LOWS.length}.)] * low);
+    return skin * (1. - top - low) + c * 2.5 * (tops[int(a * ${TOPS.length}.)] * top + LOWS[int(b * ${LOWS.length}.)] * low);
   }
   // light through hair and cloth at the edge that the low sun reaches from behind.
   vec3 shone(vec3 n, vec3 eye, float open, float reach, float sky) {
@@ -268,10 +268,9 @@ const far = (set) => ({
     #include <light>
     ${going}
     ${cells(set)}
-    varying vec3 vWorld;
     varying vec2 vAt;
     flat varying vec4 vCells, vTurn;
-    flat varying vec3 vWho, vEye;
+    flat varying vec3 vWho, vEye, vThrough, vAdded;
     void main() {
       int kind = int(who.x);
       float seed = seedOf(place.xyz);
@@ -291,25 +290,27 @@ const far = (set) => ({
       int sheet = kind;
       if (kind >= ${set.lively} && fract(clock * move.z / (move.w > 0. ? move.y : 2. * move.y) + seed * 9.) > .5) sheet += ${set.kinds.length - set.lively};
       vCells = vec4(cellOf(sheet, one), cellOf(sheet, two));
-      // the side that the eye sees more of. between two sides the pixels mix both.
-      vTurn = vec4(smoothstep(.38, .62, fract(side)), float(one) * PI / ${SIDES / 2}., float(two) * PI / ${SIDES / 2}., here.w);
+      // the side that the eye sees more of. between two sides the pixels mix both, where somebody is near enough to see it.
+      vTurn = vec4(length(eye) < 90. ? smoothstep(.38, .62, fract(side)) : step(.5, fract(side)), float(one) * PI / ${SIDES / 2}., float(two) * PI / ${SIDES / 2}., here.w);
       float grown = .95 + .1 * fract(seed * 13.7);
-      vWorld = middle + (right * (position.x * size.x) + vec3(0., position.y * size.y, 0.)) * grown;
+      vec3 world = middle + (right * (position.x * size.x) + vec3(0., position.y * size.y, 0.)) * grown;
       vAt = vec2(position.x * .5 + .5, position.y);
+      Air air = airTo(middle);
+      vThrough = air.through;
+      vAdded = air.added;
       float reach = who.y < 0. ? sunReach(here.xyz) : who.y * cloudReach(here.xyz);
       vWho = vec3(seed, reach, who.z);
-      vEye = normalize(cameraPosition - vWorld);
-      gl_Position = close() ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(vWorld, 1.);
+      vEye = normalize(eye);
+      gl_Position = close() ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
     #include <light>
     ${clothes}
     ${cells(set)}
     uniform sampler2D colours, ways;
-    varying vec3 vWorld;
     varying vec2 vAt;
     flat varying vec4 vCells, vTurn;
-    flat varying vec3 vWho, vEye;
+    flat varying vec3 vWho, vEye, vThrough, vAdded;
     vec4 w = vec4(0.);
     vec3 n = vec3(0.);
     void add(vec2 cell, float turn, float part, float level, vec2 at, float full) {
@@ -338,7 +339,7 @@ const far = (set) => ({
       vec3 world = vec3(-cos(a) * n.x + sin(a) * n.z, n.y, -sin(a) * n.x - cos(a) * n.z);
       vec3 colour = dressed(c.rgb * c.rgb, clamp(w.z, 0., 1.), clamp(w.w, 0., 1.), vWho.x);
       colour *= shone(normalize(world), vEye, 1., vWho.y, vWho.z);
-      gl_FragColor = vec4(air(colour, vWorld), 1.);
+      gl_FragColor = vec4(colour * vThrough + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 });
@@ -470,7 +471,8 @@ export async function portraits(paint) {
   await (set.views ??= views(set)).draw(paint);
 }
 
-export async function crowd(scene, set, people, turn) {
+// tops: twelve colours for what they wear above the waist, when a place cheers in its own.
+export async function crowd(scene, set, people, turn, tops = TOPS) {
   set.busy = true;
   set.views ??= views(set);
   const uniforms = {
@@ -478,6 +480,7 @@ export async function crowd(scene, set, people, turn) {
     colours: { value: set.views.textures[0] },
     ways: { value: set.views.textures[1] },
     clock: { value: 0 },
+    tops: { value: tops.map((colour) => new T.Color(colour)) },
     // where the eye was when the bodies were chosen, and how far they reach from there.
     chosen: { value: new T.Vector3(Infinity, Infinity, 0) },
   };
@@ -522,7 +525,10 @@ export async function crowd(scene, set, people, turn) {
     const shadows = new T.Mesh(cards, dark);
     shadows.renderOrder = -0.4;
     long.push(shadows);
-    scene.add(new T.Mesh(cards, pictures_), shadows);
+    // a picture with holes is shaded wherever nothing stands before it yet, so these wait for everything solid.
+    const people = new T.Mesh(cards, pictures_);
+    people.renderOrder = 0.4;
+    scene.add(people, shadows);
   }
 
   const bodies = new T.InstancedBufferGeometry();

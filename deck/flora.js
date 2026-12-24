@@ -9,104 +9,135 @@ import { layers } from "./layers.js";
 //
 // a plant is a row: [x, foot, z, height, kind, turn, lit]. a turn of minus one
 // mirrors the plant across the line to the sun, so its light stays right. below
-// `lit`, a share of its height, something else keeps the sun away.
-const BLOCK = 160; // metres. the camera skips a block that it does not see. a small garden has larger ones.
-const NEAR = 58; // from here to the eye a plant has leaves.
+// `lit`, a share of its height, something else keeps the sun and half of the sky
+// away. half a kind more, and the plant stays a picture also beside the road.
+const BLOCK = 320; // metres. the camera skips a block that it does not see.
+const NEAR = 48; // from here to the eye a plant has leaves.
+const FAR = 150; // farther away it shows one side only.
+const CORE = 250; // nearer than this a plant is large enough to hide much of what stands behind it.
 const AGAIN = 5; // choose the near plants again after so many metres.
 
 export async function loadFlora(folder) {
-  const [table, leaves] = await Promise.all([
-    fetch(new URL("flora.json", folder)).then((answer) => answer.json()),
-    fetch(new URL("flora.bin", folder)).then((answer) => answer.arrayBuffer()),
+  const get = async (name, how) => (await fetch(new URL(name, folder)))[how]();
+  const [table, leaves, sheet, shine] = await Promise.all([
+    get("flora.json", "json"),
+    get("flora.bin", "arrayBuffer"),
+    get("flora.webp", "blob"),
+    get("flora-sun.webp", "blob"),
   ]);
-  return { ...table, folder, leaves };
+  return { ...table, folder, leaves, sheet, shine };
+}
+
+// a picture is unpacked beside the game, and the graphics chip has its own copy after the first draw.
+async function picture(file, format, colorSpace) {
+  const image = await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const map = new T.Texture(image);
+  const onUpdate = () => image.close();
+  return Object.assign(map, { flipY: false, anisotropy: 2, format, colorSpace, onUpdate, needsUpdate: true });
 }
 
 const common = `
   #include <light>
   #include <wind>
-  // the picture has the light of the open sky. the sun comes on top.
-  const vec3 OPEN = vec3(0., .25, 0.);
+  uniform vec3 through;
+  // the pictures and the leaves carry a share of the light that comes from all around. most of it is the open sky. on
+  // the side away from the sun a part of the sun comes through the leaves.
+  vec3 around(vec3 root, vec2 eye) {
+    float away = .5 - .5 * dot(eye, normalize(sun.xz));
+    return ambient(vec3(0., .25, 0.)) + through * sunlight * (smoothstep(.3, .8, away) * cloudReach(root));
+  }
+  // no two trees of a kind have the same green.
+  vec3 own(vec3 root) { return mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
   // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
     float phase = root.x * .7 + root.z;
     vec2 lean = bend(root.xz, up * height, 7. * height, phase);
     float shake = loose * sin(flutter * 5.3 + phase * 40. + up * 9.) * height * up * .0025;
     return vec3(lean.x + shake, shake, lean.y);
-  }
-`;
+  }`;
 
-// the picture and the leaves of a plant change places through a fine screen.
-const screen = `
-  float screen() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }`;
-
+// the picture of a plant stands on a strip of four levels that lies close around the leaves. a second strip lies inside
+// of them, just before the picture. it is solid, so the graphics card draws of it only what the eye can see, and it
+// spares the card most of the ragged edges that stand behind. a small shape costs as much as a large one, so far plants
+// have no solid part. near the eye a plant mixes two of its eight sides.
 const card = {
   vertexShader: `
     ${common}
     uniform sampler2D kinds;
-        attribute vec4 plant;
+    uniform float strong;
+    attribute vec4 plant;
     attribute vec3 look;
-    varying vec4 vAt;
-    varying vec3 vThrough, vAdded;
-    flat varying vec4 vCells;
-    flat varying vec4 vHow;
+    varying vec3 vAt;
+    flat varying vec4 vSky, vFirst, vSecond;
+    flat varying vec3 vSun, vAdded;
+    #ifdef FULL
+      const int PART = 1;
+    #else
+      const int PART = 0;
+    #endif
+    vec4 row(int i) { return texelFetch(kinds, ivec2(i, int(look.x)), 0); }
+    // how far a corner lies beside the trunk in one view. three of the views are mirrors of others.
+    float beside(int view, vec4 at, float reach, int corner) {
+      int end = at.w > 0. ? corner & 1 : 1 - (corner & 1);
+      return (row(11 + view * 4 + PART * 2 + end)[corner >> 1] * reach + at.z) * at.w;
+    }
     void main() {
-      int kind = int(look.x);
-      vec4 cell = texelFetch(kinds, ivec2(8, kind), 0);
-      vec2 corner = texelFetch(kinds, ivec2(9 + int(position.x), kind), 0).xy;
-      vec2 eye = cameraPosition.xz - plant.xz;
+      int corner = int(position.x);
+      vec4 cell = row(8);
+      vec2 eye = cameraPosition.xz - plant.xz, s = normalize(sun.xz);
       float far = length(eye);
       eye /= max(far, .01);
-      vec2 s = normalize(sun.xz);
-      // which two of the eight sides the eye sees.
+      // which of the eight sides the eye sees, and how much of the next one.
       float side = atan(dot(eye, vec2(-s.y, s.x)), dot(eye, s)) / .7853982 * look.y;
-      float first = floor(side);
-      float blend = far > 320. ? step(.5, side - first) : smoothstep(.3, .7, side - first);
-      vec4 a = texelFetch(kinds, ivec2(int(mod(first, 8.)), kind), 0);
-      vec4 b = texelFetch(kinds, ivec2(int(mod(first + 1., 8.)), kind), 0);
-      float x = corner.x * cell.z + mix(a.z * a.w, b.z * b.w, blend);
-      vec3 world = vec3(plant.x, plant.y, plant.z);
-      vec2 right = vec2(eye.y, -eye.x) * look.y;
-      world.xz += right * x * plant.w;
-      world.y += (corner.y * (1. + 2. * cell.w) - cell.w) * plant.w;
-      world += sway(plant.xyz, plant.w, max(corner.y, 0.), 0.);
-      vAt = vec4(vec2(x * a.w - a.z, x * b.w - b.z) / (2. * cell.z) + .5, corner.y, blend).xzyw;
-      vCells = vec4(a.xy, b.xy);
+      float next = far > ${FAR}. ? step(.5, fract(side)) : smoothstep(.3, .7, fract(side));
+      int one = int(mod(floor(side) + floor(next), 8.));
+      next = fract(next);
+      vec4 a = row(one), b = a;
+      float x = beside(one, a, cell.z, corner), up = row(9 + PART)[corner >> 1];
+      if (next > 0.) {
+        int two = (one + 1) % 8;
+        b = row(two);
+        float other = beside(two, b, cell.z, corner);
+        // the inner strip lies between those of the two sides, and the outer one around both.
+        x = PART > 0 ? mix(x, other, next) : (corner & 1) > 0 ? max(x, other) : min(x, other);
+      }
+      vAt = vec3((vec2(x * a.w - a.z, x * b.w - b.z) / cell.z + 1.) * .5, up).xzy;
+      vFirst = vec4(a.xy, cell.xy);
       // close to the eye the leaves take over.
-      vHow = vec4(cell.xy, look.z, smoothstep(${NEAR - 11}., ${NEAR - 7}., far));
-      Air air = airTo(world);
-      vThrough = air.through;
+      vSecond = vec4(b.xy, next, fract(look.x) < .25 ? smoothstep(${NEAR - 11}., ${NEAR - 7}., far) : 1.);
+      vec3 world = plant.xyz;
+      world.xz += (vec2(eye.y, -eye.x) * (look.y * x)) * plant.w + eye * (.2 * float(PART));
+      world.y += (up * (1. + 2. * cell.w) - cell.w) * plant.w;
+      world += sway(plant.xyz, plant.w, up, 0.);
+      // the light and the air are the same for the whole plant.
+      Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
+      vec3 green = own(plant.xyz) * air.through;
+      vSky = vec4(green * around(plant.xyz, eye), look.z);
+      vSun = green * sunlight * (strong * cloudReach(plant.xyz));
       vAdded = air.added;
-      gl_Position = vHow.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
+      bool drawn = PART < 1 || (vSecond.w > .999 && far < ${CORE}.);
+      gl_Position = drawn && vSecond.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
     ${common}
-    ${screen}
     uniform sampler2D sheet, shine;
-    uniform float strong;
-    varying vec4 vAt;
-    varying vec3 vThrough, vAdded;
-    flat varying vec4 vCells;
-    flat varying vec4 vHow;
+    varying vec3 vAt;
+    flat varying vec4 vSky, vFirst, vSecond;
+    flat varying vec3 vSun, vAdded;
     void main() {
-      vec2 size = vHow.xy;
-      float down = clamp(1. - vAt.y, 0., 1.);
-      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size;
-      vec2 dx = dFdx(vAt.xy) * size * exp2(lodShift), dy = dFdy(vAt.xy) * size * exp2(lodShift);
-      vec4 c = textureGrad(sheet, at, dx, dy);
-      float lit = textureGrad(shine, at, dx, dy).r;
-      if (vAt.w > 0.) {
-        vec2 to = vCells.zw + vec2(clamp(vAt.z, 0., 1.), down) * size;
-        c = mix(c, textureGrad(sheet, to, dx, dy), vAt.w);
-        lit = mix(lit, textureGrad(shine, to, dx, dy).r, vAt.w);
-      }
-      // a small picture of a thin plant loses its outline, so give it back.
-      vec2 texel = vec2(textureSize(sheet, 0));
-      float small = max(0., .5 * log2(max(dot(dx * texel, dx * texel), dot(dy * texel, dy * texel))));
-      if (c.a * (1. + small * .3) < .5 || vHow.w < screen()) discard;
-      float reach = smoothstep(vHow.z - .08, vHow.z + .08, vAt.y + step(vHow.z, 0.));
-      vec3 glow = ambient(OPEN) + sunlight * (lit * lit * strong * reach);
-      gl_FragColor = vec4(c.rgb * glow * vThrough + vAdded, 1.);
+      vec2 size = vFirst.zw, texel = size * vec2(textureSize(sheet, 0)), dx = dFdx(vAt.xy) * texel, dy = dFdy(vAt.xy) * texel;
+      float level = .5 * log2(max(dot(dx, dx), dot(dy, dy))) + lodShift;
+      vec2 at = vFirst.xy + vec2(clamp(vAt.x, 0., 1.), 1. - vAt.y) * size, to = vSecond.xy + vec2(clamp(vAt.z, 0., 1.), 1. - vAt.y) * size;
+      vec4 c = textureLod(sheet, at, level);
+      if (vSecond.z > 0.) c = mix(c, textureLod(sheet, to, level), vSecond.z);
+      #ifndef FULL
+        // a small picture of a thin plant loses its outline, so give it back. where the leaves take over, it shrinks from its edge.
+        if (c.a * (1. + max(0., level) * .3) < mix(1.02, .5, vSecond.w)) discard;
+      #endif
+      float lit = textureLod(shine, at, level).r;
+      if (vSecond.z > 0.) lit = mix(lit, textureLod(shine, to, level).r, vSecond.z);
+      float reach = smoothstep(vSky.w - .08, vSky.w + .08, vAt.y + step(vSky.w, 0.));
+      gl_FragColor = vec4(c.rgb * (vSky.rgb * (.5 + .5 * reach) + vSun * (lit * lit * reach)) + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -117,137 +148,208 @@ const leafy = {
     attribute vec4 plant;
     attribute vec3 look;
     attribute vec4 how;
+    uniform vec2 drawn;
+    uniform vec3 warm;
     varying vec3 vCoord;
     varying vec4 vGlow;
-    varying vec3 vWorld;
+    flat varying vec3 vAdded;
     void main() {
       vec3 p = position * 2.048;
-      vec2 s = normalize(sun.xz);
-      // the mirror stands on the line to the sun.
-      if (look.y < 0.) { vec2 across = vec2(-s.y, s.x); p.xz -= 2. * dot(p.xz, across) * across; }
+      // turn the plant from the sun of its pictures to the sun of the circuit.
+      vec2 s = normalize(sun.xz), across = vec2(-s.y, s.x);
+      p.xz = s * dot(p.xz, drawn) + across * dot(p.xz, vec2(-drawn.y, drawn.x)) * look.y;
       vec3 world = plant.xyz + p * plant.w;
       world += sway(plant.xyz, plant.w, max(p.y, 0.), how.w);
-      vWorld = world;
       vCoord = vec3(uv * 2.0079, how.x * 255.);
       float reach = smoothstep(look.z - .08, look.z + .08, p.y + step(look.z, 0.));
       float far = distance(cameraPosition.xz, plant.xz);
-      vGlow = vec4(ambient(OPEN) * how.y * 2.55 + sunlight * (how.z * 5.1 * reach), smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vec3 glow = around(plant.xyz, normalize(cameraPosition.xz - plant.xz)) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * mix(vec3(1.), warm, how.w) * (how.z * 5.1 * reach * cloudReach(plant.xyz));
+      Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
+      vGlow = vec4(own(plant.xyz) * glow * air.through, smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vAdded = air.added;
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
     ${common}
-    ${screen}
     precision highp sampler2DArray;
     uniform sampler2DArray leaves;
     varying vec3 vCoord;
     varying vec4 vGlow;
-    varying vec3 vWorld;
+    flat varying vec3 vAdded;
     void main() {
       vec4 c = texture(leaves, vCoord, lodShift);
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
       float small = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * float(textureSize(leaves, 0).x * textureSize(leaves, 0).x)));
-      if (c.a * (1. + small * .3) < .36 || vGlow.w < screen()) discard;
-      gl_FragColor = vec4(air(c.rgb * vGlow.rgb, vWorld), 1.);
+      float cover = c.a * (1. + small * .3);
+      // the leaves grow in while the picture still stands.
+      if (cover < mix(1.02, .36, vGlow.w)) discard;
+      gl_FragColor = vec4(c.rgb * vGlow.rgb + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
 
-export function flora(scene, set, plants) {
+// what has holes is shaded wherever nothing stands before it yet. so it waits for everything solid.
+function ragged(geometry, material, order) {
+  return Object.assign(new T.Mesh(geometry, material), { renderOrder: order });
+}
+
+// `sees` tells whether an eye on a stretch of road sees a plant. without it every plant is always there.
+export async function flora(scene, set, plants, turn, sees) {
   const names = Object.keys(set.kinds);
-  const picture = (name, format, colorSpace) => {
-    const map = new T.TextureLoader().load(new URL(name, set.folder).href);
-    Object.assign(map, { flipY: false, anisotropy: 2, colorSpace });
-    if (format) map.format = format;
-    return map;
-  };
-  // one row for each kind: eight views, the size of the picture, and eight corners around it.
-  const rows = new Float32Array(names.length * 17 * 4);
+  const [sheet, shine] = await Promise.all([
+    picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
+    picture(set.shine, T.RedFormat, T.NoColorSpace),
+  ]);
+  // one row for each kind: eight views, the size of a picture, the levels of the outer and of the inner strip, and for
+  // each view where these two begin and end.
+  const wide = 43,
+    rows = new Float32Array(names.length * wide * 4);
   names.forEach((name, i) => {
-    const { views, cell, hull } = set.kinds[name];
-    [...views, cell, ...hull.map(([x, y]) => [x, y, 0, 0])].forEach((row, k) => rows.set(row, (i * 17 + k) * 4));
+    const { views, cell, strips } = set.kinds[name];
+    [...views, cell, ...strips].forEach((row, k) => rows.set(row, (i * wide + k) * 4));
   });
-  const kinds = new T.DataTexture(rows, 17, names.length, T.RGBAFormat, T.FloatType);
+  const kinds = new T.DataTexture(rows, wide, names.length, T.RGBAFormat, T.FloatType);
   kinds.needsUpdate = true;
-  const leaves = layers(new URL("leaves.webp", set.folder).href, set.leaf, set.layers, T.SRGBColorSpace);
+  const bearing = T.MathUtils.degToRad(set.bearing);
   const uniforms = {
     ...light,
     ...wind,
     kinds: { value: kinds },
-    sheet: { value: picture("flora.webp", null, T.SRGBColorSpace) },
-    shine: { value: picture("flora-sun.webp", T.RedFormat, T.NoColorSpace) },
+    sheet: { value: sheet },
+    shine: { value: shine },
     strong: { value: set.sun },
-    leaves: { value: leaves },
+    leaves: {
+      value: layers(new URL("leaves.webp", set.folder).href, set.leaf, set.layers, T.SRGBColorSpace),
+    },
+    drawn: { value: new T.Vector2(Math.sin(bearing), -Math.cos(bearing)) },
+    warm: { value: new T.Vector3(...set.warm) },
+    through: { value: new T.Vector3(...set.through) },
   };
-  const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide });
-  const cards = material(card);
-  const shape = new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3));
-  const fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7];
+  const material = (shader, defines = {}) =>
+    new T.ShaderMaterial({ ...shader, uniforms, defines, side: T.DoubleSide });
+  const solid = material(card, { FULL: 1 }),
+    edges = material(card),
+    twigs = material(leafy);
+
+  // the plants of each block, and those of each kind that get leaves beside the road.
   const blocks = new Map(),
-    size = plants.length < 4000 ? BLOCK * 2 : BLOCK;
-  for (const row of plants) {
-    const key = `${Math.floor(row[0] / size)} ${Math.floor(row[2] / size)}`;
+    close = names.map(() => []);
+  for (const [i, row] of plants.entries()) {
+    if (i % 2048 === 0) await turn();
+    const key = Math.floor(row[0] / BLOCK) * 4096 + Math.floor(row[2] / BLOCK);
     if (!blocks.has(key)) blocks.set(key, []);
     blocks.get(key).push(row);
+    if (set.kinds[names[row[4]]]?.near) close[row[4]].push(row);
   }
-  for (const block of blocks.values()) {
-    const geometry = new T.InstancedBufferGeometry();
-    geometry.setAttribute("position", new T.BufferAttribute(shape, 3));
-    geometry.setIndex(fan);
-    geometry.setAttribute("plant", new T.InstancedBufferAttribute(new Float32Array(block.flatMap((p) => p.slice(0, 4))), 4));
-    geometry.setAttribute("look", new T.InstancedBufferAttribute(new Float32Array(block.flatMap((p) => p.slice(4, 7))), 3));
-    geometry.instanceCount = block.length;
-    const box = new T.Box3();
-    for (const [x, y, z, height] of block) {
-      box.expandByPoint(new T.Vector3(x - height * 0.6, y, z - height * 0.6));
-      box.expandByPoint(new T.Vector3(x + height * 0.6, y + height, z + height * 0.6));
+  // the strip that every plant of a block repeats. a corner is only its number.
+  const numbers = new T.BufferAttribute(
+    new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3)),
+    3,
+  );
+  const strip = new T.BufferAttribute(new Uint16Array([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 7, 4, 7, 6]), 1);
+  // the two attributes of a plant: where it stands with its height, and how it looks.
+  const places = (geometry, room) =>
+    [
+      ["plant", 4],
+      ["look", 3],
+    ].map(([name, size]) => {
+      const part = new T.InstancedBufferAttribute(new Float32Array(room * size), size);
+      geometry.setAttribute(name, part.setUsage(T.DynamicDrawUsage));
+      return part;
+    });
+  const put = ([plant, look], row, n) => {
+    for (let k = 0; k < 4; k++) plant.array[n * 4 + k] = row[k];
+    for (let k = 0; k < 3; k++) look.array[n * 3 + k] = row[k + 4];
+  };
+  const upload = (parts, geometry, count) => {
+    geometry.instanceCount = count;
+    if (!count) return;
+    for (const part of parts) {
+      part.addUpdateRange(0, count * part.itemSize);
+      part.needsUpdate = true;
     }
-    geometry.boundingBox = box;
+  };
+  // hills and forests hide most of the plants. each stretch of road knows the ones that it can see, and what cannot be
+  // seen is not drawn.
+  const fill = ({ rows, parts, geometry, edge }, stretch) => {
+    let n = 0;
+    for (const row of rows) if (stretch === undefined || sees(row, stretch)) put(parts, row, n++);
+    upload(parts, geometry, n);
+    edge.visible = n > 0;
+  };
+  const groves = [];
+  for (const rows of blocks.values()) {
+    await turn();
+    const geometry = new T.InstancedBufferGeometry().setIndex(strip);
+    geometry.setAttribute("position", numbers);
+    const parts = places(geometry, rows.length);
+    const box = new T.Box3(),
+      spot = new T.Vector3();
+    for (const [x, y, z, height] of rows) {
+      const half = height * 0.6;
+      box.expandByPoint(spot.set(x - half, y, z - half));
+      box.expandByPoint(spot.set(x + half, y + height, z + half));
+    }
     geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    scene.add(new T.Mesh(geometry, cards));
+    const grove = { rows, parts, geometry, box };
+    grove.core = new T.Mesh(geometry, solid);
+    grove.edge = ragged(geometry, edges, 0.5);
+    fill(grove);
+    scene.add(grove.core, grove.edge);
+    groves.push(grove);
   }
 
   // the leaves of each kind, drawn for the plants around the eye.
-  const store = new T.InterleavedBuffer(new Int16Array(set.leaves), 6);
-  const bytes = new T.InterleavedBuffer(new Uint8Array(set.leaves), 12);
-  const leaved = material(leafy);
-  const close = names.flatMap((name, kind) => {
-    const { near } = set.kinds[name];
-    const mine = plants.filter((p) => p[4] === kind);
-    if (!near || !mine.length) return [];
-    const [first, count] = near;
+  const store = new T.InterleavedBuffer(new Int16Array(set.leaves), 6),
+    bytes = new T.InterleavedBuffer(new Uint8Array(set.leaves), 12);
+  const corners = {
+    position: new T.InterleavedBufferAttribute(store, 3, 0, true),
+    uv: new T.InterleavedBufferAttribute(bytes, 2, 6, true),
+    how: new T.InterleavedBufferAttribute(bytes, 4, 8, true),
+  };
+  const stands = [];
+  for (const [kind, mine] of close.entries()) {
+    if (!mine.length) continue;
+    await turn();
+    const [first, count] = set.kinds[names[kind]].near;
     const geometry = new T.InstancedBufferGeometry();
-    geometry.setAttribute("position", new T.InterleavedBufferAttribute(store, 3, 0, true));
-    geometry.setAttribute("uv", new T.InterleavedBufferAttribute(bytes, 2, 6, true));
-    geometry.setAttribute("how", new T.InterleavedBufferAttribute(bytes, 4, 8, true));
+    for (const [name, part] of Object.entries(corners)) geometry.setAttribute(name, part);
     const index = new Uint16Array(count * 6);
-    for (let q = 0; q < count; q++) [0, 1, 2, 0, 2, 3].forEach((c, k) => (index[q * 6 + k] = (first + q) * 4 + c));
+    for (let q = 0; q < count; q++)
+      [0, 1, 2, 0, 2, 3].forEach((c, k) => (index[q * 6 + k] = (first + q) * 4 + c));
     geometry.setIndex(new T.BufferAttribute(index, 1));
-    const room = Math.min(mine.length, 64);
-    const plant = new T.InstancedBufferAttribute(new Float32Array(room * 4), 4).setUsage(T.DynamicDrawUsage);
-    const look = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3).setUsage(T.DynamicDrawUsage);
-    geometry.setAttribute("plant", plant);
-    geometry.setAttribute("look", look);
-    const mesh = new T.Mesh(geometry, leaved);
+    const room = Math.min(mine.length, 64),
+      parts = places(geometry, room);
+    geometry.instanceCount = 0;
+    // the leaves hide much of what stands behind them, so they go first.
+    const mesh = ragged(geometry, twigs, 0.3);
     mesh.frustumCulled = false;
-    mesh.visible = false;
     scene.add(mesh);
-    return { mine, room, plant, look, mesh, geometry };
-  });
+    stands.push({ mine, room, parts, geometry });
+  }
 
-  let x = Infinity, z = Infinity;
-  return (eye) => {
-    if (!eye || Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
+  let x = Infinity,
+    z = Infinity,
+    shown,
+    waiting = [];
+  return (eye, stretch) => {
+    if (!eye) return;
+    if (sees && stretch !== shown) {
+      // a stretch also knows what its neighbours see, so on the way there is time. after a jump there is none.
+      const near = Math.abs(stretch - shown) === 1;
+      waiting = [...groves];
+      shown = stretch;
+      if (!near) for (const grove of waiting.splice(0)) fill(grove, shown);
+    }
+    for (const grove of waiting.splice(0, 4)) fill(grove, shown);
+    if (Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
-    for (const { mine, room, plant, look, mesh, geometry } of close) {
+    for (const { core, geometry, box } of groves) core.visible = geometry.instanceCount > 0 && box.distanceToPoint(eye) < CORE;
+    for (const { mine, room, parts, geometry } of stands) {
       let n = 0;
-      for (const row of mine) {
-        if (n === room || Math.hypot(row[0] - x, row[2] - z) > NEAR + AGAIN) continue;
-        plant.array.set(row.slice(0, 4), n * 4);
-        look.array.set(row.slice(4, 7), n++ * 3);
-      }
-      geometry.instanceCount = n;
-      mesh.visible = n > 0;
-      if (n) plant.needsUpdate = look.needsUpdate = true;
+      for (const row of mine)
+        if (n < room && Math.hypot(row[0] - x, row[2] - z) < NEAR + AGAIN) put(parts, row, n++);
+      upload(parts, geometry, n);
     }
   };
 }

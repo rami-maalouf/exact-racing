@@ -1,5 +1,4 @@
 import * as T from "../three.js";
-import { spectators } from "../circuit.js";
 import { local } from "./kit.js";
 import { rise, sites, stand, stands, tread } from "./sites.js";
 
@@ -41,7 +40,7 @@ function roof(ctx, p, length, depth, level, type) {
   }
 }
 
-function bleacher(ctx, crowd, p) {
+function bleacher(ctx, people, p) {
   // p is the front edge of a level bank, looking into the direction of travel.
   const { block, beam, clear, random } = ctx;
   const { length, depth, rows: count, first: height, seats: style } = p;
@@ -60,10 +59,10 @@ function bleacher(ctx, crowd, p) {
     for (let a = -half + 0.83; a < half - 0.5; a += 0.66) {
       const aisle = (a + half + 0.4) % 15.9;
       if (aisle < 1.36 || random() < 0.066) continue;
-      crowd.seat(p, side + 0.07, a, p.y + y + 0.04, 1.16 + random() * 0.24);
+      const bright = p.roof ? people.under(p, side, a, top - y - 1, 3.5, -depth - 1.5, half) : 1;
+      people.seat(p, side - 0.2, a, p.y + y + 0.02, bright, p.roof ? 0.5 : 1);
     }
   }
-  crowd.finish(585);
   const incline = -Math.atan(rise / tread);
   const width = depth / Math.cos(incline);
   block(p, -depth / 2, 0, (height + level) * 0.5 - 0.98, width, 0.49, length + 0.17, 0x767c80, incline, 930);
@@ -106,7 +105,7 @@ export async function loadStand(key) {
   models.set(name, (await new T.GLTFLoader().loadAsync(file)).scene);
 }
 
-function featureStand(ctx, crowd) {
+function featureStand(ctx, people) {
   const p = sites[ctx.track.key];
   const { random, clear } = ctx;
   const centre = { ...local(p, -p.width / 2, 0, p.mid), h: p.h };
@@ -142,22 +141,19 @@ function featureStand(ctx, crowd) {
         for (let j = 0; j < chairs; j++) {
           if (random() < 0.067) continue;
           const a = along + (j - (chairs - 1) * 0.5) * spacing;
-          crowd.seat(p, x, a, y, 1.17 + random() * 0.22, (sun >>> j) & 1);
+          people.seat(p, x, a, y, (sun >>> j) & 1, 0.5);
         }
       }
     }
-    crowd.finish(615);
   });
   ctx.structure(model, 1170);
 }
 
-export async function grandstands(ctx) {
-  const { track, mesh, random } = ctx;
-  const crowd = spectators(mesh, random);
-  featureStand(ctx, crowd);
+export async function grandstands(ctx, people) {
+  const { track } = ctx;
+  featureStand(ctx, people);
   for (const site of stands[track.key]) {
     await ctx.turn();
-    bleacher(ctx, crowd, stand(track, site));
+    bleacher(ctx, people, stand(track, site));
   }
-  return crowd;
 }

@@ -353,6 +353,17 @@ clumps = {
     "rose": lambda: clump(rose, 26, 0.40), "snow": lambda: clump(snow, 26, 0.40), "frond": one_frond, "blade": one_blade,
 }
 
+# --- bark, in display colours. a kind without a name of its own wears the first one.
+def scan(file):
+    def skin(side):
+        from PIL import Image
+        picture = Image.open(f"/Volumes/Exact/cache/realism/flora/{file}.jpg").convert("RGB")
+        return np.asarray(picture.resize((side, side), Image.LANCZOS)) / 255.0
+    return skin
+
+barks = {"bark": scan("pine_bark"), "scars": scan("palm_tree_bark")}
+skins = {"palm": "scars"}
+
 # --- what each circuit asks for: its sun, and for each kind the number of views and the height of its picture.
 # a kind that is nearly round needs five views, the other side is their mirror.
 sets = {

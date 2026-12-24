@@ -5,7 +5,7 @@ import math, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bpy, numpy as np
 from mathutils import Vector
-import grow
+import grow, forest
 
 words = sys.argv[sys.argv.index("--") + 1:]
 folder, spec, samples = pathlib.Path(words[0]), grow.sets[words[1]], int((words[2:] + ["96"])[0])
