@@ -212,7 +212,7 @@ const gather = (lines) => `
     if (peak(top.rgb - least.rgb) < alike * lit && least.a > .99 && top.a < 1.01) {
       vec3 now = tame(a.rgb + .5 * (off.x * (b.rgb - c.rgb) + off.y * (d.rgb - e.rgb)));
       vec4 old = textureLod(past, uv, 0.);
-      float share = 1. / (1. + lit), more = mine ? rest : 0.;
+      float share = 1. / (1. + lit), more = mine && onCar ? rest : 0.;
       now = mix(now, clamp(old.rgb * old.rgb, least.rgb * share - more, top.rgb * share + more), .8 * old.a);
       gl_FragColor = vec4(sqrt(now) + noise, 1.);
       return;
