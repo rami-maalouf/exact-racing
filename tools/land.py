@@ -1,0 +1,768 @@
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["numba>=0.61", "numpy>=2.1,<2.4", "pillow>=11,<12", "pyproj>=3.7,<4", "rasterio>=1.4,<2", "requests>=2.32,<3", "scipy>=1.15,<2"]
+# ///
+"""Build the land around Spa and the Red Bull Ring from the open survey.
+
+Run uv run tools/survey.py first, then uv run tools/land.py [spa|spielberg]. The land is one
+surface from the barrier to the horizon. Inside a forest it climbs to the height where the
+crowns close, so nothing below or behind them has to be drawn. It has fine triangles
+where a driver comes close and coarse ones where nobody on the lap can see.
+"""
+
+import gzip
+import json
+import subprocess
+import sys
+
+import numpy as np
+import rasterio
+from numba import njit, prange
+from PIL import Image
+from pyproj import Transformer
+from scipy import ndimage as nd
+
+import survey
+
+CELL = 2  # metres between the finest corners
+NEAR = 2048  # cells along one side of the square with fine data
+STEP = 16  # fine cells between two coarse samples outside it
+REACH = {"spa": 13, "spielberg": 15}  # the whole square is 2 ** n cells wide
+STATION = 50  # metres of road that share one list of visible land
+BLOCK = 1500  # triangles that are drawn or left out together
+GAIN = 4  # the pictures store reflectance times this
+SITTING = {"spa": 330, "spielberg": 420}  # metres around the circuit in the near picture
+PIXEL = {"spa": 1.75, "spielberg": 1.25}
+YOUNG = 6  # metres that a forest has grown since the laser survey
+FLIGHT = {"spa": (120, 55), "spielberg": (135, 55)}  # bearing and height of the sun over the survey plane
+
+
+def circuit(key):
+    """the road as the game builds it: x, z, y, heading, bank, grade and both edges of its mesh."""
+    code = """
+      const { circuit } = await import(process.cwd() + "/deck/track.js");
+      const { sites, stand, stands } = await import(process.cwd() + "/deck/circuits/sites.js");
+      const key = process.argv[1], track = circuit(key), edge = (side) => side.wall + 0.7;
+      const road = track.points.map((p) => [p.x, p.z, p.y, p.h, p.bank, p.grade, edge(p.left), edge(p.right)]);
+      console.log(JSON.stringify({ road, site: sites[key], stands: stands[key].map((s) => stand(track, s)) }));"""
+    done = subprocess.run(["bun", "-e", code, key], cwd=survey.ROOT, check=True, capture_output=True, text=True)
+    data = json.loads(done.stdout)
+    return np.array(data["road"]), data["site"], data["stands"]
+
+
+def sample(raster, key, x, z, blur=0):
+    values, east, north, step = raster
+    f = survey.FRAMES[key]
+    column = (x / f["scale"] + f["east"] - east) / step
+    row = (north - f["north"] + z / f["scale"]) / step
+    if blur:
+        holes = np.isnan(values)
+        weight = nd.gaussian_filter((~holes).astype(np.float32), blur)
+        values = nd.gaussian_filter(np.where(holes, 0, values), blur) / np.maximum(weight, 1e-3)
+        values[holes] = np.nan
+    return nd.map_coordinates(values, [row, column], order=1, cval=np.nan, prefilter=False, output=np.float32)
+
+
+def feather(fine, wide, cells):
+    """the fine survey where it exists, with a soft change to the wide one at its border."""
+    there = ~np.isnan(fine)
+    share = np.clip(nd.distance_transform_edt(there) / cells, 0, 1)
+    return np.where(there, np.nan_to_num(fine) * share + wide * (1 - share), wide).astype(np.float32)
+
+
+@njit(cache=True)
+def pave(road, x0, z0, size, cell):
+    """the lowest road surface over every sample that the road mesh covers."""
+    out = np.full((size, size), np.inf, np.float32)
+    for x, z, y, h, bank, grade, left, right in road:
+        cs, sn = np.cos(h), np.sin(h)
+        reach = max(left, right) + 3
+        for j in range(max(0, int((z - reach - z0) / cell)), min(size, int((z + reach - z0) / cell) + 2)):
+            for i in range(max(0, int((x - reach - x0) / cell)), min(size, int((x + reach - x0) / cell) + 2)):
+                dx, dz = x0 + i * cell - x, z0 + j * cell - z
+                side, ahead = dx * cs + dz * sn, dx * sn - dz * cs
+                if abs(ahead) < 1.6 and -left < side < right:
+                    out[j, i] = min(out[j, i], y + bank * side + grade * ahead)
+    return out
+
+
+def settle(ground, road, x0, z0):
+    """bring the ground to the edge of the road mesh, and below it underneath."""
+    bed = pave(road, x0, z0, len(ground), CELL)
+    under = np.isfinite(bed)
+    away, (row, column) = nd.distance_transform_edt(~under, return_indices=True)
+    # keep the shape of the banks. only the step at the barrier fades out over a few metres.
+    away *= CELL
+    step = np.where(under, bed - ground, 0)[row, column]
+    ground = ground + step * np.exp(-((away / 9) ** 2)) - 0.12 * np.exp(-((away / 3) ** 2))
+    # a steep bank starts behind the first corner of the mesh, so that it does not cut through the barrier.
+    ground = np.minimum(ground, np.where(under, bed, 0)[row, column] + 1.6 * np.maximum(away - 2.9, 0))
+    return np.where(under, bed - 0.4, ground).astype(np.float32), under, away
+
+
+def excavate(ground, site, stands, x0, z0, spa):
+    """some ground was measured before the terraces were cut into the slope, and other stands are temporary."""
+    def around(p):
+        z, x = np.mgrid[: len(ground), : len(ground)] * CELL + np.array([z0 - p["z"], x0 - p["x"]])[:, None, None]
+        return np.sin(p["h"]) * x - np.cos(p["h"]) * z, np.cos(p["h"]) * x + np.sin(p["h"]) * z
+
+    along, side = around(site)
+    inside = (abs(along - site["mid"]) < site["length"] / 2 + 3) & (side < 6) & (side > -site["width"])
+    cut = np.clip(along * 0.104 + 2.87, -2.3, 2.6) - 0.31 * side if spa else 1.57 - 0.27 * side
+    ground = np.where(inside, np.minimum(ground, site["y"] + cut), ground)
+    for p in stands:
+        along, side = around(p)
+        # under the rows, then a steep bank around them.
+        beyond = np.hypot(np.maximum(abs(along) - p["length"] / 2 - 2, 0), np.maximum(np.maximum(side - 3, -side - p["depth"] - 1), 0))
+        cut = p["y"] + p["first"] - 1.6 + 0.48 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
+        ground = np.where(beyond < 25, np.minimum(ground, cut), ground)
+    return ground
+
+
+def woods(canopy, cell, inset):
+    """the closed forest without its edge, the whole of it, and the height of its crowns."""
+    tall = canopy > 2.2
+    ring = nd.generate_binary_structure(2, 2)
+    dense = nd.binary_closing(tall, ring, iterations=max(1, round(4 / cell)))
+    dense = nd.binary_opening(dense, ring, iterations=max(1, round(5 / cell)))
+    label, count = nd.label(dense)
+    size = nd.sum_labels(dense, label, np.arange(count + 1)) * cell * cell
+    dense &= size[label] > 900
+    weight = nd.gaussian_filter(tall.astype(np.float32), 7 / cell)
+    crowns = nd.gaussian_filter(np.where(tall, canopy, 0), 7 / cell) / np.maximum(weight, 0.05)
+    return dense & (nd.distance_transform_edt(dense) * cell > inset), dense, crowns
+
+
+@njit(parallel=True, cache=True)
+def look(eyes, near, far, x, z, x0, z0):
+    """how much the surface may move at every sample before somebody on the lap sees it.
+
+    on a skyline that is one pixel at its distance, in sight below it three pixels. behind
+    a hill or a forest it is half of the way up to the line of sight that passes over it."""
+    parts, ways = 12, 2880
+    size, wide = len(near), len(far)
+    loose, broad = np.full((parts, size, size), 1e3, np.float32), np.full((parts, wide, wide), 1e3, np.float32)
+    seen, far_seen = np.zeros((parts, size, size), np.bool_), np.zeros((parts, wide, wide), np.bool_)
+    for part in prange(parts):
+        for n in range(part, len(eyes), parts):
+            ex, ez, ey = eyes[n, 0], eyes[n, 1], eyes[n, 2]
+            for way in range(ways):
+                a = (way + n * 0.618) * 2 * np.pi / ways
+                dx, dz, r, top = np.sin(a), -np.cos(a), 3.0, -9.0
+                crest = (False, 0, 0, 0.0)
+                while r < 40000:
+                    px, pz = ex + dx * r, ez + dz * r
+                    i, j = int((px - x) / CELL + 0.5), int((pz - z) / CELL + 0.5)
+                    fine = 0 <= i < size and 0 <= j < size
+                    if fine:
+                        h = near[j, i]
+                    else:
+                        i, j = int((px - x0) / (STEP * CELL / 2) + 0.5), int((pz - z0) / (STEP * CELL / 2) + 0.5)
+                        if not (0 <= i < wide and 0 <= j < wide):
+                            break
+                        h = far[j, i]
+                    over = top * r + ey - h
+                    out = loose[part] if fine else broad[part]
+                    out[j, i] = min(out[j, i], max(0.003 * r, over / 2))
+                    if over <= 0:
+                        crest = (fine, j, i, r)
+                        if fine:
+                            seen[part, j, i] = True
+                        else:
+                            far_seen[part, j, i] = True
+                    elif crest[3] > 0 and over > 0.004 * r:
+                        # the last sample in sight before a hidden stretch stands on the skyline.
+                        out = loose[part] if crest[0] else broad[part]
+                        out[crest[1], crest[2]] = min(out[crest[1], crest[2]], 0.001 * crest[3])
+                        crest = (False, 0, 0, 0.0)
+                    top = max(top, (h - ey) / r)
+                    r += max(1.5, r * 0.006)
+    for part in range(1, parts):
+        loose[0], broad[0] = np.minimum(loose[0], loose[part]), np.minimum(broad[0], broad[part])
+        seen[0], far_seen[0] = seen[0] | seen[part], far_seen[0] | far_seen[part]
+    return loose[0], broad[0], seen[0], far_seen[0]
+
+
+# the mesh halves right triangles at the middle of their longest side. a corner is kept when
+# the surface would move too much without it, and it keeps the corners that it stands on.
+@njit(cache=True)
+def pick(near, near_slack, far, far_slack, rim, mixed, offset, size):
+    window, half = len(near) - 1, STEP // 2
+    keep, keep_far = np.zeros(near.shape, np.bool_), np.zeros(far.shape, np.bool_)
+
+    def inside(x, z):
+        return offset <= x <= offset + window and offset <= z <= offset + window
+
+    def height(x, z):
+        return near[z - offset, x - offset] if inside(x, z) else far[z // half, x // half]
+
+    def kept(x, z):
+        return keep[z - offset, x - offset] if inside(x, z) else keep_far[z // half, x // half]
+
+    def hold(x, z):
+        if inside(x, z):
+            keep[z - offset, x - offset] = True
+        else:
+            keep_far[z // half, x // half] = True
+
+    def wrong(x, z, dx, dz):
+        # the edge of a forest roof hides behind trees, so it does without the smallest triangles.
+        if abs(dx) + abs(dz) < 5 and inside(x, z) and rim[z - offset, x - offset]:
+            return False
+        error = abs(height(x, z) - (height(x - dx, z - dz) + height(x + dx, z + dz)) / 2)
+        return error > (near_slack[z - offset, x - offset] if inside(x, z) else far_slack[z // half, x // half])
+
+    c = 2
+    while c <= size:
+        fine, h = c < STEP, c // 2
+        first, last = (offset // c + 64 // c, (offset + window) // c - 64 // c) if fine else (0, size // c)
+        for j in range(first, last + 1):
+            for i in range(first, last + 1):
+                x, z = i * c, j * c
+                if i < last and wrong(x + h, z, h, 0):
+                    hold(x + h, z)
+                if j < last and wrong(x, z + h, 0, h):
+                    hold(x, z + h)
+        first, last = (offset // c, (offset + window) // c) if fine else (0, size // c)
+        for j in range(first, last):
+            for i in range(first, last):
+                x, z = i * c + h, j * c + h
+                slant = -h if (i + j) % 2 else h
+                rests = kept(x, z) or kept(x - h, z) or kept(x + h, z) or kept(x, z - h) or kept(x, z + h)
+                edge = c == 8 and mixed[(z - offset) // 8, (x - offset) // 8]
+                if rests or edge or wrong(x, z, h, slant):
+                    hold(x, z)
+                    if c < size:
+                        # the two corners off the diagonal.
+                        hold(x + h, z - slant)
+                        hold(x - h, z + slant)
+        c *= 2
+    return keep, keep_far
+
+
+@njit(cache=True)
+def grain(x, z, size):
+    """the height step in metres: a sixteenth around the circuit, and coarser with the distance."""
+    return max(1, max(abs(x - size // 2), abs(z - size // 2)) >> 8) / 16
+
+
+@njit(cache=True)
+def walk(near, near_kind, far, far_kind, keep, keep_far, offset, size):
+    """the mesh as the game reads it: one bit per triangle, then a height and a kind for each new corner."""
+    window, half = len(near) - 1, STEP // 2
+    index, index_far = np.full(near.shape, -1, np.int32), np.full(far.shape, -1, np.int32)
+    room = int(keep.sum() + keep_far.sum()) + 16
+    bits, steps, levels = np.zeros(4 * room, np.uint8), np.zeros(room, np.int32), np.zeros(room, np.uint8)
+    kinds, spots = np.zeros(room, np.uint8), np.zeros((room, 3), np.float64)
+    corners, tree = np.zeros((4 * room, 3), np.int32), np.zeros(8 * room, np.bool_)
+    count = [0, 0, 0, 0]
+
+    def place(x, z):
+        return offset <= x <= offset + window and offset <= z <= offset + window
+
+    def corner(x, z, guess, level):
+        close = place(x, z)
+        k = index[z - offset, x - offset] if close else index_far[z // half, x // half]
+        if k >= 0:
+            return k
+        h, kind = (near[z - offset, x - offset], near_kind[z - offset, x - offset]) if close else (far[z // half, x // half], far_kind[z // half, x // half])
+        k = count[0]
+        count[0] += 1
+        if close:
+            index[z - offset, x - offset] = k
+        else:
+            index_far[z // half, x // half] = k
+        step = grain(x, z, size)
+        steps[k] = int(np.round((h - guess) / step))
+        levels[k], kinds[k] = level, kind
+        spots[k, 0], spots[k, 1], spots[k, 2] = x, guess + steps[k] * step, z
+        return k
+
+    a, b, c, d = corner(0, 0, 0.0, 0), corner(size, 0, 0.0, 0), corner(0, size, 0.0, 0), corner(size, size, 0.0, 0)
+    # the two ends of the longest side, then the corner at the right angle.
+    stack = [(d, a, b, 1), (a, d, c, 1)]
+    while stack:
+        a, b, c, level = stack.pop()
+        x, z = (spots[a, 0] + spots[b, 0]) / 2, (spots[a, 2] + spots[b, 2]) / 2
+        split = False
+        if x == int(x) and z == int(z):
+            xi, zi = int(x), int(z)
+            if place(xi, zi):
+                split = keep[zi - offset, xi - offset]
+            elif xi % half == 0 and zi % half == 0:
+                split = keep_far[zi // half, xi // half]
+            bits[count[1]] = split
+            count[1] += 1
+        tree[count[3]] = split
+        count[3] += 1
+        if split:
+            m = corner(xi, zi, (spots[a, 1] + spots[b, 1]) / 2, level)
+            stack.append((b, c, m, level + 1))
+            stack.append((c, a, m, level + 1))
+        else:
+            corners[count[2], 0], corners[count[2], 1], corners[count[2], 2] = a, b, c
+            count[2] += 1
+    v, n, f, nodes = count
+    return bits[:n], steps[:v], levels[:v], kinds[:v], spots[:v], corners[:f], tree[:nodes]
+
+
+@njit(cache=True)
+def cut(tree, most):
+    """the largest branches with no more triangles than that. each is one run of the index."""
+    total, stack = np.ones(len(tree), np.int64), [0]
+    for k in range(len(tree) - 1, -1, -1):
+        if tree[k]:
+            total[k] = stack.pop() + stack.pop()
+        stack.append(total[k])
+    runs, k = [], 0
+    while k < len(tree):
+        if total[k] <= most:
+            runs.append(total[k])
+            k += 2 * total[k] - 1
+        else:
+            k += 1
+    return np.array(runs)
+
+
+@njit(cache=True)
+def cover(spots, corners, block, offset, near, far):
+    """which block covers each sample. the whole surface is a height field, so there is one."""
+    half = STEP // 2
+    for t in range(len(corners)):
+        a, b, c = corners[t]
+        xs, zs = np.array([spots[a, 0], spots[b, 0], spots[c, 0]]), np.array([spots[a, 2], spots[b, 2], spots[c, 2]])
+        for layer, step, shift in ((near, 1, offset), (far, half, 0)):
+            lo, hi = np.ceil((xs.min() - shift) / step), np.floor((xs.max() - shift) / step)
+            top, low = np.ceil((zs.min() - shift) / step), np.floor((zs.max() - shift) / step)
+            for j in range(max(0, int(top)), min(len(layer) - 1, int(low)) + 1):
+                for i in range(max(0, int(lo)), min(len(layer) - 1, int(hi)) + 1):
+                    x, z = i * step + shift, j * step + shift
+                    p = (xs[1] - xs[0]) * (z - zs[0]) - (zs[1] - zs[0]) * (x - xs[0])
+                    q = (xs[2] - xs[1]) * (z - zs[1]) - (zs[2] - zs[1]) * (x - xs[1])
+                    r = (xs[0] - xs[2]) * (z - zs[2]) - (zs[0] - zs[2]) * (x - xs[2])
+                    if (p >= 0 and q >= 0 and r >= 0) or (p <= 0 and q <= 0 and r <= 0):
+                        layer[j, i] = block[t]
+
+
+@njit(parallel=True, cache=True)
+def views(eyes, station, stations, near, far, near_block, far_block, blocks, x, z, x0, z0):
+    """the blocks that can be in sight from each stretch of the road."""
+    out = np.zeros((stations, blocks), np.uint8)
+    for s in prange(stations):
+        for n in range(len(eyes)):
+            if station[n] != s:
+                continue
+            ex, ez, ey = eyes[n, 0], eyes[n, 1], eyes[n, 2]
+            for way in range(1440):
+                a = (way + n * 0.618) * 2 * np.pi / 1440
+                dx, dz, r, top = np.sin(a), -np.cos(a), 1.0, -9.0
+                while r < 40000:
+                    px, pz = ex + dx * r, ez + dz * r
+                    i, j = int((px - x) / CELL + 0.5), int((pz - z) / CELL + 0.5)
+                    if 0 <= i < len(near) and 0 <= j < len(near):
+                        h, b = near[j, i], near_block[j, i]
+                    else:
+                        i, j = int((px - x0) / (STEP * CELL / 2) + 0.5), int((pz - z0) / (STEP * CELL / 2) + 0.5)
+                        if not (0 <= i < len(far) and 0 <= j < len(far)):
+                            break
+                        h, b = far[j, i], far_block[j, i]
+                    # half a metre and a few pixels more than the line of sight, for heights that the mesh rounds.
+                    if b >= 0 and top * r + ey - h < 0.5 + 0.003 * r:
+                        out[s, b] = 1
+                    top = max(top, (h - ey) / r)
+                    r += max(1.5, r * 0.006)
+    return out
+
+
+@njit(parallel=True, cache=True)
+def regard(eyes, trees, near, x, z):
+    """from how near each tree is seen above the land in front of it. nobody sees the rest."""
+    parts, ways, steps = 12, 2880, 700
+    nearest, ranges, r = np.full((parts, len(trees)), 1e9, np.float32), np.zeros(steps), 3.0
+    for k in range(steps):
+        ranges[k] = r
+        r += max(1.5, r * 0.006)
+    for part in prange(parts):
+        tops = np.zeros((ways, steps), np.float32)
+        for n in range(part, len(eyes), parts):
+            ex, ez, ey = eyes[n, 0], eyes[n, 1], eyes[n, 2]
+            for way in range(ways):
+                a = way * 2 * np.pi / ways
+                dx, dz, top = np.sin(a), -np.cos(a), -9.0
+                for k in range(steps):
+                    i, j = int((ex + dx * ranges[k] - x) / CELL + 0.5), int((ez + dz * ranges[k] - z) / CELL + 0.5)
+                    tops[way, k] = top
+                    if 0 <= i < len(near) and 0 <= j < len(near):
+                        top = max(top, (near[j, i] - ey) / ranges[k])
+            for t in range(len(trees)):
+                dx, dz = trees[t, 0] - ex, trees[t, 2] - ez
+                r = np.hypot(dx, dz)
+                if 3 < r < min(3000, nearest[part, t]):
+                    way = int(np.arctan2(dx, -dz) / (2 * np.pi) * ways + ways + 0.5) % ways
+                    line = tops[way, max(0, np.searchsorted(ranges, r - 3) - 1)] * r + ey
+                    if trees[t, 1] + trees[t, 3] * 0.92 > line:
+                        nearest[part, t] = r
+    for part in range(1, parts):
+        nearest[0] = np.minimum(nearest[0], nearest[part])
+    return nearest[0]
+
+
+class Photograph:
+    """a survey picture, read at places of the game with the average colour of what lies between them."""
+
+    def __init__(self, file, key):
+        self.f = survey.FRAMES[key]
+        with rasterio.open(file) as source:
+            self.crs, self.grid, level = source.crs, source.transform, source.read().astype(np.float32)
+        self.levels = [level]
+        while min(level.shape[1:]) > 64:
+            level = level[:, : level.shape[1] // 2 * 2, : level.shape[2] // 2 * 2]
+            level = (level[:, ::2, ::2] + level[:, 1::2, ::2] + level[:, ::2, 1::2] + level[:, 1::2, 1::2]) / 4
+            self.levels.append(level)
+
+    def at(self, x, z, pace):
+        """pace is the distance between the samples in metres, one number or one for each row."""
+        east, north = self.f["east"] + x / self.f["scale"], self.f["north"] - z / self.f["scale"]
+        metres = self.grid.a
+        if self.crs and self.crs.to_epsg() != self.f["crs"]:
+            # the change of map is smooth, so a lattice of exact points is enough.
+            rows, columns = (np.unique(np.r_[np.arange(0, n, 16), n - 1]) for n in x.shape)
+            mesh = np.ix_(rows, columns)
+            exact = Transformer.from_crs(self.f["crs"], self.crs, always_xy=True).transform(east[mesh], north[mesh])
+            at = np.meshgrid(*(np.interp(np.arange(n), k, np.arange(len(k))) for n, k in zip(x.shape, (rows, columns))), indexing="ij")
+            east, north = (nd.map_coordinates(np.asarray(v), at, order=1) for v in exact)
+            metres *= 111000 * 0.7 if self.crs.is_geographic else 0.68
+        column, row = (east - self.grid.c) / self.grid.a - 0.5, (north - self.grid.f) / self.grid.e - 0.5
+        height, width = self.levels[0].shape[1:]
+        inside = (row > 0) & (column > 0) & (row < height - 1) & (column < width - 1)
+        level = np.broadcast_to(np.clip(np.round(np.log2(np.maximum(pace / metres, 1))), 0, len(self.levels) - 1).astype(int), x.shape)
+        out = np.zeros((*x.shape, len(self.levels[0])), np.float32)
+        for n in np.unique(level):
+            use, by = level == n, 2.0**n
+            for k, band in enumerate(self.levels[n]):
+                out[use, k] = nd.map_coordinates(band, [(row[use] + 0.5) / by - 0.5, (column[use] + 0.5) / by - 0.5], order=1, mode="nearest")
+        return out, inside
+
+
+def linear(c):
+    c = c / 255
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def blurred(colour, use, size):
+    """the average colour of the good samples around each one, and how many there are."""
+    weight = nd.gaussian_filter(use.astype(np.float32), size)
+    total = np.stack([nd.gaussian_filter(np.where(use, band, 0), size) for band in np.moveaxis(colour, -1, 0)], -1)
+    return total / np.maximum(weight, 1e-5)[..., None], weight
+
+
+def heal(colour, good):
+    """fill what stood on the ground with the ground around it."""
+    out, left = np.where(good[..., None], colour, 0), good.astype(np.float32)
+    for size in (1, 2, 4, 8, 16, 32, 64, 128):
+        around, weight = blurred(colour, good, size)
+        use = np.clip(weight * 6, 0, 1) * (1 - left)
+        out += around * use[..., None]
+        left += use
+    return out / np.maximum(left, 1e-3)[..., None]
+
+
+def lively(reflectance, leaf):
+    """a camera shows leaves warmer than the narrow bands of the satellite do, and all lawns of a photograph share one hue."""
+    lawn = (reflectance @ [0.21, 0.72, 0.07])[..., None] * [0.9, 1.38, 0.27]
+    return reflectance + 0.75 * leaf[..., None] * (lawn - reflectance)
+
+
+def store(file, reflectance, quality):
+    c = reflectance * GAIN
+    c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - 0.055)
+    Image.fromarray((np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8)).save(file, quality=quality, method=6)
+    print(" ", file.name, c.shape[1], "x", c.shape[0], file.stat().st_size, flush=True)
+
+
+class Land:
+    def __init__(self, key):
+        self.key, spa = key, key == "spa"
+        self.photo = Photograph(survey.CACHE / key / ("summer.jpg" if spa else "summer.tif"), key)
+        if spa:
+            self.infrared, self.spring = (Photograph(survey.CACHE / key / name, key) for name in ("infrared.jpg", "spring.jpg"))
+        self.dark = np.percentile(linear(self.photo.levels[0].reshape(3, -1)[:, ::7]), 0.1, axis=1) * 0.9
+        self.sky = Photograph(survey.CACHE / key / "satellite.tif", key)
+        self.road, site, stands = circuit(key)
+        self.size = 1 << REACH[key]
+        self.low, self.high = self.road[:, :2].min(0), self.road[:, :2].max(0)
+        self.middle = (self.low + self.high) / 2
+        pace = STEP * CELL
+        self.x, self.z = np.round(self.middle / pace) * pace - NEAR * CELL / 2
+        # the coarse samples lie on the same lattice as the fine ones.
+        self.offset = (self.size - NEAR) // 2 // STEP * STEP
+        self.x0, self.z0 = self.x - self.offset * CELL, self.z - self.offset * CELL
+
+        wide = {name: survey.grid(key, "wide-" + name) for name in ("ground", "tops")}
+        z, x = np.mgrid[: NEAR + 1, : NEAR + 1].astype(np.float32) * CELL
+        x, z = x + self.x, z + self.z
+        ground = feather(sample(survey.grid(key, "ground"), key, x, z, 0.7), sample(wide["ground"], key, x, z), 30)
+        tops = feather(sample(survey.grid(key, "tops"), key, x, z, 0.6), sample(wide["tops"], key, x, z), 30)
+        self.above = np.clip(tops - ground, 0, 48)
+        dz, dx = np.gradient(nd.gaussian_filter(ground, 1), CELL)
+        bearing, height = np.radians(FLIGHT[key])
+        facing = np.sin(height) - np.cos(height) * (dx * np.sin(bearing) - dz * np.cos(bearing))
+        self.lit = (nd.maximum_filter(self.shaded(self.above), 3) < 1.6) & (facing > 0.5)
+        self.tones()
+        alive, _ = self.life(x, z)
+        self.canopy = np.where(nd.uniform_filter(alive.astype(np.float32), 3) > 0.4, self.above, 0)
+        ground, self.under, self.away = settle(ground, self.road, self.x, self.z)
+        self.young = self.grown(x, z, alive)
+        self.canopy = np.maximum(self.canopy, self.young * YOUNG)
+        ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
+        self.canopy[self.away < 2.5] = 0
+        # inside a forest the surface is a roof below the tops, and it starts behind the first rows of trees.
+        roof, self.dense, crowns = woods(self.canopy, CELL, 8)
+        self.wood = roof & (self.away > 9)
+        self.ground, self.near = ground, (ground + np.where(self.wood, crowns * 0.72, 0)).astype(np.float32)
+        self.near_kind = np.where(self.under, 2, self.wood).astype(np.uint8)
+
+        z, x = np.mgrid[: self.size // STEP * 2 + 1, : self.size // STEP * 2 + 1].astype(np.float32) * pace / 2
+        x, z = x + self.x0, z + self.z0
+        far, high = (sample(wide[name], key, x, z) for name in ("ground", "tops"))
+        beyond = np.isnan(far)
+        row, column = nd.distance_transform_edt(beyond, return_distances=False, return_indices=True)
+        # the earth falls away by forty metres before the last ridge.
+        drop = ((x - self.middle[0]) ** 2 + (z - self.middle[1]) ** 2) * 0.87 / 2 / 6371000
+        forest, _, crowns = woods(np.nan_to_num(np.clip(high - far, 0, 45)), pace / 2, 0)
+        self.far = (far[row, column] - drop + nd.gaussian_filter(np.where(forest, crowns * 0.9, 0), 1)).astype(np.float32)
+        self.far_kind = np.where(beyond, 3, forest).astype(np.uint8)
+
+    def shaded(self, tops):
+        """up to which height the air was in the shade when the plane took the picture."""
+        bearing, height = np.radians(FLIGHT[self.key])
+        shade = tops.copy()
+        for r in np.arange(CELL, 60, CELL):
+            shade = np.maximum(shade, nd.shift(tops, (np.cos(bearing) * r / CELL, -np.sin(bearing) * r / CELL), order=0) - r * np.tan(height))
+        return shade
+
+    def grown(self, x, z, alive):
+        """ground that is dark and alive under the open sky is a forest that is younger than the laser survey."""
+        seen, _, inside = self.seen_by_plane(x, z, CELL)
+        dark = nd.gaussian_filter(seen.mean(-1), 1.5) < 0.8 * self.gloom
+        free = self.shaded(np.where(self.above > 5, self.above, 0)) < 2
+        close = ~np.isnan(sample(survey.grid(self.key, "tops"), self.key, x, z))
+        young = nd.binary_opening(dark & alive & free & close & inside & (self.away > 6), iterations=2)
+        label, _ = nd.label(nd.binary_closing(young, iterations=3))
+        return (np.bincount(label.ravel()) * CELL * CELL > 600)[label] & (label > 0) & (self.above < 2.5)
+
+    def life(self, x, z):
+        """what is alive at places of the game, and above zero has leaves and not needles."""
+        red, infrared = np.moveaxis(self.sky.at(x, z, 1.0)[0][..., [0, 3]], -1, 0) / 10000
+        if self.key == "spa":
+            # leaves shine in the infrared in summer, and they are not there yet in april.
+            infrared, red = np.moveaxis(linear(self.infrared.at(x, z, 1.5)[0])[..., :2], -1, 0)
+            r, g = np.moveaxis(linear(self.spring.at(x, z, 1.5)[0])[..., :2], -1, 0)
+            leafy = (infrared - 0.31) / 0.1 + ((r - g) / (r + g) + 0.23) / 0.08
+            return infrared - red > 0.2 * (infrared + red), leafy
+        light = np.maximum(linear(self.photo.at(x, z, 1.5)[0]) - self.dark, 0.001).mean(-1)
+        return infrared - red > 0.4 * (infrared + red), (np.log(light) + 3.2) / 0.4 + (infrared - 0.225) / 0.03
+
+    def eyes(self, pace=10, up=3.2):
+        """where a camera can be on the lap, and the stretch of road under it."""
+        out, station = [], []
+        for n in range(0, len(self.road), pace // 2):
+            x, z, y, h, bank, _, left, right = self.road[n]
+            for side in (-min(left - 3, 7), 0, min(right - 3, 7)):
+                out.append((x + np.cos(h) * side, z + np.sin(h) * side, y + bank * side + up))
+                station.append(n * 2 // STATION)
+        return np.array(out), np.array(station)
+
+    def mesh(self):
+        eyes, station = self.eyes()
+        near_slack, far_slack, self.seen, self.far_seen = look(eyes, self.near, self.far, self.x, self.z, self.x0, self.z0)
+        near_slack = np.maximum(nd.minimum_filter(near_slack, 3), 0.2)
+        near_slack[self.wood] = np.maximum(near_slack[self.wood], 2.5)
+        near_slack[self.under] = 9
+        rim = nd.binary_dilation(self.wood, iterations=3) & ~nd.binary_erosion(self.wood, iterations=3)
+        cells = self.under[:-1, :-1].reshape(NEAR // 8, 8, NEAR // 8, 8).mean((1, 3))
+        keep = pick(self.near, near_slack, self.far, far_slack, rim, (cells > 0) & (cells < 1), self.offset, self.size)
+        bits, steps, levels, kinds, spots, corners, tree = walk(self.near, self.near_kind, self.far, self.far_kind, *keep, self.offset, self.size)
+        runs = cut(tree, BLOCK)
+        drawn = ~((kinds[corners] == 2).all(1) | (kinds[corners] == 3).any(1))
+        close, far = np.full(self.near.shape, -1, np.int32), np.full(self.far.shape, -1, np.int32)
+        cover(spots, corners, np.where(drawn, np.repeat(np.arange(len(runs)), runs), -1), self.offset, close, far)
+        stations = (len(self.road) * 2 + STATION - 1) // STATION
+        view = views(eyes, station, stations, self.near, self.far, close, far, len(runs), self.x, self.z, self.x0, self.z0)
+        view = view | np.roll(view, 1, 0) | np.roll(view, -1, 0)
+        print("  corners", len(spots), "triangles", drawn.sum(), "blocks", len(runs), "in view", (view @ np.bincount(np.repeat(np.arange(len(runs)), runs), drawn)).mean().round(), flush=True)
+
+        # small numbers of one kind next to each other pack best, so heights go level by level.
+        order = np.argsort(levels, kind="stable")
+        steps = np.where(steps < 0, -2 * steps - 1, 2 * steps)[order]
+        parts = {
+            "splits": np.packbits(bits, bitorder="little"),
+            "kinds": kinds,
+            "low": (steps & 255).astype(np.uint8),
+            "high": (steps >> 8).astype(np.uint8),
+            "views": np.packbits(view, axis=1, bitorder="little"),
+        }
+        head = {"x": self.x0, "z": self.z0, "cell": CELL, "size": self.size, "station": STATION, "levels": np.bincount(levels).tolist(), "runs": runs.tolist()}
+        return head, parts
+
+    def trees(self):
+        """every crown of the one metre survey that the lap can see: x, foot, z, height and kind."""
+        z, x = np.mgrid[: NEAR * CELL, : NEAR * CELL].astype(np.float32)
+        x, z = x + self.x, z + self.z
+        ground, tops = (sample(survey.grid(self.key, name), self.key, x, z, blur) for name, blur in (("ground", 0.7), ("tops", 0)))
+        height = np.nan_to_num(np.clip(tops - ground, 0, 48))
+        soft, top = nd.gaussian_filter(height, 0.8), np.zeros(height.shape, bool)
+        for low, high, reach in ((2.5, 18, 2), (18, 60, 2.6)):
+            far = np.mgrid[-3:4, -3:4]
+            most = nd.maximum_filter(soft, footprint=(far**2).sum(0) <= reach * reach + 0.1)
+            top |= (soft == most) & (soft > low) & (soft <= high)
+        # a roof is smooth and grey, a crown is rough and alive.
+        rough = np.sqrt(np.maximum(nd.uniform_filter((height - nd.uniform_filter(height, 3)) ** 2, 5), 0))
+        alive, leafy = self.life(x, z)
+        away = nd.zoom(self.away[:-1, :-1], CELL, order=1, grid_mode=True, mode="nearest")
+        j, i = np.nonzero(top & (rough > 0.4) & alive & (away > 3))
+        foot = nd.map_coordinates(self.ground, [j / CELL, i / CELL], order=1)
+        kind = nd.gaussian_filter(leafy, 1.5)[j, i] > 0
+        trees = np.stack([x[j, i], foot, z[j, i], soft[j, i], kind], 1).astype(np.float64)
+        # a young forest is a close and even one. the survey has no crowns for it.
+        random = np.random.default_rng(6)
+        row, column = (np.mgrid[: NEAR * CELL : 3, : NEAR * CELL : 3] + random.uniform(-1, 1, (2, NEAR * CELL // 3 + 1, NEAR * CELL // 3 + 1))).reshape(2, -1).clip(0, NEAR * CELL - 1)
+        there = self.young[(row / CELL).astype(int), (column / CELL).astype(int)]
+        row, column = row[there], column[there]
+        foot = nd.map_coordinates(self.ground, [row / CELL, column / CELL], order=1)
+        kind = nd.map_coordinates(leafy, [row, column], order=0) > 0
+        trees = np.concatenate([trees, np.stack([column + self.x, foot, row + self.z, YOUNG * random.uniform(0.8, 1.4, len(row)), kind], 1)])
+        print("  young", len(row), flush=True)
+        print("  leafy", kind.mean().round(2), flush=True)
+        near = regard(self.eyes()[0], trees, self.near, self.x, self.z)
+        # from far away the roof of the forest is enough for the small ones.
+        trees = trees[near * 0.01 < trees[:, 3]]
+        # neighbours in the file are neighbours on the ground.
+        column, row = ((trees[:, k] - o) // 128 for k, o in ((0, self.x), (2, self.z)))
+        trees = trees[np.lexsort((trees[:, 0] // 8, row, column))]
+        print("  trees", len(near), "in sight", len(trees), flush=True)
+        return trees
+
+    def tones(self):
+        """what the survey camera made of the reflectance that the satellite measures, for bare ground and for leaves."""
+        z, x = np.mgrid[: NEAR // 5, : NEAR // 5].astype(np.float32) * 10
+        x, z = x + self.x, z + self.z
+        seen, leaf, inside = self.seen_by_plane(x, z, 10)
+        true = self.sky.at(x, z, 10)[0][..., :3] / 10000
+        light, calm = seen.mean(-1), inside
+        for v in (light, true.mean(-1)):
+            mean = nd.uniform_filter(v, 5)
+            calm = calm & (nd.uniform_filter(v * v, 5) - mean * mean < (0.3 * mean) ** 2)
+        self.curves = []
+        for use in (calm & (leaf < 0.1), calm & (leaf > 0.9)):
+            part = np.digitize(light, np.quantile(light[use], np.linspace(0, 1, 9))[1:-1])
+            bins = [use & (part == k) for k in range(8)]
+            self.curves.append((np.log([np.median(light[k]) for k in bins]), np.log([np.median(true[k] / seen[k], 0) for k in bins])))
+        # open grass that is darker than this lies in the shade.
+        self.gloom = 0.55 * np.median(light[calm & (leaf > 0.5) & (self.above[::5, ::5][: len(x), : len(x)] < 0.5)])
+        print("  gloom", self.gloom.round(3), flush=True)
+
+    def seen_by_plane(self, x, z, pace):
+        """the linear light in the survey picture and the share of leaves in it."""
+        photo, inside = self.photo.at(x, z, pace)
+        seen = np.maximum(linear(photo) - self.dark, 0.002)
+        if self.key == "spa":
+            # dry meadows are as grey as a road there, but only leaves shine in the infrared.
+            infrared, red = np.moveaxis(linear(self.infrared.at(x, z, pace)[0])[..., :2], -1, 0)
+            leaf = ((infrared - red) / (infrared + red) - 0.12) / 0.15
+        else:
+            leaf = ((3 * seen[..., 1] / seen.sum(-1) - 1) - 0.03) / 0.1
+        return seen, np.clip(leaf, 0, 1), inside
+
+    def ground_colour(self, x, z, pace):
+        """the reflectance of the ground at places of the game, free of what stands on it."""
+        seen, leaf, inside = self.seen_by_plane(x, z, pace)
+        near = lambda layer, order=1: nd.map_coordinates(layer.astype(np.float32), [(z - self.z) / CELL, (x - self.x) / CELL], order=order, mode="nearest", output=np.float32)
+        scale = np.broadcast_to(pace, x.shape).mean()
+        around = np.stack([nd.gaussian_filter(seen[..., k], 6 / scale) for k in range(3)], -1)
+        bare, green = (np.stack([np.interp(np.log(around.mean(-1)), light, band) for band in gain.T], -1) for light, gain in self.curves)
+        colour = lively(seen * np.exp(bare + (green - bare) * leaf[..., None]), leaf)
+        # what stands on the ground hides it, and so does its shade.
+        good, away = (near(self.lit) > 0.99) & inside & (around.mean(-1) > self.gloom), near(self.away)
+        # what the grass of this place looks like, also where something hides it.
+        red, green, blue = np.moveaxis(colour, -1, 0)
+        living = good & (leaf > 0.7) & (green > 1.15 * red) & (red > 1.1 * blue)
+        living &= seen.mean(-1) < 1.6 * np.median(seen.mean(-1)[living])
+        lawn = heal(colour, living)
+        # the road of the game brings its own tarmac, gravel and paint, and the paint of the real one reaches farther.
+        kept = good & (away > 0.01) & (red < 1.3 * green)
+        ground = heal(colour, kept)
+        hidden = 1 - np.clip(3 * nd.gaussian_filter(kept.astype(np.float32), 2), 0, 1)
+        ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
+        # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
+        within = near(self.depth)[..., None]
+        ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)
+        crowns = np.stack([nd.gaussian_filter(colour[..., k], 6 / scale) for k in range(3)], -1)
+        return ground + (crowns - ground) * np.clip((within - 6) / 3, 0, 1), inside
+
+    def pictures(self, folder):
+        key = self.key
+        self.depth = nd.distance_transform_edt(self.dense).astype(np.float32) * CELL
+        visible = nd.binary_dilation(self.seen, iterations=4)
+        far_visible = nd.binary_dilation(self.far_seen, iterations=2)
+
+        # the circuit and what lies around it, in metres.
+        pixel = PIXEL[key]
+        sitting = (self.low - SITTING[key]).round()
+        wide, high = np.round((self.high - self.low + 2 * SITTING[key]) / pixel / 16).astype(int) * 16
+        z, x = (np.mgrid[:high, :wide] + 0.5) * pixel
+        x, z = x + sitting[0], z + sitting[1]
+        colour, _ = self.ground_colour(x, z, pixel)
+        at = lambda layer: nd.map_coordinates(layer.astype(np.float32), [(z - self.z) / CELL, (x - self.x) / CELL], order=0, mode="nearest") > 0.5
+        store(folder / f"{key}-near.webp", heal(colour, at(visible)), 62)
+
+        # the country beyond: once around the horizon, with rows that grow with the distance.
+        wide, high = 4096, 1024
+        inner, outer = 0.8 * min(self.high - self.low + 2 * SITTING[key]) / 2, 27000 if key == "spielberg" else 7900
+        turn = (np.arange(wide) + 0.5) / wide * 2 * np.pi
+        r = (inner * (outer / inner) ** ((np.arange(high) + 0.5) / high))[:, None]
+        x, z = self.middle[0] + np.sin(turn) * r, self.middle[1] - np.cos(turn) * r
+        pace = r * 2 * np.pi / wide
+        bands = self.sky.at(x, z, pace * 1.3)[0] / 10000
+        alive = (bands[..., 3] - bands[..., 0]) / np.maximum(bands[..., 3] + bands[..., 0], 0.01)
+        colour = lively(bands[..., :3], np.clip((alive - 0.35) / 0.25, 0, 1))
+        # take the slopes out of the picture: the satellite came in the morning, and here the sun stands elsewhere.
+        spot = [(z - self.z0) / (STEP * CELL / 2), (x - self.x0) / (STEP * CELL / 2)]
+        land = nd.gaussian_filter(self.far, 1.5)
+        dz, dx = (nd.map_coordinates(g, spot, order=1, mode="nearest") for g in np.gradient(land, STEP * CELL / 2))
+        sun = np.array([np.sin(np.radians(160)), -np.cos(np.radians(160))]) * np.cos(np.radians(47))
+        lit = (np.sin(np.radians(47)) - dx * sun[0] - dz * sun[1]) / np.sqrt(1 + dx * dx + dz * dz)
+        colour /= np.clip((lit + 0.45) / (np.sin(np.radians(47)) + 0.45), 0.55, 1.35)[..., None]
+        rows = int((r[:, 0] < 1900).sum())
+        close, inside = self.ground_colour(x[:rows], z[:rows], pace[:rows])
+        share = np.clip(nd.distance_transform_edt(np.pad(inside, ((0, 1), (0, 0))))[:rows] / 24, 0, 1)[..., None]
+        colour[:rows] += (close - colour[:rows]) * share
+        i, j = (np.clip(np.rint(v), 0, len(self.far) - 1).astype(int) for v in spot[::-1])
+        inner_i, inner_j = (np.rint((v - o) / CELL).astype(int) for v, o in ((x, self.x), (z, self.z)))
+        close = (inner_i >= 0) & (inner_j >= 0) & (inner_i <= NEAR) & (inner_j <= NEAR)
+        shown = np.where(close, visible[np.clip(inner_j, 0, NEAR), np.clip(inner_i, 0, NEAR)], far_visible[j, i])
+        store(folder / f"{key}-far.webp", heal(colour, shown), 60)
+        return {"near": [*sitting, pixel], "far": [*self.middle.round(3), inner, outer]}
+
+
+def pack(file, head, parts):
+    """a line of json that names the parts, then their bytes, all of it compressed."""
+    head = head | {"parts": {name: len(part.tobytes()) for name, part in parts.items()}}
+    file.write_bytes(gzip.compress(json.dumps(head, separators=(",", ":")).encode() + b"\n" + b"".join(p.tobytes() for p in parts.values()), 9, mtime=0))
+    print(" ", file.name, file.stat().st_size, flush=True)
+
+
+if __name__ == "__main__":
+    for key in sys.argv[1:] or survey.FRAMES:
+        print(key, flush=True)
+        land = Land(key)
+        head, parts = land.mesh()
+        folder = survey.ROOT / "deck/survey"
+        trees = land.trees()
+        # a quarter of a metre for the place, an eighth for the foot, a quarter for the height.
+        low = np.array([land.x, land.ground.min(), land.z])
+        spots = np.round((trees[:, :3] - low) * [4, 8, 4]).astype(np.uint16)
+        turns = np.diff(spots, axis=0, prepend=0).astype(np.uint16)
+        parts["trees"] = np.concatenate([(turns & 255).T, (turns >> 8).T, np.round(trees[:, 3:4] * 4).T, trees[:, 4:].T]).astype(np.uint8)
+        head |= land.pictures(folder) | {"grove": low.round(3).tolist()}
+        pack(folder / f"{key}-land.bin", head, parts)

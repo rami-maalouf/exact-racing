@@ -1,0 +1,290 @@
+import * as T from "../three.js";
+import { light } from "../light.js";
+import { turf } from "./turf.js";
+
+// tools/land.py writes the land of a circuit: its shape and its trees in one file, a picture
+// of the circuit from above, and a picture that goes once around the horizon.
+async function load(name) {
+  const answer = await fetch(new URL("../survey/" + name, import.meta.url));
+  if (!answer.ok) throw Error(name + ": " + answer.status);
+  return answer;
+}
+
+async function shape(key) {
+  const { body } = await load(key + "-land.bin");
+  const plain = new Response(body.pipeThrough(new DecompressionStream("gzip")));
+  return read(new Uint8Array(await plain.arrayBuffer()));
+}
+
+// one line of json names the parts, and their bytes follow.
+export function read(bytes) {
+  let start = bytes.indexOf(10) + 1;
+  const head = JSON.parse(new TextDecoder().decode(bytes.subarray(0, start)));
+  for (const [name, size] of Object.entries(head.parts))
+    head.parts[name] = bytes.subarray(start, (start += size));
+  return head;
+}
+
+async function picture(name) {
+  const plain = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
+  const image = await createImageBitmap(await (await load(name)).blob(), plain);
+  const map = new T.Texture(image);
+  map.flipY = false;
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = T.RepeatWrapping;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+  // the graphics card has its own copy after the first use.
+  map.onUpdate = () => image.close();
+  return map;
+}
+
+// two triangles cover the whole square. a triangle with a set bit splits at the middle of its
+// longest side. it is named by the two ends of that side and then its right angle.
+export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, kinds, low, high } }, turn) {
+  const total = kinds.length;
+  const col = new Uint16Array(total),
+    row = new Uint16Array(total),
+    height = new Float64Array(total),
+    slope = new Float32Array(3 * total);
+  const places = new Map();
+  const place = (i, j) => i * (size + 1) + j;
+  let sum = 0;
+  const next = levels.map((count) => (sum += count) - count);
+  function corner(i, j, guess, level) {
+    let k = places.get(place(i, j));
+    if (k !== undefined) return k;
+    places.set(place(i, j), (k = places.size));
+    const n = next[level]++,
+      step = low[n] + 256 * high[n],
+      away = Math.max(Math.abs(i - size / 2), Math.abs(j - size / 2)),
+      grain = Math.max(1, away >> 8) / 16;
+    col[k] = i;
+    row[k] = j;
+    height[k] = guess + grain * (step & 1 ? -(step + 1) / 2 : step / 2);
+    return k;
+  }
+  const a = corner(0, 0, 0, 0),
+    b = corner(size, 0, 0, 0),
+    c = corner(0, size, 0, 0),
+    d = corner(size, size, 0, 0);
+
+  const index = new Uint32Array(3 * runs.reduce((all, run) => all + run));
+  const starts = [];
+  let drawn = 0,
+    left = 0,
+    bit = 0;
+  function triangle(a, b, c) {
+    if (!left) left = runs[starts.push(drawn) - 1];
+    left--;
+    const kind = kinds[a],
+      same = kind === kinds[b] && kind === kinds[c];
+    // the road hides what lies under it, and the survey ends somewhere.
+    if ((same && kind === 2) || kind === 3 || kinds[b] === 3 || kinds[c] === 3) return;
+    index[drawn++] = b;
+    index[drawn++] = a;
+    index[drawn++] = c;
+    // the wall of a forest and the bed of the road do not turn the light on the ground beside them.
+    if (!same) return;
+    const ux = (col[a] - col[c]) * cell,
+      uy = height[a] - height[c],
+      uz = (row[a] - row[c]) * cell,
+      vx = (col[b] - col[c]) * cell,
+      vy = height[b] - height[c],
+      vz = (row[b] - row[c]) * cell;
+    for (const k of [a, b, c]) {
+      slope[3 * k] += vy * uz - vz * uy;
+      slope[3 * k + 1] += vz * ux - vx * uz;
+      slope[3 * k + 2] += vx * uy - vy * ux;
+    }
+  }
+  const stack = [d, a, b, 1, a, d, c, 1];
+  let steps = 0;
+  while (stack.length) {
+    if (steps++ % 4096 === 0) await turn();
+    const level = stack.pop(),
+      c = stack.pop(),
+      b = stack.pop(),
+      a = stack.pop();
+    const i = (col[a] + col[b]) / 2,
+      j = (row[a] + row[b]) / 2;
+    if (i % 1 === 0 && j % 1 === 0 && (splits[bit >> 3] >> (bit++ & 7)) & 1) {
+      const m = corner(i, j, (height[a] + height[b]) / 2, level);
+      stack.push(b, c, m, level + 1, c, a, m, level + 1);
+    } else triangle(a, b, c);
+  }
+  starts.push(drawn);
+
+  // a corner takes eight bytes, and its direction four. the last number is one on a forest.
+  const corners = new Uint16Array(4 * total),
+    normals = new Int8Array(4 * total);
+  for (let k = 0; k < total; k++) {
+    corners[4 * k] = col[k];
+    corners[4 * k + 1] = Math.max(0, height[k] * 16 + 0.5);
+    corners[4 * k + 2] = row[k];
+    corners[4 * k + 3] = kinds[k] === 1;
+    const [nx, ny, nz] = slope.subarray(3 * k, 3 * k + 3);
+    const length = Math.hypot(nx, ny, nz) / 127;
+    normals.set(length ? [nx / length, ny / length, nz / length] : [0, 127, 0], 4 * k);
+  }
+  const blocks = starts.slice(1).map((end, n) => {
+    const box = new T.Box3(),
+      spot = new T.Vector3();
+    for (let i = starts[n]; i < end; i++) {
+      const k = index[i];
+      box.expandByPoint(spot.set(x + col[k] * cell, height[k], z + row[k] * cell));
+    }
+    return { start: starts[n], count: end - starts[n], sphere: box.getBoundingSphere(new T.Sphere()) };
+  });
+
+  // the height of the ground at any place, down the same triangles.
+  function ground(px, pz) {
+    const i = (px - x) / cell,
+      j = (pz - z) / cell;
+    let corners = i > j ? [d, a, b] : [a, d, c];
+    for (;;) {
+      const [a, b, c] = corners;
+      const u = (col[a] + col[b]) / 2,
+        v = (row[a] + row[b]) / 2;
+      const m = u % 1 === 0 && v % 1 === 0 ? places.get(place(u, v)) : undefined;
+      if (m === undefined) {
+        const rise = (k) => {
+          const u = col[k] - col[c],
+            v = row[k] - row[c];
+          return (((i - col[c]) * u + (j - row[c]) * v) / (u * u + v * v)) * (height[k] - height[c]);
+        };
+        return height[c] + rise(a) + rise(b);
+      }
+      const ahead = (i - u) * (col[b] - col[a]) + (j - v) * (row[b] - row[a]) > 0;
+      corners = ahead ? [b, c, m] : [c, a, m];
+    }
+  }
+  return { corners, normals, index: index.subarray(0, drawn), blocks, ground };
+}
+
+// where every tree of the survey stands: x, foot, z, height and kind.
+function grow({ grove: [x, y, z], parts: { trees } }) {
+  const count = trees.length / 8;
+  const out = [];
+  let i = 0,
+    j = 0,
+    up = 0;
+  for (let n = 0; n < count; n++) {
+    const step = (row) => trees[row * count + n] + 256 * trees[(row + 3) * count + n];
+    i = (i + step(0)) & 65535;
+    up = (up + step(1)) & 65535;
+    j = (j + step(2)) & 65535;
+    out.push([x + i / 4, y + up / 8, z + j / 4, trees[6 * count + n] / 4, trees[7 * count + n]]);
+  }
+  return out;
+}
+
+export async function loadLand(key, turn) {
+  const [head, near, far] = await Promise.all([
+    shape(key),
+    picture(key + "-near.webp"),
+    picture(key + "-far.webp"),
+  ]);
+  return { ...head, ...(await unfold(head, turn)), trees: grow(head), pictures: { near, far } };
+}
+
+const vertexShader = `
+  attribute vec4 corner;
+  uniform vec3 origin;
+  uniform float cell;
+  varying vec3 world;
+  varying vec3 facing;
+  varying float roof;
+  void main() {
+    world = origin + corner.xyz * vec3(cell, .0625, cell);
+    facing = normal;
+    roof = corner.w;
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+  }`;
+
+const fragmentShader = `
+  #include <light>
+  #include <turf>
+  uniform sampler2D far;
+  uniform vec4 farRing;
+  varying vec3 world;
+  varying vec3 facing;
+  varying float roof;
+
+  // the picture from above around the circuit, and the one around the horizon beyond it.
+  vec3 survey(vec2 p) {
+    vec2 at = (p - nearBox.xy) * nearBox.zw;
+    vec2 edge = min(at, 1. - at) / nearBox.zw;
+    float inner = min(edge.x, edge.y);
+    if (inner >= 60.) return meadow(p);
+    // its two sides meet in the north, so the size of a pixel comes from the ground.
+    vec2 way = p - farRing.xy, u = dFdx(p), v = dFdy(p), turn = vec2(-way.y, way.x) / 6.283185;
+    float r = max(dot(way, way), 1e-4);
+    mat2 spread = mat2(turn, way * farRing.w) / r;
+    vec2 ring = vec2(atan(way.x, -way.y) / 6.283185, .5 * log(r / (farRing.z * farRing.z)) * farRing.w);
+    vec3 wide = textureGrad(far, ring, u * spread, v * spread).rgb;
+    return mix(wide, meadow(p), smoothstep(0., 60., inner));
+  }
+
+  void main() {
+    vec3 across = dFdx(world), down = dFdy(world), tone = survey(world.xz);
+    vec3 grass = sward(tone * .52 * blades(world.xz, across.xz, down.xz), world);
+    // between the tops of a forest the eye falls into its shade, and even more under its edge.
+    float crowns = texture2D(lawn, world.xz / 63.).g * 2.4 + texture2D(lawn, world.zx / 210.).g;
+    float steep = 1. - smoothstep(.35, .8, abs(normalize(cross(across, down)).y));
+    vec3 colour = mix(grass, tone * .35 * crowns * (1. - .85 * steep), min(1., roof * 5.));
+    vec3 n = normalize(facing);
+    vec2 open = reach(world);
+    vec3 shine = ambient(n) * open.y + sunlight * (max(0., dot(n, sun)) * open.x);
+    gl_FragColor = vec4(air(colour * shine, world), 1.);
+    #include <colorspace_fragment>
+  }`;
+
+export function layLand(ctx, land) {
+  const { x, z, cell, corners, normals, index, blocks, far, pictures, station, parts } = land;
+  const material = new T.ShaderMaterial({
+    uniforms: {
+      ...light,
+      ...turf(ctx.texture, land),
+      origin: { value: new T.Vector3(x, 0, z) },
+      cell: { value: cell },
+      far: { value: pictures.far },
+      farRing: { value: new T.Vector4(far[0], far[1], far[2], 1 / Math.log(far[3] / far[2])) },
+    },
+    vertexShader,
+    fragmentShader,
+  });
+  const corner = new T.BufferAttribute(corners, 4),
+    normal = new T.BufferAttribute(normals, 4, true),
+    order = new T.BufferAttribute(index, 1);
+  const meshes = blocks.map(({ start, count, sphere }) => {
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("corner", corner);
+    geometry.setAttribute("normal", normal);
+    geometry.setIndex(order);
+    geometry.setDrawRange(start, count);
+    geometry.boundingSphere = new T.Sphere(new T.Vector3(), sphere.radius);
+    // the shader knows where the land is. the place of the mesh sorts and culls the block.
+    const mesh = ctx.mesh(geometry, material);
+    mesh.position.copy(sphere.center);
+    mesh.updateMatrix();
+    return mesh;
+  });
+
+  // hills and forests hide most of the land. each stretch of road knows the blocks that it can see.
+  const row = Math.ceil(blocks.length / 8);
+  const { points } = ctx.track;
+  const middles = Array.from(
+    { length: parts.views.length / row },
+    (_, n) => points[Math.min(points.length - 1, ((n + 0.5) * (station / 2)) | 0)],
+  );
+  let shown;
+  return function show({ position: { x, z } }) {
+    const away = ({ x: px, z: pz }) => (px - x) ** 2 + (pz - z) ** 2;
+    const near = middles.reduce((best, p) => (away(p) < away(best) ? p : best));
+    if (near === shown) return;
+    shown = near;
+    const at = middles.indexOf(near) * row;
+    meshes.forEach((mesh, n) => (mesh.visible = !!((parts.views[at + (n >> 3)] >> (n & 7)) & 1)));
+  };
+}

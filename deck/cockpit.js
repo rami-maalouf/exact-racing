@@ -1,10 +1,12 @@
 import { vehicle, vehicleId } from "./models.js";
 import * as T from "./three.js";
 import { fittings, finishes, black, charcoal, steel, ivory } from "./cockpit-kit.js";
-import { sun as sunlight } from "./coast.js";
+import { light } from "./light.js";
+import { cabinLight } from "./cabin-light.js";
 import { steering } from "./wheel.js";
 import { rearView, glass } from "./mirrors.js";
 import { instruments } from "./instruments.js";
+import { depthFor } from "./picture.js";
 
 const clamp = T.MathUtils.clamp;
 
@@ -131,7 +133,7 @@ function cabin({ box, tube, knob }) {
   );
   box([0, 685, -771], [1520, 286, 502], 0x191e27, 54);
   box([0, 740, -652], [1452, 163, 257], 0x35383d, 18, undefined, "carbon");
-  box([0, 807, -520], [1448, 4, 8], 0xbb240d, 1);
+  for (let x = -716; x < 720; x += 15) box([x, 807, -519], [9, 3, 5], 0xbb240d, 0);
   box([-350, 835, -702], [394, 257, 209], charcoal, 30);
   box([-350, 898, -628], [341, 154, 82], 0x333840, 19, [-0.18, 0, 0], "carbon");
   box([-350, 898, -588], [307, 108, 37], black, 14, [-0.18, 0, 0]);
@@ -153,78 +155,95 @@ function cabin({ box, tube, knob }) {
   }
 }
 
-function model(materials, formula, reflection) {
+function model(materials, formula, reflection, pane) {
   const root = new T.Scene();
   root.name = formula ? "Formula seat" : "GT seat";
-  const sun = new T.DirectionalLight(0xfff1de, formula ? 2.45 : 0.92);
-  root.add(sun, new T.HemisphereLight(0xd7e3fc, 0x7f7069, 1.65));
+  const sun = new T.DirectionalLight(0xffffff, 3);
+  const sky = new T.HemisphereLight(0xffffff, 0x7f7069, 1.65);
+  root.add(sun, sky);
   const dash = fittings(root, materials);
   if (formula) tub(root, dash);
-  else cabin(dash);
+  else {
+    cabin(dash);
+    root.add(pane);
+  }
   const mirrors = glass(root, dash, reflection, formula);
   dash.build();
   const { wheel, turn } = steering(root, materials, formula);
   const update = instruments(formula ? wheel : root, formula);
-  return { root, turn, update, sun, mirrors };
+  return { root, turn, update, sun, sky, mirrors };
 }
 
-export function driverSeat() {
+export function driverSeat(renderer) {
   // the first visit creates one mirror target and a steering assembly for
   // that class. a second driver, a replay or a track change reuses them.
   const materials = finishes();
-  const reflection = rearView();
+  const shine = cabinLight(Object.values(materials));
+  const reflection = rearView(renderer);
   const seats = new Map();
-  let current;
-  const local = new T.Quaternion();
+  let current, player;
+  const local = new T.Quaternion(),
+    frame = new T.Matrix4(),
+    seat = new T.Matrix4(),
+    beam = new T.Vector3();
   const view = new T.PerspectiveCamera(70, 1, 28, 2200);
   const eye = view.position;
   const hidden = [];
-  function sit(camera, car, state, options, now, bounce, shake) {
+  function prepare(formula) {
+    if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.target.texture, shine.pane));
+    return seats.get(formula).root;
+  }
+  function sit(camera, car, state, options, now, head, still) {
     const { formula, cars } = state;
     const c = cars[0];
-    if (!seats.has(formula)) seats.set(formula, model(materials, formula, reflection.texture));
     current = seats.get(formula);
+    player = car;
     const { turn, update } = current;
-    const { body } = car.rig;
+    // a still camera stays with the road while the body of the car moves on its springs.
+    const body = still ? car.root : car.rig.body;
     const id = vehicleId(state);
     turn(c.wheel ?? 0);
     update(c, now, vehicle(id).rpm);
     eye.set(formula ? 0 : -350, formula ? 852 : 1044, formula ? 111 : 27);
-    eye.x -= clamp(c.ay * 0.48, -15, 15);
-    eye.y += bounce * 157;
-    eye.z += clamp(c.ax * 0.46, -19, 9);
+    eye.x += head.right * 1000;
+    eye.y += head.up * 1000;
+    eye.z -= head.ahead * 1000;
     // the detailed interior has its own fixed coordinates. translate its eye
     // into the seating position inside each exterior for the road view.
     const raise = id === "g63" ? 0.57 : id === "m3" ? 0.116 : 0;
     camera.userData.head = eye.y * 0.001 + raise;
     view.rotation.set(0, 0, 0);
-    view.rotateY(-(options.pan || 0) * 1.13);
-    view.rotateX(
-      (formula ? -0.115 : -0.127) - (options.tilt || 0) * 0.23 + clamp(c.ax * 0.00059, -0.02, 0.01),
-    );
-    view.rotateZ(clamp(c.ay * 0.00075, -0.028, 0.028) + shake * 0.012);
+    view.rotateY(-(options.pan || 0) * 1.13 - head.yaw);
+    view.rotateX((formula ? -0.115 : -0.127) - (options.tilt || 0) * 0.23 + head.pitch);
+    view.rotateZ(head.lean);
     camera.position.set(-eye.x, eye.y, -eye.z).multiplyScalar(0.001);
     camera.position.y += raise;
     body.localToWorld(camera.position);
     body.getWorldQuaternion(camera.quaternion);
     camera.rotateY(Math.PI);
     local.copy(camera.quaternion).invert();
+    seat.makeScale(-0.001, 0.001, -0.001).setPosition(0, raise, 0).premultiply(body.matrixWorld);
+    shine.sit(formula ? "formula" : "gt", seat, beam.copy(light.sun.value).applyQuaternion(local));
     camera.quaternion.multiply(view.quaternion);
 
-    camera.fov = clamp(
+    camera.fov = head.wide + clamp(
       T.MathUtils.radToDeg(2 * Math.atan((formula ? 1.378 : 1.21) / camera.aspect)),
       formula ? 65 : 56,
       formula ? 96 : 90,
     );
   }
-  function draw(renderer, scene, camera, player, now, scale) {
-    const { root, sun, mirrors } = current;
-    sun.position.copy(sunlight).applyQuaternion(local);
+  function draw(renderer, scene, camera, now, scale) {
+    const { root, sun, sky, mirrors } = current;
+    sun.position.copy(light.sun.value).applyQuaternion(local);
+    sun.color.setRGB(...light.sunlight.value);
+    sky.color.setRGB(...light.skyAbove.value).multiplyScalar(2.4);
     root.environment = scene.environment;
     root.environmentIntensity = 0.36;
     view.fov = camera.fov;
     view.aspect = camera.aspect;
     view.updateProjectionMatrix();
+    // the picture shifts both cameras by the same part of a pixel.
+    for (const i of [8, 9]) view.projectionMatrix.elements[i] = camera.projectionMatrix.elements[i];
     const auto = renderer.autoClear,
       count = renderer.info.autoReset;
     if (count) renderer.info.reset();
@@ -236,19 +255,22 @@ export function driverSeat() {
         hidden.push(part);
         part.visible = false;
       }
+      // the two cameras share one eye position and lens. a depth range of its
+      // own keeps the outside model's solid deck from covering the driver's hands.
+      depthFor(renderer, "world");
       renderer.render(scene, camera);
-
-      // the two cameras share one eye position and lens. clearing depth
-      // keeps the outside model's solid deck from covering the driver's hands.
       renderer.autoClear = false;
-      renderer.clearDepth();
+      depthFor(renderer, "seat");
+      light.lightFrame.value.setFromMatrix4(frame.makeRotationFromQuaternion(local).transpose());
       renderer.render(root, view);
     } finally {
+      depthFor(renderer);
+      light.lightFrame.value.identity();
       for (const part of hidden) part.visible = true;
       hidden.length = 0;
       renderer.autoClear = auto;
       renderer.info.autoReset = count;
     }
   }
-  return { sit, draw };
+  return { prepare, sit, draw, view };
 }

@@ -1,4 +1,6 @@
 import * as T from "./three.js";
+import { light } from "./light.js";
+import { tubes } from "./tubes.js";
 
 export function panel(width, height, paint) {
   const image = document.createElement("canvas");
@@ -71,15 +73,44 @@ export function wires(c) {
   }
 }
 
+// barriers keep what hit them. rubber runs along them where cars touched, dirt climbs from
+// their feet, and no two stretches are alike. the marks are those of the road, but shorter.
+export function weather(material, wear) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, light, { wear: { value: wear } });
+    // where a car has hit the wall changes slowly, so the corners of a panel know it.
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <uv_pars_vertex>", "#include <uv_pars_vertex>\nuniform sampler2D wear;\nvarying float vHit;")
+      .replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nvHit = smoothstep(.42, .52, textureLod(wear, vec2(.13, vMapUv.x * .031), 4.).b);",
+      );
+    // one soft read is enough for marks on a wall that the eye sees from the side.
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <map_pars_fragment>", "#include <map_pars_fragment>\nuniform sampler2D wear;\nvarying float vHit;")
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        vec2 at = vec2(.42 + .16 * vMapUv.y, vMapUv.x * .43), dx = 1024. * dFdx(at), dy = 1024. * dFdy(at);
+        vec3 mark = textureLod(wear, at, .25 * log2(max(dot(dx, dx) * dot(dy, dy), 1.))).rgb;
+        float scrape = vHit * smoothstep(.1, .5, mark.r) * smoothstep(0., .25, vMapUv.y) * (1. - smoothstep(.7, 1., vMapUv.y));
+        float dirt = (1. - smoothstep(0., .6, vMapUv.y)) * (.3 + mark.b);
+        diffuseColor.rgb *= (.75 + .5 * mark.b) * (1. - .8 * scrape);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11, .09, .062), min(.85, dirt));`,
+      );
+  };
+  return material;
+}
+
 function strip(mesh, material) {
   const pos = [],
     uv = [],
     idx = [];
   return {
-    add(a, b, bottom, top) {
+    add(i, a, b, bottom, top) {
       const k = pos.length / 3;
       pos.push(a[0], bottom, a[1], b[0], bottom, b[1], b[0], top, b[1], a[0], top, a[1]);
-      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      uv.push(i, 0, i + 1, 0, i + 1, 1, i, 1);
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
     },
     finish() {
@@ -93,17 +124,39 @@ function strip(mesh, material) {
   };
 }
 
-export function guardrails(track, { offset, mesh, block, shadow, steel, red, white, black }) {
-  const rails = strip(mesh, new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide }));
+// beside the sea and the salt pans the rail is open: a kerb of stone, posts and two tubes. the driver looks through it at
+// the water.
+// on the outside of a corner the red and white wall stays, half as high, under the upper tube.
+const STONE = 0xcfc4ae,
+  CREAM = [232, 224, 206];
+const water = (s, side) => (side < 0 ? s > 1284 || s < 176 : (s > 145 && s < 445) || (s > 500 && s < 736));
+function open({ block, shadow, offset, pipes }, { a, b, side, middle, centre, length, padded, colour }) {
+  const high = padded ? 0.52 : 0.18;
+  block(centre, 0, 0, high / 2 - 0.05, padded ? 0.4 : 0.36, high + 0.1, length + 0.05, colour);
+  const at = (p, y, r) => {
+    const [x, z] = offset(p, side * 12.2);
+    return [x, y, z, r];
+  };
+  for (const y of padded ? [0.95] : [0.95, 0.56]) pipes.push([at(a, y, 0.04), at(b, y, 0.04), CREAM]);
+  for (const post of [a, middle]) pipes.push([at(post, 0, 0.045), at(post, 0.99, 0.045), CREAM]);
+  shadow(centre, 0, 0, 0.7, length + 0.1, high);
+}
+
+export function guardrails(track, { scene, offset, mesh, block, shadow, texture, steel, red, white, black }) {
+  const iron = new T.MeshLambertMaterial({ map: panel(864, 144, zinc), side: T.DoubleSide });
+  const rails = strip(mesh, weather(iron, texture("wear")));
   const wire = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
     transparent: true,
+    // no light work for the air between the wires.
+    alphaTest: 0.01,
     depthWrite: false,
     side: T.DoubleSide,
   });
   wire.forceSinglePass = true;
   const net = strip(mesh, wire);
-  const count = Math.ceil(track.length / 6);
+  const count = Math.ceil(track.length / 6),
+    pipes = [];
   for (let i = 0; i < count; i++) {
     const s = (track.length * i) / count;
     const a = track.at(s),
@@ -114,25 +167,24 @@ export function guardrails(track, { offset, mesh, block, shadow, steel, red, whi
       const length = Math.hypot(u - x, v - z);
       const centre = { x: (x + u) / 2, z: (z + v) / 2, h: Math.atan2(u - x, z - v) };
       const padded = Math.abs(a.bend) > 0.012 && side * a.bend < 0;
-      block(centre, 0, 0, 0.41, 0.45, 1.02, length + 0.065, padded ? (i % 3 ? white : red) : steel);
+      const colour = padded ? (i % 3 ? white : red) : steel;
+      if (water(s, side)) {
+        const middle = track.at((track.length * (i + 0.5)) / count);
+        open({ block, shadow, offset, pipes }, { a, b, side, middle, centre, length, padded, colour: padded ? colour : STONE });
+        continue;
+      }
+      block(centre, 0, 0, 0.41, 0.45, 1.02, length + 0.065, colour);
       if (!padded) {
-        rails.add(offset(a, side * 11.91), offset(b, side * 11.91), -0.01, 0.93);
+        rails.add(i, offset(a, side * 11.91), offset(b, side * 11.91), -0.01, 0.93);
       } else {
         block(centre, -side * 0.24, 0, 0.1, 0.075, 0.12, length + 0.03, black);
       }
       block(centre, -side * 0.23, 0, 0.94, 0.12, 0.055, length + 0.025, padded ? white : 0x969b99);
       shadow(centre, 0, 0, 1.12, length + 0.1, 0.46);
-      // put the high mesh at the stands and on the outside of fast bends.
-      const guarded =
-        s < 145 ||
-        s > 2353 ||
-        (s > 277 && s < 480 && side < 0) ||
-        (s > 555 && s < 1080 && side > 0) ||
-        (s > 1130 && s < 1450 && side < 0) ||
-        (s > 1940 && s < 2120 && side > 0) ||
-        (s > 2160 && s < 2280 && side < 0);
+      // the high mesh protects people, so it only stands before the paddock and the stands. elsewhere the view stays open.
+      const guarded = side > 0 ? s < 145 || s > 2353 || (s > 960 && s < 1035) : s > 640 && s < 715;
       if (guarded) {
-        net.add(offset(a, side * 12.44), offset(b, side * 12.44), 0.91, 3.94);
+        net.add(i, offset(a, side * 12.44), offset(b, side * 12.44), 0.91, 3.94);
         block(centre, side * 0.24, 0, 3.93, 0.066, 0.064, length + 0.05, 0x434951);
         block(centre, side * 0.24, 0, 2.48, 0.043, 0.033, length + 0.05, 0x313537);
         block(a, side * 12.44, 0, 2.02, 0.13, 4.1, 0.12, 0x485056);
@@ -144,5 +196,6 @@ export function guardrails(track, { offset, mesh, block, shadow, steel, red, whi
     }
   }
   rails.finish();
+  tubes(scene, pipes);
   net.finish();
 }

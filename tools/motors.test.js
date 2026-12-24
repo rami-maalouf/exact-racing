@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import * as T from "../deck/three.js";
 import { carLoader, motor } from "../deck/vector.js";
-import { placeCars, roadContact } from "../deck/drive.js";
+import { placeCars } from "../deck/drive.js";
+import { roadContact } from "../deck/ground.js";
 import { circuits, position } from "../deck/track.js";
 import { circuitLight } from "../deck/car-light.js";
 import { ghostVehicle } from "../deck/ghost.js";

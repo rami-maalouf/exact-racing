@@ -113,10 +113,9 @@ export function driverControls(root, icon, act) {
     }
     if (context === "menu" && device.name) cursor.refresh();
     if (device.action) action(device.action);
-    if (panel.connected && state) sendState(now, state, context, track);
+    if (panel.connected && state.cars.length) sendState(now, state, context, track);
     if (phone && (now - phone.received > 350 || now - phone.stamp > 650)) phone = null;
     const driving = context === "drive" && state && !state.paused;
-    pad.feedback(now, driving ? state.cars[0] : null, panel.rumble && !state?.auto);
     const hand = touch.input;
     const dx = hand.lookX || phone?.lookX || device.lookX || 0;
     const dy = hand.lookY || phone?.lookY || device.lookY || 0;
@@ -135,6 +134,10 @@ export function driverControls(root, icon, act) {
 
   return {
     sample, release,
+    // after the picture of this state, so the hands feel the wheels that the eye sees.
+    feel(now, state) {
+      if (mode() === "drive" && !state.paused) pad.feedback(now, state.cars[0], panel.rumble && !state.auto);
+    },
     toggle() { panel.toggle(); },
     rear(value) { keyRear = value; },
     get open() { return panel.open; },

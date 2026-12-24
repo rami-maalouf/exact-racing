@@ -1,0 +1,120 @@
+import { beforeEach, expect, test } from "bun:test";
+import * as T from "../deck/three.js";
+import { vehicle } from "../deck/models.js";
+import { roadContact, slope } from "../deck/ground.js";
+import { ride } from "../deck/ride.js";
+import { circuit } from "../deck/track.js";
+
+let calm = false;
+globalThis.window ??= {};
+window.matchMedia = () => ({ get matches() { return calm; } });
+const { follower } = await import("../deck/follow.js");
+const { neck } = await import("../deck/neck.js");
+beforeEach(() => (calm = false));
+const spa = circuit("spa"), axles = { front: 1.24, rear: 1.217, halfTrack: 0.79 };
+
+// a car on rails with one camera on it. each is called with the place of the camera in
+// the frame of the car: metres to the right, up and ahead, then its lean to the left.
+function drive({ view, from, seconds, speed = 60, offset = 0, hz = 60, change, each }) {
+  const camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 3000), eye = follower(camera);
+  const springs = ride(vehicle("gt3"), axles), root = new T.Object3D(), body = new T.Object3D();
+  root.add(body);
+  const c = { s: from, offset, speed, lateral: 0, yaw: 0, ax: 0, ay: 0, impact: 0, ride: springs };
+  const state = { cars: [c], model: "gt3", formula: false }, options = { camera: view, pan: 0, tilt: 0 };
+  for (let i = 0; i <= Math.round(seconds * hz); i++) {
+    const time = i / hz;
+    const road = roadContact(spa, c.s, c.offset);
+    c.h = road.h;
+    change?.(c, time);
+    springs.step(c, spa, 1 / hz, road);
+    const [pitch, bank] = slope(road, c.h);
+    root.position.set(road.x, road.y, road.z);
+    root.rotation.set(-Math.atan(pitch), Math.PI - c.h, -Math.atan(bank), "YXZ");
+    root.updateMatrixWorld(true);
+    eye.follow({ root, rig: { body } }, state, options, 1 / hz, time * 1000, spa, { width: 1280, height: 720 });
+    const at = root.worldToLocal(camera.position.clone());
+    const turn = new T.Euler().setFromQuaternion(root.quaternion.clone().invert().multiply(camera.quaternion), "YXZ");
+    each(time, [-at.x, at.y, at.z, turn.z]);
+    c.s += speed / hz / (1 - offset * road.bend);
+  }
+}
+
+test("with reduced motion the camera does not move against the road, whatever the car does", () => {
+  calm = true;
+  for (const view of ["chase", "nose"]) {
+    const seen = [];
+    // hard braking and a wall on an even climb. the camera may only follow the slope of the road.
+    drive({
+      view, from: 1700, seconds: 1.5, speed: 40,
+      change(c, time) {
+        c.ax = time > 0.5 ? -12 : 0;
+        c.impact = time > 1 ? 6 : 0;
+        c.lateral = time > 1 ? -2 : 0;
+      },
+      each: (time, place) => seen.push(place),
+    });
+    for (const place of seen) for (const k of [0, 1, 2]) expect(Math.abs(place[k] - seen[0][k])).toBeLessThan(0.04);
+  }
+});
+
+test("braking brings the camera nearer and lower, and a wall moves it to the side of that wall first", () => {
+  const paths = {};
+  for (const side of [-1, 1]) {
+    for (const view of ["chase", "nose"]) {
+      const path = (paths[view + side] = []);
+      drive({
+        view, from: 1700, seconds: 1.6,
+        change(c, time) {
+          c.ax = time > 0.3 && time < 1.1 ? -14 : 0;
+          if (time > 1.2 && !c.impact) Object.assign(c, { impact: 6, lateral: -2.5 * side, yaw: 1.2 * side });
+        },
+        each: (time, place) => path.push([time, ...place]),
+      });
+      const at = (time) => path.find(([t]) => t >= time);
+      if (view === "chase") {
+        expect(at(1)[3]).toBeGreaterThan(at(0.2)[3] + 0.3);
+        expect(at(1)[2]).toBeLessThan(at(0.2)[2] - 0.05);
+      } else expect(at(0.7)[2]).toBeLessThan(at(0.2)[2]);
+      // the car jumps away from the wall and the head stays behind.
+      expect((at(1.3)[1] - at(1.19)[1]) * side).toBeGreaterThan(0.01);
+    }
+  }
+  for (const view of ["chase", "nose"]) {
+    // the two sides mirror each other, apart from the small bank of the road.
+    const [left, right] = [paths[view + -1], paths[view + 1]], hit = left.findIndex(([time]) => time > 1.19);
+    for (let i = hit; left[i][0] < 1.45; i++) {
+      expect(Math.abs(left[i][1] - left[hit][1] + right[i][1] - right[hit][1])).toBeLessThan(0.02);
+    }
+  }
+});
+
+test("a camera moves the same at 30 and at 144 pictures per second", () => {
+  for (const view of ["chase", "nose"]) {
+    const paths = [30, 60, 144].map((hz) => {
+      const path = [];
+      drive({ view, from: 1010, seconds: 3, speed: 66, hz, each: (time, place) => path.push([time, ...place]) });
+      return [0.5, 1, 1.5, 2, 2.5].map((time) => path.find(([t]) => t >= time - 1e-6));
+    });
+    for (const path of paths.slice(1)) {
+      for (const [i, place] of path.entries()) for (const k of [1, 2, 3]) expect(Math.abs(place[k] - paths[0][i][k])).toBeLessThan(0.06);
+    }
+  }
+});
+
+test("the view from the seat opens with speed, and a wall does not close it in one picture", () => {
+  const head = neck(), springs = ride(vehicle("gt3"), axles);
+  const after = (speed, seconds) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      const c = { s: 1900, offset: 0, speed, lateral: 0, yaw: 0, ax: 0, ay: 0, impact: 0, h: spa.at(1900).h, ride: springs };
+      springs.step(c, spa, 1 / 60, roadContact(spa, c.s, c.offset));
+      head.step(c, spa, spa.at(c.s), 1 / 60, 1);
+    }
+    return head.wide;
+  };
+  expect(after(5, 1 / 60)).toBe(0);
+  expect(after(73, 3)).toBeCloseTo(3.5, 2);
+  expect(after(10, 1 / 60)).toBeGreaterThan(3.2);
+  // a new view starts with the speed that the car has.
+  head.reset();
+  expect(after(73, 1 / 60)).toBeCloseTo(3.5, 4);
+});

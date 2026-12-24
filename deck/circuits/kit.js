@@ -1,7 +1,5 @@
 import * as T from "../three.js";
-import { sun } from "../coast.js";
 import { panel } from "../armco.js";
-import { grounds } from "./grounds.js";
 
 export function local(p, side, up = 0, along = 0) {
   const sn = Math.sin(p.h),
@@ -18,71 +16,20 @@ export function anchor(p, side = 0, up = 0, along = 0) {
   return { x: a.x, y: a.y, z: a.z, h: p.h, grade: p.grade, bank: 0 };
 }
 
-function footprint(track) {
-  const xs = track.points.map((p) => p.x),
-    zs = track.points.map((p) => p.z);
-  const x = Math.min(...xs) - 145,
-    z = Math.min(...zs) - 145;
-  const width = Math.max(...xs) - x + 145,
-    depth = Math.max(...zs) - z + 145;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.min(4096, Math.ceil(width * 1.65));
-  canvas.height = Math.min(4096, Math.ceil(depth * 1.65));
-  const c = canvas.getContext("2d", { alpha: false });
-  c.fillStyle = "#ff0000";
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.scale(canvas.width / width, canvas.height / depth);
-  c.translate(-x, -z);
-  grounds(c, track);
-  // a compact occupancy grid keeps trunks out of parking bays and paths.
-  const mask = document.createElement("canvas");
-  mask.width = Math.ceil(width / 4);
-  mask.height = Math.ceil(depth / 4);
-  const occupancy = mask.getContext("2d");
-  occupancy.imageSmoothingQuality = "high";
-  occupancy.drawImage(canvas, 0, 0, mask.width, mask.height);
-  const cells = occupancy.getImageData(0, 0, mask.width, mask.height).data;
-  function paved(px, pz) {
-    const col = Math.floor(((px - x) * mask.width) / width),
-      row = Math.floor(((pz - z) * mask.height) / depth);
-    return (
-      col >= 0 &&
-      col < mask.width &&
-      row >= 0 &&
-      row < mask.height &&
-      cells[4 * (row * mask.width + col) + 1] > 95
-    );
-  }
-  c.globalCompositeOperation = "multiply";
-  const shade = new T.CanvasTexture(canvas);
-  shade.flipY = false;
-  const atlas = new T.Vector4(x, z, 1 / width, 1 / depth);
-  // project stationary structures into one world-space light mask.
-  function shadow(p, w, d, height, alpha = 0.4, round = false) {
-    const sx = p.x - (height * sun.x) / sun.y,
-      sz = p.z - (height * sun.z) / sun.y;
-    // most of the surrounding forest lies outside the shadow atlas.
-    const reach = (w + d) * 0.5;
-    if (sx + reach < x || sz + reach < z || sx - reach > x + width || sz - reach > z + depth) return;
-    c.fillStyle = "rgba(20,20,20," + alpha + ")";
-    if (round) {
-      c.beginPath();
-      c.ellipse(sx, sz, w * 0.5, d * 0.5, p.h ?? 0, 0, Math.PI * 2);
-      c.fill();
-    } else {
-      c.save();
-      c.translate(sx, sz);
-      c.rotate(p.h ?? 0);
-      c.fillRect(-w / 2, -d / 2, w, d);
-      c.restore();
-    }
-  }
-  return { shade, atlas, shadow, paved };
+// the ground that the picture of the shade covers: its south west corner, and one over its size.
+function frame({ points }) {
+  const xs = points.map((p) => p.x),
+    zs = points.map((p) => p.z),
+    room = 145;
+  const x = Math.min(...xs) - room,
+    z = Math.max(...zs) + room;
+  return new T.Vector4(x, z, 1 / (Math.max(...xs) + room - x), 1 / (Math.min(...zs) - room - z));
 }
 
 export function kit(scene, track, texture) {
   const spa = track.key === "spa";
-  const { shade, atlas, shadow, paved } = footprint(track);
+  const shade = texture(track.key + "-shade"),
+    atlas = frame(track);
   const glass = new T.MeshStandardMaterial({
     color: 0x254456,
     metalness: 0.64,
@@ -102,7 +49,6 @@ export function kit(scene, track, texture) {
     }
   }
   function built(x, z) {
-    if (paved(x, z)) return true;
     const nearby = lots.get(column(x));
     if (!nearby) return false;
     return nearby.some(
@@ -263,8 +209,9 @@ export function kit(scene, track, texture) {
       1,
     );
   }
-  function finish() {
+  async function finish(turn) {
     for (const g of batches.values()) {
+      await turn();
       if (g.items) {
         const group = new T.InstancedMesh(g.geometry, matte, g.items.length / 2);
         for (let i = 0; i < group.count; i++) {
@@ -282,7 +229,6 @@ export function kit(scene, track, texture) {
       }
     }
     batches.clear();
-    shade.needsUpdate = true;
   }
   function cull(camera) {
     const { x, z } = camera.position;
@@ -293,7 +239,6 @@ export function kit(scene, track, texture) {
     track,
     spa,
     texture,
-    shadow,
     shade,
     atlas,
     glass,

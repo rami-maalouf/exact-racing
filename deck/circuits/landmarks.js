@@ -8,7 +8,7 @@ const white = 0xd9d9d5,
 
 function spielberg(ctx, ground) {
   // the arch runs diagonally across the infield above the two left handers.
-  const { block, beam, mesh, shadow, clear, random } = ctx;
+  const { block, beam, mesh, clear, random } = ctx;
   const p = { x: -428, z: -330, y: ground(-428, -330), h: -2.42 };
   clear(p, 52, 38);
   block(p, 0, 0, -2, 24.8, 2.12, 2.8, slate);
@@ -121,14 +121,12 @@ function spielberg(ctx, ground) {
     }),
     950,
   );
-  shadow(p, 7, 16.8, 8.3, 0.81, true);
 }
 
 function wheel(ctx, ground) {
-  const { beam, block, shadow, clear } = ctx;
+  const { beam, block, clear } = ctx;
   const p = { x: 286, z: -142, h: 2.25, y: ground(286, -142) };
   clear(p, 50, 17);
-  shadow(p, 28, 7, 19, 0.38);
   const corner = (a, d, r) => local(p, r * Math.sin(a), 25 + r * Math.cos(a), d);
   for (const d of [-1.55, 1.55]) {
     for (const j of [-1, 1]) {
@@ -155,7 +153,7 @@ function wheel(ctx, ground) {
 }
 
 function chalet(ctx, ground, x, z, h, width, depth, height) {
-  const { block, clear, shadow, sign, glass } = ctx;
+  const { block, clear, sign, glass } = ctx;
   const p = { x, z, h, y: ground(x, z) };
   clear(p, width, depth);
   block(p, 0, 0, -3, width, height + 3, depth, 0xb7ada2, 0, 830);
@@ -183,11 +181,10 @@ function chalet(ctx, ground, x, z, h, width, depth, height) {
     }
   }
   block(p, -width / 4, 0, height + 0.7, 1.18, width * 0.16 + 1, 1.21, 0x886556);
-  shadow(p, width, depth, height, 0.6);
 }
 
 function eventVillage(ctx, ground, x, z, h, count) {
-  const { block, shadow, clear, random } = ctx;
+  const { block, clear, random } = ctx;
   const size = 7.5;
   const p = { x, z, y: ground(x, z), h };
   clear(p, 12, count * size);
@@ -205,7 +202,6 @@ function eventVillage(ctx, ground, x, z, h, count) {
         v = corner((k + 1) % 4);
       ctx.quad(fabric, u, v, top, top);
     }
-    shadow(c, 7.31, 7.31, 3.48, 0.4);
     if (random() < 0.7) block(c, -6, 0, -0.5, 2.46, 2.88, 6.31, random() > 0.21 ? white : slate);
   }
 }

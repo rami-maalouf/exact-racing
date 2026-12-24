@@ -1,15 +1,23 @@
 import * as T from "./three.js";
+import { light } from "./light.js";
 
 // size the receiver for the maximum reach of the sun at roof height.
 // its displaced centre follows the sun, so only a small area is shaded.
 const receiver = new T.PlaneGeometry(2, 2, 4, 8).rotateX(-Math.PI / 2);
 
-export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { wheels, body, wing }, light) {
+export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { wheels, body, wing }) {
   const tall = id === "g63";
   const { widths } = body.userData;
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    // the ground keeps the light of the sky, which is blue. the alpha of the
+    // picture goes above one in a shadow, so that its edge stays calm.
+    blending: T.CustomBlending,
+    blendSrc: T.ZeroFactor,
+    blendDst: T.SrcColorFactor,
+    blendSrcAlpha: T.OneFactor,
+    blendDstAlpha: T.OneFactor,
     defines: id === "formula" ? { OPEN_WHEEL: 1 } : tall ? { SUV: 1 } : wing?.visible ? { WING: 1 } : {},
     uniforms: {
       ...light,
@@ -27,10 +35,9 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
       },
     },
     vertexShader: `
-      uniform vec3 trackSun, footprint, roadCurve;
-      uniform vec4 trackAtlas;
-      uniform sampler2D trackShade;
-      varying float daylight;
+      #include <light>
+      uniform vec3 footprint, roadCurve;
+      flat varying vec3 sky;
       varying vec2 ground;
       varying vec2 slope;
       varying vec2 across;
@@ -38,13 +45,13 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
 
       void main() {
         // rotate the fixed world light into the car's moving frame.
-        vec3 sun = trackSun;
         slope = -vec2(dot(sun,modelMatrix[0].xyz),dot(sun,modelMatrix[2].xyz))/max(.12,dot(sun,modelMatrix[1].xyz));
         across = normalize(vec2(-slope.y,slope.x));
         vec2 drift = slope*(footprint.z*.5);
         ground = position.xz * (vec2(1.39,2.94) + abs(drift)) + drift;
-        vec2 uvShadow = (modelMatrix[3].xz - trackAtlas.xy) * trackAtlas.zw;
-        daylight = smoothstep(.46,1.,texture2D(trackShade, uvShadow).r);
+        // the share of the light on the ground here that comes from the sky.
+        vec3 soft = ambient(vec3(0.,1.,0.));
+        sky = soft / (soft + sunlight * (sun.y * sunReach(modelMatrix[3].xyz)));
         // stay under the contact patch in low, close views. build up
         // clearance on the more distant cars for crests and banking.
         float run = dot(ground, roadCurve.xy);
@@ -62,7 +69,7 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
       varying float strength;
       uniform vec3 tyres[4], footprint;
       uniform float radius;
-      varying float daylight;
+      flat varying vec3 sky;
 
       // soft signed distance to the underside and the four tyre contact patches.
       float ambient(vec2 p, vec2 size, float corner, float softness) {
@@ -140,9 +147,8 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
           float rim = length(vec2(side*sideScale,tread.y/span));
           occlusion = max(occlusion,1.-smoothstep(radius-.055,radius+.05,rim));
         }
-        float cover = (1.-(1.-contact)*(1.-.51*occlusion*daylight))*strength;
-        gl_FragColor = vec4(.0025,.004,.009,cover);
-        #include <colorspace_fragment>
+        vec3 left = sky*pow(1.-contact,2.2) + (1.-sky)*(1.-occlusion);
+        gl_FragColor = vec4(mix(vec3(1.),left,strength),(1.-left.g)*strength);
       }
     `,
   });

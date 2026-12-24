@@ -1,4 +1,6 @@
 import * as T from "./three.js";
+import { tyre } from "./tyre.js";
+import { whirl } from "./whirl.js";
 
 // the decoder is bundled with three, including its wasm. the garage makes
 // no decoder request and the same models also work offline.
@@ -13,7 +15,8 @@ const distant = new WeakMap();
 // one small linear texture per compound for the whole grid. a slightly
 // uneven rolling band on the slicks makes the speed visible from the nose.
 // angled cuts on street tyres continue around the shoulders. use mip levels
-// so these features fade smoothly at racing speed and across the grid.
+// so these features fade smoothly across the grid. alpha holds the mean of
+// each ring, which is all that the eye can see of a tread at speed.
 const compounds = new Map();
 
 function tyreTexture(slick) {
@@ -31,6 +34,7 @@ function tyreTexture(slick) {
     const edge = Math.abs(x);
     const belt = Math.min(1, Math.max(0, (0.4 - edge) * 16));
     const grain = noise() * 0.21;
+    let ring = 0;
     for (let j = 0; j < height; j++) {
       const angle = (j / height) * Math.PI * 2;
       const wear = grain + 0.094 * Math.sin(3 * angle + 7 * x) + 0.072 * Math.sin(8 * angle - 13 * x);
@@ -43,8 +47,9 @@ function tyreTexture(slick) {
       const k = (i + j * width) * 4;
       const grey = Math.round(255 * Math.min(1, intensity));
       data[k] = data[k + 1] = data[k + 2] = grey;
-      data[k + 3] = 255;
+      ring += grey / height;
     }
+    for (let j = 0; j < height; j++) data[(i + j * width) * 4 + 3] = Math.round(ring);
   }
   const texture = new T.DataTexture(data, width, height);
   texture.generateMipmaps = true;
@@ -80,25 +85,17 @@ export function motor(source, tag, lettering) {
   const { radius, plate } = body.userData;
   const paintPanel = body.getObjectByName("Paint");
   const paint = (paintPanel.material = paintPanel.material.clone());
-  paint.envMapIntensity = 1.45;
   const driver = body.getObjectByName("Driver");
   const rear = body.getObjectByName("Brakelight");
   const lights = (rear.material = rear.material.clone());
   lights.color.setHex(0x720602);
   lights.emissive.setHex(0xff0a01);
-  const glass = body.getObjectByName("Glass")?.material;
-  if (glass && body.getObjectByName("Headlight")) {
-    glass.transparent = true;
-    glass.opacity = 0.748;
-    glass.depthWrite = false;
-  }
-  function reflect(view) {
-    for (const finish of [paint, glass]) {
-      if (!finish || finish.envMap === view) continue;
-      finish.envMap = view;
-      finish.envMapIntensity = finish === paint ? 1.34 : 1.65;
-      finish.needsUpdate = true;
-    }
+  // paint and glass mirror the place of this one car, so no other car can share them.
+  const glass = body.getObjectByName("Glass");
+  if (glass) {
+    glass.material = glass.material.clone();
+    glass.material.transparent = Boolean(body.getObjectByName("Headlight"));
+    glass.material.opacity = 0.748;
   }
   const wing = body.getObjectByName("Wing");
   if (wing) wing.name = "gt-wing";
@@ -131,12 +128,20 @@ export function motor(source, tag, lettering) {
         }
         rubber.color.setRGB(1.46, 1.46, 1.46);
       }
+      // every brake has its own heat.
+      if (mesh.material.name === "Rim") mesh.material = mesh.material.clone();
+      if (mesh.material.name === "Rubber") {
+        const tread = tyre(mesh.material);
+        mesh.material = tread.material;
+        pivot.userData.stand = tread.set;
+      }
       if (mesh.material.name === "Lettering") mesh.material = lettering.side[pivot.position.x > 0 ? 1 : 0];
       hub.add(mesh);
     }
     pivot.userData.hub = hub;
     // keep the caliper on the upright.
     pivot.add(hub);
+    pivot.userData.whirl = whirl(pivot, radius);
     return pivot;
   });
   const tyres = simpleWheels(source, wheels, radius);
@@ -148,5 +153,5 @@ export function motor(source, tag, lettering) {
     tyres.visible = far;
     for (const part of near) part.visible = !far;
   }
-  return { body, wheels, radius, paint, lights, wing, driver, tyres, distance, reflect };
+  return { body, wheels, radius, paint, lights, wing, driver, tyres, distance };
 }

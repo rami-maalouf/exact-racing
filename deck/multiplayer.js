@@ -255,16 +255,18 @@ export function multiplayer(root, identity, icon, callbacks) {
       lost();
     }, race ? 3500 : 10000);
     ws.onclose = event => { if (ws === socket) lost(event.code); };
-    // an invite may load a different car. hold the first snapshot behind
+    // an invite may load a different car and circuit. hold the first snapshot behind
     // the room announcement so a returning driver also gets the right chassis.
     let prepared;
     ws.onmessage = event => {
       if (ws !== socket) return;
       if (!prepared) {
         const info = JSON.parse(event.data);
-        prepared = callbacks.prepare(vehicleId(info));
+        // the network handshake succeeded; do not let local gpu warmup trigger a socket timeout.
+        if (info.type === "room") clearTimeout(pending);
+        prepared = callbacks.prepare(vehicleId(info), info.circuit);
         prepared.catch(() => {
-          if (ws === socket) fail("Couldn’t load the room’s car. Check your connection and try again.");
+          if (ws === socket) fail("Couldn’t load the room’s car or circuit. Check your connection and try again.");
         });
       }
       prepared.then(() => {
