@@ -49,7 +49,7 @@ try {
       if (pathname === "/deck/framing.js")
         return route.fulfill({
           contentType: "text/javascript",
-          body: `export const framing = () => (${JSON.stringify(lens)});`,
+          body: `export const framing = () => (${JSON.stringify(lens)});\nexport const reach = ${JSON.stringify(reach)};`,
         });
       return route.fulfill({ path: fileURLToPath(new URL(".." + pathname, import.meta.url)) });
     });

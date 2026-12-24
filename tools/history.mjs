@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { seed } from "./seed.mjs";
+import { started } from "./started.mjs";
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
@@ -13,7 +14,7 @@ page.on("pageerror", (error) => errors.push(error.message));
 // the garage shows a still at once. the first frame of the simulation comes a moment later.
 const garage = async () => {
   await page.waitForSelector("#garage", { timeout: 35000 });
-  await page.waitForFunction(() => document.querySelector("[data-testid=race-state]").textContent);
+  await started(page);
 };
 const click = (action, parent = "garage") => page.locator(`#${parent} [data-action="${action}"]`).click();
 const log = (action) => page.locator(`#history [data-log="${action}"]`).click();

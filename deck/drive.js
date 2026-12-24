@@ -13,7 +13,7 @@ import { portraits } from "./crowd.js";
 import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position } from "./track.js";
-import { framing } from "./framing.js";
+import { framing, reach } from "./framing.js";
 import { warmup } from "./warmup.js";
 
 const clamp = T.MathUtils.clamp;
@@ -140,7 +140,7 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (/^(firs|lawn)$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
+  if (/^(firs|lawn)$|-(road|side|shade)$/.test(name)) return "./circuits/" + name + ".webp";
   return "./coast/" + name + (name.includes("tree") ? ".webp" : ".jpg");
 }
 
@@ -204,13 +204,14 @@ export function trackTextures() {
         load(name);
       }
       const { source, uses } = pictures.get(name);
-      const road = name.endsWith("-road");
+      const road = name.endsWith("-road"),
+        shade = name.endsWith("-shade");
       const tex = new T.Texture();
       tex.source = source;
       tex.flipY = false;
-      if (!/tree|^firs$|^sky-|-side$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
-      if (road) tex.format = T.RedFormat;
+      if (!/tree|^firs$|^sky-|-side$|-shade$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.colorSpace = road || shade || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
+      if (road || shade) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
       tex.repeat.setScalar(repeat);
       tex.onUpdate = forgetPicture;
@@ -322,12 +323,15 @@ export function createView(canvas, settings) {
       });
       bindShade(scene.userData.projection);
       scene.userData.projection.shade.onUpdate = forgetPicture;
-      await warm.add(scenery(own), scene);
+      // first what stands in the picture of the garage, then the rest of the circuit.
+      await warm.add(scenery(own), scene, garageView(own));
       await Promise.all([ground, developed]);
+      still(own);
+      own.ready = true;
+      await warm.add(scenery(own), scene);
       still(own);
       for (const material of own.spent.splice(0)) material.dispose();
       for (const name of own.past.splice(0)) if (!own.pictures.has(name)) release(name);
-      own.ready = true;
     })();
     // whoever waits for this circuit hears of an error. nobody waits for the one that was given up.
     own.standing.catch(() => {
@@ -336,6 +340,29 @@ export function createView(canvas, settings) {
     return own;
   }
   const scenery = ({ scene }) => scene.children.filter((part) => part !== fleetGroup);
+  // in the garage the camera goes slowly from side to side in front of the car.
+  function lookAtCar(eye, track, distance) {
+    const pos = position(track, waits(track), -1.1);
+    const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
+    eye.position.set(
+      pos.x + Math.sin(angle) * distance,
+      pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
+      pos.z - Math.cos(angle) * distance,
+    );
+    eye.lookAt(pos.x, pos.y + 0.62, pos.z);
+    return pos;
+  }
+  // tells what the garage can show, in the widest window and from all places of its camera.
+  function garageView({ track, scene, update }) {
+    const eye = new T.PerspectiveCamera();
+    lookAtCar(eye, track, 9.25);
+    eye.projectionMatrix.makePerspective(-1.2 * reach.left, 1.2 * reach.right, 1.2 * reach.up, -1.2 * reach.down, 1, camera.far);
+    scene.updateMatrixWorld();
+    eye.updateMatrixWorld();
+    update(0, eye, { phase: "menu", time: 0, cars: [] });
+    const view = new T.Frustum().setFromProjectionMatrix(eye.projectionMatrix.multiply(eye.matrixWorldInverse));
+    return (object) => !object.frustumCulled || view.intersectsObject(object);
+  }
   // takes a circuit down and gives back its materials.
   function strike({ scene }) {
     warm.drop(scene);
@@ -377,7 +404,7 @@ export function createView(canvas, settings) {
       formula = id === "formula",
       cars = await crew(id);
     still(own);
-    await warm.add([cars[0].root], scene);
+    await warm.add(cars[0].root.children, scene, () => true);
     still(own);
     own.shown.add(id);
     await warm.add(field(id), scene);
@@ -461,21 +488,14 @@ export function createView(canvas, settings) {
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
       const m = cars[0];
-      const spot = waits(track), pos = position(track, spot, -1.1);
-      pose(m.root, pos, pos.h);
-      m.root.rotateY(options.previewAngle ?? 0);
-      m.stand(pos, spot, -1.1);
-      m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
-      const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
       const { distance, span, x, y } = framing(width, height, panelEdge);
-      camera.position.set(
-        pos.x + Math.sin(angle) * distance,
-        pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
-        pos.z - Math.cos(angle) * distance,
-      );
+      const pos = lookAtCar(camera, track, distance);
+      pose(m.root, pos, pos.h);
+      m.root.rotateY(options.previewAngle ?? 0);
+      m.stand(pos, waits(track), -1.1);
+      m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
-      camera.lookAt(pos.x, pos.y + 0.62, pos.z);
       camera.setViewOffset(width, height, -x, -y, width, height);
       chase.reset();
     } else {

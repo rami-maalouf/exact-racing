@@ -134,8 +134,10 @@ async function duel() {
   await hold("gas");
   await pad(0, 0.77);
   await wait(() => race().online && race().cars.length === 2 && race().cars.every(c => c.speed > 8));
-  await rival.waitForFunction(async () => {
-    const s = (await import("/deck/racing.js")).telemetry();
+  // a wait with a promise in it ends at once, so the page gets its helper first.
+  await rival.evaluate(async () => (window.race = (await import("/deck/racing.js")).telemetry) && null);
+  await rival.waitForFunction(() => {
+    const s = race();
     return s.cars[0].throttle > 0.64 && s.cars[0].throttle < 0.8 && s.cars[1].throttle === 1;
   });
   assert.equal(await phone.locator("#map circle:visible").count(), 2);

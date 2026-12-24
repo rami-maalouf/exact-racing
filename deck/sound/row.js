@@ -8,6 +8,8 @@ const car = [
   // the engine, the place of the ear and one while the driver looks back.
   "model", "view", "back",
   "rpm", "throttle", "gear", "slip", "speed", "tow", "scrape", "rub",
+  // the pedal, and how much the electronics work against wheels that lock.
+  "brake", "abs",
   // fire in the pipes: its size, and its age at the end of the frame.
   "bang", "bangAgo",
   // a new blow against the body: metres per second, and where: right and forward.

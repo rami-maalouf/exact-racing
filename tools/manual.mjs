@@ -2,6 +2,7 @@
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { started } from "./started.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -40,6 +41,7 @@ async function drive(car) {
   try {
     await page.goto(url);
     await page.waitForSelector("#garage", { timeout: 35000 });
+    await started(page);
     await click(car);
     await click("race");
     await click("launch");

@@ -1,5 +1,6 @@
-// what the whole car says: the wind around it, its floor on the road, and a wall.
-import { clamp, ease, Filter, Noise } from "./tools.js";
+// what the whole car says: the wind around it, its shell under a heavy load, its brakes, its
+// floor on the road, and a wall.
+import { clamp, ease, Filter, Noise, smooth, wave } from "./tools.js";
 
 const n = 128;
 
@@ -16,6 +17,10 @@ export class Body {
     this.box = filter(104, 2.2);
     this.sheet = [filter(270, 2.4), filter(640, 3), filter(1480, 2.2)];
     this.rail = [filter(820, 1.6), filter(2300, 1.4)];
+    this.hull = filter(92, 1.2);
+    this.trim = filter(205, 1.6);
+    this.pads = [filter(880, 0.8), filter(2700, 0.8)];
+    this.strain = this.bite = this.turn = 0;
     this.wind = [new Float32Array(n), new Float32Array(n)];
     this.metal = new Float32Array(n);
     this.gust = this.buffet = this.level = 0;
@@ -32,7 +37,8 @@ export class Body {
     this.pulseLength = this.pulse;
   }
 
-  run(speed, tow, scrape, rub) {
+  // heavy: how much more than at rest the car weighs at this moment, in g.
+  run({ speed, tow, scrape, rub, brake }, heavy) {
     const { noise, rate, wind, metal } = this, [left, right] = wind;
     // wind grows with the square of the speed. it comes in waves, and behind another car
     // it is weaker and beats.
@@ -56,12 +62,17 @@ export class Body {
     const scraped = this.scrape, rubbed = this.rub;
     this.scrape += (scrape - this.scrape) * 0.25;
     this.rub += (rub - this.rub) * 0.12;
-    this.loud = this.crash + this.crunch + this.debris + this.scrape + this.rub > 2e-3;
+    const strained = this.strain, bitten = this.bite;
+    this.strain += (Math.min(1.2, pace) * smooth(heavy, 0.1, 0.9) - this.strain) * 0.06;
+    this.bite += (brake ** 1.3 * Math.min(1, pace) ** 0.5 - this.bite) * 0.08;
+    this.loud = this.crash + this.crunch + this.debris + this.scrape + this.rub + this.strain + this.bite > 2e-3;
     if (!this.loud) return;
     this.chatter += (Math.abs(noise.next()) - this.chatter) * 0.3;
     const chatter = 0.3 + 1.5 * this.chatter;
     const slow = Math.exp(-1 / (0.075 * rate)), slower = Math.exp(-1 / (0.3 * rate));
-    let { crunch, debris, pulse } = this;
+    // a disc is never quite flat, so the pads beat with the wheel, and the beat slows down with the car.
+    const spin = speed / (2.07 * rate);
+    let { crunch, debris, pulse, turn } = this;
     for (let i = 0; i < n; i++) {
       const white = noise.next(), t = i / n;
       let push = 0, out = 0;
@@ -83,10 +94,16 @@ export class Body {
       }
       const s = scraped + (this.scrape - scraped) * t, r = rubbed + (this.rub - rubbed) * t;
       if (s > 1e-3) out += s * chatter * (0.55 * this.steel.run(white) + 0.4 * this.plank.run(white));
+      const heft = strained + (this.strain - strained) * t, bite = bitten + (this.bite - bitten) * t;
+      if (heft > 1e-3) out += heft * (1.1 * this.hull.run(white) + 0.35 * this.trim.run(white));
+      if (bite > 1e-3) {
+        turn += spin;
+        out += bite * (0.7 + 0.3 * wave(turn)) * (0.3 * this.pads[0].run(white) + 0.11 * this.pads[1].run(white));
+      }
       if (r > 1e-3) out += r * chatter * (0.9 * this.rail[0].run(white) + 0.5 * this.rail[1].run(white));
       metal[i] = out;
     }
     if (pulse === 0) this.crash = 0;
-    Object.assign(this, { crunch, debris, pulse });
+    Object.assign(this, { crunch, debris, pulse, turn: turn % 1 });
   }
 }

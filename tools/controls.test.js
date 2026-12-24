@@ -84,7 +84,7 @@ test("switch to an active pad, drop disconnected input, tolerate blocked and non
 // a car whose four tyres roll on asphalt. the order is front left, front right, rear left, rear right.
 function rolling(speed) {
   const tyre = () => ({ kerb: 0, gravel: 0, grass: 0, blow: 0, load: 2.45 });
-  return { speed, gear: 3, hits: 0, impact: 0, throttle: 0, brake: 0, ride: { tyres: [tyre(), tyre(), tyre(), tyre()], body: { scrape: 0 } } };
+  return { speed, gear: 3, hits: 0, impact: 0, throttle: 0, brake: 0, ride: { tyres: [tyre(), tyre(), tyre(), tyre()], body: { scrape: 0 }, help: { brake: 0, gas: 0 } } };
 }
 function shaking(effects) {
   const p = device(), events = [];
@@ -136,6 +136,13 @@ test("a wall is stronger than a gear, sliding tyres reach the triggers, and noth
   expect(events[0].kind).toBe("trigger-rumble");
   expect(Math.max(...events.map((e) => e.leftTrigger))).toBeGreaterThan(0.4);
   expect(Math.max(...events.map((e) => e.rightTrigger))).toBe(0);
+  // the electronics hold the wheels before they slide, and the pedal still knocks.
+  car.slideFL = 0.9;
+  car.ride.help.brake = 1;
+  events.length = 0;
+  for (let i = 0; i < 12; i++) step(car);
+  expect(Math.max(...events.map((e) => e.leftTrigger))).toBeGreaterThan(0.4);
+  car.ride.help.brake = 0;
   events.length = 0;
   for (let i = 0; i < 12; i++) step(car, false);
   expect(events).toHaveLength(0);
