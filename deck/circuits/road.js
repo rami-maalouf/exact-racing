@@ -362,18 +362,20 @@ export function driven(track, i) {
 
 // the longitudinal coordinates and crossfalls are shared with the tyre solver.
 export function asphalt(ctx) {
-  const { mesh, track } = ctx;
+  const { spread, track } = ctx;
   const material = surface(ctx);
   const kerbed = track.key !== "aurelia";
   const n = track.points.length,
     get = (i) => track.points[(i + n) % n];
+  const xyz = [],
+    normals = [],
+    road = [],
+    verge = [],
+    trim = [],
+    idx = [],
+    patches = [];
   for (let start = 0; start < n; start += 176) {
-    const xyz = [],
-      normals = [],
-      road = [],
-      verge = [],
-      trim = [],
-      idx = [];
+    const from = idx.length;
     for (let i = start; i <= Math.min(start + 176, n); i++) {
       const p = get(i);
       const s = i * track.step;
@@ -406,19 +408,20 @@ export function asphalt(ctx) {
         }
       }
     }
-    const geo = new T.BufferGeometry();
-    for (const [name, data, size] of [
-      ["position", xyz, 3],
-      ["normal", normals, 3],
-      ["road", road, 4],
-      ["shoulder", verge, 4],
-      ["trim", trim, 4],
-    ]) {
-      geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
-    }
-    geo.setIndex(idx);
-    mesh(geo, material, 1180);
+    patches.push({ start: from, count: idx.length - from, range: 1180 });
   }
+  const geo = new T.BufferGeometry();
+  for (const [name, data, size] of [
+    ["position", xyz, 3],
+    ["normal", normals, 3],
+    ["road", road, 4],
+    ["shoulder", verge, 4],
+    ["trim", trim, 4],
+  ]) {
+    geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
+  }
+  geo.setIndex(idx);
+  spread(geo, material, patches);
   return ({ cars: [car], paused }) => {
     if (paused || !car) return ground.rush.value.set(0, 0);
     ground.rush.value.set(Math.sin(car.h), -Math.cos(car.h)).multiplyScalar(car.speed);
