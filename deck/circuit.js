@@ -58,6 +58,12 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
     group.push([transform.matrix.clone(), new T.Color(colour)]);
   }
   const box = (...args) => solid(unit, ...args);
+  // boards and names are flat, and those that share a picture are one draw.
+  const faces = new Map();
+  function face(width, height, material, x, y, z, turn) {
+    if (!faces.has(material)) faces.set(material, []);
+    faces.get(material).push(new T.PlaneGeometry(width, height).rotateY(turn).translate(x, y, z));
+  }
   function block(p, side, ahead, y, w, h, d, color, roll = 0) {
     const [x, z] = offset(p, side, ahead);
     box(x, y, z, w, h, d, color, p.h, roll);
@@ -70,6 +76,10 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
         batch.setColorAt(i, colour);
       });
       scene.add(batch);
+    }
+    for (const [material, shapes] of faces) {
+      const patches = shapes.map(({ index: { count } }, i) => ({ start: i * count, count }));
+      scene.add(new Patches(T.mergeGeometries(shapes), material, patches));
     }
   }
 
@@ -157,13 +167,11 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
       block(spot, side * 11.78, 0, 3.26, 1.66, 0.15, 0.14, steel);
       block(spot, side * 11.1, 0, 3.26, 2.33, 1.43, 0.08, black);
       const [x, z] = offset(spot, side * 11.1, -0.12);
-      const board = mesh(new T.PlaneGeometry(2.24, 1.36), boards[i]);
-      board.rotation.y = -spot.h;
-      board.position.set(x, 3.26, z);
+      face(2.24, 1.36, boards[i], x, 3.26, z, -spot.h);
     }
   }
   const kit = {
-    mesh,
+    face,
     box,
     solid,
     block,
@@ -245,16 +253,13 @@ export function startLights() {
 
 // the paddock sits on the inside of the main straight, under a long ribbon of glass.
 // the lights, the names of the event and two stands. what is built around them is in aurelia/roadside.js.
-function paddock(track, { mesh, block, shadow, white, red, black }) {
+function paddock(track, { face, block, shadow, white, red, black }) {
   const ink = "#141e28",
     chalk = "#fff8e7",
     flame = "#f13f24";
   function sign(p, side, ahead, y, width, height, turn, material) {
     const [x, z] = offset(p, side, ahead);
-    const face = mesh(new T.PlaneGeometry(width, height), material);
-    face.position.set(x, y, z);
-    face.rotation.y = turn - p.h;
-    return face;
+    face(width, height, material, x, y, z, turn - p.h);
   }
 
   const start = track.at(0);

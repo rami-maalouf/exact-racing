@@ -47,9 +47,11 @@ const shade = `
   varying vec3 vSeat, vGrain;
   varying float vReach;
   uniform vec3 seatSun;
-  uniform vec4 bars[10], roof, edge;
+  uniform vec4 roof, edge;
+  uniform mat4 barsA, barsB, barsC;
   uniform sampler2D stones;
 
+  vec4 bars(int i) { return i < 4 ? barsA[i] : i < 8 ? barsB[i - 4] : barsC[i - 8]; }
   // the share of the sun that reaches a point in the cabin. the edges get softer with the
   // way that the light has to go.
   float sunInside(vec3 p) {
@@ -63,11 +65,12 @@ const shade = `
     if (ahead > 0. && ahead < way) lit *= smoothstep(-soft, soft, p.y + ahead * seatSun.y - edge.z);
     lit *= 1. - smoothstep(0., 150., p.z + way * seatSun.z - roof.w);
     for (int i = 0; i < 10 && lit > .01; i += 2) {
-      vec3 a = bars[i].xyz - p, b = bars[i + 1].xyz - bars[i].xyz;
+      vec4 bar = bars(i);
+      vec3 a = bar.xyz - p, b = bars(i + 1).xyz - bar.xyz;
       vec3 from = a - seatSun * dot(a, seatSun), along = b - seatSun * dot(b, seatSun);
       float t = clamp(-dot(from, along) / dot(along, along), 0., 1.), away = dot(a + t * b, seatSun);
       float wide = 1.5 + .006 * max(away, 0.);
-      lit *= max(step(away, 0.), smoothstep(bars[i].w - wide, bars[i].w + wide, length(from + t * along)));
+      lit *= max(step(away, 0.), smoothstep(bar.w - wide, bar.w + wide, length(from + t * along)));
     }
     return lit;
   }
@@ -116,7 +119,10 @@ export function cabinLight(materials) {
     stones: grit,
     seatWorld: { value: new T.Matrix4() },
     seatSun: { value: new T.Vector3() },
-    bars: { value: Array.from({ length: 10 }, () => new T.Vector4()) },
+    // the starts and the ends of the five bars, in the columns of three matrices.
+    barsA: { value: new T.Matrix4() },
+    barsB: { value: new T.Matrix4() },
+    barsC: { value: new T.Matrix4() },
     roof: { value: new T.Vector4() },
     edge: { value: new T.Vector4() },
   };
@@ -159,7 +165,9 @@ export function cabinLight(materials) {
   // which cabin it is, where it stands in the world, and where the sun stands in its frame.
   function sit(kind, frame, sun) {
     const { bars, roof, edge } = shapes[kind];
-    bars.flat().forEach(([x, y, z, wide = 0], i) => uniforms.bars.value[i].set(x, y, z, wide));
+    const ends = bars.flat().flatMap(([x, y, z, wide = 0]) => [x, y, z, wide]);
+    for (const [k, part] of [uniforms.barsA, uniforms.barsB, uniforms.barsC].entries())
+      part.value.fromArray(Array.from({ length: 16 }, (_, i) => ends[16 * k + i] ?? 0));
     uniforms.roof.value.fromArray(roof);
     uniforms.edge.value.fromArray(edge);
     uniforms.seatWorld.value.copy(frame);

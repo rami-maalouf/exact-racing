@@ -59,7 +59,8 @@ const mirrors = `
   varying vec2 vInside;
   varying float vDirt, vSunny;
   uniform sampler2D roadside, stones, walls;
-  uniform vec4 traits, lines[6];
+  uniform vec4 traits;
+  uniform mat4 linesA, linesB;
   uniform vec3 lensAt, lensSize;
   uniform float heat;
   uniform vec3 base, way, rise;
@@ -224,7 +225,8 @@ const parts = `
     float pixel = max(length(dFdx(at)), length(dFdy(at))), off = 1., brake = step(1., emissive.r);
     at.x = abs(at.x);
     for (int i = 0; i < 6; ++i) {
-      vec2 along = lines[i].zw - lines[i].xy, from = at - lines[i].xy;
+      vec4 line = i < 4 ? linesA[i] : linesB[i - 4];
+      vec2 along = line.zw - line.xy, from = at - line.xy;
       off = min(off, length(from - along * saturate(dot(from, along) / dot(along, along))));
     }
     float core = min(1., .006 / pixel) * saturate(.5 + (.003 - off) / pixel);
@@ -273,10 +275,12 @@ function lettering() {
   return map;
 }
 
-// a path of corners as pieces from corner to corner. there is room for six.
+// a path of corners as pieces from corner to corner. there is room for six, in the columns of two matrices.
 function pieces(paths) {
   const all = paths.flatMap((path) => Array.from({ length: path.length / 2 - 1 }, (_, i) => path.slice(2 * i, 2 * i + 4)));
-  return Array.from({ length: 6 }, (_, i) => all[Math.min(i, all.length - 1)]).flat();
+  return [0, 4].map((first) => ({
+    value: new T.Matrix4().fromArray([0, 1, 2, 3].flatMap((i) => all[Math.min(first + i, all.length - 1)])),
+  }));
 }
 
 export function circuitLight() {
@@ -298,6 +302,7 @@ export function circuitLight() {
     installed.add(material);
     const { name } = material;
     const carbon = name === "Wing" || name === "Blade", paint = name === "Paint" || carbon;
+    const [linesA, linesB] = pieces(lines);
     const own = {
       traits: {
         value: new T.Vector4(
@@ -310,7 +315,8 @@ export function circuitLight() {
       heat: heat ?? { value: 0 },
       lensAt: { value: new T.Vector3(...lens[0]) },
       lensSize: { value: new T.Vector3(...lens[1]) },
-      lines: { value: pieces(lines) },
+      linesA,
+      linesB,
     };
     const before = material.onBeforeCompile;
     const key = material.customProgramCacheKey() + "-circuit-light" + (paint ? "-paint" : plain && name === "Rubber" ? "-plain" : "");

@@ -56,8 +56,14 @@ export const light = {
   skyPart: { value: new T.Vector2() },
   skySoft: { value: null },
   skyPicture: { value: null },
-  skyGlow: { value: [new T.Vector3(), new T.Vector3()] },
-  skyShape: { value: Array.from({ length: 9 }, () => new T.Vector3()) },
+  // what the sun adds to the sky far around it, and close to its disc.
+  skyGlow: { value: new T.Vector3() },
+  skyFlare: { value: new T.Vector3() },
+  // the nine colours of the sky on a matte surface. a matrix goes to the chip when it has changed, but an array goes there
+  // again for every material.
+  skyShapeA: { value: new T.Matrix3() },
+  skyShapeB: { value: new T.Matrix3() },
+  skyShapeC: { value: new T.Matrix3() },
   skyAbove: { value: new T.Vector3() },
   // how far the clouds have turned, and how far their shadows have gone.
   skyTurn: { value: new T.Vector4(1, 0, 0, 0) },
@@ -77,12 +83,12 @@ export const light = {
 T.ShaderChunk.light = `
   #ifndef LIGHT
   #define LIGHT
-  uniform vec3 sun, sunlight, skyAbove, skyGlow[2], skyShape[9], airHaze, airCool, airWarm;
+  uniform vec3 sun, sunlight, skyAbove, skyGlow, skyFlare, airHaze, airCool, airWarm;
   uniform samplerCube skySoft;
   uniform sampler2D skyPicture, cloudCover, sunShade;
   uniform vec4 sunAtlas, skyTurn, airLayer;
   uniform vec2 skyPart;
-  uniform mat3 lightFrame;
+  uniform mat3 skyShapeA, skyShapeB, skyShapeC, lightFrame;
   #ifdef gl_FragDepthEXT
     uniform float lodShift;
     #undef texture2D
@@ -95,16 +101,15 @@ T.ShaderChunk.light = `
     vec3 way = vec3(ray.x * skyTurn.x - ray.z * skyTurn.y, y, ray.x * skyTurn.y + ray.z * skyTurn.x);
     vec2 at = .5 + vec2(.49, -.49) * way.xz / (1. + y);
     vec3 c = textureLod(skySoft, way, 0.).rgb * texture2D(skyPicture, at).rgb * 5.;
-    return c + skyGlow[0] * pow(near, 40.) + skyGlow[1] * pow(near, 300.);
+    return c + skyGlow * pow(near, 40.) + skyFlare * pow(near, 300.);
   }
   // the sky and the land below it, as a surface of this roughness mirrors them. one read.
   vec3 skyLight(vec3 ray, float roughness) { return textureLod(skySoft, ray, max(1., 4. * roughness)).rgb; }
 
   // what a white matte surface sends back from the sky and the ground around it.
   vec3 ambient(vec3 n) {
-    return skyShape[0] + skyShape[1] * n.y + skyShape[2] * n.z + skyShape[3] * n.x
-      + skyShape[4] * (n.x * n.y) + skyShape[5] * (n.y * n.z) + skyShape[6] * (n.z * n.z)
-      + skyShape[7] * (n.x * n.z) + skyShape[8] * (n.x * n.x - n.y * n.y);
+    return skyShapeA * vec3(1., n.y, n.z) + skyShapeB * vec3(n.x, n.x * n.y, n.y * n.z)
+      + skyShapeC * vec3(n.z * n.z, n.x * n.z, n.x * n.x - n.y * n.y);
   }
 
   // the share of the sun that the clouds let through.
@@ -281,7 +286,8 @@ export function daylight(scene, key, texture) {
   // aurelia has no sky in this picture yet.
   if (key === "aurelia") light.skyPart.value.set(0.42 ** 2, 0);
   else light.skyPart.value.set(0.3, 1 / 0.3);
-  light.skyGlow.value.forEach((lobe, i) => lobe.set(...glow[i]));
+  light.skyGlow.value.set(...glow[0]);
+  light.skyFlare.value.set(...glow[1]);
   light.skySoft.value?.dispose();
   light.skySoft.value = softSky(soft);
   light.skyPicture.value = texture("sky-" + key);
@@ -292,9 +298,11 @@ export function daylight(scene, key, texture) {
   const probe = new T.LightProbe();
   probe.sh.coefficients.forEach((c, i) => c.set(...shape[i]));
   const share = [0.886227, 1.023328, 1.023328, 1.023328, 0.858086, 0.858086, 0.743125, 0.858086, 0.429043];
-  light.skyShape.value.forEach((c, i) => c.set(...shape[i]).multiplyScalar(share[i] / Math.PI));
-  light.skyShape.value[0].addScaledVector(probe.sh.coefficients[6], -0.247708 / Math.PI);
-  const [middle, up, , , , , , , round] = light.skyShape.value;
+  const tones = shape.map((c, i) => new T.Vector3(...c).multiplyScalar(share[i] / Math.PI));
+  tones[0].addScaledVector(probe.sh.coefficients[6], -0.247708 / Math.PI);
+  for (const [k, part] of [light.skyShapeA, light.skyShapeB, light.skyShapeC].entries())
+    part.value.fromArray(tones.slice(3 * k, 3 * k + 3).flatMap((c) => c.toArray()));
+  const [middle, up, , , , , , , round] = tones;
   light.skyAbove.value.copy(middle).add(up).sub(round);
 
   const beam = new T.DirectionalLight(new T.Color(...sunlight), Math.PI);
