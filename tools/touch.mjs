@@ -2,6 +2,7 @@
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { started } from "./started.mjs";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 try {
   const page = await browser.newPage({
@@ -26,6 +27,7 @@ try {
   const touch = (type, touchPoints = []) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
   await page.goto(process.argv[2] || "http://127.0.0.1:8794/");
   await page.waitForSelector("#garage");
+  await started(page);
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [
     [390, 844],

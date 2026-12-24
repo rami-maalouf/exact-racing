@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { started } from "./started.mjs";
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
@@ -20,12 +21,14 @@ const settled = () => page.waitForFunction(() => document.querySelector("#teleme
 try {
   await page.goto(url);
   await page.waitForSelector("#garage", { timeout: 35000 });
+  await started(page);
 
   // choices survive a reload and reach the running simulation.
   await page.click('#garage [data-action="aids"]');
   await page.click('#garage [data-action="gears"]');
   await page.reload();
   await page.waitForSelector("#garage", { timeout: 35000 });
+  await started(page);
   assert.equal(await page.textContent('#garage [data-action="aids"] b'), "Sport");
   assert.equal(await page.textContent('#garage [data-action="gears"] b'), "Manual");
   await page.click('#garage [data-action="trial"]');
@@ -78,6 +81,7 @@ try {
   });
   await page.reload();
   await page.waitForSelector("#garage", { timeout: 35000 });
+  await started(page);
   await page.click('#garage [data-action="history"]');
   await page.click('[data-run="0"]');
   assert.match(await page.textContent(".run-info"), /Standard aids · Automatic/);
