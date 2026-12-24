@@ -17,6 +17,9 @@ export function depthFor(renderer, part) {
   else renderer.getContext().depthRange(1 - to, 1 - from);
 }
 
+// the samples for each pixel, along one side of the picture.
+const part = 0.8;
+
 // how the frames add up: the number of frames that count when the camera
 // stands and when it moves, how much one sample covers, how little samples differ
 // that count as alike, and how far the past may lie outside of what they show.
@@ -548,15 +551,15 @@ export function picture(renderer) {
   }
 
   function resize(width, height) {
-    drawn.setSize(width, height);
+    drawn.setSize(Math.round(width * part), Math.round(height * part));
     for (const target of history) target.setSize(width, height);
     given.whole.value.set(width, height, 1 / width, 1 / height);
     bright.setSize(Math.ceil(width / 4), Math.ceil(height / 4));
     glow.setSize(Math.ceil(width / 8), Math.ceil(height / 8));
     for (const depth of depths) depth.dispose();
     depths = [
-      new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
-      new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
+      new T.DepthTexture(drawn.width, drawn.height, reversed ? T.FloatType : T.UnsignedIntType),
+      new T.DepthTexture(drawn.width, drawn.height, reversed ? T.FloatType : T.UnsignedIntType),
     ];
     drawn.depthTexture = depths[0];
     forget();
@@ -590,7 +593,7 @@ export function picture(renderer) {
     given.pastFrame.value.copy(given.frame.value);
     given.frame.value.set(width, height, x, y);
     // textures stay as sharp as they are with one sample for each pixel.
-    light.lodShift.value = Math.log2(share) - 0.2;
+    light.lodShift.value = Math.log2(part * share) - 0.2;
 
     elements[8] -= (2 * x) / width;
     elements[9] -= (2 * y) / height;
