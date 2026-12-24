@@ -1,5 +1,4 @@
 import * as T from "./three.js";
-import { sun } from "./light.js";
 import { farCoast } from "./aurelia/far.js";
 import { sea } from "./aurelia/sea.js";
 import { stillWater } from "./aurelia/stillwater.js";
@@ -9,17 +8,15 @@ import { flora, loadFlora } from "./flora.js";
 import { crowd, loadCrowd } from "./crowd.js";
 import { people } from "./aurelia/people.js";
 
-// the shaders of the road still take the sun from here.
-export { sun };
-
 // the shape of the land is loaded once, by the first view that builds it.
-let strips, built, ground, shade, plants, garden, visitors, ready;
+let strips, built, ground, rock, shade, plants, garden, visitors, ready;
 const load = (name) => fetch(new URL(name, import.meta.url)).then((answer) => answer.json());
 export const loadCoast = () =>
   (ready ??= Promise.all([
     load("./aurelia/far.json").then((shape) => (strips = shape)),
     load("./aurelia/town.json").then((lists) => (built = lists)),
     load("./aurelia/ground.json").then((shape) => (ground = shape)),
+    load("./aurelia/cliff.json").then((shape) => (rock = shape)),
     load("./aurelia/garden.json").then((rows) => (garden = rows)),
     loadCrowd().then((set) => (visitors = set)),
     loadFlora(new URL("./aurelia/", import.meta.url)).then((set) => (plants = set)),
@@ -35,10 +32,20 @@ export const loadCoast = () =>
 // the light on the ground, drawn first into the picture that the road reads too.
 export const groundShade = () => shade;
 
+// in the evening the thin shadow of a trunk crosses the whole road. the picture above has only
+// the crowns. what stands on the street above the wall never reaches the road.
+export function trunks(draw) {
+  const names = Object.keys(plants.kinds);
+  for (const [x, foot, z, height, kind] of garden) {
+    const bare = names[kind] === "palm" ? 0.85 : names[kind].startsWith("umbrella") ? 0.6 : 0;
+    if (bare && foot < 0.5) draw(x, z, height * bare);
+  }
+}
+
 export async function coast(scene, turn) {
   farCoast(scene, strips);
   await turn();
-  const updateLand = land(scene, ground);
+  const updateLand = land(scene, ground, rock);
   await turn();
   const { afloat, reflect } = await town(scene, { ...built, ...ground }, turn);
   await turn();

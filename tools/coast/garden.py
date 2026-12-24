@@ -9,6 +9,7 @@
 import json, pathlib, sys
 import numpy as np
 from scipy import ndimage as nd
+from cliff import LOW, PX, places
 from geo import data, fetch
 from PIL import Image, ImageDraw
 from near import EAST, LASER, NORTH, SOUTH, STREET, WEST, Views, beside, grid, outline, scanned
@@ -18,6 +19,7 @@ kinds = list(json.loads((out / "flora.json").read_text())["kinds"])
 near = np.load(data / "surface.npz")
 h, q, away, north, edge, pan = (near[k] for k in ("h", "q", "away", "north", "edge", "pan"))
 dice = np.random.default_rng(12)
+slope = np.hypot(*np.gradient(nd.gaussian_filter(h, 0.8)))
 
 at = lambda plane, x, z: float(plane[int(np.clip(z - NORTH, 0, plane.shape[0] - 1)), int(np.clip(x - WEST, 0, plane.shape[1] - 1))])
 town = json.loads((out / "town.json").read_text())
@@ -35,7 +37,7 @@ def plant(kind, x, z, height, foot=None, gap=1.0, clear=14.6):
     if at(away, x, z) < clear or at(built, x, z) > 0 or at(pan, x, z) > -0.8: return
     if any((x - r[0]) ** 2 + (z - r[2]) ** 2 < (gap * (height + r[3]) * 0.16) ** 2 for r in rows): return
     y = at(h, x, z) - 0.12 if foot is None else foot
-    if foot is None and at(edge, x, z) < 1.2: return
+    if foot is None and (at(edge, x, z) < 1.2 or at(slope, x, z) > 1.3): return
     rows.append([x, y, z, height, kinds.index(kind), int(dice.choice([-1, 1])), 0])
 
 def along(kind, first, last, step, side, low, high, loose=1.0, gaps=0.0, **more):
@@ -130,6 +132,36 @@ for first, last, side in ((62, 100, 15.6), (446, 500, 15.8), (850, 960, 15.8), (
     along("oleander", first, last, 3, side, 1.7, 2.5, loose=0.3, gaps=0.12, gap=0.5)
 for first, last, side in ((1010, 1090, 15.8), (1400, 1470, 15.8)):
     along("oleander-white", first, last, 3, side, 1.6, 2.4, loose=0.3, gaps=0.15, gap=0.5)
+
+# --- the golden rock: scrub on every step of it, small pines and cypresses along its edge, and what grows in the rubble.
+with np.load(data / "cliff.npz") as c: deep, line = c["depth"], [c[k] for k in ("foot", "along", "into")]
+step = PX // 4
+d = nd.gaussian_filter(np.where(np.isnan(deep), 12, deep), 1)[step // 2::step, step // 2::step]
+on = lambda r, c_: places(np.array(d[r, c_]), np.array((c_ + 0.5) / 4), np.array(LOW + (r + 0.5) / 4), *line)
+# how far the rock steps back within one metre. a plant finds earth where that is much, and light where nothing hangs over it.
+back = np.zeros_like(d); back[:-4] = d[4:] - d[:-4]
+over = np.stack([d[np.minimum(np.arange(d.shape[0]) + k, d.shape[0] - 1)] for k in (6, 10, 16, 22)]).min(0) < d - 0.4
+steps = np.column_stack(np.nonzero((back > 0.75) & ~over & (np.arange(d.shape[0])[:, None] > 6) & (np.arange(d.shape[1])[None] > 10)))
+taken = []
+for r, c_ in steps[dice.permutation(len(steps))]:
+    wide = back[r, c_]
+    if len(taken) == 130 or any(abs(r - a) < 5 and abs(c_ - b) < 6 for a, b in taken): continue
+    taken.append((r, c_))
+    x, y, z = on(r, c_)
+    size = min(0.55 + 0.45 * wide, 2.3) * dice.uniform(0.75, 1.15)
+    if at(away, x, z) > 14.4: rows.append([float(x), float(y) - 0.12, float(z), float(size), kinds.index(str(dice.choice(["bush", "agave", "olive"], p=[0.84, 0.1, 0.06]))), int(dice.choice([-1, 1])), 0])
+# where the rock comes out of the slope beside the last arches, a small dark wood closes the gap.
+for kind, x, z, tall in (("cypress", 405.6, -213.4, 10.5), ("cypress", 408.2, -215.6, 12.0), ("cypress-young", 403.4, -215.2, 6.4), ("umbrella", 399.0, -218.6, 7.5), ("oak", 395.2, -217.2, 4.6),
+    ("bush", 401.6, -212.6, 1.7), ("bush", 407.6, -212.2, 1.5), ("bush", 410.0, -213.4, 1.9), ("bush", 397.8, -214.4, 1.6), ("bush", 393.4, -214.6, 1.8), ("olive", 391.5, -219.5, 4.2), ("olive", 396.5, -221.8, 4.6), ("bush", 398.6, -220.4, 1.9), ("bush", 402.0, -218.4, 1.8), ("cypress-young", 389.2, -217.6, 5.5), ("agave", 404.4, -211.4, 1.0), ("agave", 399.6, -212.6, 0.9)):
+    rows.append([x, at(h, x, z) - 0.2, z, tall, kinds.index(kind), 1, 0])
+foot, along_, into = line
+for k in np.arange(6, len(foot) - 6, 3.1):
+    x, z = foot[int(k)] + into[int(k)] * dice.uniform(9.5, 13)
+    kind = str(dice.choice(["umbrella", "cypress", "bush", "oak", "olive"], p=[0.26, 0.2, 0.3, 0.12, 0.12]))
+    plant(kind, x, z, dice.uniform(1.2, 2.2) if kind == "bush" else dice.uniform(4.5, 8.5), gap=0.6)
+    if dice.random() < 0.6:
+        x, z = foot[int(k)] - into[int(k)] * dice.uniform(0.3, 1.6)
+        plant(str(dice.choice(["bush", "agave"], p=[0.75, 0.25])), x, z, dice.uniform(0.6, 1.3), foot=0.15, gap=0.5, clear=14.6)
 
 crowns = json.loads((pathlib.Path(sys.argv[1]) / "crowns.json").read_text())
 balls = []
