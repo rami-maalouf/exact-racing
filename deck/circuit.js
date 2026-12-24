@@ -2,7 +2,7 @@ import { guardrails } from "./armco.js";
 import { asphalt } from "./circuits/road.js";
 import * as T from "./three.js";
 import { coast, groundShade, loadCoast } from "./coast.js";
-import { light, sun } from "./light.js";
+import { board, light, sun } from "./light.js";
 import { wind } from "./wind.js";
 
 function offset(p, side, ahead = 0) {
@@ -26,7 +26,7 @@ function banner(label, background, text, ratio, wide = 1024) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  return new T.MeshBasicMaterial({ map });
+  return board({ map });
 }
 
 // a builder waits for its turn between two blocks, so that the page never stops.

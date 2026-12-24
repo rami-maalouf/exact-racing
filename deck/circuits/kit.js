@@ -1,5 +1,6 @@
 import * as T from "../three.js";
 import { panel } from "../armco.js";
+import { board } from "../light.js";
 
 export function local(p, side, up = 0, along = 0) {
   const sn = Math.sin(p.h),
@@ -174,7 +175,7 @@ export function kit(scene, track, texture) {
         c.fillStyle = fg;
         c.fillText(text, flags ? 512 + h * 0.47 : 512, h * 0.54, flags ? 985 - 1.4 * h : 930);
       });
-      signs.set(key, new T.MeshBasicMaterial({ map, side: T.DoubleSide }));
+      signs.set(key, board({ map, side: T.DoubleSide }));
     }
     return signs.get(key);
   }

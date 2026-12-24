@@ -192,6 +192,28 @@ T.ShaderChunk.envmap_physical_pars_fragment = `
 // a material with a hook of its own has to add the shared uniforms itself.
 T.Material.prototype.onBeforeCompile = (shader) => Object.assign(shader.uniforms, light);
 
+// a board or a banner: a flat picture in the light that falls on the side that you see.
+// each corner looks that light up, so a pixel costs no more than one without light.
+export function board(options) {
+  const material = new T.MeshBasicMaterial(options);
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, light);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\n#include <light>\nvarying vec3 lit;")
+      .replace(
+        "#include <fog_vertex>",
+        `#include <fog_vertex>
+        vec3 face = normalize(mat3(modelMatrix) * normal);
+        face *= dot(face, cameraPosition - vAirWorld) < 0. ? -1. : 1.;
+        lit = ambient(face) + sunlight * max(dot(face, sun), 0.) * cloudReach(vAirWorld);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 lit;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= lit;");
+  };
+  return material;
+}
+
 // three only draws reflections when a scene has a picture for them. it takes
 // one in this layout as it is, and the shader above never reads it.
 const shiny = new T.DataTexture(new Uint8Array(8), 1, 2);
