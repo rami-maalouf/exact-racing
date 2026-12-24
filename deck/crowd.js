@@ -550,14 +550,19 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
   return (seconds, eye) => {
     uniforms.clock.value = calm.matches ? 0 : seconds;
     if (!eye || Math.hypot(eye.x - chosen.x, eye.z - chosen.y) < 2) return;
-    for (const shadows of long) {
-      const { center, radius } = shadows.geometry.boundingSphere;
-      shadows.visible = Math.hypot(center.x - eye.x, center.z - eye.z) < radius + SHADE + 2;
-    }
     const reach = [];
-    for (let i = 0; i < rows.length; i++) {
-      const far = Math.hypot(middle[i][0] - eye.x, middle[i][1] - eye.z);
-      if (far < NEAR) reach.push([far, i]);
+    for (const shadows of long) {
+      const { boundingSphere, drawRange } = shadows.geometry;
+      const { center, radius } = boundingSphere;
+      const gap = Math.hypot(center.x - eye.x, center.z - eye.z) - radius;
+      shadows.visible = gap < SHADE + 2;
+      // a full circuit has thousands of people, so only the blocks beside the eye are asked for theirs.
+      if (gap > NEAR) continue;
+      const first = drawRange.start / 6;
+      for (let i = first; i < first + drawRange.count / 6; i++) {
+        const far = Math.hypot(middle[i][0] - eye.x, middle[i][1] - eye.z);
+        if (far < NEAR) reach.push([far, i]);
+      }
     }
     // in a full stand only the nearest are bodies.
     reach.sort((a, b) => a[0] - b[0]);
