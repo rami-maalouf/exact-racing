@@ -1,5 +1,6 @@
 import * as T from "../three.js";
 import { panel } from "../armco.js";
+import { board } from "../light.js";
 import { local, anchor } from "./kit.js";
 
 const alloy = 0x858d92,
@@ -244,7 +245,7 @@ export function support(ctx, ground) {
       c.fillText("M" + number, (i % 8) * 128 + 64, Math.floor(i / 8) * 48 + 26, 118),
     );
   });
-  const boards = new T.MeshBasicMaterial({ map });
+  const boards = board({ map });
   posts.forEach(([s], i) => marshalPost(ctx, ground, s, boards, i));
   if (ctx.spa) {
     transport(ctx, ground, -20, -168, 1.03, 19);

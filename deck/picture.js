@@ -17,6 +17,9 @@ export function depthFor(renderer, part) {
   else renderer.getContext().depthRange(1 - to, 1 - from);
 }
 
+// the samples for each pixel, along one side of the picture.
+const part = 0.8;
+
 // how the frames add up: the number of frames that count when the camera
 // stands and when it moves, how much one sample covers, how little samples differ
 // that count as alike, and how far the past may lie outside of what they show.
@@ -435,7 +438,6 @@ export function picture(renderer) {
     minFilter: T.LinearMipmapNearestFilter,
   });
   const glow = new T.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
-  light.lastPicture.value = bright.texture;
   let depths = [];
 
   const turn = { value: 0 },
@@ -549,18 +551,28 @@ export function picture(renderer) {
   }
 
   function resize(width, height) {
-    drawn.setSize(width, height);
+    drawn.setSize(Math.round(width * part), Math.round(height * part));
     for (const target of history) target.setSize(width, height);
     given.whole.value.set(width, height, 1 / width, 1 / height);
     bright.setSize(Math.ceil(width / 4), Math.ceil(height / 4));
     glow.setSize(Math.ceil(width / 8), Math.ceil(height / 8));
     for (const depth of depths) depth.dispose();
     depths = [
-      new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
-      new T.DepthTexture(width, height, reversed ? T.FloatType : T.UnsignedIntType),
+      new T.DepthTexture(drawn.width, drawn.height, reversed ? T.FloatType : T.UnsignedIntType),
+      new T.DepthTexture(drawn.width, drawn.height, reversed ? T.FloatType : T.UnsignedIntType),
     ];
     drawn.depthTexture = depths[0];
     forget();
+  }
+
+  // the glow, and what the eye is used to. it belongs to the last picture, so the
+  // chip can make it while it sorts the triangles of the next one. only after a cut
+  // it waits for the new picture.
+  function shine(dt) {
+    const stay = used && !fresh ? Math.exp(-dt / 0.9) : 0;
+    pace.value.set(stay, fresh ? 0 : 1 - stay);
+    catchLight(bright);
+    veil(glow);
   }
 
   // paint draws the world through the camera, and the seat in front of it. a
@@ -578,18 +590,17 @@ export function picture(renderer) {
     camera.updateMatrixWorld();
     aim(world, camera);
     const hot = haze.look(camera);
-    light.lastPlace.value.copy(world.last);
-    if (fresh) light.lastPlace.value.multiplyScalar(0);
     given.pastFrame.value.copy(given.frame.value);
     given.frame.value.set(width, height, x, y);
     // textures stay as sharp as they are with one sample for each pixel.
-    light.lodShift.value = Math.log2(share) - 0.2;
+    light.lodShift.value = Math.log2(part * share) - 0.2;
 
     elements[8] -= (2 * x) / width;
     elements[9] -= (2 * y) / height;
     drawn.depthTexture = depths[k];
     drawn.viewport.set(0, 0, width, height);
     drawn.scissor.set(0, 0, width, height);
+    if (!fresh) shine(dt);
     renderer.setRenderTarget(drawn);
     paint();
     elements[8] += (2 * x) / width;
@@ -631,10 +642,7 @@ export function picture(renderer) {
     }
     (open.value ? addLines : add)(history[k]);
     shown.value = history[k].texture;
-    const stay = used && !fresh ? Math.exp(-dt / 0.9) : 0;
-    pace.value.set(stay, fresh ? 0 : 1 - stay);
-    catchLight(bright);
-    veil(glow);
+    if (fresh) shine(dt);
     (open.value ? finishLines : finish)(null);
     if (hot) finishHeat(null);
     used = !fresh;

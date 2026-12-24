@@ -552,7 +552,7 @@ export function createView(canvas, settings) {
       camera,
       cockpit?.view,
       moving,
-      Math.max(0.5, 0.8 * scale),
+      Math.max(0.625, scale),
       dt,
     );
     // other work never stands beside the first seconds of a race.
