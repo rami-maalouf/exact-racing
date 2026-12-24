@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy", "scipy", "pillow", "shapely"]
+# dependencies = ["numpy", "scipy", "pillow", "shapely", "scikit-image"]
 # ///
 # the old town above the first corner and the slopes behind the fifth, from open data:
 # real ground plans become boxes with real roofs, and laser heights become land and trees.
@@ -149,6 +149,14 @@ def write():
     # clear of the quay, of the road and of the edge of the cliffs. the hills far behind belong to the picture.
     keep = (north[r, c] > half * 0.75 + 2) & (away[r, c] > 20 + half * 0.8) & (edge[r, c] > half + 4) & (rows[:, 1] > -520)
     rows = rows[keep]
+    # this coast is not everywhere where the map has it. so a house needs land under its floor, and a foot that reaches down to it.
+    u, v = (g.ravel()[None] for g in np.meshgrid(np.linspace(-0.5, 0.5, 5), np.linspace(-0.5, 0.5, 5)))
+    co, si = np.cos(rows[:, 4:5]), np.sin(rows[:, 4:5])
+    x, z = rows[:, :1] + u * rows[:, 2:3] * co - v * rows[:, 3:4] * si, rows[:, 1:2] + u * rows[:, 2:3] * si + v * rows[:, 3:4] * co
+    under = nd.map_coordinates(h, [z - NORTH - 0.5, x - WEST - 0.5], order=1, mode="nearest")
+    stands = rows[:, 5] - under.mean(1) < 1.5
+    rows, under = rows[stands], under.min(1)[stands]
+    rows[:, 5] = np.where(rows[:, 5] - under > 0.6, under + 0.3, rows[:, 5])
     views = Views(surface(h, rows))
     co, si = np.cos(rows[:, 4]), np.sin(rows[:, 4])
     seen, close = np.zeros((len(rows), 4), int), np.full((len(rows), 4), 1e9)

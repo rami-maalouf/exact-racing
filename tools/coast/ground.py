@@ -13,7 +13,7 @@ from scipy import ndimage as nd
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay
 from geo import data
-from near import EAST, NORTH, SOUTH, STREET, WEST, Views, ahead, beach, beside, eyes, grid, land, pans, quay, ring, rocks
+from near import EAST, NORTH, SOUTH, STREET, WEST, Views, ahead, beach, beside, bluff, eyes, grid, land, pans, quay, ring, rocks
 from place import SEA, SUN
 
 start = time.time()
@@ -125,6 +125,13 @@ def blocks(h, views):
         long = np.hypot(bx - ax, bz - az); tx, tz = (bx - ax) / long, (bz - az) / long
         for side, y in ((2.9, -2.1), (4.3, -2.9)):
             for u in np.arange(0, long, 2.3): lay(ax + tx * u + tz * side, az + tz * u - tx * side, y + dice.uniform(-0.2, 0.3), dice.uniform(0.9, 1.7))
+    # rubble at the foot of the golden rock.
+    foot = bluff(land(cut=False)[0])[4:168]
+    along = np.gradient(foot, axis=0); along /= np.hypot(*along.T)[:, None]
+    for k in range(len(foot)):
+        if dice.random() < 0.42: continue
+        out_, size = dice.uniform(-0.2, 1.5) ** 1.0, dice.uniform(0.22, 1.0) ** 1.4
+        lay(*(foot[k] + np.array([-along[k, 1], along[k, 0]]) * out_), 0.25 - out_ * 0.15, size * (1.1 - out_ * 0.4))
     rows = np.array(rows)
     seen, close = views.sees(rows[:, 0], rows[:, 1] + rows[:, 3] * 0.7, rows[:, 2])
     rows = rows[(seen > 1) & (rows[:, 1] + rows[:, 3] < 1.4)]

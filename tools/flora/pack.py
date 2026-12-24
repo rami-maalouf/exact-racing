@@ -42,6 +42,11 @@ def octagon(points):
         corners.append(np.linalg.solve(m, [far[k], far[(k + 1) % 8]]))
     return np.array(corners)
 
+def waxed(colour):
+    """leaves with a skin that shines a little, so that their green is softer. flowers and wood stay as they are."""
+    wax = spec.get("wax", 0) * (colour[..., 1:2] > colour[..., :1] * 0.9)
+    return colour * (1 - wax) + (colour @ luma)[..., None] * [0.96, 1.0, 0.94] * wax
+
 # --- the plants from all sides
 PAD, WIDE = 3, 1024
 cells, table, mean, outline = [], {}, {}, {}
@@ -51,7 +56,8 @@ for kind, (views, tall) in spec["kinds"].items():
     for view in range(views):
         sky, alpha = read(folder / f"{kind}-{view}-sky.exr"); lit, _ = read(folder / f"{kind}-{view}-sun.exr")
         across = np.nonzero(alpha.max(0) > 0.05)[0]
-        bounds.append((across[0], across[-1] + 1)); shots.append((sky, lit, alpha))
+        gain = spec.get("gain", {}).get(kind, 1)
+        bounds.append((across[0], across[-1] + 1)); shots.append((waxed(sky) * gain, lit * gain, alpha))
     scale = shots[0][0].shape[0] / high  # pixels to a metre
     middle = shots[0][0].shape[1] / 2
     reach = max(b - a for a, b in bounds) / 2 / scale
@@ -110,7 +116,7 @@ for layer in asked:
     step = alpha.shape[0] // side
     pool = lambda plane: plane[: side * step, : side * step].reshape(side, step, side, step, -1).mean((1, 3))
     a = pool(alpha[..., None])[..., 0]
-    c = bleed(pool(colour * alpha[..., None]) / np.maximum(a, 1e-3)[..., None], a)
+    c = waxed(bleed(pool(colour * alpha[..., None]) / np.maximum(a, 1e-3)[..., None], a))
     tone[layer] = c[a > 0.5].mean(0)
     strip.append(np.dstack([byte(encode(c)), byte(a)])); layers.append(layer)
 for layer, file in (("bark", "pine_bark"), ("scars", "palm_tree_bark")):
