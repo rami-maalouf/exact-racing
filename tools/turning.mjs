@@ -4,6 +4,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { connectGamepad } from "./gamepad.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { started } from "./started.mjs";
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
@@ -196,6 +197,7 @@ async function test(car) {
     const straight = new URL(url);
     straight.searchParams.set("track", "spielberg");
     await page.goto(straight.href);
+    await started(page);
     for (const action of [car, "trial", "launch"]) {
       await page.locator('#garage [data-action="' + action + '"]').click();
     }

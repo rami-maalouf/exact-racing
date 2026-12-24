@@ -58,7 +58,9 @@ const stones = `
 
 // the marks of many races on 10.24 m by 82 m around the racing line. red is the
 // rubber of single tyres, green the crumbs beside them, blue the tone of the
-// tarmac, which changes much faster across the road than along it.
+// tarmac, which changes much faster across the road than along it. a locked car
+// slides straight on while the road bends away: alpha holds its two black lines,
+// which leave the others in a soft curve and end inside of the picture.
 const wear = `
   ${dice}
   varying vec2 at;
@@ -86,8 +88,19 @@ const wear = `
     float tone=.2*lumps(at*vec2(12.,5.),vec2(12.,5.))+.25*lumps(at*vec2(40.,9.),vec2(40.,9.))
       +.15*lumps(at*vec2(128.,16.),vec2(128.,16.))+.2*lumps(at*vec2(400.,20.),vec2(400.,20.))
       +.2*lumps(at*vec2(24.,170.),vec2(24.,170.));
-    gl_FragColor=vec4(1.-exp(-rubber),loose,tone,1.);
+    float skid=0.;
+    for(int i=0;i<5;i++) {
+      vec4 r=dice(vec2(i,21.)),k=dice(vec2(i,27.));
+      float length=30.+30.*r.x,t=(p.y-r.y*(82.-length))/length;
+      float middle=abs(mod(p.x-3.*(r.z-.5)-24.*(r.w-.5)*t*t+5.12,10.24)-5.12);
+      float wheel=1.-smoothstep(.09+.05*k.y,.11+.05*k.y,abs(middle-.78));
+      skid=max(skid,wheel*k.x*smoothstep(0.,.08,t)*smoothstep(.98,.6,t));
+    }
+    gl_FragColor=vec4(1.-exp(-rubber),loose,tone,skid);
   }`;
+
+// the paint and the cabin of the cars take their grain from the same stones.
+export const grit = { value: null };
 
 // the graphics card draws both pictures itself, so that nobody has to download
 // them. the stones throw their shadows along the sun of the circuit.
@@ -99,10 +112,11 @@ export async function layGround(paint, textures) {
       minFilter: T.LinearMipmapLinearFilter,
       generateMipmaps: true,
       depthBuffer: false,
-      anisotropy: 8,
+      anisotropy: 4,
     });
   // the road takes its two pictures at once. they are filled a moment later.
   for (const name of ["stones:1", "wear:1"]) if (!textures.has(name)) textures.set(name, picture().texture);
+  grit.value = textures.get("stones:1");
   const draw = async (fragmentShader, target, uniforms = {}, after) => {
     const material = new T.ShaderMaterial({
       uniforms,
@@ -158,12 +172,13 @@ T.ShaderChunk.ground = `
   // rough ground is brighter with the sun behind you, because its stones hide
   // their own shadows. it shines when the sun stands ahead. rough is the square
   // of the width of that shine, and only the tops of the stones take part in it.
-  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world) {
+  // open holds the share of the sun and of the open sky that get there.
+  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world, vec2 open) {
     vec3 view = normalize(cameraPosition - world), middle = normalize(view + sun);
     float nl = max(0., dot(normal, sun)), nv = max(.01, dot(normal, view)), nh = dot(normal, middle);
     float facing = dot(sun, view) - nl * nv;
     facing /= facing > 0. ? max(nl, nv) : 1.;
-    vec3 beam = sunlight * nl * lit * sunReach(world);
+    vec3 beam = sunlight * nl * lit * open.x;
     float spread = nh * nh * (rough - 1.) + 1.;
     float edge = .04 + .96 * pow(1. - max(0., dot(view, middle)), 5.);
     float glint = edge * .36 * rough / (spread * spread)
@@ -171,5 +186,11 @@ T.ShaderChunk.ground = `
     vec4 q = sqrt(sqrt(rough)) * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04);
     float thin = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
     float sheen = .998 * thin + .04 * q.z + q.w;
-    return colour * (ambient(normal) + beam * (1. + .3 * facing)) + top * (beam * glint + skyAbove * sheen);
+    return colour * (ambient(normal) * open.y + beam * (1. + .3 * facing)) + top * (beam * glint + skyAbove * (sheen * open.y));
+  }
+  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world, float seen) {
+    return groundLight(colour, normal, rough, top, lit, world, vec2(seen, 1.));
+  }
+  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world) {
+    return groundLight(colour, normal, rough, top, lit, world, reach(world));
   }`;

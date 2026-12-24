@@ -2,6 +2,7 @@
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { started } from "./started.mjs";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const errors = [];
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -29,6 +30,7 @@ const phase = (name, timeout = 12000) =>
 try {
   await page.goto(url);
   await page.waitForSelector("#garage", { timeout: 35000 });
+  await started(page);
   await page.evaluate(() => document.fonts.ready);
   await shot("garage");
   await click("gt");
