@@ -20,7 +20,7 @@ export function tyre(rubber) {
           vec2 p = turn * transformed.yz;
           float road = -stand.z - stand.w * transformed.x;
           float press = max(0., length(p) + road);
-          transformed.x *= 1. + 3. * press * smoothstep(.11, 0., p.x - road);
+          transformed.x *= 1. + 3. * press * (1. - smoothstep(0., .11, p.x - road));
           // the tread curls up at both ends of the place where it lies on the road.
           float over = p.x - road;
           p.x = road + .5 * (over + sqrt(over * over + 2.6e-4));

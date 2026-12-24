@@ -29,13 +29,26 @@ const TOPS = [0xe9e6dc, 0xf3f1ea, 0x9fbfd9, 0xd8482f, 0xe8b23a, 0x24344f, 0x7fae
 const LOWS = [0x3d5478, 0x7b93b1, 0xc9b48d, 0xe4e0d4, 0x272d3a, 0x8b8468];
 
 let asked;
-export const loadCrowd = () => (asked ??= load());
+export function loadCrowd() {
+  if (!asked) {
+    const task = load();
+    asked = task;
+    task.catch(() => { if (asked === task) asked = undefined; });
+  }
+  return asked;
+}
+
+async function fetchOk(url) {
+  const answer = await fetch(url);
+  if (!answer.ok) throw Error(`crowd asset ${url} returned ${answer.status}`);
+  return answer;
+}
 
 async function load() {
   const at = (name) => new URL(`crowd/${name}`, import.meta.url).href;
   const [table, raw, skin] = await Promise.all([
-    fetch(at("people.json")).then((answer) => answer.json()),
-    fetch(at("people.bin")).then((answer) => answer.arrayBuffer()),
+    fetchOk(at("people.json")).then((answer) => answer.json()),
+    fetchOk(at("people.bin")).then((answer) => answer.arrayBuffer()),
     new T.ImageBitmapLoader()
       .setOptions({ premultiplyAlpha: "none", colorSpaceConversion: "none" })
       .loadAsync(at("people.webp")),
@@ -217,7 +230,7 @@ const near = (count) => ({
       vec3 ahead = vec3(sin(here.w), 0., -cos(here.w)), left = vec3(-cos(here.w), 0., -sin(here.w));
       vec3 eye = cameraPosition - here.xyz;
       float side = atan(dot(eye, left), dot(eye, ahead));
-      float look = clamp(side, -1.15, 1.15) * smoothstep(2.7, 1.9, abs(side)), time = clock + seed * 40.;
+      float look = clamp(side, -1.15, 1.15) * (1. - smoothstep(1.9, 2.7, abs(side))), time = clock + seed * 40.;
       person(kind, time, look);
       if (up > 0.) {
         vec3 a = at, b = way;
@@ -367,7 +380,7 @@ const shade = (set) => ({
       world.xz -= to * (position.y * size.y * grown * length(sun.xz) / sun.y);
       world.y += .035;
       vAt = (cellOf(kind, int(side)) + vec2(position.x * .5 + .5, position.y)) / SHEET;
-      vDeep = who.y < 0. ? .6 * sunReach(here.xyz) * smoothstep(${SHADE}., ${SHADE - 30}., far) : 0.;
+      vDeep = who.y < 0. ? .6 * sunReach(here.xyz) * (1. - smoothstep(${SHADE - 30}., ${SHADE}., far)) : 0.;
       gl_Position = vDeep > .01 ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
@@ -460,8 +473,8 @@ function views(set) {
       await paint(material, target, undefined, geometry);
       geometry.dispose();
       material.dispose();
-      // a circuit without people only keeps the two pictures.
-      if (!set.busy) for (const { value } of Object.values(set.uniforms)) if (value?.isTexture) value.dispose();
+      // a circuit without people only keeps the two pictures. never dispose shared light textures.
+      if (!set.busy) for (const key of ["points", "poses", "skin"]) set.uniforms[key]?.value?.dispose();
     },
   };
 }

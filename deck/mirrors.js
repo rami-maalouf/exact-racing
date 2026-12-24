@@ -58,8 +58,9 @@ export function glass(parent, dash, map, formula) {
   return mirrors;
 }
 
-export function rearView() {
-  const target = new T.WebGLRenderTarget(512, 128, { type: T.HalfFloatType });
+export function rearView(renderer) {
+  const deep = !renderer || renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float");
+  const target = new T.WebGLRenderTarget(512, 128, { type: deep ? T.HalfFloatType : T.UnsignedByteType });
   const camera = new T.PerspectiveCamera(30, 4, 0.15, 245);
   let last = -Infinity,
     lastCar,

@@ -19,7 +19,11 @@ const AGAIN = 5; // choose the near plants again after so many metres.
 const SOON = 25; // so many metres into a stretch of road all of its plants are there.
 
 export async function loadFlora(folder) {
-  const get = async (name, how) => (await fetch(new URL(name, folder)))[how]();
+  const get = async (name, how) => {
+    const answer = await fetch(new URL(name, folder));
+    if (!answer.ok) throw Error(`plants: ${name} returned ${answer.status}`);
+    return answer[how]();
+  };
   const [table, leaves, sheet, shine] = await Promise.all([
     get("flora.json", "json"),
     get("flora.bin", "arrayBuffer"),
@@ -166,7 +170,7 @@ const leafy = {
       float far = distance(cameraPosition.xz, plant.xz);
       vec3 glow = around(plant.xyz, normalize(cameraPosition.xz - plant.xz)) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * mix(vec3(1.), warm, how.w) * (how.z * 5.1 * reach * cloudReach(plant.xyz));
       Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
-      vGlow = vec4(own(plant.xyz) * glow * air.through, smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vGlow = vec4(own(plant.xyz) * glow * air.through, 1. - smoothstep(${NEAR - 7}., ${NEAR}., far));
       vAdded = air.added;
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,

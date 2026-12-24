@@ -172,17 +172,18 @@ export function telemetry() {
 }
 
 // three.js and the circuits follow the page. the renderer works for the last car and circuit that it was asked for.
-let view, asked, prepared;
+let view, asked, prepared, prepareSeq = 0;
 const renderer = import("./drive.js").then(({ createView }) => (view = createView($("#asphalt"), $("#garage .settings"))));
 async function prepare(id, key = track.key) {
+  const seq = ++prepareSeq;
   const name = (asked = key + "/" + id);
   if (prepared !== name) prepared = undefined;
   try {
     await (await renderer).prepare(id, key);
-    prepared = name;
+    if (seq === prepareSeq) prepared = name;
   } catch (error) {
     // the loop asks again after a while.
-    setTimeout(() => { if (asked === name) asked = undefined; }, 3000);
+    setTimeout(() => { if (seq === prepareSeq && asked === name) asked = undefined; }, 3000);
     throw error;
   }
 }
@@ -452,6 +453,8 @@ function send(id) {
 function act(id) {
   wish = undefined;
   if (state.phase === "menu" && needs[id] && !needs[id]()) {
+    // unlock web audio inside the original user gesture even when launch waits on warmup.
+    if (options.sound && (id === "launch" || id === "watch")) engine.start();
     wish = id;
     choices();
     return;
@@ -969,10 +972,11 @@ function tick(now) {
     return;
   }
   const id = vehicleId(state.phase === "menu" ? options : state);
-  if (asked !== track.key + "/" + id && !root.querySelector("dialog[open]")) {
+  const want = track.key + "/" + id;
+  if (asked !== want && !root.querySelector("dialog[open]")) {
     const message = "Couldn’t load " + track.name + ". Trying again…";
     prepare(id).then(() => "", () => message).then((text) => {
-      if (failed === text) return;
+      if (asked !== want || failed === text) return;
       failed = text;
       choices();
     });
