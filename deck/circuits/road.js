@@ -1,5 +1,5 @@
 import * as T from "../three.js";
-import { light, sun } from "../light.js";
+import { light } from "../light.js";
 import { ground } from "../surface.js";
 import { panel, weather, wires, zinc } from "../armco.js";
 import { paths } from "../survey/apex.js";
@@ -343,7 +343,7 @@ function surface({ track, texture, land }) {
         tip=vec2(right.y,-right.x)*lean.x+right*sign(d)*lean.y+rock.xy*relief;
         vec3 normal=normalize(up-vec3(tip.x,0.,tip.y));
         float rough=polish+unseen(dx,dy,size)*relief*relief,top=mix(1.,rock.z,min(1.,relief));
-        vec3 lit=groundLight(colour,normal,rough,top,max(0.,1.+(rock.w-1.)*relief),world,shadeReach(world,0.)*cloud);
+        vec3 lit=groundLight(colour,normal,rough,top,max(0.,1.+(rock.w-1.)*relief),world,reach(world,cloud));
         gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>
       }`,
@@ -479,7 +479,7 @@ function wallTexture(padded) {
 }
 
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, shadow, texture, turn } = ctx;
+  const { track, spa, beam, quad, paint, texture, turn } = ctx;
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -524,9 +524,6 @@ export async function barriers(ctx) {
       const top = cushion ? 1.12 : pits ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
-      const centre = q.clone().lerp(r, 0.5);
-      centre.h = Math.atan2(r.x - q.x, q.z - r.z);
-      shadow(centre, 0.85, q.distanceTo(r) + 0.21, top * 0.6, 0.5);
       // continue the face down below the cut in the coarser terrain.
       quad(base, lift(q, -4), lift(r, -4), r, q);
       const finish = cushion ? cushion.face : pits ? pit : steel;
@@ -546,13 +543,6 @@ export async function barriers(ctx) {
         quad(net, foot, end, lift(end, height), lift(foot, height), s / 6, 0, track.step / 6, 1, 410);
         if (i % 3 === 0) {
           beam(foot, lift(foot, height + 0.07), 0.105, 0x47505a, false, 390);
-          shadow(
-            { x: foot.x, z: foot.z, h: Math.atan2(sun.x, -sun.z) },
-            0.21,
-            height * 1.81,
-            top + height * 0.5,
-            0.63,
-          );
           if (!pits)
             beam(
               lift(foot, height),

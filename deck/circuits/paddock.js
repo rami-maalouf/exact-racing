@@ -76,7 +76,7 @@ function approach(ctx, from, to, entry = false) {
 
 // several small garages form one glazed, cantilevered paddock module.
 function garages(ctx, s, span, d, index, old = false) {
-  const { track, spa, glass, facade, block, beam, solid, shadow, clear, random } = ctx;
+  const { track, spa, glass, facade, block, beam, solid, clear, random } = ctx;
   const origin = track.at(s),
     p = anchor(origin, 0, origin.bank * origin.right.wall);
   const depth = old ? 10 : spa ? 23 : 25;
@@ -88,7 +88,6 @@ function garages(ctx, s, span, d, index, old = false) {
   const high = old ? 7 : spa ? 12.1 : 10.4;
   const c = { ...local(p, centre), h: p.h };
   clear(c, depth + 3, span + 1);
-  shadow(c, depth, span, high - 1, 0.54);
   block(p, centre, 0, -4, depth, floor + 4, span, old ? steel : 0x676f74, 0, 950);
   block(p, centre, 0, floor - 0.24, depth + 2, 0.67, span + 0.08, concrete);
   block(p, centre, 0, floor + 0.36, depth - 0.1, high - floor - 0.54, span - 0.1, ink, 0, 960);
@@ -168,12 +167,11 @@ const silver = (i) => (i % 2 ? 0xa2aaae : 0x7c858a);
 const ironDoor = (i) => (i % 2 ? 0x555d62 : 0x848e94);
 
 function pitBoxes(ctx, from, to) {
-  const { track, shadow, block, random } = ctx;
+  const { track, block, random } = ctx;
   for (let i = 0, s = from; s <= to; i++, s += 22.5) {
     const p = track.at(s),
       box = anchor(p, p.right.wall + 1.67);
     const tint = team[i % team.length];
-    shadow(box, 2.68, 8.7, 2.7, 0.6);
     block(box, 0, 0, -0.46, 2, 1.35, 8.87, 0x373c42);
     block(box, 0, 0, 2.51, 2.76, 0.22, 9.03, ink);
     block(box, -1.25, 0, 2.1, 0.25, 0.54, 9.1, tint);
@@ -215,7 +213,6 @@ function control(ctx) {
     block(p, 0, 0, 24.38, 3.46, 3.4, 3.46, 0xa0adb0, 0, 1080);
     sign(p, 0, -1.76, 25.1, 3.32, 1.9, ctx.label("AT", "#142540", "#fff", 1.8));
     block(p, 0, 0, 27.74, 0.14, 3.76, 0.14, ink);
-    ctx.shadow(p, 3.3, 7.1, 19, 0.64);
   }
 }
 

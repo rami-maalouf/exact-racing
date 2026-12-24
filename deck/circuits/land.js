@@ -241,7 +241,8 @@ const fragmentShader = `
       float crowns = textureLod(lawn, p / 63., level).g * 2.4 + textureLod(lawn, p.yx / 210., level - 1.7).g;
       colour += wood * tone * .35 * crowns * mix(.14, 1., smoothstep(.5, 1., roof));
     }
-    vec3 shine = ambient(n) + sunlight * max(0., dot(n, sun)) * sunReach(world);
+    vec2 open = reach(world);
+    vec3 shine = ambient(n) * open.y + sunlight * (max(0., dot(n, sun)) * open.x);
     gl_FragColor = vec4(air(colour * shine, world), 1.);
     #include <colorspace_fragment>
   }`;

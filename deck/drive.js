@@ -140,7 +140,7 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (/^lawn$|-(road|side)$/.test(name)) return "./circuits/" + name + ".webp";
+  if (/^lawn$|-(road|side|shade)$/.test(name)) return "./circuits/" + name + ".webp";
   return "./coast/" + name + ".jpg";
 }
 
@@ -204,13 +204,14 @@ export function trackTextures() {
         load(name);
       }
       const { source, uses } = pictures.get(name);
-      const road = name.endsWith("-road");
+      const road = name.endsWith("-road"),
+        shade = name.endsWith("-shade");
       const tex = new T.Texture();
       tex.source = source;
       tex.flipY = false;
-      if (!/^sky-|-side$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.colorSpace = road || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
-      if (road) tex.format = T.RedFormat;
+      if (!/^sky-|-(side|shade)$/.test(name)) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.colorSpace = road || shade || name.endsWith("normal") ? T.NoColorSpace : T.SRGBColorSpace;
+      if (road || shade) tex.format = T.RedFormat;
       tex.anisotropy = road ? 8 : 4;
       tex.repeat.setScalar(repeat);
       tex.onUpdate = forgetPicture;

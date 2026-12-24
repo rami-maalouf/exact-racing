@@ -1,5 +1,4 @@
 import * as T from "../three.js";
-import { sun } from "../light.js";
 import { panel } from "../armco.js";
 
 export function local(p, side, up = 0, along = 0) {
@@ -17,61 +16,20 @@ export function anchor(p, side = 0, up = 0, along = 0) {
   return { x: a.x, y: a.y, z: a.z, h: p.h, grade: p.grade, bank: 0 };
 }
 
-function footprint(track) {
-  const xs = track.points.map((p) => p.x),
-    zs = track.points.map((p) => p.z);
-  const x = Math.min(...xs) - 145,
-    z = Math.min(...zs) - 145;
-  const width = Math.max(...xs) - x + 145,
-    depth = Math.max(...zs) - z + 145;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.min(4096, Math.ceil(width * 1.65));
-  canvas.height = Math.min(4096, Math.ceil(depth * 1.65));
-  const c = canvas.getContext("2d", { alpha: false });
-  c.fillStyle = "#ff0000";
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.scale(canvas.width / width, canvas.height / depth);
-  c.translate(-x, -z);
-  c.globalCompositeOperation = "multiply";
-  const shade = new T.CanvasTexture(canvas);
-  shade.flipY = false;
-  shade.format = T.RedFormat;
-  const atlas = new T.Vector4(x, z, 1 / width, 1 / depth);
-  // project stationary structures into one world-space light mask.
-  function shadow(p, w, d, height, alpha = 0.4, round = false) {
-    const sx = p.x - (height * sun.x) / sun.y,
-      sz = p.z - (height * sun.z) / sun.y;
-    // most of the surrounding forest lies outside the shadow atlas.
-    const reach = (w + d) * 0.5;
-    if (sx + reach < x || sz + reach < z || sx - reach > x + width || sz - reach > z + depth) return;
-    c.fillStyle = "rgba(20,20,20," + alpha + ")";
-    if (round) {
-      c.beginPath();
-      c.ellipse(sx, sz, w * 0.5, d * 0.5, p.h ?? 0, 0, Math.PI * 2);
-      c.fill();
-    } else {
-      c.save();
-      c.translate(sx, sz);
-      c.rotate(p.h ?? 0);
-      c.fillRect(-w / 2, -d / 2, w, d);
-      c.restore();
-    }
-  }
-  // the land beyond the map repeats its border, so no shade may touch that.
-  function seal() {
-    c.resetTransform();
-    c.globalCompositeOperation = "source-over";
-    c.strokeStyle = "#ff0000";
-    c.lineWidth = 4;
-    c.strokeRect(0, 0, canvas.width, canvas.height);
-    shade.needsUpdate = true;
-  }
-  return { shade, atlas, shadow, seal };
+// the ground that the picture of the shade covers: its south west corner, and one over its size.
+function frame({ points }) {
+  const xs = points.map((p) => p.x),
+    zs = points.map((p) => p.z),
+    room = 145;
+  const x = Math.min(...xs) - room,
+    z = Math.max(...zs) + room;
+  return new T.Vector4(x, z, 1 / (Math.max(...xs) + room - x), 1 / (Math.min(...zs) - room - z));
 }
 
 export function kit(scene, track, texture) {
   const spa = track.key === "spa";
-  const { shade, atlas, shadow, seal } = footprint(track);
+  const shade = texture(track.key + "-shade"),
+    atlas = frame(track);
   const glass = new T.MeshStandardMaterial({
     color: 0x254456,
     metalness: 0.64,
@@ -271,7 +229,6 @@ export function kit(scene, track, texture) {
       }
     }
     batches.clear();
-    seal();
   }
   function cull(camera) {
     const { x, z } = camera.position;
@@ -282,7 +239,6 @@ export function kit(scene, track, texture) {
     track,
     spa,
     texture,
-    shadow,
     shade,
     atlas,
     glass,
