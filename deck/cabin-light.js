@@ -50,18 +50,21 @@ const shade = `
   uniform vec4 bars[10], roof, edge;
   uniform sampler2D stones;
 
-  // the share of the sun that reaches a point in the cabin. the edges get softer with the
-  // way that the light has to go.
-  float sunInside(vec3 p) {
-    float up = (roof.y - p.y) / max(seatSun.y, .02);
-    float aside = (edge.x - p.x * sign(seatSun.x)) / max(abs(seatSun.x), .02);
-    float ahead = max(0., p.z - edge.w) / max(-seatSun.z, .02);
-    float way = max(0., min(up, aside)), soft = 5. + .008 * way;
-    vec3 high = p + up * seatSun;
+  // the share of a beam that comes in through the glass, past the roof, the doors and the dash. its edges
+  // get softer with the way that it has to go.
+  float comesIn(vec3 p, vec3 beam, float wide) {
+    float up = (roof.y - p.y) / max(beam.y, .02);
+    float aside = (edge.x - p.x * sign(beam.x)) / max(abs(beam.x), .02);
+    float ahead = max(0., p.z - edge.w) / max(-beam.z, .02);
+    float way = max(0., min(up, aside)), soft = 5. + wide * way;
+    vec3 high = p + up * beam;
     float lit = 1. - smoothstep(-soft, soft, roof.x - abs(high.x)) * smoothstep(-soft, soft, high.z - roof.z);
-    if (aside > 0.) lit *= smoothstep(-soft, soft, p.y + aside * seatSun.y - edge.y);
-    if (ahead > 0. && ahead < way) lit *= smoothstep(-soft, soft, p.y + ahead * seatSun.y - edge.z);
-    lit *= smoothstep(150., 0., p.z + way * seatSun.z - roof.w);
+    if (aside > 0.) lit *= smoothstep(-soft, soft, p.y + aside * beam.y - edge.y);
+    if (ahead > 0. && ahead < way) lit *= smoothstep(-soft, soft, p.y + ahead * beam.y - edge.z);
+    return lit * smoothstep(150., 0., p.z + way * beam.z - roof.w);
+  }
+  float sunInside(vec3 p) {
+    float lit = comesIn(p, seatSun, .008);
     for (int i = 0; i < 10 && lit > .01; i += 2) {
       vec3 a = bars[i].xyz - p, b = bars[i + 1].xyz - bars[i].xyz;
       vec3 from = a - seatSun * dot(a, seatSun), along = b - seatSun * dot(b, seatSun);
@@ -99,15 +102,26 @@ const grain = `
   diffuseColor.rgb = diffuseColor.rgb * 1.2 + .02;
 `;
 
-// what stands low in the cabin sees less of the sky.
+// what stands low in the cabin sees less of the sky. behind a windscreen the day is one large soft lamp, so
+// everything gets darker with the way from the glass and on the side that looks away. suede and dust catch
+// light on their edges. a smooth part mirrors the sky only where its ray finds the glass.
 const inside = `
   #include <lights_fragment_maps>
   float open = mix(.2, .8, smoothstep(edge.y - 330., edge.y + 60., vSeat.y));
+  if (roof.x > 0.) {
+    vec3 day = vec3(clamp(vSeat.x, -500., 500.), 1010., -650.) - vSeat, face = inverseTransformDirection(geometryNormal, viewMatrix);
+    float far = dot(day, day), rim = 1. - saturate(dot(geometryNormal, geometryViewDir));
+    open *= (.25 + 2.6 * saturate(.3 + .7 * dot(face, day) * inversesqrt(far)) * 9e4 / (9e4 + far)) * (1. + rim * rim * rim);
+    // the display shines on what is right in front of it.
+    vec3 screen = vec3(clamp(vSeat.x, -480., -220.), 902., -560.) - vSeat;
+    far = dot(screen, screen);
+    irradiance += vec3(.1, .16, .2) * max(0., dot(face, screen)) * max(0., -screen.z) * 9e3 / (far * (far + 9e3));
+  }
   float lit = vReach > .01 && dot(geometryNormal, directLight.direction) > 0. ? vReach * sunInside(vSeat) : 0.;
   reflectedLight.directDiffuse *= lit;
   reflectedLight.directSpecular *= lit;
   irradiance *= open;
-  radiance *= open;
+  radiance *= material.roughness < .6 ? comesIn(vSeat, inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), .3) : open;
 `;
 
 export function cabinLight(materials) {

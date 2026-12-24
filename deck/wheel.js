@@ -3,6 +3,7 @@ import { fittings, black, charcoal, steel, ivory } from "./cockpit-kit.js";
 
 const red = 0xf22f0b;
 const aluminium = 0x434b57;
+const thread = 0xa3230f;
 
 // grip, thumb, knuckle shells and a reinforced cuff. the wrist moves
 // with the wheel while the end of the sleeve stays near the elbow.
@@ -158,13 +159,25 @@ function formulaWheel(p) {
 }
 
 function gtWheel(p) {
-  const { box, knob, tube } = p;
+  const { box, knob, tube, part } = p;
   const hoop = [];
   for (let j = 0; j < 44; j++) {
     const angle = (2 * Math.PI * j) / 44;
     hoop.push([166 * Math.cos(angle), Math.max(-120, 147 * Math.sin(angle)), 0]);
   }
-  tube(hoop, 18, 0x1b1d22, "matte", 84, true);
+  // hands have polished the suede where they hold it and where they turn it.
+  const fresh = new T.Color(0x1c1d20), worn = new T.Color(0x45423d), suede = new T.Color();
+  tube(hoop, 18, (x, y) => {
+    const place = Math.abs(Math.atan2(y, Math.abs(x)) - 0.62);
+    return suede.lerpColors(fresh, worn, Math.max(0, 1 - place / 0.34) * (0.55 + 0.45 * Math.sin(x * 0.31 + y * 0.17)));
+  }, "matte", 132, true);
+  // the thread that closes the suede crosses over on the inside of the rim.
+  const ring = new T.CatmullRomCurve3(hoop.map((at) => new T.Vector3(...at)), true);
+  for (let i = 0; i < 150; i++) {
+    const { x, y } = ring.getPointAt(i / 150), along = ring.getTangentAt(i / 150);
+    const r = Math.hypot(x, y), angle = Math.atan2(along.y, along.x) + (i % 2 ? 0.62 : -0.62);
+    part(new T.BoxGeometry(7.4, 1.5, 1.5), [x - (11.8 * x) / r, y - (11.8 * y) / r, 14], thread, [0, 0, angle]);
+  }
   for (const i of [-1, 1]) {
     tube(
       [
