@@ -16,7 +16,7 @@ const hours = {
     floor: 370,
     depth: 260,
     exposure: 1.05,
-    usual: -2.61,
+    usual: -2.46,
   },
   // two hours past noon in high summer. the climb to turn three and the peaks behind it face the sun.
   spielberg: {
