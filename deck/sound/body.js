@@ -25,7 +25,7 @@ export class Body {
     this.wind = [new Float32Array(n), new Float32Array(n)];
     this.metal = new Float32Array(n);
     this.gust = this.buffet = this.level = 0;
-    this.crash = this.crunch = this.debris = this.pulse = 0;
+    this.crash = this.crunch = this.debris = this.pulse = this.ring = 0;
     this.scrape = this.rub = this.chatter = this.skip = 0;
     this.dip = this.belly = this.pedal = 0;
     this.hollow = this.pressed = false;
@@ -42,6 +42,7 @@ export class Body {
   thud(size, seconds) {
     this.crash = Math.max(this.crash, size);
     this.pulse = this.pulseLength = Math.round(seconds * this.rate);
+    this.ring = Math.round(0.25 * this.rate);
   }
 
   // heavy: how much more than at rest the car weighs at this moment, in g.
@@ -94,22 +95,23 @@ export class Body {
     // the slower the disc, the less the pads hiss.
     this.bite += (brake ** 1.3 * fast ** 1.4 - this.bite) * 0.08;
     const sharp = 0.11 * fast;
-    this.loud = this.crash + this.crunch + this.debris + this.scrape + this.rub + this.strain + this.bite > 2e-3;
+    this.loud = this.ring + this.crunch + this.debris + this.scrape + this.rub + this.strain + this.bite > 2e-3;
     if (!this.loud) return;
     this.chatter += (Math.abs(noise.next()) - this.chatter) * 0.3;
     const chatter = 0.3 + 1.5 * this.chatter;
     const slow = Math.exp(-1 / (0.075 * rate)), slower = Math.exp(-1 / (0.3 * rate));
     // a disc is never quite flat, so the pads beat with the wheel, and the beat slows down with the car.
     const spin = speed / (2.07 * rate);
-    let { crunch, debris, pulse, turn } = this;
+    let { crunch, debris, pulse, ring, turn } = this;
     for (let i = 0; i < n; i++) {
       const white = noise.next(), t = i / n;
-      let push = 0, out = 0;
-      if (pulse > 0) {
-        push = 2.6 * this.crash * Math.sin((Math.PI * pulse) / this.pulseLength);
-        pulse--;
+      let out = 0;
+      // the shell rings for a short time after a blow.
+      if (ring > 0) {
+        ring--;
+        const push = pulse > 0 ? 2.6 * this.crash * Math.sin((Math.PI * pulse--) / this.pulseLength) : 0;
+        out = 1.25 * this.boom.run(push) + this.box.run(push) + 0.8 * this.shell.run(push);
       }
-      out += 1.25 * this.boom.run(push) + this.box.run(push) + 0.8 * this.shell.run(push);
       if (crunch > 1e-3) {
         crunch *= slow;
         // folding metal cracks more and more slowly.
@@ -133,6 +135,6 @@ export class Body {
       metal[i] = out;
     }
     if (pulse === 0) this.crash = 0;
-    Object.assign(this, { crunch, debris, pulse, turn: turn % 1 });
+    Object.assign(this, { crunch, debris, pulse, ring, turn: turn % 1 });
   }
 }
