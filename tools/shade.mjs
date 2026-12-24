@@ -78,7 +78,7 @@ async function bake({ key }) {
   const land = plan(),
     road = plan();
   const show = (at) => {
-    update(0, { position: at }, { phase: "menu", time: 0, cars: [{ s: 0, h: 0, offset: 0, speed: 0 }] });
+    update(0, { position: at, everywhere: true }, { phase: "menu", time: 0, cars: [{ s: 0, h: 0, offset: 0, speed: 0 }] });
     scene.traverse((o) => (o.visible = true));
   };
   show(new T.Vector3());
@@ -166,7 +166,8 @@ async function bake({ key }) {
   function look(ray, x, z, w, h, share) {
     // the square of the ground, with room for the slopes in it.
     const p = [x / metre.x + west, (x + w) / metre.x + west, z / metre.z + north, (z + h) / metre.z + north];
-    lens.position.set((p[0] + p[1]) / 2, level, (p[2] + p[3]) / 2);
+    // the plants turn to the eye, so it stands far away on the ray.
+    lens.position.set((p[0] + p[1]) / 2, level, (p[2] + p[3]) / 2).addScaledVector(ray, 4000);
     lens.up.set(0, 0, 1);
     lens.lookAt(corner.copy(lens.position).sub(ray));
     lens.updateMatrixWorld();
@@ -183,8 +184,8 @@ async function bake({ key }) {
       right: box.max.x,
       bottom: box.min.y,
       top: box.max.y,
-      near: -4000,
-      far: 4000,
+      near: 0,
+      far: 8000,
     });
     lens.updateProjectionMatrix();
     show(lens.position);
@@ -339,7 +340,7 @@ try {
       const { origin, pathname } = new URL(route.request().url());
       if (origin !== "https://race.invalid" || !pathname.startsWith("/deck/")) return route.abort();
       // the shade that is made here may not be there yet. any other picture stands in for it.
-      return route.fulfill({ path: join(deck, pathname.slice(6).replace(/\w+-shade/, "firs")) });
+      return route.fulfill({ path: join(deck, pathname.slice(6).replace(/\w+-shade/, "lawn")) });
     });
     await page.goto("https://race.invalid/deck/credits.txt");
     const plain = await page.evaluate(bake, { key });
