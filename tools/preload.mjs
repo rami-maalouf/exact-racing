@@ -16,6 +16,10 @@ async function follow(path) {
 await follow(join(deck, "racing.js"));
 await follow(join(deck, "drive.js"));
 
+// the engine asks for its own files in four steps, and only after the longest one is there. on a slow line a race would
+// wait two seconds for them. the guard, tools/smooth.mjs, fails when a new engine has other names.
+const engine = ["gpu-glue", "gpu", "timer-glue", "documents-glue", "input-glue", "frames"];
+
 const place = (path) => "./" + relative(root, path);
 const styles = ["history", "garage", "online", "controls", "telemetry", "stills", "racing"];
 const head = [
@@ -24,6 +28,8 @@ const head = [
     link: { rel: "preload", as: "font", type: "font/woff2", href: `./deck/${name}.woff2`, crossorigin: "anonymous" },
   })),
   ...[...files].slice(1).map((path) => ({ link: { rel: "modulepreload", href: place(path) } })),
+  ...engine.map((name) => ({ link: { rel: "modulepreload", href: `./${name}.js` } })),
+  { link: { rel: "preload", as: "fetch", href: "./gpu_bg.wasm", crossorigin: "anonymous" } },
   { script: { type: "module", src: "./deck/racing.js" } },
 ];
 const app = join(root, "app.json"),
