@@ -81,6 +81,8 @@ export function follower(camera) {
         up = crane.at;
         dist -= way * boom.at;
         lean = way * tilt.at;
+        // the arm that carries the camera bends while it speeds up.
+        nod = -way * soft(0.03 * boom.rate, 0.03);
       } else {
         up = body.up - way * dist * body.nose;
         lean = way * body.right;

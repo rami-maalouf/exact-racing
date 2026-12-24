@@ -168,8 +168,12 @@ export class Mix {
     for (const key in goal) seat[key] += (goal[key] - seat[key]) * 0.05;
     const { engine, corners, body, place } = this, voice = engine.kind;
     engine.run(car.rpm, car.throttle, car.gear, car.slip);
-    corners.forEach((corner, i) => corner.run(tyre[i], car.speed, voice, car.cuts));
-    body.run(car.speed, car.tow, car.scrape, car.rub);
+    let weight = 0;
+    corners.forEach((corner, i) => {
+      weight += tyre[i].load;
+      corner.run(tyre[i], car.speed, voice, car.cuts, car.abs);
+    });
+    body.run(car, weight / 9.81 - 1);
 
     // the four tyres on two sides. a driver who looks back has them the other way round.
     const flip = car.back > 0.5 ? 1 : 0;
