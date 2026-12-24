@@ -1,14 +1,14 @@
 import { flora } from "../flora.js";
-import { layLand } from "./land.js";
+import { layLand, sight } from "./land.js";
 
 // a plant for every tree of the survey that somebody on the lap can see.
-async function vegetation({ scene, forest, turn }, trees, blocked) {
+async function vegetation({ scene, forest, land, turn }, blocked) {
   const plants = [];
-  for (const [i, tree] of trees.entries()) {
+  for (const [i, tree] of land.trees.entries()) {
     if (i % 512 === 0) await turn();
     if (!blocked(tree[0], tree[2])) plants.push(tree);
   }
-  return flora(scene, forest, plants, turn);
+  return flora(scene, forest, plants, turn, sight(land.parts));
 }
 
 export async function landscape(ctx, build) {
@@ -22,9 +22,10 @@ export async function landscape(ctx, build) {
     taken.add(spot(x, z));
   }
   await build(land.ground, (x, z) => taken.has(spot(x, z)));
-  const grow = await vegetation(ctx, land.trees, ctx.built);
+  const grow = await vegetation(ctx, ctx.built);
+  // a tool that looks at the circuit from the sky needs every plant.
   return (camera) => {
-    show(camera);
-    grow(camera.position);
+    const stretch = show(camera);
+    grow(camera.position, camera.everywhere ? undefined : stretch);
   };
 }

@@ -177,9 +177,15 @@ async function grow({ grove: [x, y, z], parts: { trees } }, turn) {
     up = (up + step(1)) & 65535;
     j = (j + step(2)) & 65535;
     const side = (i ^ j) & 1 ? 1 : -1;
-    out.push([x + i / 4, y + up / 8, z + j / 4, byte(6) / 5, byte(7) / 2, side, byte(8) / 200]);
+    out.push([x + i / 4, y + up / 8, z + j / 4, byte(6) / 5, byte(7) / 2, side, byte(8) / 200, n]);
   }
   return out;
+}
+
+// a bit for each plant and stretch of road tells whether the one can be seen from the other.
+export function sight({ trees, sights }) {
+  const row = (sights.length * 9) / trees.length;
+  return (plant, stretch) => (sights[plant[7] * row + (stretch >> 3)] >> (stretch & 7)) & 1;
 }
 
 export async function loadLand(key, turn) {
@@ -288,10 +294,11 @@ export function layLand(ctx, land) {
   let shown;
   return function show({ position: { x, z } }) {
     const away = ({ x: px, z: pz }) => (px - x) ** 2 + (pz - z) ** 2;
-    const near = middles.reduce((best, p) => (away(p) < away(best) ? p : best));
-    if (near === shown) return;
+    const near = middles.reduce((best, p, n) => (away(p) < away(middles[best]) ? n : best), 0);
+    if (near === shown) return near;
     shown = near;
-    const at = middles.indexOf(near) * row;
+    const at = near * row;
     meshes.forEach((mesh, n) => (mesh.visible = !!((parts.views[at + (n >> 3)] >> (n & 7)) & 1)));
+    return near;
   };
 }

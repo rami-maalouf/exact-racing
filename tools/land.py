@@ -392,16 +392,19 @@ def shaded(surface, sun, first=0, reach=60):
 
 
 @njit(parallel=True, cache=True)
-def regard(eyes, trees, near, forest, x, z):
-    """from how near each tree is seen above what stands in front of it: the land, and the tops of the forest from afar."""
-    parts, ways, steps = 12, 2880, 700
-    nearest, ranges, r = np.full((parts, len(trees)), 1e9, np.float32), np.zeros(steps), 3.0
+def regard(eyes, station, stations, trees, near, forest, x, z):
+    """from how near each tree is seen on each stretch of the road above what stands in front of it: the land, and the
+    tops of the forest from afar."""
+    ways, steps = 2880, 700
+    nearest, ranges, r = np.full((stations, len(trees)), 1e9, np.float32), np.zeros(steps), 3.0
     for k in range(steps):
         ranges[k] = r
         r += max(1.5, r * 0.006)
-    for part in prange(parts):
+    for s in prange(stations):
         tops = np.zeros((ways, steps), np.float32)
-        for n in range(part, len(eyes), parts):
+        for n in range(len(eyes)):
+            if station[n] != s:
+                continue
             ex, ez, ey = eyes[n, 0], eyes[n, 1], eyes[n, 2]
             for way in range(ways):
                 a = way * 2 * np.pi / ways
@@ -414,14 +417,12 @@ def regard(eyes, trees, near, forest, x, z):
             for t in range(len(trees)):
                 dx, dz = trees[t, 0] - ex, trees[t, 2] - ez
                 r = np.hypot(dx, dz)
-                if 3 < r < min(3000, nearest[part, t]):
+                if 3 < r < min(3000, nearest[s, t]):
                     way = int(np.arctan2(dx, -dz) / (2 * np.pi) * ways + ways + 0.5) % ways
                     line = tops[way, max(0, np.searchsorted(ranges, r - 3) - 1)] * r + ey
                     if trees[t, 1] + trees[t, 3] * 0.92 > line:
-                        nearest[part, t] = r
-    for part in range(1, parts):
-        nearest[0] = np.minimum(nearest[0], nearest[part])
-    return nearest[0]
+                        nearest[s, t] = r
+    return nearest
 
 
 class Photograph:
@@ -649,21 +650,27 @@ class Land:
         trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random)])
         inside = self.at(self.inside, trees[:, 0], trees[:, 2])
         tops = self.ground + np.where(self.inside > 5, nd.gaussian_filter(self.canopy, 1) * 0.85, 0)
-        near = regard(self.eyes()[0], trees, self.near, np.maximum(self.near, tops).astype(np.float32), self.x, self.z)
+        eyes, station = self.eyes()
+        looks = regard(eyes, station, station.max() + 1, trees, self.near, np.maximum(self.near, tops).astype(np.float32), self.x, self.z)
+        near = looks.min(0)
         # from far away the roof of the forest is enough, first for the trees behind its edge.
         seen = near * np.where(inside < 10, 0.012, 0.028) < trees[:, 3]
-        trees, near = trees[seen], near[seen]
+        trees, near, looks, inside = trees[seen], near[seen], looks[:, seen], inside[seen]
         away, met = cKDTree(self.road[:, :2]).query(trees[:, [0, 2]])
         trees[:, 4] = self.species(trees, near, met, random)
         # below this share of its height a tree stands in the shade of its neighbours.
         shade = shaded(self.ground + self.canopy * 0.85, SUN[self.key], 6, 240)
         lit = (self.at(shade, trees[:, 0], trees[:, 2]) - trees[:, 1]) / trees[:, 3]
         trees = np.concatenate([trees, np.clip(lit, 0, 1.2)[:, None] * 200], 1)
-        # flora.js draws them in blocks of 160 m. in each they come in the order in which a driver meets them, so that
+        # flora.js draws them in blocks. in each they come in the order in which a driver meets them, so that
         # the first ones hide the others before those cost anything.
-        trees = trees[np.lexsort((away, met // 4, trees[:, 2] // 160, trees[:, 0] // 160))]
-        print("  trees", len(near), "in sight", len(trees), flush=True)
-        return trees
+        order = np.lexsort((away, met // 4, trees[:, 2] // 160, trees[:, 0] // 160))
+        # the game draws only the trees that its stretch of road can see. on the way to the next stretch it has some time
+        # to change them, because each stretch also knows what its neighbours see.
+        sights = looks * np.where(inside < 10, 0.004, 0.01) < trees[:, 3]
+        sights |= np.roll(sights, 1, 0) | np.roll(sights, -1, 0)
+        print("  trees", len(trees), "in sight of a stretch of road", sights.sum(1).mean().round(), flush=True)
+        return trees[order], np.packbits(sights[:, order].T, axis=1, bitorder="little")
 
     def at(self, layer, x, z):
         return nd.map_coordinates(layer.astype(np.float32), [(z - self.z) / CELL, (x - self.x) / CELL], order=1)
@@ -839,7 +846,7 @@ if __name__ == "__main__":
         land = Land(key)
         head, parts = land.mesh()
         folder = survey.ROOT / "deck/survey"
-        trees = land.trees()
+        trees, parts["sights"] = land.trees()
         # a quarter of a metre for the place, an eighth for the foot, a fifth for the height.
         low = np.array([land.x, land.ground.min(), land.z])
         spots = np.round((trees[:, :3] - low) * [4, 8, 4]).astype(np.uint16)
