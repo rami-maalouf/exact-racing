@@ -31,11 +31,11 @@ async function test(car) {
     else await page.keyboard.down("w");
     if (mode === "corner") {
       // enter under power on keys and coasting on a partly deflected stick.
-      // add the brake after the car has already been turning for 300 ms.
+      // let the wheel settle before isolating the effect of the brake.
       const start = await wait("racing", kmh);
       if (stick) await pad(-0.72, 0);
       else await page.keyboard.down("d");
-      await wait("racing", 0, false, (await start.jsonValue()).time + 0.3);
+      await wait("racing", 0, false, (await start.jsonValue()).time + (stick ? 0.34 : 0.44));
       if (stick) await pad(-0.72, -1);
       else await page.keyboard.down("s");
       return;
@@ -59,7 +59,7 @@ async function test(car) {
   async function record(kmh, mode, stick, label) {
     await wait("grid");
     const recording = page.evaluate(
-      (mode) =>
+      ({ mode, kmh }) =>
         new Promise((resolve, reject) => {
           const rows = [];
           const timeout = setTimeout(() => reject(Error("manoeuvre timed out")), 35000);
@@ -83,14 +83,15 @@ async function test(car) {
               rows.push({ time: s.time, ...c });
             }
             // a full turn on the straight reaches the barrier soon after half a second.
-            if (!entry || s.time < entry.time + (mode === "corner" ? 0.52 : 0.62)) return requestAnimationFrame(sample);
+            const duration = mode === "corner" ? 0.52 : kmh === 45 && mode !== "pickup" ? 0.72 : 0.62;
+            if (!entry || s.time < entry.time + duration) return requestAnimationFrame(sample);
             clearTimeout(timeout);
             window.removeEventListener("keydown", onKey, true);
             resolve({ rows, entry, brakeInput });
           }
           sample();
         }),
-      mode,
+      { mode, kmh },
     );
     const [result] = await Promise.all([recording, drive(kmh, mode, stick)]);
     if (process.env.SHOTS) {
@@ -188,7 +189,13 @@ async function test(car) {
     assert.ok(stick ? end.steer < -0.65 && end.steer > -0.8 : end.steer === 1);
     if (mode === "release") assert.equal(end.brake, 0);
     else assert.ok(end.brake === 1 && (entry.speed - end.speed) * 3.6 > 19);
-    return angle;
+    // keep the turn-in checks at 600 ms. at hairpin speed the extra
+    // steering travel costs another tenth before the tyres settle.
+    if (kmh !== 45) return { angle };
+    const settled = after(0.7);
+    assert.ok(settled.time - entry.time < 0.76, label + " missed brake comparison");
+    const arc = settled.h - entry.h;
+    return { angle, arc: (Math.atan2(Math.sin(arc), Math.cos(arc)) * 180) / Math.PI };
   }
 
   try {
@@ -204,18 +211,18 @@ async function test(car) {
     await page.waitForSelector("#hud");
     await measure(45, "pickup");
     await measure(70, "pickup");
-    const slow = await measure(45);
-    const medium = await measure(70);
-    const fast = await measure(145);
-    const partial = await measure(70, "brake", true);
-    const released = await measure(45, "release");
+    const { angle: slow, arc: braking } = await measure(45);
+    const { angle: medium } = await measure(70);
+    const { angle: fast } = await measure(145);
+    const { angle: partial } = await measure(70, "brake", true);
+    const { arc: released } = await measure(45, "release");
     await measure(125, "corner");
     await measure(110, "corner", true);
     // full brake from 45 km/h almost stops the car, so it covers little road
     // and turns through a smaller angle than the wheel alone would give.
     assert.ok(slow > 18 && slow > fast * 1.1 && medium > fast * 1.25, car + " weak turn while slowing");
     assert.ok(partial > medium * 0.65 && partial < medium + 1, car + " inconsistent stick response");
-    assert.ok(released > slow + 1, car + " brake release did not free front grip");
+    assert.ok(released > braking + 1, car + " brake release did not free front grip");
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

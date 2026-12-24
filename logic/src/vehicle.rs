@@ -297,36 +297,19 @@ impl Car {
             let rate = if self.steer * demand >= 0. && demand.abs() >= self.steer.abs() {
                 5.15 - (speed / 55.).min(1.)
             } else {
-                crate::road::steering_rate(self.steer, demand, speed)
+                8.5
             };
             self.steer += error.clamp(-rate * dt, rate * dt);
             self.chassis.rack = 0.;
         } else {
-            // hands have mass too. gather speed, then slow down before the
-            // requested angle, so a key press becomes one smooth movement.
-            let rate = crate::road::steering_rate(self.steer, demand, speed);
-            let gather = if demand.abs() < self.steer.abs() {
-                260.
-            } else {
-                140.
-            };
-            let wanted = error.signum() * rate.min((2. * 0.8 * gather * error.abs()).sqrt());
-            let change = wanted - self.chassis.rack;
-            // letting go or changing direction is quicker than winding on.
-            let effort = if wanted * self.chassis.rack < 0. {
-                4.
-            } else {
-                1.
-            };
-            let limit = effort * gather * dt;
-            self.chassis.rack += change.clamp(-limit, limit);
-            let step = self.chassis.rack * dt;
-            if error.abs() < 0.003 || (step * error > 0. && step.abs() >= error.abs()) {
-                self.steer = demand;
-                self.chassis.rack = 0.;
-            } else {
-                self.steer = (self.steer + step).clamp(-1., 1.);
-            }
+            crate::road::steer_toward(
+                &mut self.steer,
+                &mut self.chassis.rack,
+                demand,
+                speed,
+                spec.lock,
+                dt,
+            );
         }
         self.wheel = self.motion().rack_angle(spec, spec.steer_limit(speed));
     }
