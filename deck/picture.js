@@ -335,12 +335,17 @@ const sharpen = `
 const soften = `
     if (found.a > .1) {${sharpen}
     } else {
-      float parts = 1.;
-      for (int i = 1; i < 4; i++) {
-        vec4 part = texelFetch(picture, min(p + ivec2(i & 1, i >> 1), end), 0);
-        if (part.a < .1) c += part.rgb, parts++;
+      // one read between the four adds them up. beside other things only the lines count.
+      vec4 square = textureLod(picture, (vec2(p) + 1.) * whole.zw, 0.);
+      if (square.a < .01) c = square.rgb;
+      else {
+        float parts = 1.;
+        for (int i = 1; i < 4; i++) {
+          vec4 part = texelFetch(picture, min(p + ivec2(i & 1, i >> 1), end), 0);
+          if (part.a < .1) c += part.rgb, parts++;
+        }
+        c /= parts;
       }
-      c /= parts;
     }`;
 // hot air looks a little beside the pixel.
 const shimmer = `
@@ -580,7 +585,7 @@ export function picture(renderer) {
   function draw(paint, camera, view, moving, share, dt) {
     open.value = fresh || dt <= 0 ? 0 : shutter.value / dt;
     // what moves loses its fine detail anyway. fewer samples pay for the lines.
-    if (open.value) share *= 0.95;
+    if (open.value) share *= 0.9;
     const width = Math.round(drawn.width * share),
       height = Math.round(drawn.height * share);
     const k = ++turn.value & 1,
