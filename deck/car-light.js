@@ -187,7 +187,8 @@ const layers = `
   material.specularColor = min(diffuseColor.rgb * 2.5, vec3(.9)) * metalnessFactor;
   material.specularF90 = metalnessFactor;
   material.clearcoat *= 1. - .8 * dust;
-  material.clearcoatF0 = vec3(.04 + .24 * metalnessFactor * (1. - traits.x));
+  // clear lacquer mirrors a little straight on and much at a flat angle, over any colour.
+  material.clearcoatF0 = vec3(.045);
   material.clearcoatF90 = .8;
 `;
 
