@@ -569,7 +569,9 @@ export function picture(renderer) {
   // the rectangle around a box, or the whole screen when it reaches the eye. it
   // answers how near the far side of the box is.
   function cover(min, max, area) {
-    let far = 1, ahead = false, behind = false;
+    let far = 1,
+      ahead = false,
+      behind = false;
     area.set(1, 1, -1, -1);
     for (let i = 0; i < 8; i++) {
       corner
