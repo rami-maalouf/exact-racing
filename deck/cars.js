@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
-import { carLoader, motor } from "./vector.js";
+import { carLoader, motor, tuck } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
 import { exhaust } from "./exhaust.js";
@@ -41,6 +41,7 @@ export function garage(lighting) {
       const url = new URL(asset + ".glb", import.meta.url);
       const task = loader.loadAsync(url.href).then(
         ({ scene }) => {
+          tuck(scene);
           sources.set(asset, scene);
         },
         (error) => {

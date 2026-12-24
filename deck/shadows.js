@@ -113,7 +113,12 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
           occlusion = max(occlusion,projectHull(vec2(0.,1.6),vec2(.68,.05),.25,.38,.022));
         #else
           vec2 body = footprint.xy;
-          contact = .73*ambient(ground,body-vec2(.077,.23),.41,.33);
+          #ifdef SUV
+            // the light of the sky gets far in under a floor that is 39 cm high.
+            contact = .55*ambient(ground,body-vec2(.12,.33),.41,.45);
+          #else
+            contact = .73*ambient(ground,body-vec2(.077,.23),.41,.33);
+          #endif
           contact = max(contact,.36*ambient(ground,body-vec2(.01,.13),.47,.59));
           #ifdef SUV
             // upright cabin, high bonnet and external spare.

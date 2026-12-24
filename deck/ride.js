@@ -54,8 +54,9 @@ export function ride(spec, { front, rear, halfTrack }) {
     blow: 0, ago: 0, joint: -1,
   }));
   // the body on its springs: metres up, radians nose up and right side up. scrape is
-  // how hard its floor rubs over the road, from 0 to 1.
-  const body = { up: -settled, nose: 0, right: 0, scrape: 0 };
+  // how hard its floor rubs over the road, from 0 to 1. dip: how many g the shape of the road
+  // adds to its weight. it is above zero in a hollow and below zero on a crest.
+  const body = { up: -settled, nose: 0, right: 0, scrape: 0, dip: 0 };
   // the part of it that comes from the ground or a wall, and its speeds.
   const shake = { up: 0, nose: 0, right: 0, upRate: 0, noseRate: 0, rightRate: 0 };
   // the last blow from a wall or a car: the change of speed in m/s, forward and to the
@@ -103,7 +104,8 @@ export function ride(spec, { front, rear, halfTrack }) {
 
   function weigh(car, dt, road) {
     const ease = 1 - Math.exp(-12 * dt);
-    slow.weight += (G + road.sag * car.speed ** 2 - slow.weight) * ease;
+    body.dip = (road.sag * car.speed ** 2) / G;
+    slow.weight += (G + G * body.dip - slow.weight) * ease;
     slow.pitch += (car.ax - slow.pitch) * ease;
     slow.roll += (car.ay - slow.roll) * ease;
     for (const t of tyres) t.load = Math.max(0, car[t.loadKey] ?? slow.weight * t.share);

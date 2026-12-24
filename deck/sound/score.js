@@ -34,6 +34,7 @@ export function score() {
     set("speed", speed);
     set("tow", clamp(c.tow ?? 0, 0, 1));
     set("scrape", ride.body.scrape);
+    set("dip", ride.body.dip);
     set("brake", clamp(c.brake ?? 0, 0, 1));
     set("abs", ride.help.brake);
     set("bang", c.fire?.size);

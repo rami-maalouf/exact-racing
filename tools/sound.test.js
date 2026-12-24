@@ -83,13 +83,15 @@ test("only the wheels on a kerb rattle, at the rate of its teeth", () => {
 
 // how strong one frequency is in a row of samples.
 function tone(samples, hz) {
+  // the way of goertzel needs no sine for each sample, so a full machine stays far from the limit of a test.
+  const turn = 2 * Math.cos((2 * Math.PI * hz) / rate), edge = (2 * Math.PI) / samples.length;
   let a = 0, b = 0;
   samples.forEach((v, i) => {
-    const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / samples.length), angle = (2 * Math.PI * hz * i) / rate;
-    a += v * w * Math.cos(angle);
-    b += v * w * Math.sin(angle);
+    const next = v * (0.5 - 0.5 * Math.cos(edge * i)) + turn * a - b;
+    b = a;
+    a = next;
   });
-  return a * a + b * b;
+  return a * a + b * b - turn * a * b;
 }
 
 test("each engine follows the revolutions of the simulation", () => {
