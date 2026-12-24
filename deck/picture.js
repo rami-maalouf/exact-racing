@@ -435,7 +435,6 @@ export function picture(renderer) {
     minFilter: T.LinearMipmapNearestFilter,
   });
   const glow = new T.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
-  light.lastPicture.value = bright.texture;
   let depths = [];
 
   const turn = { value: 0 },
@@ -563,6 +562,16 @@ export function picture(renderer) {
     forget();
   }
 
+  // the glow, and what the eye is used to. it belongs to the last picture, so the
+  // chip can make it while it sorts the triangles of the next one. only after a cut
+  // it waits for the new picture.
+  function shine(dt) {
+    const stay = used && !fresh ? Math.exp(-dt / 0.9) : 0;
+    pace.value.set(stay, fresh ? 0 : 1 - stay);
+    catchLight(bright);
+    veil(glow);
+  }
+
   // paint draws the world through the camera, and the seat in front of it. a
   // share below one draws fewer samples for the same picture.
   function draw(paint, camera, view, moving, share, dt) {
@@ -578,8 +587,6 @@ export function picture(renderer) {
     camera.updateMatrixWorld();
     aim(world, camera);
     const hot = haze.look(camera);
-    light.lastPlace.value.copy(world.last);
-    if (fresh) light.lastPlace.value.multiplyScalar(0);
     given.pastFrame.value.copy(given.frame.value);
     given.frame.value.set(width, height, x, y);
     // textures stay as sharp as they are with one sample for each pixel.
@@ -590,6 +597,7 @@ export function picture(renderer) {
     drawn.depthTexture = depths[k];
     drawn.viewport.set(0, 0, width, height);
     drawn.scissor.set(0, 0, width, height);
+    if (!fresh) shine(dt);
     renderer.setRenderTarget(drawn);
     paint();
     elements[8] += (2 * x) / width;
@@ -631,10 +639,7 @@ export function picture(renderer) {
     }
     (open.value ? addLines : add)(history[k]);
     shown.value = history[k].texture;
-    const stay = used && !fresh ? Math.exp(-dt / 0.9) : 0;
-    pace.value.set(stay, fresh ? 0 : 1 - stay);
-    catchLight(bright);
-    veil(glow);
+    if (fresh) shine(dt);
     (open.value ? finishLines : finish)(null);
     if (hot) finishHeat(null);
     used = !fresh;

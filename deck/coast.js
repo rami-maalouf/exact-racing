@@ -1,5 +1,4 @@
 import * as T from "./three.js";
-import { sun } from "./light.js";
 import { farCoast } from "./aurelia/far.js";
 import { sea } from "./aurelia/sea.js";
 import { stillWater } from "./aurelia/stillwater.js";
@@ -8,9 +7,6 @@ import { land } from "./aurelia/land.js";
 import { flora, loadFlora } from "./flora.js";
 import { crowd, loadCrowd } from "./crowd.js";
 import { people } from "./aurelia/people.js";
-
-// the shaders of the road still take the sun from here.
-export { sun };
 
 // the shape of the land is loaded once, by the first view that builds it.
 let strips, built, ground, shade, plants, garden, visitors, ready;

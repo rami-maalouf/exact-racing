@@ -71,10 +71,6 @@ export const light = {
   // the brightness that needs this exposure, in stops, for the middle of the picture.
   exposure: { value: 1 },
   usual: { value: 0 },
-  // the picture before this one, small, and where a point of the world was in it. for a
-  // mirror that looks ahead. right after a cut there is none, and the place has w = 0.
-  lastPicture: { value: null },
-  lastPlace: { value: new T.Matrix4() },
   lodShift: { value: 0 },
 };
 
