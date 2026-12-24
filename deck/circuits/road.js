@@ -32,9 +32,14 @@ function surface({ track, texture, land }) {
       varying vec3 finish;
       flat varying float seam;
       varying vec4 strip,verge;
-      varying vec3 world,up;
+      varying vec3 world,up,through,added;
+      varying float cloud;
+      #include <light>
       void main(){
         strip=road;verge=shoulder;finish=trim.xyz;seam=trim.w;world=position;up=normal;
+        // the air and the clouds change slowly, so one value per corner is enough.
+        Air thin=airTo(world);
+        through=thin.through;added=thin.added;cloud=cloudReach(world);
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
@@ -44,7 +49,8 @@ function surface({ track, texture, land }) {
       varying vec4 strip,verge;
       varying vec3 finish;
       flat varying float seam;
-      varying vec3 world,up;
+      varying vec3 world,up,through,added;
+      varying float cloud;
       uniform sampler2D past;
       uniform float start,lap,turns;
       uniform vec3 gravel;
@@ -71,19 +77,6 @@ function surface({ track, texture, land }) {
         lean=.16*vec2(sin(at.x*.8+1.7*sin(at.y*.5)),cos(at.y*.9+1.3*sin(at.x*.27)));
         lean.y+=(.22+.16*sin(at.x*.13+at.y*.9))*cos(furrow)*(1.-smoothstep(.1,.35,wide))*(1.-rut);
         return gravel*tone*(1.-.45*rut+.2*heap)*(.3+.7*smoothstep(0.,.16,at.y));
-      }
-      // a locked car slides straight on while the road bends away. its marks leave the
-      // driven line in a soft curve, two and two. from is the distance from that line.
-      float skids(float s,float from) {
-        float sum=0.;
-        for(float i=0.;i<3.;i++) {
-          float count=floor(turns*(1.9-.3*i)),cell=s/lap*count+.37*i,id=floor(cell),t=cell-id;
-          vec2 luck=fract(sin((mod(id,count)+37.*i)*vec2(12.99,78.23))*43758.5);
-          float wheel=abs(from-3.*luck.y+1.5-24.*(luck.x-.5)*t*t)-.78;
-          float mark=smoothstep(0.,.08,t)*smoothstep(.98,.6,t)*luck.y;
-          sum=max(sum,mark*across(wheel,.1+.05*luck.x));
-        }
-        return sum;
       }
       float segment(vec2 p,vec2 a,vec2 b) {
         vec2 axis=b-a;
@@ -166,7 +159,7 @@ function surface({ track, texture, land }) {
         float size=loose?6.6:2.56;
         vec4 rock=stone(world.xz,dx,dy,size);
         vec2 scale=vec2(turns,1.)/vec2(lap,10.24);
-        vec3 used=textureGrad(wear,(vec2(d-strip.w,s)*scale.yx+vec2(.5,0.)),px.yx*scale.yx,py.yx*scale.yx).rgb;
+        vec4 used=textureGrad(wear,(vec2(d-strip.w,s)*scale.yx+vec2(.5,0.)),px.yx*scale.yx,py.yx*scale.yx);
         used.b+=.5;
 
         // the real tarmac from above, folded into rows of 1360 m.
@@ -185,7 +178,8 @@ function surface({ track, texture, land }) {
         float tar=along(s-seam,.08),gap=along(s-seam+.05*sin(d*1.7),.011);
         colour*=1.-.5*tar-.4*gap;
         relief*=1.-.7*tar;polish+=.3*tar;
-        float skid=loose?0.:skids(s,d-strip.w)*finish.z;
+        // no two pictures along the lap show their black lines with the same strength.
+        float skid=loose?0.:used.a*finish.z*(.35+.65*fract(.618*floor(s*scale.x)));
         colour*=1.-.55*skid;
         #ifdef SPA
           if(s>1390.&&s<2390.) {
@@ -252,9 +246,9 @@ function surface({ track, texture, land }) {
           if(abs(rim)<.4) rim+=.5*textureGrad(lawn,world.xz*.8,dx*.8,dy*.8).g-.125;
           vec3 lit=colour,concrete=vec3(.3,.285,.26);
           // paint on concrete chips off in small plates, and tyres leave rubber on it.
-          vec4 plate=vec4(0.);
+          vec4 plate=vec4(0.,0.,.6,1.);
           float chip=0.,scuff=0.;
-          if(!loose&&rim<=0.) {
+          if(!loose&&rim<=0.&&far<1.) {
             plate=stone(vec2(d,s),px.yx,py.yx,23.);
             chip=smoothstep(.62,.4,plate.z+.25*used.b);
             scuff=max(skid,.8*textureGrad(wear,vec2(edge/10.24+.64,s*scale.x+.4),px.yx*scale.yx,py.yx*scale.yx).r);
@@ -348,7 +342,9 @@ function surface({ track, texture, land }) {
         }
         tip=vec2(right.y,-right.x)*lean.x+right*sign(d)*lean.y+rock.xy*relief;
         vec3 normal=normalize(up-vec3(tip.x,0.,tip.y));
-        gl_FragColor=vec4(air(groundLight(colour,normal,polish+unseen(dx,dy,size)*relief*relief,mix(1.,rock.z,min(1.,relief)),max(0.,1.+(rock.w-1.)*relief),world),world),1.);
+        float rough=polish+unseen(dx,dy,size)*relief*relief,top=mix(1.,rock.z,min(1.,relief));
+        vec3 lit=groundLight(colour,normal,rough,top,max(0.,1.+(rock.w-1.)*relief),world,reach(world,cloud));
+        gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -490,6 +486,8 @@ export async function barriers(ctx) {
   const net = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
     transparent: true,
+    // no light work for the air between the wires.
+    alphaTest: 0.01,
     side: T.DoubleSide,
     depthWrite: false,
   });

@@ -211,10 +211,19 @@ export function warmup(renderer, target) {
     }
   }
 
+  // a picture keeps its colours. what stands before what is only of use while it is drawn.
+  function flatten(place) {
+    const made = place && renderer.properties.get(place);
+    if (!made?.__webglDepthbuffer) return;
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+    gl.deleteRenderbuffer(made.__webglDepthbuffer);
+    delete made.__webglDepthbuffer;
+  }
+
   // fills a picture that the game makes by itself. the shader starts at once, the drawing can wait for another picture.
   const sheet = new T.PlaneGeometry(2, 2);
-  async function paint(material, place, after) {
-    const mesh = new T.Mesh(sheet, material);
+  async function paint(material, place, after, shape = sheet) {
+    const mesh = new T.Mesh(shape, material);
     mesh.frustumCulled = false;
     mesh.layers.set(spare);
     compile(mesh, mesh, place);
@@ -222,7 +231,10 @@ export function warmup(renderer, target) {
     await after;
     await alone(() => {
       sent = true;
-      on(place, () => renderer.render(mesh, eye));
+      on(place, () => {
+        renderer.render(mesh, eye);
+        flatten(place);
+      });
     });
   }
 

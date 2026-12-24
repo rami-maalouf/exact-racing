@@ -274,7 +274,7 @@ class Dress:
         self.coords.append(np.tile([[0, v[0]], [1, v[0]], [1, v[1]], [0, v[1]]], (len(low), 1, 1)))
         self.layers += [layer] * len(low)
 
-def clumps_on(plant, layer, each, size, lift=0.6, under=-0.2):
+def clumps_on(plant, layer, each, size, lift=0.6, under=-0.2, out_to=0.62):
     d, dice = Dress(), np.random.default_rng(5)
     for x, y, z, wide, high in plant.pads:
         k = np.arange(each)
@@ -284,7 +284,7 @@ def clumps_on(plant, layer, each, size, lift=0.6, under=-0.2):
         out = np.stack([np.cos(a) * r, np.sin(a) * r, u], 1)
         way = unit(out + [0, 0, lift] + dice.normal(0, 0.22, (each, 3)))
         tall = 2 * wide * size * dice.uniform(0.85, 1.15, each)
-        d.card(layer, np.array([x, y, z]) + out * [wide, wide, high] * 0.62 - way * tall[:, None] * 0.52, way, across(way, dice), tall, tall)
+        d.card(layer, np.array([x, y, z]) + out * [wide, wide, high] * out_to - way * tall[:, None] * 0.52, way, across(way, dice), tall, tall)
     return d
 
 def flame(plant, layer, count, wide):
@@ -297,7 +297,7 @@ def flame(plant, layer, count, wide):
     turn = dice.normal(0, 0.35, count)[:, None]
     side = unit(np.stack([-np.sin(a), np.cos(a), 0 * a], 1) + out * turn)
     size = h * 0.125 * (1.15 - 0.45 * t)
-    d.card(layer, out * (r * 0.62)[:, None] + [0, 0, 1] * (t * h - size * 0.25)[:, None], unit(out * 0.10 + [0, 0, 1]), side, size, np.minimum(size * 0.95, r * 1.5 + 0.35))
+    d.card(layer, out * (r * 0.95)[:, None] + [0, 0, 1] * (t * h - size * 0.25)[:, None], unit(out * 0.10 + [0, 0, 1]), side, size, np.minimum(size * 1.05, r * 1.9 + 0.35))
     return d
 
 def fountain(plant, layer, steps=3):
@@ -320,9 +320,9 @@ def rosette(plant, layer):
 
 # how each kind dresses, and how round its wood is: sides and steps of the trunk, the limbs and the twigs.
 dresses = {
-    "umbrella": lambda p: clumps_on(p, "pine", 9, 0.86, lift=0.7), "umbrella-tall": lambda p: clumps_on(p, "pine", 9, 0.86, lift=0.7), "cypress": lambda p: flame(p, "flame", 110, 0.070), "cypress-young": lambda p: flame(p, "flame", 80, 0.095),
-    "palm": lambda p: fountain(p, "frond"), "olive": lambda p: clumps_on(p, "olive", 6, 1.05, under=-0.8), "bush": lambda p: clumps_on(p, "broad", 6, 1.0, under=-0.3),
-    "oleander": lambda p: clumps_on(p, "rose", 6, 1.0, under=-0.3), "oleander-white": lambda p: clumps_on(p, "snow", 6, 1.0, under=-0.3), "agave": lambda p: rosette(p, "blade"),
+    "umbrella": lambda p: clumps_on(p, "pine", 9, 1.0, lift=0.7, out_to=1.0), "umbrella-tall": lambda p: clumps_on(p, "pine", 9, 1.0, lift=0.7, out_to=1.0), "cypress": lambda p: flame(p, "flame", 110, 0.070), "cypress-young": lambda p: flame(p, "flame", 80, 0.095),
+    "palm": lambda p: fountain(p, "frond"), "olive": lambda p: clumps_on(p, "olive", 6, 1.05, under=-0.8, out_to=0.78), "bush": lambda p: clumps_on(p, "broad", 6, 1.0, under=-0.3, out_to=0.85),
+    "oleander": lambda p: clumps_on(p, "rose", 6, 1.0, under=-0.3, out_to=0.85), "oleander-white": lambda p: clumps_on(p, "snow", 6, 1.0, under=-0.3, out_to=0.85), "agave": lambda p: rosette(p, "blade"),
 }
 
 # --- the pictures on those cards. each fills a square of one metre, with its root at the lower edge.

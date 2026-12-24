@@ -10,7 +10,11 @@ const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
-const garage = () => page.waitForSelector("#garage", { timeout: 35000 });
+// the garage shows a still at once. the first frame of the simulation comes a moment later.
+const garage = async () => {
+  await page.waitForSelector("#garage", { timeout: 35000 });
+  await page.waitForFunction(() => document.querySelector("[data-testid=race-state]").textContent);
+};
 const click = (action, parent = "garage") => page.locator(`#${parent} [data-action="${action}"]`).click();
 const log = (action) => page.locator(`#history [data-log="${action}"]`).click();
 const key = (name) => page.keyboard.press(name);
@@ -31,7 +35,7 @@ try {
   await page.goto(url);
   await garage();
   await click("history");
-  assert.ok(await page.isVisible(".log-empty"));
+  await page.waitForSelector(".log-empty");
   await shot("empty");
   await key("ArrowRight");
   assert.equal(await page.getAttribute("#racing", "data-venue"), "aurelia");
@@ -68,7 +72,7 @@ try {
   assert.equal(await page.locator("[data-log=review]").count(), 0);
   assert.match(await page.textContent(".run-note"), /Times only/);
   await filter("Session", "Race");
-  assert.ok(await page.isVisible(".log-empty"));
+  await page.waitForSelector(".log-empty");
   await log("reset");
   await filter("Car", "Vector GT");
   await filter("Session", "Time trial");

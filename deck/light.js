@@ -114,15 +114,19 @@ T.ShaderChunk.light = `
   // the share of the sun that the clouds let through.
   float cloudReach(vec3 world) { return 1. - .7 * texture2D(cloudCover, world.xz / 2048. + skyTurn.zw).r; }
 
-  // the share of the sun, and of the open sky, that reaches a point on the ground. the picture has one number
-  // for both: the sky fills its lower part, and the sun the rest.
-  vec2 reach(vec3 world) {
+  // the share of the sun, and of the open sky, that gets past the trees and the stands.
+  // the picture has one number for both: the sky fills its lower part, and the sun the rest.
+  vec2 reach(vec3 world, float cloud) {
     float all = texture2D(sunShade, (world.xz - sunAtlas.xy) * sunAtlas.zw).r;
     all *= all;
-    return vec2(max(0., all - skyPart.x) / (1. - skyPart.x) * cloudReach(world), 1. - max(0., skyPart.x - all) * skyPart.y);
+    return vec2(max(0., all - skyPart.x) / (1. - skyPart.x) * cloud, 1. - max(0., skyPart.x - all) * skyPart.y);
   }
-  // the share of the sun for a point that stands above the ground. it looks down the sun ray to its shade.
-  float sunReach(vec3 world, float height) { return reach(world - sun * (height / sun.y)).x; }
+  vec2 reach(vec3 world) { return reach(world, cloudReach(world)); }
+  // the share of the sun that gets past the trees and the stands, for a point above the ground.
+  float shadeReach(vec3 world, float height) { return reach(world - sun * (height / sun.y), 1.).x; }
+  // the share of the sun that reaches a point on the ground, or a point that
+  // stands above it. that one looks down the sun ray to its shade.
+  float sunReach(vec3 world, float height) { return shadeReach(world, height) * cloudReach(world); }
   float sunReach(vec3 world) { return sunReach(world, 0.); }
 
   // the air between the eye and a point thins with height. it takes a part of

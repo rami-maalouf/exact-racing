@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
+import { wind } from "./wind.js";
 import { layers } from "./layers.js";
 
 // the plants of a circuit. tools/flora drew each kind from eight sides in the sun
@@ -9,12 +10,9 @@ import { layers } from "./layers.js";
 // a plant is a row: [x, foot, z, height, kind, turn, lit]. a turn of minus one
 // mirrors the plant across the line to the sun, so its light stays right. below
 // `lit`, a share of its height, something else keeps the sun away.
-const BLOCK = 160; // metres. the camera skips a block that it does not see.
+const BLOCK = 160; // metres. the camera skips a block that it does not see. a small garden has larger ones.
 const NEAR = 58; // from here to the eye a plant has leaves.
 const AGAIN = 5; // choose the near plants again after so many metres.
-
-// one breeze for all plants: metres that the top of a ten metre tree moves, and seconds.
-export const breeze = { wind: { value: 0.07 }, clock: { value: 0 } };
 
 export async function loadFlora(folder) {
   const [table, leaves] = await Promise.all([
@@ -26,15 +24,17 @@ export async function loadFlora(folder) {
 
 const common = `
   #include <light>
-  uniform float wind, clock;
+  #include <wind>
   // the picture has the light of the open sky. the sun comes on top.
   const vec3 OPEN = vec3(0., .25, 0.);
+  // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
-    float s = root.x * .13 + root.z * .09;
-    vec2 gust = vec2(sin(clock * 1.1 + s) + .5 * sin(clock * 2.7 + s * 3.), .6 * cos(clock * .9 + s * 1.7));
-    float flutter = loose * sin(clock * 5.3 + s * 40. + up * 9.);
-    return vec3(gust.x + flutter * .6, flutter * .5, gust.y) * (wind * height * .1 * up * up);
-  }`;
+    float phase = root.x * .7 + root.z;
+    vec2 lean = bend(root.xz, up * height, 7. * height, phase);
+    float shake = loose * sin(flutter * 5.3 + phase * 40. + up * 9.) * height * up * .0025;
+    return vec3(lean.x + shake, shake, lean.y);
+  }
+`;
 
 // the picture and the leaves of a plant change places through a fine screen.
 const screen = `
@@ -44,8 +44,7 @@ const card = {
   vertexShader: `
     ${common}
     uniform sampler2D kinds;
-    uniform float nearest;
-    attribute vec4 plant;
+        attribute vec4 plant;
     attribute vec3 look;
     varying vec4 vAt;
     varying vec3 vThrough, vAdded;
@@ -74,7 +73,7 @@ const card = {
       vAt = vec4(vec2(x * a.w - a.z, x * b.w - b.z) / (2. * cell.z) + .5, corner.y, blend).xzyw;
       vCells = vec4(a.xy, b.xy);
       // close to the eye the leaves take over.
-      vHow = vec4(cell.xy, look.z, nearest > 0. ? smoothstep(nearest - 11., nearest - 7., far) : 1.);
+      vHow = vec4(cell.xy, look.z, smoothstep(${NEAR - 11}., ${NEAR - 7}., far));
       Air air = airTo(world);
       vThrough = air.through;
       vAdded = air.added;
@@ -92,7 +91,8 @@ const card = {
     void main() {
       vec2 size = vHow.xy;
       float down = clamp(1. - vAt.y, 0., 1.);
-      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size, dx = dFdx(vAt.xy) * size, dy = dFdy(vAt.xy) * size;
+      vec2 at = vCells.xy + vec2(clamp(vAt.x, 0., 1.), down) * size;
+      vec2 dx = dFdx(vAt.xy) * size * exp2(lodShift), dy = dFdy(vAt.xy) * size * exp2(lodShift);
       vec4 c = textureGrad(sheet, at, dx, dy);
       float lit = textureGrad(shine, at, dx, dy).r;
       if (vAt.w > 0.) {
@@ -143,7 +143,7 @@ const leafy = {
     varying vec4 vGlow;
     varying vec3 vWorld;
     void main() {
-      vec4 c = texture(leaves, vCoord);
+      vec4 c = texture(leaves, vCoord, lodShift);
       vec2 dx = dFdx(vCoord.xy), dy = dFdy(vCoord.xy);
       float small = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * float(textureSize(leaves, 0).x * textureSize(leaves, 0).x)));
       if (c.a * (1. + small * .3) < .36 || vGlow.w < screen()) discard;
@@ -171,24 +171,21 @@ export function flora(scene, set, plants) {
   const leaves = layers(new URL("leaves.webp", set.folder).href, set.leaf, set.layers, T.SRGBColorSpace);
   const uniforms = {
     ...light,
-    ...breeze,
+    ...wind,
     kinds: { value: kinds },
     sheet: { value: picture("flora.webp", null, T.SRGBColorSpace) },
     shine: { value: picture("flora-sun.webp", T.RedFormat, T.NoColorSpace) },
     strong: { value: set.sun },
     leaves: { value: leaves },
   };
-  const material = (shader, more) =>
-    new T.ShaderMaterial({ ...shader, uniforms: { ...uniforms, ...more }, side: T.DoubleSide });
-
-  // a view that only stands still far away asks for no leaves.
-  const far = material(card, { nearest: { value: 0 } });
-  const mixed = material(card, { nearest: { value: NEAR } });
+  const material = (shader) => new T.ShaderMaterial({ ...shader, uniforms, side: T.DoubleSide });
+  const cards = material(card);
   const shape = new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3));
   const fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7];
-  const blocks = new Map();
+  const blocks = new Map(),
+    size = plants.length < 4000 ? BLOCK * 2 : BLOCK;
   for (const row of plants) {
-    const key = `${Math.floor(row[0] / BLOCK)} ${Math.floor(row[2] / BLOCK)}`;
+    const key = `${Math.floor(row[0] / size)} ${Math.floor(row[2] / size)}`;
     if (!blocks.has(key)) blocks.set(key, []);
     blocks.get(key).push(row);
   }
@@ -206,14 +203,13 @@ export function flora(scene, set, plants) {
     }
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    scene.add(new T.Mesh(geometry, mixed));
+    scene.add(new T.Mesh(geometry, cards));
   }
-  void far;
 
   // the leaves of each kind, drawn for the plants around the eye.
   const store = new T.InterleavedBuffer(new Int16Array(set.leaves), 6);
   const bytes = new T.InterleavedBuffer(new Uint8Array(set.leaves), 12);
-  const material2 = material(leafy);
+  const leaved = material(leafy);
   const close = names.flatMap((name, kind) => {
     const { near } = set.kinds[name];
     const mine = plants.filter((p) => p[4] === kind);
@@ -231,7 +227,7 @@ export function flora(scene, set, plants) {
     const look = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3).setUsage(T.DynamicDrawUsage);
     geometry.setAttribute("plant", plant);
     geometry.setAttribute("look", look);
-    const mesh = new T.Mesh(geometry, material2);
+    const mesh = new T.Mesh(geometry, leaved);
     mesh.frustumCulled = false;
     mesh.visible = false;
     scene.add(mesh);
@@ -239,8 +235,7 @@ export function flora(scene, set, plants) {
   });
 
   let x = Infinity, z = Infinity;
-  return (seconds, eye) => {
-    breeze.clock.value = seconds;
+  return (eye) => {
     if (!eye || Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
     for (const { mine, room, plant, look, mesh, geometry } of close) {

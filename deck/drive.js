@@ -9,6 +9,7 @@ import { vehicleId } from "./models.js";
 import { ghostVehicle } from "./ghost.js";
 import { picture } from "./picture.js";
 import { layGround } from "./surface.js";
+import { portraits } from "./crowd.js";
 import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position } from "./track.js";
@@ -178,6 +179,8 @@ export function trackTextures() {
     known = new Set();
   function load(name) {
     const picture = pictures.get(name);
+    // after a lost context the size of the old picture must not pass for the picture.
+    picture.source.data = null;
     // the browser still has the file of a circuit that comes back.
     picture.loaded = unpack(name, known.has(name) ? "force-cache" : "default").then((image) => {
       known.add(name);
@@ -226,6 +229,9 @@ export function trackTextures() {
     reload: () => [...pictures.keys()].forEach(load),
   };
 }
+
+// the car waits on the grid. at spa the stand takes the sun from it, so there it waits beyond.
+const waits = ({ key, start }) => start + (key === "spa" ? 78 : -41);
 
 export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
@@ -282,7 +288,8 @@ export function createView(canvas, settings) {
   // the film gets its real size with the first picture.
   film.resize(16, 16);
   const warm = warmup(renderer, film.target);
-  let developed = film.prepare(warm.paint);
+  const develop = () => Promise.all([film.prepare(warm.paint), portraits(warm.paint)]);
+  let developed = develop();
   let stage;
   // the work on a circuit ends at its next step when a newer one has taken its place.
   const still = (own) => {
@@ -455,10 +462,10 @@ export function createView(canvas, settings) {
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
       const m = cars[0];
-      const pos = position(track, track.start - 41, -1.1);
+      const spot = waits(track), pos = position(track, spot, -1.1);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
-      m.stand(pos, track.start - 41, -1.1);
+      m.stand(pos, spot, -1.1);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
       if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
@@ -530,7 +537,7 @@ export function createView(canvas, settings) {
   canvas.addEventListener("webglcontextrestored", () => {
     reload();
     warm.forget();
-    developed = film.prepare(warm.paint);
+    developed = develop();
     if (!stage) return;
     const { track, fields } = stage;
     raise(track);
