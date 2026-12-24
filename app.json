@@ -63,6 +63,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/survey/apex.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/relief.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/circuits/kit.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/patches.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/circuits/turf.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/coast.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/aurelia/far.js"}},
