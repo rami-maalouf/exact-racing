@@ -239,13 +239,27 @@ const fragmentShader = `
       // some metres of dry grass, then some of clover. on a slope the mower goes along it, there and back.
       float patches = textureLod(lawn, p / 170., level - 1.4).g;
       vec3 grass = tone * mix(vec3(1.17, 1.04, .86), vec3(.83, .96, .9), smoothstep(.18, .32, patches));
-      grass *= 1. + .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * smoothstep(.7, .2, rise);
-      colour = (1. - wood) * sward(grass * .52 * blades(p, u, v), world);
+      // nobody mows a dry meadow. its old grass stands in dark tufts, and between them lies pale straw and bare ground.
+      float dry = smoothstep(.95, 1.12, tone.r / tone.g) * smoothstep(.8, .6, tone.b / tone.g);
+      grass *= 1. + (1. - dry) * .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * smoothstep(.7, .2, rise);
+      if (dry > 0.) {
+        float tufts = textureLod(lawn, vec2(.8 * p.x - .6 * p.y, .6 * p.x + .8 * p.y) / 40., max(2.8, level + .7)).g;
+        grass *= mix(vec3(1.), mix(vec3(1.3, 1.22, 1.1), vec3(.4, .46, .36), smoothstep(.525, .57, tufts)), dry);
+      }
+      colour = sward(grass * .52 * blades(p, u, v), world);
+      // where the survey is grey the ground is bare. it has one colour for some metres, so stones and tufts break the edge.
+      float grey = tone.b / tone.g;
+      if (grey > .42) {
+        float light = dot(tone, vec3(.21, .72, .07)), stones = textureLod(lawn, p / 9.7, max(1., level + 2.7)).g / .514;
+        colour = mix(colour, colour * light * vec3(.94, 1.17, .4) / tone, smoothstep(.42, .55, grey));
+        colour = mix(colour, light * vec3(1.08, 1., .85) * (.24 + .3 * stones), smoothstep(.56, .66, grey + .4 * (stones - 1.)));
+      }
+      colour *= 1. - wood;
     }
     if (wood > 0.) {
       // between the tops of a forest the eye falls into its shade. behind its first trees it is dark.
       float crowns = textureLod(lawn, p / 63., level).g * 2.4 + textureLod(lawn, p.yx / 210., level - 1.7).g;
-      colour += wood * tone * .35 * crowns * mix(.14, 1., smoothstep(.5, 1., roof));
+      colour += wood * tone * .35 * crowns * mix(.26, 1., smoothstep(.5, 1., roof));
     }
     vec2 open = reach(world);
     vec3 shine = ambient(n) * open.y + sunlight * (max(0., dot(n, sun)) * open.x);

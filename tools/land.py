@@ -43,6 +43,10 @@ SUN = {"spa": (248, 27), "spielberg": (218, 48)}  # the same for the sun of the 
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": []}  # white stems beside the road: from, to, side
+# the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
+# so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
+KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
+          (2080, 36), (2110, 30), (2150, 27), (2180, 25), (2205, 22.5), (2235, 22), (2285, 25), (2325, 27), (2360, 28)]
 
 
 def circuit(key):
@@ -672,6 +676,17 @@ class Land:
         print("  trees", len(trees), "in sight of a stretch of road", sights.sum(1).mean().round(), flush=True)
         return trees[order], np.packbits(sights[:, order].T, axis=1, bitorder="little")
 
+    def beside(self, x, z):
+        """how far along the circuit a place is, and how far to the right of the middle of the road."""
+        met = cKDTree(self.road[:, :2]).query(np.stack([x, z], -1))[1]
+        a, b, _, heading = np.moveaxis(self.road[met, :4], -1, 0)
+        return met * 2, (x - a) * np.cos(heading) + (z - b) * np.sin(heading)
+
+    def open_edge(self, x, z):
+        """where the white stems stand free, without bushes before them."""
+        along, right = self.beside(x, z)
+        return np.any([(along > first) & (along < last) & (np.sign(right) == side) & (np.abs(right) < 70) for first, last, side in BIRCHES[self.key]] or [np.zeros(len(x), bool)], 0)
+
     def at(self, layer, x, z):
         return nd.map_coordinates(layer.astype(np.float32), [(z - self.z) / CELL, (x - self.x) / CELL], order=1)
 
@@ -688,6 +703,7 @@ class Land:
         x, z = self.along(3, 0.5, 7, random)
         room = cKDTree(trees[:, [0, 2]]).query(np.stack([x, z], 1))[0]
         there = (room > 2.7) & (self.at(self.away, x, z) < 100) & (self.at(self.canopy, x, z) > 6)
+        there &= ~self.open_edge(x, z) | (random.random(len(x)) < 0.35)
         x, z = x[there], z[there]
         print("  under the edge", len(x), flush=True)
         kind = nd.map_coordinates(leafy, [z - self.z, x - self.x], order=0) > 0
@@ -698,7 +714,8 @@ class Land:
         x, z = self.along(2.6, -1.6, 3.2, random)
         fern = random.random(len(x)) < 0.5
         high = np.where(fern, random.uniform(0.8, 1.5, len(x)), random.uniform(1.6, 5.0, len(x)))
-        return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)
+        stay = ~self.open_edge(x, z) | (random.random(len(x)) < np.where(fern, 0.5, 0.12))
+        return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)[stay]
 
     def species(self, trees, near, met, random):
         """twice the kind of each tree, and one more for a tree that no driver sees from close by."""
@@ -709,10 +726,7 @@ class Land:
             return self.at(field / field.std(), trees[:, 0], trees[:, 2])
         high, leafy, dice = trees[:, 3], trees[:, 4] > 0, random.random(len(trees))
         edge, larch, bare, white = depth < 5, patch() > (1.25 if self.key == "spa" else 0.95), patch() > 0.5, patch() > 0.8
-        x, z, _, heading = self.road[met, :4].T
-        side = np.sign((trees[:, 0] - x) * np.cos(heading) + (trees[:, 2] - z) * np.sin(heading))
-        for first, last, where in BIRCHES[self.key]:
-            white |= (met * 2 > first) & (met * 2 < last) & (side == where) & (dice < 0.85)
+        white |= self.open_edge(trees[:, 0], trees[:, 2]) & (dice < 0.85)
         pick = lambda *shares: np.select([dice < share for share, _ in shares], [KINDS[name] for _, name in shares])
         kind = np.select(
             [trees[:, 4] == 2, leafy & (high < 5.5), leafy & (high < 9), leafy & white, leafy & edge & (high < 17), leafy & edge, leafy, high < 8, larch, edge & bare, edge],
@@ -766,6 +780,8 @@ class Land:
         bare, green = (np.stack([np.interp(np.log(around.mean(-1)), light, band) for band in gain.T], -1) for light, gain in self.curves)
         # grass that is as red as green is dry. needles and leaves are not.
         fresh = np.maximum(np.interp(around[..., 1] / around[..., 0], self.fresh, (0, 1)), near(self.inside) > -1)
+        # the strip beside the road is mown all summer.
+        fresh = np.maximum(fresh, 0.9 * np.clip((8 - near(self.away)) / 2, 0, 1))
         colour = seen * np.exp(bare + (green - bare) * leaf[..., None])
         painted = colour[..., 0] > 1.3 * colour[..., 1]
         colour = lively(colour, leaf, fresh)
@@ -782,11 +798,41 @@ class Land:
         ground = heal(colour, kept)
         hidden = 1 - np.clip(3 * nd.gaussian_filter(kept.astype(np.float32), 2), 0, 1)
         ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
+        # roofs, cars and paint lie flat in a picture from the air. bare ground keeps only its soft tones, without them.
+        bare = np.clip((ground[..., 2] / ground[..., 1] - 0.5) / 0.15, 0, 1)
+        stone, _ = blurred(ground, bare > 0.5, 5 / scale)
+        light = np.maximum(stone @ [0.21, 0.72, 0.07], 1e-4)
+        stone *= (np.clip(light, 0.075, 0.12) / light)[..., None]
+        ground += (stone - ground) * bare[..., None]
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(np.maximum(self.inside, 0))[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)
         crowns = np.stack([nd.gaussian_filter(colour[..., k], 6 / scale) for k in range(3)], -1)
-        return ground + (crowns - ground) * np.clip((within - 6) / 3, 0, 1), inside
+        ground += (crowns - ground) * np.clip((within - 6) / 3, 0, 1)
+        if self.key == "spa":
+            self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
+        return ground, inside
+
+    def kemmel(self, ground, light, fresh, scale, x, z):
+        """the survey camera flew over the slope beside kemmel in its brown week. here it gets the tones that a driver sees."""
+        stretch = self.road[KEMMEL[0][0] // 2 : KEMMEL[-1][0] // 2, :2]
+        low, high = stretch.min(0) - 60, stretch.max(0) + 60
+        close = (x > low[0]) & (x < high[0]) & (z > low[1]) & (z < high[1])
+        along, right = self.beside(x[close], z[close])
+        way, out = np.array(KEMMEL).T
+        below = np.interp(along, way, out) + right  # metres from the service road down the slope
+        ends = np.clip(np.minimum(along - way[0], way[-1] - along) / 25, 0, 1)
+        # the patches of the survey picture: bare ground is bright, and bushes are dark and green.
+        patch = np.clip((light / nd.gaussian_filter(light, 14 / scale)) ** 1.4, 0.5, 1.6)[close]
+        green = np.clip(fresh[close] * 1.5 - 0.5, 0, 1)
+        dry = (0.115 - 0.055 * green)[:, None] * patch[:, None] * (np.array(STRAW) + (np.array(LAWN) - STRAW) * green[:, None])
+        lawn = 0.08 * np.array(LAWN)
+        stone = np.array([0.125, 0.12, 0.1])
+        step = lambda v, low, high: np.clip((v - low) / (high - low), 0, 1)
+        colour, share = ground[close], ends * step(-right, 11.5, 14)
+        for tone, part in ((dry, step(below, 1, 3)), (lawn, step(below, 1, 2.5) * step(below, np.interp(along, (1840, 1900, 2080, 2130), (9, 3.5, 3.5, 8)), np.interp(along, (1840, 1900, 2080, 2130), (5, 2.5, 2.5, 5)))), (stone, step(np.abs(below), 3, 1.8))):
+            colour += (tone - colour) * (share * part)[:, None]
+        ground[close] = colour
 
     def pictures(self, folder):
         key = self.key
