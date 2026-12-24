@@ -15,7 +15,7 @@ const hours = {
     haze: [0.00016, 0.0002, 0.00027],
     floor: 370,
     depth: 260,
-    exposure: 1.05,
+    exposure: 1.35,
     usual: -2.46,
   },
   // two hours past noon in high summer. the climb to turn three and the peaks behind it face the sun.
