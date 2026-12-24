@@ -61,7 +61,7 @@ const shade = `
     float lit = 1. - smoothstep(-soft, soft, roof.x - abs(high.x)) * smoothstep(-soft, soft, high.z - roof.z);
     if (aside > 0.) lit *= smoothstep(-soft, soft, p.y + aside * seatSun.y - edge.y);
     if (ahead > 0. && ahead < way) lit *= smoothstep(-soft, soft, p.y + ahead * seatSun.y - edge.z);
-    lit *= smoothstep(150., 0., p.z + way * seatSun.z - roof.w);
+    lit *= 1. - smoothstep(0., 150., p.z + way * seatSun.z - roof.w);
     for (int i = 0; i < 10 && lit > .01; i += 2) {
       vec3 a = bars[i].xyz - p, b = bars[i + 1].xyz - bars[i].xyz;
       vec3 from = a - seatSun * dot(a, seatSun), along = b - seatSun * dot(b, seatSun);
@@ -81,9 +81,9 @@ const dust = `
     gl_FragColor = vec4(0.);
     if (sees < .0015) return;
     vec2 at = (vSeat.xy - vec2(-60., 740.)) * vec2(1., 1.25);
-    float swept = length(at), clean = smoothstep(612., 600., swept);
+    float swept = length(at), clean = 1. - smoothstep(600., 612., swept);
     float arcs = texture(stones, vec2(.1 * atan(at.y, at.x), swept / 330.), 1.).b, speck = texture2D(stones, vSeat.xy / 420.).b;
-    float film = mix(1., .3 + .9 * smoothstep(.4, .65, arcs), clean) + smoothstep(12., 2., abs(swept - 604.));
+    float film = mix(1., .3 + .9 * smoothstep(.4, .65, arcs), clean) + (1. - smoothstep(2., 12., abs(swept - 604.)));
     film += 1.6 * smoothstep(.62, .8, speck) * (1.2 - clean);
     gl_FragColor = vec4(sunlight * film * sees, 1.);
   }

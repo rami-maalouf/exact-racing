@@ -11,7 +11,10 @@ const here = (name) => new URL(name, import.meta.url).href;
 // of each storey, paints it, and lights it with the picture of the light. `mirror` makes a second one from it, for what
 // stands upside down in the still water of the salt pans.
 function plaster(size) {
-  const lamp = new T.TextureLoader().load(new URL("lamp.webp", import.meta.url).href);
+  const lamp = new T.TextureLoader().load(new URL("lamp.webp", import.meta.url).href, undefined, undefined, () => {
+    lamp.image = new ImageData(1, 1);
+    lamp.needsUpdate = true;
+  });
   lamp.flipY = lamp.generateMipmaps = false;
   lamp.minFilter = T.LinearFilter;
   const material = new T.ShaderMaterial({
@@ -113,7 +116,7 @@ function plaster(size) {
         float leaf = 1. - smoothstep(.1, .18, abs(r.b - .66));
         // the ground floor is darker where hands and rain reach it, with a course of stone above.
         vec3 plaster = colour;
-        if (look.x < 31.5) plaster *= which.y == 0 ? .74 : 1. - .16 * smoothstep(.5, 0., bay.y - 1.);
+        if (look.x < 31.5) plaster *= which.y == 0 ? .74 : 1. - .16 * (1. - smoothstep(0., .5, bay.y - 1.));
         if (look.x < 31.5 && abs(bay.y - 1.02) < .035) plaster = vec3(.95, .86, .70);
         c *= mix(vec3(1.), plaster, wall) * mix(vec3(1.), tones[int(shutter + .5) & 7] * 1.7, leaf);
         float share = mix(r.r, r.g, ahead) * 2.;

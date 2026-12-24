@@ -5,7 +5,10 @@ import { light } from "../light.js";
 // a light mesh with the same shape. a pixel costs one read, and the hills still
 // move against each other while the car drives by. tools/coast/far.py makes both.
 const picture = (name) => {
-  const map = new T.TextureLoader().load(new URL(name, import.meta.url).href);
+  const map = new T.TextureLoader().load(new URL(name, import.meta.url).href, undefined, undefined, () => {
+    map.image = new ImageData(1, 1);
+    map.needsUpdate = true;
+  });
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   return map;

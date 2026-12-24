@@ -39,7 +39,7 @@ T.ShaderChunk.brine = `
     vec3 floor_ = dice < .34 ? vec3(.62, .24, .215) : dice < .56 ? vec3(.66, .33, .20) : dice < .8 ? vec3(.15, .33, .30) : vec3(.52, .47, .42);
     // salt dries along the banks.
     float grain = texture2D(waves, at * .21).x;
-    float crust = smoothstep(1.5, .5, min(edge.x, edge.y) + (grain - .5) * 2.6);
+    float crust = 1. - smoothstep(.5, 1.5, min(edge.x, edge.y) + (grain - .5) * 2.6);
     floor_ = mix(floor_, vec3(.86, .82, .76), crust);
     mirror *= 1. - .75 * crust;
     float open = plan.g * plan.g;
@@ -47,7 +47,10 @@ T.ShaderChunk.brine = `
   }`;
 
 export function stillWater(scene, edge, ripples) {
-  const skyline = new T.TextureLoader().load(new URL("skyline.webp", import.meta.url).href);
+  const skyline = new T.TextureLoader().load(new URL("skyline.webp", import.meta.url).href, undefined, undefined, () => {
+    skyline.image = new ImageData(1, 1);
+    skyline.needsUpdate = true;
+  });
   skyline.colorSpace = T.SRGBColorSpace;
   skyline.wrapS = T.RepeatWrapping;
   const uniforms = { ...light, ...farMirror(), ...ripples, skyline: { value: skyline } };

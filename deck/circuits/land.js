@@ -223,7 +223,7 @@ const fragmentShader = `
   // the country around the horizon. its two sides meet in the north, so the size of a pixel comes from the ground.
   vec3 country(vec2 p, vec2 u, vec2 v) {
     vec2 way = p - farRing.xy, turn = vec2(-way.y, way.x) / 6.283185;
-    float r = dot(way, way);
+    float r = max(dot(way, way), 1e-4);
     mat2 spread = mat2(turn, way * farRing.w) / r;
     vec2 ring = vec2(atan(way.x, -way.y) / 6.283185, .5 * log(r / (farRing.z * farRing.z)) * farRing.w);
     return textureGrad(far, ring, u * spread, v * spread).rgb;
@@ -240,8 +240,8 @@ const fragmentShader = `
       float patches = textureLod(lawn, p / 170., level - 1.4).g;
       vec3 grass = tone * mix(vec3(1.17, 1.04, .86), vec3(.83, .96, .9), smoothstep(.18, .32, patches));
       // nobody mows a dry meadow. its old grass stands in dark tufts, and between them lies pale straw and bare ground.
-      float dry = smoothstep(.95, 1.12, tone.r / tone.g) * smoothstep(.8, .6, tone.b / tone.g);
-      grass *= 1. + (1. - dry) * .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * smoothstep(.7, .2, rise);
+      float dry = smoothstep(.95, 1.12, tone.r / tone.g) * (1. - smoothstep(.6, .8, tone.b / tone.g));
+      grass *= 1. + (1. - dry) * .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * (1. - smoothstep(.2, .7, rise));
       if (dry > 0.) {
         float tufts = textureLod(lawn, vec2(.8 * p.x - .6 * p.y, .6 * p.x + .8 * p.y) / 40., max(2.8, level + .7)).g;
         grass *= mix(vec3(1.), mix(vec3(1.3, 1.22, 1.1), vec3(.4, .46, .36), smoothstep(.525, .57, tufts)), dry);

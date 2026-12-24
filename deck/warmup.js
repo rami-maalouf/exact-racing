@@ -40,22 +40,29 @@ export function warmup(renderer, target) {
   }
 
   // the driver has done its part when the chip has reached this point.
-  let sent = false;
+  let sent = false, epoch = 0;
   async function drained() {
     sent = false;
+    if (gl.isContextLost()) return;
+    const gen = epoch;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return;
     gl.flush();
     do await later();
-    while (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED);
-    gl.deleteSync(fence);
+    while (gen === epoch && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED);
+    if (gen === epoch && !gl.isContextLost()) gl.deleteSync(fence);
   }
   // the first draw with a shader asks the driver what is in it, and the page stands still until the driver has done all
   // that was sent before. so it gets one thing at a time: some new shaders, or one first draw.
   let last = Promise.resolve();
   function alone(step) {
+    const gen = epoch;
     return (last = last.then(async () => {
+      if (gen !== epoch || gl.isContextLost()) return;
       await turn();
+      if (gen !== epoch || gl.isContextLost()) return;
       if (sent) await drained();
+      if (gen !== epoch || gl.isContextLost()) return;
       step();
       if (sent) await drained();
     }));
@@ -251,6 +258,8 @@ export function warmup(renderer, target) {
 
   // after a lost context the chip starts from nothing.
   function forget() {
+    epoch++;
+    sent = false;
     known = new WeakMap();
     loaded = new WeakSet();
   }

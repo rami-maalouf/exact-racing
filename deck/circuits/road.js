@@ -147,8 +147,9 @@ function surface({ track, texture, land }) {
         vec2 dx=dFdx(world.xz),dy=dFdy(world.xz);
         vec2 px=vec2(dFdx(s),dFdx(d)),py=vec2(dFdy(s),dFdy(d));
         // the way to the right of the road, as a direction in the world.
-        vec2 right=normalize((dx*py.x-dy*px.x)*sign(px.y*py.x-py.y*px.x)),lean=vec2(0.),tip;
-        float trail=length(rush)*shutter,still=length(vec2(px.x,py.x));
+        vec2 rv=(dx*py.x-dy*px.x)*sign(px.y*py.x-py.y*px.x);
+        vec2 right=dot(rv,rv)>1e-12?normalize(rv):vec2(1.,0.),lean=vec2(0.),tip;
+        float trail=length(rush)*shutter,still=max(length(vec2(px.x,py.x)),1e-5);
         wide=length(vec2(px.y,py.y));far=still+trail;
         streak(dx,dy);
         // a long pixel far ahead still shows the lines along the road.
@@ -250,7 +251,7 @@ function surface({ track, texture, land }) {
           float chip=0.,scuff=0.;
           if(!loose&&rim<=0.&&far<1.) {
             plate=stone(vec2(d,s),px.yx,py.yx,23.);
-            chip=smoothstep(.62,.4,plate.z+.25*used.b);
+            chip=1.-smoothstep(.4,.62,plate.z+.25*used.b);
             scuff=max(skid,.8*textureGrad(wear,vec2(edge/10.24+.64,s*scale.x+.4),px.yx*scale.yx,py.yx*scale.yx).r);
           }
           if(outside<0.&&kerb>0.){
@@ -320,7 +321,7 @@ function surface({ track, texture, land }) {
               runoff=green;
             #endif
             if (start>0.&&d>0.&&dist<300.&&dist>-58.) runoff=colour;
-            lit=mix(runoff,concrete*.6,.8*smoothstep(.95,.35,plate.z+.5*used.b-.25))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
+            lit=mix(runoff,concrete*.6,.8*(1.-smoothstep(.35,.95,plate.z+.5*used.b-.25)))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
             polish=.3;
           } else {
             float room=verge.y-verge.x;

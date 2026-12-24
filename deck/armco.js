@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { light } from "./light.js";
 import { tubes } from "./tubes.js";
 
 export function panel(width, height, paint) {
@@ -76,7 +77,7 @@ export function wires(c) {
 // their feet, and no two stretches are alike. the marks are those of the road, but shorter.
 export function weather(material, wear) {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.wear = { value: wear };
+    Object.assign(shader.uniforms, light, { wear: { value: wear } });
     // where a car has hit the wall changes slowly, so the corners of a panel know it.
     shader.vertexShader = shader.vertexShader
       .replace("#include <uv_pars_vertex>", "#include <uv_pars_vertex>\nuniform sampler2D wear;\nvarying float vHit;")
@@ -92,8 +93,8 @@ export function weather(material, wear) {
         `#include <map_fragment>
         vec2 at = vec2(.42 + .16 * vMapUv.y, vMapUv.x * .43), dx = 1024. * dFdx(at), dy = 1024. * dFdy(at);
         vec3 mark = textureLod(wear, at, .25 * log2(max(dot(dx, dx) * dot(dy, dy), 1.))).rgb;
-        float scrape = vHit * smoothstep(.1, .5, mark.r) * smoothstep(0., .25, vMapUv.y) * smoothstep(1., .7, vMapUv.y);
-        float dirt = smoothstep(.6, 0., vMapUv.y) * (.3 + mark.b);
+        float scrape = vHit * smoothstep(.1, .5, mark.r) * smoothstep(0., .25, vMapUv.y) * (1. - smoothstep(.7, 1., vMapUv.y));
+        float dirt = (1. - smoothstep(0., .6, vMapUv.y)) * (.3 + mark.b);
         diffuseColor.rgb *= (.75 + .5 * mark.b) * (1. - .8 * scrape);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11, .09, .062), min(.85, dirt));`,
       );

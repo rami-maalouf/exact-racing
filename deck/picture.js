@@ -183,7 +183,8 @@ const gather = (lines) => `
     float behind = min(near, min(min(round.x, round.y), min(round.z, round.w)));
     near = max(near, max(max(round.x, round.y), max(round.z, round.w)));
     vec4 was = before(at * 2. - 1., near);
-    vec2 uv = was.xy / was.w * .5 + .5;
+    vec2 uv = was.w > 0. ? was.xy / was.w * .5 + .5 : vec2(-1.);
+    bool valid = was.w > 0. && all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)));
     float noise = grain(gl_FragCoord.xy + 5.588238 * turn) / 1023.;
     ${
       lines
@@ -199,6 +200,16 @@ const gather = (lines) => `
         : ""
     }
 
+    // what something nearer covered in the last frame has no past. a slope is
+    // nearer at one side of the pixel than at the other.
+    bool disoccluded = false;
+    if (valid) {
+      float z = was.z / was.w, share = clipDepth(0.) > .5 ? (1. - z) * .5 : z;
+      float expected = near > 1. - seat ? 1. - seat + share * seat : share * (1. - seat);
+      ivec2 q = clamp(ivec2(uv * pastFrame.xy + pastFrame.zw), ivec2(0), ivec2(pastFrame.xy) - 1);
+      if (nearness(texelFetch(pastDepth, q, 0).r) * near > expected * (3.02 * near - 2. * behind) + 2e-6 * near) disoccluded = true;
+    }
+
     vec4 a = texelFetch(light, mid, 0);
     vec4 b = texelFetchOffset(light, mid, 0, ivec2(1, 0)), c = texelFetchOffset(light, mid, 0, ivec2(-1, 0));
     vec4 d = texelFetchOffset(light, mid, 0, ivec2(0, 1)), e = texelFetchOffset(light, mid, 0, ivec2(0, -1));
@@ -211,10 +222,17 @@ const gather = (lines) => `
     float lit = peak(top.rgb);
     if (peak(top.rgb - least.rgb) < alike * lit && least.a > .99 && top.a < 1.01) {
       vec3 now = tame(a.rgb + .5 * (off.x * (b.rgb - c.rgb) + off.y * (d.rgb - e.rgb)));
-      vec4 old = textureLod(past, uv, 0.);
-      float share = 1. / (1. + lit), more = mine && onCar ? rest : 0.;
-      now = mix(now, clamp(old.rgb * old.rgb, least.rgb * share - more, top.rgb * share + more), .8 * old.a);
-      gl_FragColor = vec4(sqrt(now) + noise, 1.);
+      float kept = 0.;
+      if (valid && !disoccluded) {
+        vec4 old = textureLod(past, uv, 0.);
+        vec2 way = (uv - at) * whole.xy;
+        kept = min(old.a * memory, mix(memory, moving, min(4. * dot(way, way), 1.)));
+        float share = 1. / (1. + lit), more = mine ? rest : 0.;
+        vec3 lo = max(least.rgb * share - more, vec3(0.));
+        vec3 hi = min(top.rgb * share + more, vec3(.998));
+        now = mix(now, clamp(old.rgb * old.rgb, lo, hi), kept / (kept + 1.));
+      }
+      gl_FragColor = vec4(sqrt(max(now, 0.)) + noise, min(ceil(3. * (kept + 1.) / memory - .2) / 3., 1.));
       return;
     }
 
@@ -227,16 +245,10 @@ const gather = (lines) => `
     vec3 spread = max(.2 * (a1 * a1 + b1 * b1 + c1 * c1 + d1 * d1 + e1 * e1) - mean * mean, 0.);
     float trust = exp(-narrow * dot(off, off)), still = least.a, kept = 0.;
     vec3 old = colour;
-    if (was.w > 0. && all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)))) {
+    if (valid) {
       vec4 found = remember(uv);
       vec2 way = (uv - at) * whole.xy;
-      kept = min(found.a * memory, mix(memory, moving, min(4. * dot(way, way), 1.))) * still;
-      // what something nearer covered in the last frame has no past. a slope is
-      // nearer at one side of the pixel than at the other.
-      float z = was.z / was.w, share = clipDepth(0.) > .5 ? (1. - z) * .5 : z;
-      float expected = near > 1. - seat ? 1. - seat + share * seat : share * (1. - seat);
-      ivec2 q = clamp(ivec2(uv * pastFrame.xy + pastFrame.zw), ivec2(0), ivec2(pastFrame.xy) - 1);
-      if (nearness(texelFetch(pastDepth, q, 0).r) * near > expected * (3.02 * near - 2. * behind) + 2e-6 * near) kept = 0.;
+      kept = disoccluded ? 0. : min(found.a * memory, mix(memory, moving, min(4. * dot(way, way), 1.))) * still;
       old = split(found.rgb);
       // the edge of the shadow of a car goes along with the car, and not with the
       // road. its past is the same place on the screen.
@@ -307,13 +319,15 @@ const spread = `
   varying vec2 at;
   // four reads between the texels give a smooth curve in place of squares.
   vec4 soft(float lod) {
-    vec2 size = vec2(textureSize(bright, int(lod)));
+    ivec2 base = textureSize(bright, 0);
+    float level = min(lod, floor(log2(float(max(1, max(base.x, base.y))))));
+    vec2 size = max(vec2(1.), vec2(textureSize(bright, int(level))));
     vec2 p = at * size - .5, c = floor(p), f = p - c, g = 1. - f;
     vec2 a = g * g * g / 6., d = f * f * f / 6., b = 2. / 3. - .5 * f * f * (2. - f), e = 1. - a - b - d;
     vec2 low = a + b, high = e + d;
     vec4 o = vec4(c - .5 + b / low, c + 1.5 + d / high) / size.xyxy;
-    return (textureLod(bright, o.xy, lod) * low.x + textureLod(bright, o.zy, lod) * high.x) * low.y
-      + (textureLod(bright, o.xw, lod) * low.x + textureLod(bright, o.zw, lod) * high.x) * high.y;
+    return (textureLod(bright, o.xy, level) * low.x + textureLod(bright, o.zy, level) * high.x) * low.y
+      + (textureLod(bright, o.xw, level) * low.x + textureLod(bright, o.zw, level) * high.x) * high.y;
   }
   void main() {
     gl_FragColor = .32 * soft(1.) + .26 * soft(2.) + .2 * soft(3.) + .13 * soft(4.) + .09 * soft(5.);
@@ -536,22 +550,28 @@ export function picture(renderer) {
   // the rectangle around a box, or the whole screen when it reaches the eye. it
   // answers how near the far side of the box is.
   function cover(min, max, area) {
-    let far = 1;
+    let far = 1, ahead = false, behind = false;
     area.set(1, 1, -1, -1);
     for (let i = 0; i < 8; i++) {
       corner
         .set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z, 1)
         .applyMatrix4(onScreen);
       if (corner.w < 0.1) {
-        area.set(-1, -1, 1, 1);
+        behind = true;
         continue;
       }
+      ahead = true;
       const x = corner.x / corner.w,
         y = corner.y / corner.w,
         z = corner.z / corner.w;
       far = Math.min(far, reversed ? z : (1 - z) / 2);
       area.set(Math.min(area.x, x), Math.min(area.y, y), Math.max(area.z, x), Math.max(area.w, y));
     }
+    if (!ahead) {
+      area.set(2, 2, -2, -2);
+      return 2;
+    }
+    if (behind) area.set(-1, -1, 1, 1);
     return far;
   }
 

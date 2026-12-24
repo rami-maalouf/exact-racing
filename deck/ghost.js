@@ -33,7 +33,7 @@ function shell(part, lights) {
 
 // only the outside skin should tint the road. a depth pass after the racing
 // line keeps overlapping bodywork, tyres and glass from stacking opacity.
-export function ghostVehicle(rig, formula) {
+export function ghostVehicle(rig, formula, reversed = false) {
   const root = new T.Group();
   const uniforms = { fade: { value: 0 }, braking: { value: 0 } };
   const vertexShader = `
@@ -72,7 +72,8 @@ export function ghostVehicle(rig, formula) {
       }`,
     transparent: true,
     depthWrite: false,
-    depthFunc: T.EqualDepth,
+    // three.js swaps EqualDepth and NotEqualDepth when reversedDepthBuffer is active.
+    depthFunc: reversed ? T.NotEqualDepth : T.EqualDepth,
   });
   function add(shape) {
     const part = new T.Object3D();

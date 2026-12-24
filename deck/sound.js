@@ -14,12 +14,15 @@ export function powerUnit() {
     silence = new Float32Array(size);
     let node;
     if (audio.audioWorklet) {
-      await audio.audioWorklet.addModule(file("worklet.js"));
-      node = new AudioWorkletNode(audio, "exact-racing", { numberOfInputs: 0, outputChannelCount: [2] });
-      voice = (row) => node.port.postMessage(row);
-      voice.load = (tape, rate) => node.port.postMessage({ tape, rate }, [tape.buffer]);
-    } else {
-      // a page without https has no audio thread. there the page itself plays the sound.
+      try {
+        await audio.audioWorklet.addModule(file("worklet.js"));
+        node = new AudioWorkletNode(audio, "exact-racing", { numberOfInputs: 0, outputChannelCount: [2] });
+        voice = (row) => node.port.postMessage(row);
+        voice.load = (tape, rate) => node.port.postMessage({ tape, rate }, [tape.buffer]);
+      } catch {}
+    }
+    if (!node) {
+      // a page without https or with a blocked worklet has no audio thread. there the page itself plays the sound.
       const { Mix } = await import("./sound/mix.js");
       const mix = new Mix(audio.sampleRate);
       node = audio.createScriptProcessor(2048, 1, 2);
@@ -31,9 +34,14 @@ export function powerUnit() {
       voice.load = (tape, rate) => mix.crowd.load(tape, rate);
     }
     node.connect(audio.destination);
-    const reader = new OfflineAudioContext(1, 1, 24000);
-    const tape = await reader.decodeAudioData(await (await fetch(file("crowd.mp3"))).arrayBuffer());
-    voice.load(tape.getChannelData(0).slice(), tape.sampleRate);
+    try {
+      const response = await fetch(file("crowd.mp3"));
+      if (response.ok) {
+        const reader = new OfflineAudioContext(1, 1, 24000);
+        const tape = await reader.decodeAudioData(await response.arrayBuffer());
+        voice.load(tape.getChannelData(0).slice(), tape.sampleRate);
+      }
+    } catch {}
   }
 
   // a browser gives sound only after a tap or a key, so this runs inside one.
@@ -41,17 +49,24 @@ export function powerUnit() {
     if (!window.AudioContext) return;
     if (!audio) {
       // to open the speakers stops the page for 140 ms in chromium. a silent context starts at once and gets them later.
-      audio = new AudioContext({ sinkId: { type: "none" } });
-      audio.setSinkId?.("").catch(() => {});
-      build().catch((error) => console.warn("The race has no sound.", error));
+      const ctx = (audio = new AudioContext({ sinkId: { type: "none" } }));
+      ctx.setSinkId?.("").catch(() => {});
+      build().catch((error) => {
+        console.warn("The race has no sound.", error);
+        if (audio === ctx) {
+          audio = undefined;
+          voice = undefined;
+          ctx.close?.().catch(() => {});
+        }
+      });
     }
-    audio.resume();
+    audio.resume?.().catch(() => {});
   }
 
   // the cars were drawn a moment ago, and each carries the ride that the eye saw.
   function update(on, state, options, track, now) {
     if (!voice) return;
-    const audible = on && !state.paused && ["grid", "racing"].includes(state.phase);
+    const audible = on && !state.paused && ["grid", "racing"].includes(state.phase) && !!state.cars[0]?.ride;
     if (audible) voice(write(state, options, track, Math.min(0.1, (now - last) / 1000)));
     else if (heard) voice(silence);
     heard = audible;

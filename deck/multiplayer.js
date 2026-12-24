@@ -262,6 +262,8 @@ export function multiplayer(root, identity, icon, callbacks) {
       if (ws !== socket) return;
       if (!prepared) {
         const info = JSON.parse(event.data);
+        // the network handshake succeeded; do not let local gpu warmup trigger a socket timeout.
+        if (info.type === "room") clearTimeout(pending);
         prepared = callbacks.prepare(vehicleId(info), info.circuit);
         prepared.catch(() => {
           if (ws === socket) fail("Couldn’t load the room’s car or circuit. Check your connection and try again.");
