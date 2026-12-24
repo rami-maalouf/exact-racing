@@ -55,8 +55,9 @@ const near = `
 const follow = `
   uniform sampler2D depth;
   uniform vec4 frame, road[${most}];
-  uniform mat4 back, seatBack, toBody[${most}], fromBody[${most}];
+  uniform mat4 back, seatBack, toWheel, wheelBack, toBody[${most}], fromBody[${most}];
   uniform vec3 low[${most}], high[${most}];
+  uniform vec4 rim;
   uniform float seat;
   varying vec3 some;
 
@@ -78,8 +79,14 @@ const follow = `
   }
   vec4 before(vec2 xy, float n) {
     mine = n > 1. - seat;
-    if (mine) return seatBack * vec4(xy, clipDepth((n - 1. + seat) / seat), 1.);
-    vec4 clip = vec4(xy, clipDepth(n / (1. - seat)), 1.);
+    vec4 clip = vec4(xy, clipDepth(mine ? (n - 1. + seat) / seat : n / (1. - seat)), 1.);
+    if (mine) {
+      // the steering wheel turns in the seat and takes the hands along. a sleeve ends at an elbow that rests.
+      vec4 p = toWheel * clip;
+      p /= p.w;
+      bool held = p.z > rim.z && all(lessThan(abs(p.xy), p.z < rim.w ? rim.xy : vec2(300.)));
+      return mix(seatBack * clip, wheelBack * clip, held ? 1. - clamp((p.z - rim.w) / 200., 0., 1.) : 0.);
+    }
     if (n > some.z) {
       for (int i = int(some.x + .5); i < int(some.y + .5); i++) {
         vec4 p = toBody[i] * clip;
@@ -201,10 +208,12 @@ const gather = (lines) => `
     // nearer at one side of the pixel than at the other.
     bool disoccluded = false;
     if (valid) {
-      float z = was.z / was.w, share = clipDepth(0.) > .5 ? (1. - z) * .5 : z;
-      float expected = near > 1. - seat ? 1. - seat + share * seat : share * (1. - seat);
+      float z = was.z / was.w, expected = clipDepth(0.) > .5 ? (1. - z) * .5 : z;
       ivec2 q = clamp(ivec2(uv * pastFrame.xy + pastFrame.zw), ivec2(0), ivec2(pastFrame.xy) - 1);
-      if (nearness(texelFetch(pastDepth, q, 0).r) * near > expected * (3.02 * near - 2. * behind) + 2e-6 * near) disoccluded = true;
+      // the seat and the world have a part of the range each. an arm is near only by the measure of the seat.
+      vec3 there = vec3(nearness(texelFetch(pastDepth, q, 0).r), near, behind);
+      there = near > 1. - seat ? max(there - 1. + seat, 0.) / seat : there / (1. - seat);
+      if (there.x * there.y > expected * (3.02 * there.y - 2. * there.z) + 2e-6 * there.y) disoccluded = true;
     }
 
     vec4 a = texelFetch(light, mid, 0);
@@ -466,6 +475,10 @@ export function picture(renderer) {
     pastFrame: { value: new T.Vector4() },
     back: { value: new T.Matrix4() },
     seatBack: { value: new T.Matrix4() },
+    toWheel: { value: new T.Matrix4() },
+    wheelBack: { value: new T.Matrix4() },
+    // half the width and height of the steering wheel, then its back and its front.
+    rim: { value: new T.Vector4() },
     toBody: list(() => new T.Matrix4()),
     fromBody: list(() => new T.Matrix4()),
     low: list(() => new T.Vector3()),
@@ -518,7 +531,7 @@ export function picture(renderer) {
   const boxes = new WeakMap(),
     onScreen = new T.Matrix4(),
     corner = new T.Vector4();
-  function boxOf(body) {
+  function boxOf(body, car = true) {
     if (!boxes.has(body)) {
       const box = new T.Box3(),
         inverse = body.matrixWorld.clone().invert(),
@@ -533,12 +546,18 @@ export function picture(renderer) {
             .applyMatrix4(local.multiplyMatrices(inverse, mesh.matrixWorld)),
         );
       });
-      box.expandByScalar(0.03);
-      // the wheels are not in the body, but they travel with it. they end on the road.
-      box.min.y = -0.3;
+      if (car) {
+        box.expandByScalar(0.03);
+        // the wheels are not in the body, but they travel with it. they end on the road.
+        box.min.y = -0.3;
+      }
       boxes.set(body, { box, now: body.matrixWorld.clone(), last: new T.Matrix4() });
     }
     return boxes.get(body);
+  }
+  function move(it, body) {
+    it.last.copy(fresh ? body.matrixWorld : it.now);
+    it.now.copy(body.matrixWorld);
   }
   // the rectangle around a box, or the whole screen when it reaches the eye. it
   // answers how near the far side of the box is.
@@ -621,13 +640,19 @@ export function picture(renderer) {
       view.projectionMatrix.elements[9] = elements[9];
       aim(seat, view);
       given.seatBack.value.multiplyMatrices(seat.last, seat.inverse);
+      const { wheel } = view.userData,
+        it = boxOf(wheel, false),
+        { min, max } = it.box;
+      move(it, wheel);
+      given.toWheel.value.copy(it.now).invert().multiply(seat.inverse);
+      given.wheelBack.value.multiplyMatrices(seat.last, it.last).multiply(given.toWheel.value);
+      given.rim.value.set(Math.max(max.x, -min.x) + 4, Math.max(max.y, -min.y) + 4, min.z - 4, max.z + 4);
     }
     given.seat.value = view ? seatDepth : 0;
     given.bodies.value = Math.min(most, moving.length);
     for (let i = 0; i < given.bodies.value; i++) {
       const it = boxOf(moving[i]);
-      it.last.copy(fresh ? moving[i].matrixWorld : it.now);
-      it.now.copy(moving[i].matrixWorld);
+      move(it, moving[i]);
       given.toBody.value[i].copy(it.now).invert().multiply(world.inverse);
       given.fromBody.value[i].multiplyMatrices(world.last, it.last);
       // each body hangs under a root that stands on the road.

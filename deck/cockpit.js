@@ -171,7 +171,7 @@ function model(materials, formula, reflection, pane) {
   dash.build();
   const { wheel, turn } = steering(root, materials, formula);
   const update = instruments(formula ? wheel : root, formula);
-  return { root, turn, update, sun, sky, mirrors };
+  return { root, wheel, turn, update, sun, sky, mirrors };
 }
 
 export function driverSeat(renderer) {
@@ -197,6 +197,8 @@ export function driverSeat(renderer) {
     const { formula, cars } = state;
     const c = cars[0];
     current = seats.get(formula);
+    // the picture follows what turns in the seat.
+    view.userData.wheel = current.wheel;
     player = car;
     const { turn, update } = current;
     // a still camera stays with the road while the body of the car moves on its springs.
