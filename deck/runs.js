@@ -61,8 +61,8 @@ function oldRecords(circuits, runs) {
   const records = [];
   for (const track of circuits) {
     for (const { id: model } of vehicles) {
-      for (const [trial, version] of [[true, {}], [false, {}], [true, { physics }], [false, { physics }]]) {
-        const event = { circuit: track.key, formula: model === "formula", model, trial, length: track.length, ...version };
+      for (let version = 1; version <= physics; version++) for (const trial of [true, false]) {
+        const event = { circuit: track.key, formula: model === "formula", model, trial, length: track.length, ...(version > 1 && { physics: version }) };
         const time = savedTime(track.key, event);
         if (!time || runs.some((run) => sameEvent(run, event) && run.time === time)) continue;
         const id = recordKey(track.key, event) + ":" + time;

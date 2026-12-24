@@ -118,7 +118,7 @@ test("a manual gearbox changes only when asked", () => {
 
 test("a run keeps its tyre channels through storage and names its setup", () => {
   const { run } = drive(module, "aurelia", "formula").run(60000);
-  expect(run).toMatchObject({ physics: 2, detail: 1, manual: false, recorded: true });
+  expect(run).toMatchObject({ physics: 3, detail: 1, manual: false, recorded: true });
   const { state, capture } = cruise({ aids: "sport", gears: false, lever: 0 }, 0.6, 4);
   const track = circuits[0];
   const time = state.time + 0.1;
@@ -127,7 +127,7 @@ test("a run keeps its tyre channels through storage and names its setup", () => 
   const result = capture.finish(end, track);
   expect(result.run).toMatchObject({ aids: "sport", detail: 1 });
   const copy = unpack(pack(result.run, result.frames));
-  expect(copy.run).toMatchObject({ physics: 2, aids: "sport", manual: false, detail: 1 });
+  expect(copy.run).toMatchObject({ physics: 3, aids: "sport", manual: false, detail: 1 });
   const [car] = playback(copy.run, copy.frames).at(0.4).cars;
   expect(car.surfaceFL).toBeGreaterThan(20);
   expect(car.discRR).toBeGreaterThan(10);
@@ -150,12 +150,16 @@ test("an hour on track drops the tyre channels before it drops the replay", () =
 });
 
 test("times from the earlier car are never the ones to beat", () => {
-  const now = { circuit: "spa", model: "gt3", formula: false, trial: true, length: 7004, physics: 2 };
+  const now = { circuit: "spa", model: "gt3", formula: false, trial: true, length: 7004, physics: 3 };
   const { physics, ...before } = now;
-  const runs = [{ ...before, id: "old", time: 280, recorded: true }, { ...now, id: "new", time: 300, recorded: true }];
-  expect(sameEvent(...runs)).toBe(false);
+  const runs = [
+    { ...before, id: "two tyres", time: 280, recorded: true },
+    { ...now, physics: 2, id: "quick wheel", time: 290, recorded: true },
+    { ...now, id: "new", time: 300, recorded: true },
+  ];
+  expect(runs.filter((run) => sameEvent(run, now)).length).toBe(1);
   expect(bestRun(runs, now).id).toBe("new");
-  expect(recordKey("spa", now)).not.toBe(recordKey("spa", before));
+  expect(new Set(runs.map((run) => recordKey("spa", run))).size).toBe(3);
   // the key from before this change still finds the times saved under it.
   expect(recordKey("aurelia", { ...before, model: "formula", formula: true, trial: false })).toBe("exact-racing:aurelia2:1:0");
 });

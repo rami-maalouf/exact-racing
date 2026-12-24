@@ -5,8 +5,9 @@ import { vehicle, vehicleId } from "./models.js";
 // network. all clients receive the same compact, resumable physics snapshot.
 export const courses = ["aurelia", "spa", "spielberg"];
 export const hz = 60;
-// a different car model makes older times and predictions incomparable.
-export const physics = 2;
+// a different car model makes older times and predictions incomparable. 2 brought the four tyre
+// model, and 3 the wheel that takes its time to turn when a key asks for it.
+export const physics = 3;
 const detail = 35;
 export const width = detail + chassis.length;
 const base = (slot) => 2 + width * slot;
