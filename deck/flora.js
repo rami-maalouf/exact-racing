@@ -11,9 +11,10 @@ import { layers } from "./layers.js";
 // mirrors the plant across the line to the sun, so its light stays right. below
 // `lit`, a share of its height, something else keeps the sun and half of the sky
 // away. half a kind more, and the plant stays a picture also beside the road.
-const BLOCK = 160; // metres. the camera skips a block that it does not see. a small garden has larger ones.
+const BLOCK = 320; // metres. the camera skips a block that it does not see.
 const NEAR = 48; // from here to the eye a plant has leaves.
 const FAR = 150; // farther away it shows one side only.
+const CORE = 250; // nearer than this a plant is large enough to hide much of what stands behind it.
 const AGAIN = 5; // choose the near plants again after so many metres.
 
 export async function loadFlora(folder) {
@@ -38,8 +39,13 @@ async function picture(file, format, colorSpace) {
 const common = `
   #include <light>
   #include <wind>
-  // the picture has the light of the open sky. the sun comes on top.
-  const vec3 OPEN = vec3(0., .25, 0.);
+  uniform vec3 through;
+  // the pictures and the leaves carry a share of the light that comes from all around. most of it is the open sky. on
+  // the side away from the sun a part of the sun comes through the leaves.
+  vec3 around(vec3 root, vec2 eye) {
+    float away = .5 - .5 * dot(eye, normalize(sun.xz));
+    return ambient(vec3(0., .25, 0.)) + through * sunlight * (smoothstep(.3, .8, away) * cloudReach(root));
+  }
   // no two trees of a kind have the same green.
   vec3 own(vec3 root) { return mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
   // the top of a tree moves by a seventieth of its height, and loose leaves shake.
@@ -52,7 +58,8 @@ const common = `
 
 // the picture of a plant stands on a strip of four levels that lies close around the leaves. a second strip lies inside
 // of them, just before the picture. it is solid, so the graphics card draws of it only what the eye can see, and it
-// spares the card most of the ragged edges that stand behind. near the eye a plant mixes two of its eight sides.
+// spares the card most of the ragged edges that stand behind. a small shape costs as much as a large one, so far plants
+// have no solid part. near the eye a plant mixes two of its eight sides.
 const card = {
   vertexShader: `
     ${common}
@@ -105,10 +112,11 @@ const card = {
       // the light and the air are the same for the whole plant.
       Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
       vec3 green = own(plant.xyz) * air.through;
-      vSky = vec4(green * ambient(OPEN), look.z);
+      vSky = vec4(green * around(plant.xyz, eye), look.z);
       vSun = green * sunlight * (strong * cloudReach(plant.xyz));
       vAdded = air.added;
-      gl_Position = vSecond.w > float(PART) * .999 ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
+      bool drawn = PART < 1 || (vSecond.w > .999 && far < ${CORE}.);
+      gl_Position = drawn && vSecond.w > 0. ? projectionMatrix * viewMatrix * vec4(world, 1.) : vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
     ${common}
@@ -155,7 +163,7 @@ const leafy = {
       vCoord = vec3(uv * 2.0079, how.x * 255.);
       float reach = smoothstep(look.z - .08, look.z + .08, p.y + step(look.z, 0.));
       float far = distance(cameraPosition.xz, plant.xz);
-      vec3 glow = ambient(OPEN) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * mix(vec3(1.), warm, how.w) * (how.z * 5.1 * reach * cloudReach(plant.xyz));
+      vec3 glow = around(plant.xyz, normalize(cameraPosition.xz - plant.xz)) * (how.y * 2.55 * (.5 + .5 * reach)) + sunlight * mix(vec3(1.), warm, how.w) * (how.z * 5.1 * reach * cloudReach(plant.xyz));
       Air air = airTo(plant.xyz + vec3(0., .5 * plant.w, 0.));
       vGlow = vec4(own(plant.xyz) * glow * air.through, smoothstep(${NEAR}., ${NEAR - 7}., far));
       vAdded = air.added;
@@ -185,7 +193,8 @@ function ragged(geometry, material, order) {
   return Object.assign(new T.Mesh(geometry, material), { renderOrder: order });
 }
 
-export async function flora(scene, set, plants, turn) {
+// `sees` tells whether an eye on a stretch of road sees a plant. without it every plant is always there.
+export async function flora(scene, set, plants, turn, sees) {
   const names = Object.keys(set.kinds);
   const [sheet, shine] = await Promise.all([
     picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
@@ -214,6 +223,7 @@ export async function flora(scene, set, plants, turn) {
     },
     drawn: { value: new T.Vector2(Math.sin(bearing), -Math.cos(bearing)) },
     warm: { value: new T.Vector3(...set.warm) },
+    through: { value: new T.Vector3(...set.through) },
   };
   const material = (shader, defines = {}) =>
     new T.ShaderMaterial({ ...shader, uniforms, defines, side: T.DoubleSide });
@@ -222,12 +232,11 @@ export async function flora(scene, set, plants, turn) {
     twigs = material(leafy);
 
   // the plants of each block, and those of each kind that get leaves beside the road.
-  const size = plants.length < 4000 ? BLOCK * 2 : BLOCK,
-    blocks = new Map(),
+  const blocks = new Map(),
     close = names.map(() => []);
   for (const [i, row] of plants.entries()) {
     if (i % 2048 === 0) await turn();
-    const key = Math.floor(row[0] / size) * 4096 + Math.floor(row[2] / size);
+    const key = Math.floor(row[0] / BLOCK) * 4096 + Math.floor(row[2] / BLOCK);
     if (!blocks.has(key)) blocks.set(key, []);
     blocks.get(key).push(row);
     if (set.kinds[names[row[4]]]?.near) close[row[4]].push(row);
@@ -245,30 +254,49 @@ export async function flora(scene, set, plants, turn) {
       ["look", 3],
     ].map(([name, size]) => {
       const part = new T.InstancedBufferAttribute(new Float32Array(room * size), size);
-      geometry.setAttribute(name, part);
+      geometry.setAttribute(name, part.setUsage(T.DynamicDrawUsage));
       return part;
     });
   const put = ([plant, look], row, n) => {
     for (let k = 0; k < 4; k++) plant.array[n * 4 + k] = row[k];
     for (let k = 0; k < 3; k++) look.array[n * 3 + k] = row[k + 4];
   };
-  for (const block of blocks.values()) {
+  const upload = (parts, geometry, count) => {
+    geometry.instanceCount = count;
+    if (!count) return;
+    for (const part of parts) {
+      part.addUpdateRange(0, count * part.itemSize);
+      part.needsUpdate = true;
+    }
+  };
+  // hills and forests hide most of the plants. each stretch of road knows the ones that it can see, and what cannot be
+  // seen is not drawn.
+  const fill = ({ rows, parts, geometry, edge }, stretch) => {
+    let n = 0;
+    for (const row of rows) if (stretch === undefined || sees(row, stretch)) put(parts, row, n++);
+    upload(parts, geometry, n);
+    edge.visible = n > 0;
+  };
+  const groves = [];
+  for (const rows of blocks.values()) {
     await turn();
     const geometry = new T.InstancedBufferGeometry().setIndex(strip);
     geometry.setAttribute("position", numbers);
-    const parts = places(geometry, block.length);
+    const parts = places(geometry, rows.length);
     const box = new T.Box3(),
       spot = new T.Vector3();
-    for (const [i, row] of block.entries()) {
-      put(parts, row, i);
-      const [x, y, z, height] = row,
-        half = height * 0.6;
+    for (const [x, y, z, height] of rows) {
+      const half = height * 0.6;
       box.expandByPoint(spot.set(x - half, y, z - half));
       box.expandByPoint(spot.set(x + half, y + height, z + half));
     }
-    geometry.instanceCount = block.length;
     geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    scene.add(new T.Mesh(geometry, solid), ragged(geometry, edges, 0.5));
+    const grove = { rows, parts, geometry, box };
+    grove.core = new T.Mesh(geometry, solid);
+    grove.edge = ragged(geometry, edges, 0.5);
+    fill(grove);
+    scene.add(grove.core, grove.edge);
+    groves.push(grove);
   }
 
   // the leaves of each kind, drawn for the plants around the eye.
@@ -292,7 +320,6 @@ export async function flora(scene, set, plants, turn) {
     geometry.setIndex(new T.BufferAttribute(index, 1));
     const room = Math.min(mine.length, 64),
       parts = places(geometry, room);
-    for (const part of parts) part.setUsage(T.DynamicDrawUsage);
     geometry.instanceCount = 0;
     // the leaves hide much of what stands behind them, so they go first.
     const mesh = ragged(geometry, twigs, 0.3);
@@ -302,16 +329,27 @@ export async function flora(scene, set, plants, turn) {
   }
 
   let x = Infinity,
-    z = Infinity;
-  return (eye) => {
-    if (!eye || Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
+    z = Infinity,
+    shown,
+    waiting = [];
+  return (eye, stretch) => {
+    if (!eye) return;
+    if (sees && stretch !== shown) {
+      // a stretch also knows what its neighbours see, so on the way there is time. after a jump there is none.
+      const near = Math.abs(stretch - shown) === 1;
+      waiting = [...groves];
+      shown = stretch;
+      if (!near) for (const grove of waiting.splice(0)) fill(grove, shown);
+    }
+    for (const grove of waiting.splice(0, 4)) fill(grove, shown);
+    if (Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
+    for (const { core, geometry, box } of groves) core.visible = geometry.instanceCount > 0 && box.distanceToPoint(eye) < CORE;
     for (const { mine, room, parts, geometry } of stands) {
       let n = 0;
       for (const row of mine)
         if (n < room && Math.hypot(row[0] - x, row[2] - z) < NEAR + AGAIN) put(parts, row, n++);
-      geometry.instanceCount = n;
-      if (n) for (const part of parts) part.needsUpdate = true;
+      upload(parts, geometry, n);
     }
   };
 }

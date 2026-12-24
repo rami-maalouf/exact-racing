@@ -283,9 +283,10 @@ grow.barks |= {
 grow.skins |= {kind: "grey" for kind in ("larch", "beech", "beech-tall", "maple", "hazel", "fern")} | {kind: "rust" for kind in ("spruce", "spruce-wide", "pole", "pole-thin", "spruce-young")} | {"birch": "paper"}
 
 # one set for both circuits, with the low sun of spa. its views count from the sun, so they fit the styrian one too.
+# "through" is the share of the sun that comes through the leaves to the dark side of a tree.
 sets = grow.sets
 sets["forest"] = {
-    "deck": "forest", "sun": (248, 27), "leaf": 160, "gain": 3.0,
+    "deck": "forest", "sun": (248, 27), "leaf": 160, "gain": 3.0, "through": (0.12, 0.18, 0.1),
     "kinds": {"spruce": (5, 256), "spruce-wide": (5, 240), "pole": (5, 256), "pole-thin": (5, 232), "spruce-young": (5, 128), "larch": (5, 240), "birch": (5, 208), "beech": (5, 232), "beech-tall": (5, 256), "maple": (5, 184), "hazel": (5, 88), "fern": (5, 40),
               "grass": (5, 64), "straw": (5, 64), "weeds": (5, 88)},
 }
