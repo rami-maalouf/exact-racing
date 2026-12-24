@@ -16,6 +16,7 @@ const NEAR = 48; // from here to the eye a plant has leaves.
 const FAR = 150; // farther away it shows one side only.
 const CORE = 250; // nearer than this a plant is large enough to hide much of what stands behind it.
 const AGAIN = 5; // choose the near plants again after so many metres.
+const SOON = 25; // so many metres into a stretch of road all of its plants are there.
 
 export async function loadFlora(folder) {
   const get = async (name, how) => (await fetch(new URL(name, folder)))[how]();
@@ -332,8 +333,11 @@ export async function flora(scene, set, plants, turn, sees) {
     z = Infinity,
     shown,
     waiting = [];
+  const last = new T.Vector3(Infinity, 0, 0);
   return (eye, stretch) => {
     if (!eye) return;
+    const way = last.distanceTo(eye);
+    last.copy(eye);
     if (sees && stretch !== shown) {
       // a stretch also knows what its neighbours see, so on the way there is time. after a jump there is none.
       const near = Math.abs(stretch - shown) === 1;
@@ -341,7 +345,8 @@ export async function flora(scene, set, plants, turn, sees) {
       shown = stretch;
       if (!near) for (const grove of waiting.splice(0)) fill(grove, shown);
     }
-    for (const grove of waiting.splice(0, 4)) fill(grove, shown);
+    // how many depends on the way and not on the pictures, so a slow device at full speed is ready in time too.
+    for (const grove of waiting.splice(0, Math.ceil((groves.length * way) / SOON))) fill(grove, shown);
     if (Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
     for (const { core, geometry, box } of groves) core.visible = geometry.instanceCount > 0 && box.distanceToPoint(eye) < CORE;
