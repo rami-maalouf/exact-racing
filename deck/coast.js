@@ -9,13 +9,14 @@ import { crowd, loadCrowd } from "./crowd.js";
 import { people } from "./aurelia/people.js";
 
 // the shape of the land is loaded once, by the first view that builds it.
-let strips, built, ground, shade, plants, garden, visitors, ready;
+let strips, built, ground, rock, shade, plants, garden, visitors, ready;
 const load = (name) => fetch(new URL(name, import.meta.url)).then((answer) => answer.json());
 export const loadCoast = () =>
   (ready ??= Promise.all([
     load("./aurelia/far.json").then((shape) => (strips = shape)),
     load("./aurelia/town.json").then((lists) => (built = lists)),
     load("./aurelia/ground.json").then((shape) => (ground = shape)),
+    load("./aurelia/cliff.json").then((shape) => (rock = shape)),
     load("./aurelia/garden.json").then((rows) => (garden = rows)),
     loadCrowd().then((set) => (visitors = set)),
     loadFlora(new URL("./aurelia/", import.meta.url)).then((set) => (plants = set)),
@@ -44,7 +45,7 @@ export function trunks(draw) {
 export async function coast(scene, turn) {
   farCoast(scene, strips);
   await turn();
-  const updateLand = land(scene, ground);
+  const updateLand = land(scene, ground, rock);
   await turn();
   const { afloat, reflect } = await town(scene, { ...built, ...ground }, turn);
   await turn();

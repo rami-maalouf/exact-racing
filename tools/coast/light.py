@@ -32,6 +32,8 @@ def solids():
     face = np.fromfile(data / "built-face.bin", np.uint32).reshape(-1, 3)
     net = np.load(data / "ground-net.npz")
     shapes, pale = [place[face], net["points"][net["face"]]], [np.full(len(face), 0.45), np.full(len(net["face"]), 0.22)]
+    rock = np.load(data / "cliff-net.npz")
+    shapes.append(rock["points"][rock["face"]]); pale.append(np.full(len(rock["face"]), 0.36))
     # houses that nobody sees still throw a shadow.
     shown = {(h[0], h[1]) for h in json.loads((out / "town.json").read_text())["houses"]}
     for x, z, w, d, turn, low, high, kind, *_ in np.load(data / "houses.npy"):
@@ -185,4 +187,7 @@ def ground():
     save("shade.webp", [0.42 + 0.58 * reach, np.sqrt(np.clip(sky, 0, 1)), np.clip(lush, 0, 1)], 78)
 
 if __name__ == "__main__":
-    ready(); stand(); walls(); ground()
+    # `light.py stand` is enough when only a few plants have moved.
+    steps = {"stand": stand, "walls": walls, "ground": ground}
+    ready()
+    for name in [name for name in steps if name in sys.argv] or steps: steps[name]()

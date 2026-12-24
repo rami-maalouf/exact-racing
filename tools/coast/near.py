@@ -47,7 +47,8 @@ def beach(inward, step=6.0):
     return spots
 # the quay wall below the old town. the street on it stands 4.3 metres above the road.
 quay = [(-118, -262), (-96, -272), (-66, -282), (-30, -286), (0, -289), (30, -293), (60, -301), (100, -305), (160, -311), (235, -310), (262, -299)]
-quay += [p for p in beside(985, 1100, 18, -20.5) if p[0] > 275]
+# past the bridge it runs on to the rock.
+quay += [p for p in beside(985, 1148, 18, -20.5) if p[0] > 275]
 STREET = 4.3
 
 def grid():
@@ -72,13 +73,13 @@ def outline(x, z, w, d, turn):
     c, s = np.cos(turn), np.sin(turn)
     return [(x + u * c - v * s, z + u * s + v * c) for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]
 
-def land():
+def land(cut=True):
     """heights over the road, metres to the middle of the road, and where the real ground is."""
     x, z = grid()
     line = road()
     away = cKDTree(line[:, 1:3]).query(np.column_stack([x.ravel(), z.ravel()]))[0].reshape(x.shape)
     real = nd.map_coordinates(fetch("ground", *LASER), scanned(x, z), order=1, mode="nearest") + SEA
-    north = ahead(quay + beside(1112, 1180, 18, -20.5) + [(640, -110), (1000, -110), (1000, -1000), (-280, -1000), (-280, -262)])
+    north = ahead(quay + beside(1152, 1180, 14, -20.5) + [(640, -110), (1000, -110), (1000, -1000), (-280, -1000), (-280, -262)])
     # the street on the wall stays level, and the hill begins behind it.
     h = np.where(north > 0, np.maximum(real, np.minimum(STREET, 0.4 + north * 2.0)), 0.0)
     # a cut through the hill keeps the road free, with a steep face of rock.
@@ -93,7 +94,51 @@ def land():
     walled = nd.distance_transform_edt(np.asarray(pic)) < 9
     h = np.where(edge > 0, np.minimum(h, np.maximum(edge - 1.5, 0) * 2.6), np.maximum(SEA - 6.0, np.minimum(0.0, np.where(walled, edge * 6, 0.6 + edge * 0.62))))
     h = np.where(rock > -9, np.minimum(1.5, np.where(rock > 0, 0.35 + rock * 0.3, 0.35 + rock * 0.95)) + 0.5 * np.sin(x * 0.9) * np.sin(z * 0.8 + 1), h)
+    if cut: h = behind_rock(h, x, z, away)
     return h.astype(np.float32), away.astype(np.float32), north.astype(np.float32), edge.astype(np.float32)
+
+def bluff(h):
+    """the foot of the high rock where the road cuts the hill, a corner every metre from the end of the quay to the sea. the hill is on the left."""
+    from skimage.measure import find_contours
+    start, end = np.array(beside(1147, 1147, 1, -30)[0]), np.array([602.0, -166.0])
+    best = None
+    for line in find_contours(h, 9.0):
+        p = np.column_stack([line[:, 1] + WEST + 0.5, line[:, 0] + NORTH + 0.5])
+        a, b = np.hypot(*(p - start).T), np.hypot(*(p - end).T)
+        if best is None or a.min() + b.min() < best[0]: best = (a.min() + b.min(), p, int(a.argmin()), int(b.argmin()))
+    _, p, i, j = best
+    p = p[min(i, j):max(i, j) + 1]
+    if i > j: p = p[::-1]
+    def even(p):
+        run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        return np.column_stack([np.interp(np.arange(0, run[-1]), run, p[:, k]) for k in (0, 1)])
+    p = even(p)
+    p = even(nd.gaussian_filter1d(p, 5, axis=0, mode="nearest"))
+    along = np.gradient(p, axis=0); along /= np.hypot(*along.T)[:, None]
+    # the rock hangs over this line and stands back from it, so it lies a little outside of the old face, but never close to the road.
+    p, near = p + np.column_stack([-along[:, 1], along[:, 0]]) * 2.5, cKDTree(road()[:, 1:3])
+    for _ in range(6):
+        gap, k = near.query(p)
+        p = p + (p - road()[k, 1:3]) / gap[:, None] * np.maximum(17.0 - gap, 0)[:, None]
+        p = even(nd.gaussian_filter1d(p, 2.5, axis=0, mode="nearest"))
+    return p
+
+def behind_rock(h, x, z, away):
+    """the land behind the face of rock that tools/coast/cliff.py makes, and some rubble before it."""
+    line = bluff(h)
+    far, k = cKDTree(line).query(np.column_stack([x.ravel(), z.ravel()]), distance_upper_bound=26)
+    k = np.minimum(k, len(line) - 1)
+    along = np.gradient(line, axis=0); along /= np.hypot(*along.T)[:, None]
+    into = (x.ravel() - line[k, 0]) * along[k, 1] - (z.ravel() - line[k, 1]) * along[k, 0]
+    behind = np.where(np.isfinite(far), np.copysign(np.minimum(far, 26), into), 26).reshape(x.shape)
+    u = k.reshape(x.shape).astype(float)
+    # at both ends the rock comes out of the slope, so the land goes back to its own face over some metres.
+    share = smooth(1, 12, u) * (1 - smooth(168, 178, u)) * np.isfinite(far).reshape(x.shape)
+    # the caves reach seven metres into the rock, and behind them the land stands up as steep as the rock does.
+    back = np.minimum(h, np.maximum(0, (behind - 7.6) * 12))
+    h = h + (back - h) * share
+    rubble = 0.55 * smooth(-2.6, -0.2, behind) * smooth(14.4, 15.6, away)
+    return np.where((share > 0) & (behind < 6), np.maximum(h, rubble * share), h)
 
 def eyes():
     """the places that see the coast: the chase camera every fifteen metres, and the garage."""

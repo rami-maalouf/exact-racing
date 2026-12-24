@@ -2,6 +2,7 @@ import * as T from "../three.js";
 import { light } from "../light.js";
 import { layers } from "../layers.js";
 import { boulders } from "./boulders.js";
+import { cliff } from "./cliff.js";
 
 // the ground beside the road. tools/coast/ground.py makes the net from real
 // heights and packs the scans, tools/coast/light.py casts the light.
@@ -20,14 +21,14 @@ function net({ x, z, y, face, origin }) {
 T.ShaderChunk.earth = `
   uniform sampler2DArray earth;
   vec3 rock(vec3 world, vec3 n) {
-    vec2 side = smoothstep(.35, .65, abs(n.xz) / (abs(n.x) + abs(n.z) + 1e-4));
+    vec2 side = smoothstep(.35, .65, abs(n.xz) / (abs(n.x) + abs(n.z) + 1e-9));
     vec3 a = texture(earth, vec3(-world.zy / 8.3, 0.)).rgb, b = texture(earth, vec3(world.x, -world.y, 0.) / vec3(8.3, 8.3, 1.)).rgb;
     return mix(b, a, side.x);
   }
   vec3 rockColour(vec3 r, vec3 world) {
     // beds of paler and redder stone, a few metres thick and slightly tilted.
     float bed = sin((world.y + world.x * .06 + world.z * .03) * 1.1) * .5 + sin((world.y - world.x * .02) * .37 + 1.) * .5;
-    return mix(vec3(.50, .445, .365), vec3(.53, .37, .235), clamp(r.b + bed * .16, 0., 1.)) * r.r * 2.;
+    return mix(vec3(.52, .43, .315), vec3(.55, .37, .22), clamp(r.b + bed * .16, 0., 1.)) * r.r * 2.;
   }
   // the sea keeps the foot of a rock dark and wet.
   vec3 stoneLight(vec3 colour, vec3 r, vec3 world, vec3 n, float open, float reach) {
@@ -38,9 +39,10 @@ T.ShaderChunk.earth = `
     return colour * (ambient(n) * open + sunlight * beam * reach) + sunlight * reach * wet * .25 * pow(max(dot(n, h), 0.), 40.);
   }`;
 
-export function land(scene, shape) {
+export function land(scene, shape, rock) {
   const uniforms = { ...light, earth: { value: layers(new URL("earth.webp", import.meta.url).href, 256, 3) } };
   const updateBlocks = boulders(scene, shape.rocks, uniforms);
+  cliff(scene, rock, uniforms);
   const mesh = new T.Mesh(
     net(shape),
     new T.ShaderMaterial({
@@ -76,8 +78,10 @@ export function land(scene, shape) {
         vec3 r = mix(grass, soil, bare);
         vec3 colour = mix(mix(vec3(.30, .235, .105), vec3(.115, .145, .045), smoothstep(.45, .8, lush)), vec3(.36, .255, .15), bare) * (.35 + r.r * 1.3);
         float steep = smoothstep(.30, .46, 1. - n.y + (soil.r - .5) * .25);
+        // the stone lies on the true face, so that no edge pulls it long.
+        vec3 face = cross(dFdx(world), dFdy(world));
         if (steep > 0.) {
-          vec3 s = rock(world, n);
+          vec3 s = rock(world, face);
           r = mix(r, s, steep);
           colour = mix(colour, rockColour(s, world), steep);
         }
