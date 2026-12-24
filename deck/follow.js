@@ -38,6 +38,18 @@ export function follower(camera, renderer) {
     tilt.step(-0.05 * shake.right, dt);
   }
 
+  // a camera that is bolted to the car, tall metres above the road and reach metres in front of the middle. the
+  // bonnet stands still in its picture, and the horizon leans and nods.
+  function bolt(body, { behind, pan = 0, tilt = 0 }, tall, reach) {
+    camera.userData.head = tall;
+    body.updateWorldMatrix(true, false);
+    body.localToWorld(camera.position.set(0, tall, reach));
+    body.getWorldQuaternion(camera.quaternion);
+    // a car looks along +z and a camera along -z.
+    camera.rotateY((behind ? 0 : Math.PI) - pan * 1.65);
+    camera.rotateX(Math.atan((0.55 - tall) / 24) - (behind ? 0 : tilt * 0.29));
+  }
+
   function follow(player, state, options, dt, now, track, { width, height }) {
     const c = state.cars[0];
     const formula = state.formula;
@@ -56,72 +68,57 @@ export function follower(camera, renderer) {
       cockpit.sit(camera, player, state, options, now, head, still);
       return cockpit;
     }
+    const lookBack = options.behind;
+    if (options.camera !== "chase") {
+      chase.reset();
+      const tall = formula ? 0.88 : state.model === "g63" ? 1.61 : state.model === "m3" ? 1.19 : 1.1;
+      bolt(still ? player.root : player.rig.body, options, tall, (lookBack ? -1 : 1) * (formula ? 0.6 : 1.05));
+      camera.fov = 69 + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
+      return;
+    }
     const { x, y, z } = player.root.position;
-    const onBoard = options.camera !== "chase",
-      lookBack = options.behind;
     const lens = chaseLens(vehicleId(state), speed, camera.aspect, calm);
     const pan = chase.follow(c.h, time, camera.aspect, calm);
-    const h = lookBack ? c.h + Math.PI : (onBoard ? c.h : pan) + (options.pan || 0) * 1.65;
-    const eye = onBoard ? (formula ? 0.88 : state.model === "g63" ? 1.61 : state.model === "m3" ? 1.19 : 1.1) : lens.eye;
-    camera.userData.head = eye;
-    const [pitch, bank] = slope(road, h);
+    const h = (lookBack ? c.h + Math.PI : pan) + (options.pan || 0) * 1.65;
+    camera.userData.head = lens.eye;
+    const [pitch] = slope(road, h);
     // the transport controls sit over the bottom of the replay.
-    if (!onBoard && state.replay) {
+    if (state.replay) {
       const lift = Math.min(height * 0.18, height < 560 ? 69 : 105);
       camera.setViewOffset(width, height, 0, lift, width, height);
     }
-    // what the weight of the camera adds: metres to the right and up, then radians
-    // that lean to the left, look right and look up.
-    let dist = onBoard ? -(formula ? 0.6 : 1.05) : lens.reach;
-    let aside = 0, up = 0, lean = 0, gaze = 0, nod = 0;
+    // what the weight of the camera adds: metres back, to the right and up, then radians
+    // that lean to the left and look up.
+    let dist = lens.reach, aside = 0, up = 0, lean = 0, nod = 0;
     if (!still) {
-      const { body } = c.ride, way = lookBack ? -1 : 1;
-      if (!onBoard) {
-        aside = way * swing.at;
-        up = crane.at;
-        dist -= way * boom.at;
-        lean = way * tilt.at;
-        // the arm that carries the camera bends while it speeds up.
-        nod = -way * soft(0.03 * boom.rate, 0.03);
-      } else {
-        up = body.up - way * dist * body.nose;
-        lean = way * body.right;
-        nod = way * body.nose;
-      }
-      if (onBoard && !lookBack) {
-        aside = head.right;
-        up += head.up;
-        dist -= head.ahead;
-        lean += head.lean;
-        gaze = head.yaw;
-        nod += head.pitch;
-      }
+      const way = lookBack ? -1 : 1;
+      aside = way * swing.at;
+      up = crane.at;
+      dist -= way * boom.at;
+      lean = way * tilt.at;
+      // the arm that carries the camera bends while it speeds up.
+      nod = -way * soft(0.03 * boom.rate, 0.03);
     }
     const cs = Math.cos(h), sn = Math.sin(h);
     let px = x - sn * dist + cs * aside,
       pz = z + cs * dist + sn * aside;
     // keep the chase boom on the driver's side of the catch fence in spins.
-    if (!onBoard) {
-      const side = Math.cos(road.h),
-        sine = Math.sin(road.h);
-      const extent = c.offset + (px - x) * side + (pz - z) * sine;
-      const behind = track.at(c.s - dist * Math.cos(h - road.h));
-      const correction = clamp(extent, -behind.left.wall + 0.65, behind.right.wall - 0.65) - extent;
-      px += side * correction;
-      pz += sine * correction;
-    }
-    camera.position.set(px, y - pitch * dist + eye + up, pz);
-    const ahead = onBoard ? 24 : 12;
-    camera.fov = onBoard ? 69 + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24 : lens.fov;
+    const side = Math.cos(road.h),
+      sine = Math.sin(road.h);
+    const extent = c.offset + (px - x) * side + (pz - z) * sine;
+    const behind = track.at(c.s - dist * Math.cos(h - road.h));
+    const correction = clamp(extent, -behind.left.wall + 0.65, behind.right.wall - 0.65) - extent;
+    px += side * correction;
+    pz += sine * correction;
+    camera.position.set(px, y - pitch * dist + lens.eye + up, pz);
+    camera.fov = lens.fov;
+    const ahead = 12;
     camera.lookAt(
-      x + Math.sin(h + gaze) * ahead,
-      y +
-        (pitch + nod) * ahead +
-        (onBoard ? 0.55 : eye + 0.35 * up + Math.tan(lens.pitch) * (dist + ahead)) -
-        (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
-      z - Math.cos(h + gaze) * ahead,
+      x + Math.sin(h) * ahead,
+      y + (pitch + nod) * ahead + lens.eye + 0.35 * up + Math.tan(lens.pitch) * (dist + ahead) - (lookBack ? 0 : options.tilt || 0) * 0.29 * ahead,
+      z - Math.cos(h) * ahead,
     );
-    camera.rotateZ((onBoard ? bank * 0.82 : 0) + lean);
+    camera.rotateZ(lean);
   }
   // the first call builds the seat for this class of car, before anybody looks from it.
   function seat(formula) {

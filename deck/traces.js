@@ -9,7 +9,7 @@ import { blow, wind } from "./wind.js";
 const { clamp, smoothstep } = T.MathUtils;
 const spread = (width) => (Math.random() - 0.5) * width;
 const colour = (r, g, b) => new T.Color().setRGB(r, g, b);
-const smoke = colour(0.85, 0.86, 0.88), rubber = colour(0.03, 0.03, 0.033), fire = colour(9, 5.4, 2.1);
+const smoke = colour(0.85, 0.86, 0.88), rubber = colour(0.03, 0.03, 0.033), fire = colour(11, 11, 11);
 const flame = colour(1.6, 0.52, 0.1), root = colour(0.3, 0.55, 1.7), soot = colour(0.16, 0.15, 0.14);
 const turf = [colour(0.13, 0.22, 0.04), colour(0.09, 0.15, 0.03), colour(0.12, 0.08, 0.045)];
 const straw = colour(0.36, 0.33, 0.2);
@@ -107,12 +107,13 @@ export function tyreTraces(scene) {
   // sparks from the floor of the formula car and from a body on a wall.
   function strike(history, c, dt, x, y, z, vx, vz, sn, cs, { grade, bank }) {
     const { body, knock } = c.ride, right = -c.ride.tyres[0].y;
-    for (let n = births(history, "floor", 4200 * body.scrape * Math.min(1, Math.abs(c.speed) / 40), dt); n > 0; n--) {
-      const along = -0.9 + 1.1 * Math.random(), across = spread(0.34), keep = 0.55 + 0.42 * Math.random();
+    // the skids under the floor are nearly as wide as the car, and the air that rushes out of the diffuser takes the light ones along.
+    for (let n = births(history, "floor", 3000 * body.scrape * Math.min(1, Math.abs(c.speed) / 40), dt); n > 0; n--) {
+      const along = -1.6 + 1.5 * Math.random(), across = spread(0.95), keep = 0.5 + 0.47 * Math.random() ** 0.7, away = 2.2 * across + spread(2.6);
       air.add(
         "spark", x + sn * along + cs * across, y + 0.02 + grade * along + bank * across, z - cs * along + sn * across,
-        vx * keep + spread(3.4), 0.3 + 3 * Math.random() ** 2, vz * keep + spread(3.4),
-        0.2 + 0.6 * Math.random() ** 2, 0.004 + 0.009 * Math.random() ** 3, 0, 1, y, fire,
+        vx * keep + cs * away, 0.3 + 5.4 * Math.random() ** 1.7, vz * keep + sn * away,
+        0.25 + 0.75 * Math.random() ** 1.6, 0.005 + 0.011 * Math.random() ** 3, 0, 1, y, fire,
       );
     }
     const wall = knock.force > 1.5 ? Math.min(60, 8 * knock.force) : 0;

@@ -8,7 +8,7 @@ import { Crowd, Place, Rotor } from "./place.js";
 import { Rival } from "./rival.js";
 import { Corner } from "./road.js";
 import { models, own, rivals, size, tyres } from "./row.js";
-import { clamp, ease } from "./tools.js";
+import { clamp, ease, smooth } from "./tools.js";
 
 const n = 128;
 
@@ -52,6 +52,7 @@ export class Mix {
     this.shade = [0, 0];
     this.seat = { ...seats[0] };
     this.dull = this.power = this.low = this.high = 0;
+    this.light = 1;
   }
 
   build(model) {
@@ -168,10 +169,16 @@ export class Mix {
     for (const key in goal) seat[key] += (goal[key] - seat[key]) * 0.05;
     const { engine, corners, body, place } = this, voice = engine.kind;
     engine.run(car.rpm, car.throttle, car.gear, car.slip);
+    // on a crest the tyres only just touch the road and go quiet. when the car comes down again, they thump, front first.
+    const light = 1 - 0.8 * smooth(-car.dip, 0.05, 0.5), landed = this.light < 0.7 && light > 0.85 ? 1 - this.light : 0;
+    if (light < this.light || light > 0.98 || landed) this.light = light;
     let weight = 0;
     corners.forEach((corner, i) => {
-      weight += tyre[i].load;
-      corner.run(tyre[i], car.speed, voice, car.cuts, car.abs);
+      const t = tyre[i];
+      weight += t.load;
+      if (landed) corner.strike(landed, i < 2 ? 0 : Math.round((2.7 * rate) / Math.max(10, car.speed)));
+      t.load *= light;
+      corner.run(t, car.speed, voice, car.cuts, car.abs, car.brake);
     });
     body.run(car, weight / 9.81 - 1);
 

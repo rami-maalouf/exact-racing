@@ -49,8 +49,8 @@ export class Corner {
   }
 
   // use: share of the grip. from, to: the teeth of the kerb at the ends of this block.
-  // abs: how much the electronics work.
-  run(t, speed, voice, cuts, abs) {
+  // abs: how much the electronics work. brake: the pedal.
+  run(t, speed, voice, cuts, abs, brake) {
     const { air, bone, noise, rate } = this;
     air.fill(0);
     bone.fill(0);
@@ -73,8 +73,10 @@ export class Corner {
     const sing0 = this.sing, howl0 = this.howl;
     const slides = smooth(t.use, 1, 2.2);
     // the last tenth before the limit is what a driver listens for.
-    this.sing = near * smooth(t.use, 0.7, 1.06) * (1.9 * voice.sing + scream * slides);
-    this.howl = hiss * voice.scrub * near * smooth(t.use, 0.9, 2.1) * (0.5 + 0.5 * pace);
+    // the slower the car, the less there is to rub off, so the hiss of the braking fades with the speed.
+    const rub = near * (1 - 0.75 * brake * Math.max(0, 1 - pace));
+    this.sing = rub * smooth(t.use, 0.7, 1.06) * (1.9 * voice.sing + scream * slides);
+    this.howl = hiss * voice.scrub * rub * smooth(t.use, 0.9, 2.1) * (0.5 + 0.5 * pace);
     if (abs > 0.05 && speed > 2) {
       // fourteen times a second the brakes let go and bite again: the tread chirps and the pedal knocks.
       const was = this.beat % 1;
@@ -85,7 +87,7 @@ export class Corner {
         this.haste = 14 * (1 + 0.22 * luck);
       }
       if (this.beat % 1 > 0.5) this.sing *= 1 - 0.8 * abs;
-      else this.howl += 0.3 * abs * near * pace;
+      else this.howl += 0.3 * abs * rub * pace;
     }
     const singing = this.sing > 1e-3 || sing0 > 1e-3, howling = this.howl > 1e-3 || howl0 > 1e-3;
     this.driftA = 0.86 * this.driftA + 0.14 * noise.next();
@@ -148,7 +150,7 @@ export class Corner {
       }
       if (click > 1e-3) {
         click *= fade;
-        out += 1.9 * this.slap.run(noise.next() * click);
+        out += 3.2 * this.slap.run(noise.next() * click);
       }
       if (loose > 0.01) {
         let grain = 0;

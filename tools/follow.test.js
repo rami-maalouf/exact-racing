@@ -30,11 +30,13 @@ function drive({ view, from, seconds, speed = 60, offset = 0, hz = 60, change, e
     const [pitch, bank] = slope(road, c.h);
     root.position.set(road.x, road.y, road.z);
     root.rotation.set(-Math.atan(pitch), Math.PI - c.h, -Math.atan(bank), "YXZ");
+    body.position.y = springs.body.up;
+    body.rotation.set(-springs.body.nose, 0, -springs.body.right);
     root.updateMatrixWorld(true);
     eye.follow({ root, rig: { body } }, state, options, 1 / hz, time * 1000, spa, { width: 1280, height: 720 });
     const at = root.worldToLocal(camera.position.clone());
     const turn = new T.Euler().setFromQuaternion(root.quaternion.clone().invert().multiply(camera.quaternion), "YXZ");
-    each(time, [-at.x, at.y, at.z, turn.z]);
+    each(time, [-at.x, at.y, at.z, turn.z], body);
     c.s += speed / hz / (1 - offset * road.bend);
   }
 }
@@ -57,35 +59,46 @@ test("with reduced motion the camera does not move against the road, whatever th
   }
 });
 
-test("braking brings the camera nearer and lower, and a wall moves it to the side of that wall first", () => {
-  const paths = {};
-  for (const side of [-1, 1]) {
-    for (const view of ["chase", "nose"]) {
-      const path = (paths[view + side] = []);
-      drive({
-        view, from: 1700, seconds: 1.6,
-        change(c, time) {
-          c.ax = time > 0.3 && time < 1.1 ? -14 : 0;
-          if (time > 1.2 && !c.impact) Object.assign(c, { impact: 6, lateral: -2.5 * side, yaw: 1.2 * side });
-        },
-        each: (time, place) => path.push([time, ...place]),
-      });
-      const at = (time) => path.find(([t]) => t >= time);
-      if (view === "chase") {
-        expect(at(1)[3]).toBeGreaterThan(at(0.2)[3] + 0.3);
-        expect(at(1)[2]).toBeLessThan(at(0.2)[2] - 0.05);
-      } else expect(at(0.7)[2]).toBeLessThan(at(0.2)[2]);
-      // the car jumps away from the wall and the head stays behind.
-      expect((at(1.3)[1] - at(1.19)[1]) * side).toBeGreaterThan(0.01);
-    }
+test("braking brings the camera behind the car nearer and lower, and a wall moves it to the side of that wall first", () => {
+  const paths = [-1, 1].map((side) => {
+    const path = [];
+    drive({
+      view: "chase", from: 1700, seconds: 1.6,
+      change(c, time) {
+        c.ax = time > 0.3 && time < 1.1 ? -14 : 0;
+        if (time > 1.2 && !c.impact) Object.assign(c, { impact: 6, lateral: -2.5 * side, yaw: 1.2 * side });
+      },
+      each: (time, place) => path.push([time, ...place]),
+    });
+    const at = (time) => path.find(([t]) => t >= time);
+    expect(at(1)[3]).toBeGreaterThan(at(0.2)[3] + 0.3);
+    expect(at(1)[2]).toBeLessThan(at(0.2)[2] - 0.05);
+    // the car jumps away from the wall and the camera stays behind.
+    expect((at(1.3)[1] - at(1.19)[1]) * side).toBeGreaterThan(0.01);
+    return path;
+  });
+  // the two sides mirror each other, apart from the small bank of the road.
+  const [left, right] = paths, hit = left.findIndex(([time]) => time > 1.19);
+  for (let i = hit; left[i][0] < 1.45; i++) {
+    expect(Math.abs(left[i][1] - left[hit][1] + right[i][1] - right[hit][1])).toBeLessThan(0.02);
   }
-  for (const view of ["chase", "nose"]) {
-    // the two sides mirror each other, apart from the small bank of the road.
-    const [left, right] = [paths[view + -1], paths[view + 1]], hit = left.findIndex(([time]) => time > 1.19);
-    for (let i = hit; left[i][0] < 1.45; i++) {
-      expect(Math.abs(left[i][1] - left[hit][1] + right[i][1] - right[hit][1])).toBeLessThan(0.02);
-    }
-  }
+});
+
+test("the nose camera is bolted to the body, which dives and leans under it", () => {
+  let first, most = 0;
+  drive({
+    view: "nose", from: 1700, seconds: 1.6,
+    change: (c, time) => Object.assign(c, { ax: time > 0.3 ? -14 : 0, ay: time > 0.8 ? 12 : 0 }),
+    each(time, [right, up, ahead, lean], body) {
+      // back into the frame of the body.
+      const place = body.worldToLocal(body.parent.localToWorld(new T.Vector3(-right, up, ahead)));
+      first ??= place;
+      expect(place.distanceTo(first)).toBeLessThan(1e-6);
+      expect(lean + body.rotation.z).toBeCloseTo(0, 2);
+      most = Math.max(most, Math.abs(body.rotation.x) + Math.abs(body.rotation.z));
+    },
+  });
+  expect(most).toBeGreaterThan(0.03);
 });
 
 test("a camera moves the same at 30 and at 144 pictures per second", () => {

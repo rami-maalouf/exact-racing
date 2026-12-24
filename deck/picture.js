@@ -76,11 +76,14 @@ const follow = `
   // the seat and the cars move by themselves, and everything else stands still.
   // mine: it travels with the eye, as the seat and the car that you follow.
   bool onCar = false, mine = false;
-  // inside the box of a car, and above the road that it stands on.
-  bool within(int i, vec3 p) {
-    return all(greaterThan(p, low[i])) && all(lessThan(p, high[i])) && dot(road[i], vec4(p, 1.)) > .04;
+  // inside the box of a car, and above the road that it stands on. close to the road only the mark
+  // of the shadow under the car tells the road from the foot of a tyre.
+  bool within(int i, vec3 p, ivec2 pixel) {
+    if (any(lessThan(p, low[i])) || any(greaterThan(p, high[i]))) return false;
+    float above = dot(road[i], vec4(p, 1.));
+    return above > .04 || (above > -.02 && abs(texelFetch(light, pixel, 0).a - 1.) < .002);
   }
-  vec4 before(vec2 xy, float n) {
+  vec4 before(vec2 xy, float n, ivec2 pixel) {
     mine = n > 1. - seat;
     vec4 clip = vec4(xy, clipDepth(mine ? (n - 1. + seat) / seat : n / (1. - seat)), 1.);
     if (mine) {
@@ -94,7 +97,7 @@ const follow = `
       for (int i = int(some.x + .5); i < int(some.y + .5); i++) {
         vec4 p = toBody[i] * clip;
         p /= p.w;
-        if (!within(i, p.xyz)) continue;
+        if (!within(i, p.xyz, pixel)) continue;
         onCar = true;
         mine = i == 0;
         return fromBody[i] * p;
@@ -116,7 +119,7 @@ const streak = `
     float n = nearness(texelFetch(depth, p, 0).r);
     if (beside || n > 1. - seat) return n > 1. - seat;
     vec4 b = toBody[0] * vec4(xy, clipDepth(n / (1. - seat)), 1.);
-    return within(0, b.xyz / b.w);
+    return within(0, b.xyz / b.w, p);
   }
 
   // while the shutter is open the eye moves on, and a point draws a line through the samples.
@@ -160,6 +163,9 @@ const gather = (lines) => `
   vec3 split(vec3 c) { return vec3(dot(c, vec3(.25, .5, .25)), c.r - c.b, c.g - .5 * (c.r + c.b)); }
   vec3 join(vec3 c) { float t = c.x - .5 * c.z; return vec3(t + .5 * c.y, t + c.z, t - .5 * c.y); }
   float widest(vec3 v) { return max(v.x, max(v.y, v.z)); }
+  // a car that you follow hardly moves on the screen. from the seat its bonnet goes with every nod of
+  // the head, and what the pillar covered a moment ago must not stay on it. way: pixels since the last frame.
+  float stays(vec2 way) { return max(1. - dot(way, way), 0.); }
 
   // the last picture through a sharp filter, so that moving it does not blur it.
   // its corners count little, and the middle takes their part.
@@ -189,7 +195,7 @@ const gather = (lines) => `
       nearness(texelFetchOffset(depth, mid, 0, ivec2(1, -1)).r), nearness(texelFetchOffset(depth, mid, 0, ivec2(-1, 1)).r));
     float behind = min(near, min(min(round.x, round.y), min(round.z, round.w)));
     near = max(near, max(max(round.x, round.y), max(round.z, round.w)));
-    vec4 was = before(at * 2. - 1., near);
+    vec4 was = before(at * 2. - 1., near, mid);
     vec2 uv = was.w > 0. ? was.xy / was.w * .5 + .5 : vec2(-1.);
     bool valid = was.w > 0. && all(greaterThan(uv, vec2(0.))) && all(lessThan(uv, vec2(1.)));
     float noise = grain(gl_FragCoord.xy + 5.588238 * turn) / 1023.;
@@ -236,7 +242,7 @@ const gather = (lines) => `
         vec4 old = textureLod(past, uv, 0.);
         vec2 way = (uv - at) * whole.xy;
         kept = min(old.a * memory, mix(memory, moving, min(4. * dot(way, way), 1.)));
-        float share = 1. / (1. + lit), more = mine && onCar ? rest : 0.;
+        float share = 1. / (1. + lit), more = mine && onCar ? rest * stays(way) : 0.;
         vec3 lo = max(least.rgb * share - more, vec3(0.));
         vec3 hi = min(top.rgb * share + more, vec3(.998));
         now = mix(now, clamp(old.rgb * old.rgb, lo, hi), kept / (kept + 1.));
@@ -274,10 +280,9 @@ const gather = (lines) => `
       old -= mean;
       float far = widest(old * old / (spread * slack * slack + 1e-5));
       trust = mix(trust, 1., clamp(max(.4 * far - .4, 4. - 4. * still), 0., 1.));
-      // a car that you follow hardly moves on the screen. its past may differ more,
-      // so that a fine line stays between the samples that hit it.
+      // the past of a car may differ more, so that a fine line stays between the samples that hit it.
       if (onCar) {
-        vec3 room = sqrt(spread) * slack + rest;
+        vec3 room = sqrt(spread) * slack + rest * stays(way);
         far = widest(old * old / (room * room));
       }
       old = mean + old * min(1., inversesqrt(far + 1e-9));
