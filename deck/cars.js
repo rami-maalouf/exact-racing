@@ -111,6 +111,7 @@ function createCar(id, index, source, plate, lighting) {
   };
   const hull = new T.Vector3(contact.width - 0.1, 2 * rig.radius + 0.06, 2.15);
   if (formula) hull.set(0.3, 0.6, 2);
+  contact.hull = hull;
   const { uniforms, stand } = standing(rig.body.userData.axles, hull);
   // the cover of the spare wheel is black, too.
   rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { ...lamps[id], plain: id === "g63" }));

@@ -19,10 +19,15 @@ const vertexShader = `
   uniform vec3 eyePace;
   // metres that the ground rises on a metre to the east and to the south.
   uniform vec2 rise;
+  // the player's car: its place, the sine and cosine of its heading.
+  uniform vec3 carAt;
+  uniform vec2 carWay;
   varying vec2 at, tile;
   varying vec3 toSun, shade, shine, haze, veil;
   varying vec4 tint;
   varying float kind, above;
+  // metres to the right of the middle of that car, up and ahead.
+  varying vec3 beside;
   void main() {
     float age = now - birth.w, t = age / push.w, seed = fract(tone.w);
     kind = floor(tone.w);
@@ -59,6 +64,8 @@ const vertexShader = `
       view = (viewMatrix * vec4(corner, 1.)).xyz;
       // it ends softly on the ground, not on a line.
       above = (corner.y - ground) / (.2 * size);
+      vec3 from = corner - carAt;
+      beside = vec3(dot(from.xz, vec2(carWay.y, carWay.x)), from.y, dot(from.xz, vec2(carWay.x, -carWay.y)));
       // a flame is there at once, a cloud nearly. it thins out and never fills the whole picture.
       float far = length((viewMatrix * vec4(place, 1.)).xyz);
       tint.a *= (kind == 3. ? 1. : smoothstep(0., .07, age)) * pow(1. - t, 1.4) * smoothstep(.35, 1.1, far / size);
@@ -103,6 +110,9 @@ const fragmentShader = `
   varying vec3 toSun, shade, shine, haze, veil;
   varying vec4 tint;
   varying float kind, above;
+  varying vec3 beside;
+  // the box that the body of the player's car fills: half the width, the height and half the length.
+  uniform vec3 hull;
   void main() {
     float r = dot(at, at);
     vec3 colour = tint.rgb;
@@ -114,7 +124,11 @@ const fragmentShader = `
       // and a thick middle is dark.
       float body = puff.b * mix(1.9 - 1.7 * puff.a, 1.25, smoothstep(-.25, .25, toSun.z));
       float lit = max(0., .55 * puff.b + .9 * dot(side, toSun.xy) + abs(toSun.z) * (body - puff.b));
-      colour *= shine * lit + shade * (.62 + .6 * puff.b * puff.b);
+      // light that goes through many grains also reaches the side in the shade.
+      colour *= shine * (.13 + lit) + shade * (.62 + .6 * puff.b * puff.b);
+      // a flat puff must not cut through the body, so it thins out on the last half metre before it.
+      vec3 away = abs(beside - vec3(0., .5 * hull.y, 0.)) - hull * vec3(1., .5, 1.);
+      cover *= smoothstep(0., .5, max(away.x, max(away.y, away.z)));
       // light adds up before the eye sees it, so a thin veil counts for less.
       cover = pow(cover * puff.a * smoothstep(0., 1., above), 1.35);
     } else if (kind < 1.5) {
@@ -152,7 +166,10 @@ export function particles(scene) {
     puffs.image = new ImageData(1, 1);
     puffs.needsUpdate = true;
   });
-  const uniforms = { ...light, ...wind, now: { value: 0 }, eyePace: { value: new T.Vector3() }, rise: { value: new T.Vector2() }, puffs: { value: puffs } };
+  const uniforms = {
+    ...light, ...wind, now: { value: 0 }, eyePace: { value: new T.Vector3() }, rise: { value: new T.Vector2() }, puffs: { value: puffs },
+    carAt: { value: new T.Vector3() }, carWay: { value: new T.Vector2() }, hull: { value: new T.Vector3() },
+  };
   const material = new T.ShaderMaterial({
     uniforms, vertexShader, fragmentShader,
     transparent: true, depthWrite: false, premultipliedAlpha: true,
@@ -178,6 +195,12 @@ export function particles(scene) {
     clear,
     begin(dt) {
       uniforms.now.value += dt;
+    },
+    // the player's car stands here, with the sine and cosine of its heading, and fills this box.
+    body(x, y, z, sn, cs, hull) {
+      uniforms.carAt.value.set(x, y, z);
+      uniforms.carWay.value.set(sn, cs);
+      uniforms.hull.value.copy(hull);
     },
     // what a moving car throws was born on its way since the last picture, not all at its end.
     along(vx, vy, vz, seconds) {

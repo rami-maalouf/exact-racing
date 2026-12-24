@@ -9,12 +9,14 @@ import { blow, wind } from "./wind.js";
 const { clamp, smoothstep } = T.MathUtils;
 const spread = (width) => (Math.random() - 0.5) * width;
 const colour = (r, g, b) => new T.Color().setRGB(r, g, b);
-const smoke = colour(0.8, 0.81, 0.84), rubber = colour(0.03, 0.03, 0.033), fire = colour(9, 5.4, 2.1);
+const smoke = colour(0.85, 0.86, 0.88), rubber = colour(0.03, 0.03, 0.033), fire = colour(9, 5.4, 2.1);
 const flame = colour(1.6, 0.52, 0.1), root = colour(0.3, 0.55, 1.7), soot = colour(0.16, 0.15, 0.14);
 const turf = [colour(0.13, 0.22, 0.04), colour(0.09, 0.15, 0.03), colour(0.12, 0.08, 0.045)];
 const straw = colour(0.36, 0.33, 0.2);
 // the traps of the ardennes are pale and creamy, those of styria grey, and the coast has sand.
 const stones = { spa: colour(0.6, 0.53, 0.42), spielberg: colour(0.47, 0.46, 0.43), aurelia: colour(0.62, 0.48, 0.31) };
+// dry dust is paler than the stones and has less colour, so it shows above them.
+const dry = Object.fromEntries(Object.entries(stones).map(([key, tone]) => [key, tone.clone().lerp(colour(0.78, 0.75, 0.7), 0.45)]));
 // single stones are paler or darker than the dust of all.
 const gravel = Object.fromEntries(Object.entries(stones).map(([key, tone]) => [key, [0.5, 0.95, 1.4].map((k) => tone.clone().multiplyScalar(k))]));
 // angles in radians at which a tyre gives its best, to turn a share of the grip into metres.
@@ -35,18 +37,19 @@ export function tyreTraces(scene) {
   }
 
   function throwUp(w, t, c, dt, track, x, y, z, vx, vz, sn, cs, slip, use, spinning) {
-    const speed = Math.abs(c.speed), rear = t.x < 0, side = t.y < 0 ? -1 : 1;
+    const speed = Math.hypot(vx, vz), rear = t.x < 0, side = t.y < 0 ? -1 : 1;
     const loose = Math.min(1, t.gravel + t.grass);
-    const stone = stones[track.key], chips = gravel[track.key];
-    // smoke: rubber that slides under load, more when it is hot.
+    const stone = dry[track.key], chips = gravel[track.key];
+    // smoke: rubber that slides under load, more when it is hot. a wheel that spins burns more of it than a locked one.
     const heat = clamp(((c["surface" + t.name] ?? 95) - 55) / 60, 0.3, 1);
-    const burn = smoothstep(use, 1.3, 3) * smoothstep(slip, 3, 13) * (1 - loose) * heat * Math.min(1.4, t.load / 2.45);
-    for (let n = births(w, "smoke", 34 * burn, dt); n > 0; n--) {
+    const burn = smoothstep(use, 1.3, 3) * smoothstep(slip, 3, 13) * (1 - loose) * heat * Math.min(1.4, t.load / 2.45) * (rear ? 1 : 0.7);
+    // it is dense and white at the tyre, as high as the roof two lengths behind the car, and then it thins out.
+    for (let n = births(w, "smoke", 38 * burn, dt); n > 0; n--) {
       const big = 0.7 + 0.6 * Math.random();
       air.add(
-        "cloud", x - sn * 0.12, y + 0.1, z + cs * 0.12,
-        vx * 0.3 - sn * spinning * 0.16 + spread(1.3), 0.35 + 0.6 * Math.random(), vz * 0.3 + cs * spinning * 0.16 + spread(1.3),
-        (0.9 + 1.5 * burn) * big, 0.42, (1.1 + 2.1 * burn) * big, 0.08 + 0.21 * burn, y, smoke,
+        "cloud", x - sn * 0.12 + cs * side * 0.2, y + 0.1, z + cs * 0.12 + sn * side * 0.2,
+        vx * 0.3 - sn * spinning * 0.16 + cs * side * 1.3 + spread(1.3), 0.35 + 0.6 * Math.random(), vz * 0.3 + cs * spinning * 0.16 + sn * side * 1.3 + spread(1.3),
+        (0.9 + 1.5 * burn) * big, 0.5, (1.1 + 2.1 * burn) * big, Math.min(0.9, 0.1 + 0.52 * burn), y, smoke,
       );
     }
     // after the gravel a tyre carries stones and dust back to the road for a while.
@@ -58,12 +61,12 @@ export function tyreTraces(scene) {
       for (let n = births(w, "dust", dust, dt); n > 0; n--) {
         const big = 0.7 + 0.6 * Math.random();
         air.add(
-          "cloud", x - sn * 0.2, y + 0.12, z + cs * 0.2,
-          vx * 0.42 + spread(2.4), 0.5 + 1.1 * Math.random(), vz * 0.42 + spread(2.4),
-          (1.5 + 1.3 * Math.random()) * big, 0.6, (1.7 + 0.03 * speed) * big, (0.3 + 0.24 * plough) * Math.min(1, 2 * carried), y, stone,
+          "cloud", x - sn * 0.2 + cs * side * 0.2, y + 0.12, z + cs * 0.2 + sn * side * 0.2,
+          vx * 0.42 + cs * side + spread(2.4), 0.5 + 1.1 * Math.random(), vz * 0.42 + sn * side + spread(2.4),
+          (1.7 + 1.5 * Math.random()) * big, 0.6, (1.7 + 0.03 * speed) * big, (0.4 + 0.32 * plough) * Math.min(1, 2 * carried), y, stone,
         );
       }
-      const bits = carried * Math.min(130, speed * 3.4 + Math.abs(spinning) * 6 + 80 * plough);
+      const bits = carried * Math.min(180, speed * 3.4 + Math.abs(spinning) * 6 + 110 * plough);
       const across = c.lateral + c.yaw * t.x;
       for (let n = births(w, "stones", bits, dt); n > 0; n--) {
         const kick = Math.random() ** 1.6, back = spinning * 0.5 * Math.random();
@@ -171,13 +174,15 @@ export function tyreTraces(scene) {
       if (near && c.fire.size) burst(c.fire, x, floor, z, vx, vz, sn, cs, p);
       air.along(vx, p.grade * c.speed + p.bank * c.lateral, vz, Math.min(0.1, dt));
       if (near) strike(history, c, dt, x, floor, z, vx, vz, sn, cs, p);
+      if (!i) air.body(x, floor, z, sn, cs, contact.hull);
       c.ride.tyres.forEach((t, k) => {
         const w = history.wheels[k], a = x + sn * t.x + cs * t.y, b = z - cs * t.x + sn * t.y;
         const y = p.y + t.side * p.bank + p.grade * (t.x * Math.cos(turn) - t.y * Math.sin(turn)) + Math.max(0, t.ground);
         // how fast the rubber moves over the ground, along the car and across it.
         const spinning = (c["spin" + t.name] ?? c.speed) - c.speed;
         const angle = c["angle" + t.name] ?? 0, use = Math.hypot(angle, c["slide" + t.name] ?? 0);
-        const slip = Math.hypot(spinning, best * Math.min(6, Math.abs(angle)) * c.speed);
+        // a car that goes sideways drags its tyres along, also without any speed ahead.
+        const slip = Math.hypot(spinning, Math.abs(angle) < 3 ? best * angle * c.speed : c.lateral + c.yaw * t.x);
         if (near) throwUp(w, t, c, dt, track, a, y, b, vx, vz, sn, cs, slip, use, spinning);
         // rubber stays where the tyre slides under load. a tyre in the gravel digs.
         const loose = t.gravel > 0.5, weight = Math.min(1.5, t.load / 2.45);
