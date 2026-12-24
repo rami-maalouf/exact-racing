@@ -33,9 +33,13 @@ async function test(car) {
       // enter under power on keys and coasting on a partly deflected stick.
       // let the wheel settle before isolating the effect of the brake.
       const start = await wait("racing", kmh);
-      if (stick) await pad(-0.72, 0);
-      else await page.keyboard.down("d");
-      await wait("racing", 0, false, (await start.jsonValue()).time + (stick ? 0.34 : 0.44));
+      if (stick) {
+        await pad(-0.72, 0);
+        await wait("racing", 0, false, (await start.jsonValue()).time + 0.39);
+      } else {
+        await page.keyboard.down("d");
+        await page.waitForFunction(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].steer === 1);
+      }
       if (stick) await pad(-0.72, -1);
       else await page.keyboard.down("s");
       return;
@@ -83,7 +87,7 @@ async function test(car) {
               rows.push({ time: s.time, ...c });
             }
             // a full turn on the straight reaches the barrier soon after half a second.
-            const duration = mode === "corner" ? 0.52 : kmh === 45 && mode !== "pickup" ? 0.72 : 0.62;
+            const duration = mode === "corner" ? 0.52 : kmh === 45 && mode !== "pickup" ? 0.82 : 0.62;
             if (!entry || s.time < entry.time + duration) return requestAnimationFrame(sample);
             clearTimeout(timeout);
             window.removeEventListener("keydown", onKey, true);
@@ -190,10 +194,10 @@ async function test(car) {
     if (mode === "release") assert.equal(end.brake, 0);
     else assert.ok(end.brake === 1 && (entry.speed - end.speed) * 3.6 > 19);
     // keep the turn-in checks at 600 ms. at hairpin speed the extra
-    // steering travel costs another tenth before the tyres settle.
+    // steering travel costs two more tenths before the tyres settle.
     if (kmh !== 45) return { angle };
-    const settled = after(0.7);
-    assert.ok(settled.time - entry.time < 0.76, label + " missed brake comparison");
+    const settled = after(0.8);
+    assert.ok(settled.time - entry.time < 0.86, label + " missed brake comparison");
     const arc = settled.h - entry.h;
     return { angle, arc: (Math.atan2(Math.sin(arc), Math.cos(arc)) * 180) / Math.PI };
   }
@@ -218,9 +222,9 @@ async function test(car) {
     const { arc: released } = await measure(45, "release");
     await measure(125, "corner");
     await measure(110, "corner", true);
-    // full brake from 45 km/h almost stops the car, so it covers little road
-    // and turns through a smaller angle than the wheel alone would give.
-    assert.ok(slow > 18 && slow > fast * 1.1 && medium > fast * 1.25, car + " weak turn while slowing");
+    // compare turn-in at the same 600 ms mark, then require 18 degrees
+    // in the hairpin once the gentler wheel has settled at 800 ms.
+    assert.ok(braking > 18 && slow > fast * 1.1 && medium > fast * 1.25, car + " weak turn while slowing");
     assert.ok(partial > medium * 0.65 && partial < medium + 1, car + " inconsistent stick response");
     assert.ok(released > braking + 1, car + " brake release did not free front grip");
     assert.deepEqual(errors, []);

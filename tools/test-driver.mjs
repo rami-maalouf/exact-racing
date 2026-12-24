@@ -13,9 +13,11 @@ function targetSpeed(guide, player, horizon) {
 export function testDriver(track, { car, pace, pad, paced }) {
   const gp = track.corners.length > 0;
   const formula = car === "formula";
-  // the road cars take about another tenth of a second to steer at speed.
-  // anticipate the bend that much earlier, including the roll of the g 63.
-  const preview = formula ? (pad ? 0.33 : 0.42) : 0.6;
+  // allow for steering travel before the apex. the tall g 63 also
+  // needs extra clearance while it rolls back after a correction.
+  const keys = formula ? 0.48 : 0.64;
+  const preview = pad ? (formula ? 0.33 : 0.6) : keys;
+  const margin = formula || car === "g63" ? 0.75 : 0.9;
   const lookAhead = gp ? preview : pad ? 0.68 : paced ? 0.56 : 0.65;
   const clamp = (x) => Math.max(-1, Math.min(1, x));
   return (player, guide) => {
@@ -24,7 +26,7 @@ export function testDriver(track, { car, pace, pad, paced }) {
     const [s, off] = guide.find(([s]) => s >= player.s + ahead);
     const { x, z, h } = track.at(player.s);
     const target = track.at(s);
-    const aim = off * (gp ? (pad ? 0.84 : 0.9) : 0.6);
+    const aim = off * (gp ? (pad ? 0.84 : margin) : 0.6);
     const dx = target.x + Math.cos(target.h) * aim - x - Math.cos(h) * player.offset;
     const dz = target.z + Math.sin(target.h) * aim - z - Math.sin(h) * player.offset;
     const angle = Math.atan2(dx, -dz) - player.h - Math.atan2(player.lateral, v);
