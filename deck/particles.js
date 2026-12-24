@@ -77,10 +77,11 @@ const vertexShader = `
         place += pace * age - vec3(0., 4.905 * age * age, 0.);
         pace.y -= 9.81 * age;
       } else {
-        float after = age - land, bounce = .32 * (9.81 * land - pace.y), hop = min(after, bounce / 4.905);
-        place.xz += pace.xz * (land + .3 * (1. - exp(-3.5 * after)));
+        // a drop of hot metal jumps higher than a stone and keeps more of its speed.
+        float after = age - land, slow = kind == 2. ? 1.6 : 3.5, bounce = (kind == 2. ? .5 : .32) * (9.81 * land - pace.y), hop = min(after, bounce / 4.905);
+        place.xz += pace.xz * (land + (1. - exp(-slow * after)) / slow);
         place.y = ground + dot(rise, place.xz - birth.xz) + bounce * hop - 4.905 * hop * hop + .3 * size;
-        pace = vec3(pace.xz * exp(-3.5 * after), bounce - 9.81 * hop).xzy;
+        pace = vec3(pace.xz * exp(-slow * after), bounce - 9.81 * hop).xzy;
       }
       // the eye sees a fast thing as a line, because it looks for a moment.
       vec3 middle = (viewMatrix * vec4(place, 1.)).xyz;
@@ -92,7 +93,11 @@ const vertexShader = `
       view = middle + along * position.y * (size + far) + cross(ray, along) * position.x * size;
       // a crumb right before the lens would look like a rock.
       if (kind == 1.) tint.a *= min(1., 1.6 * size / (size + far) + .25) * (1. - smoothstep(.8, 1., t)) * smoothstep(1., 3., -middle.z);
-      else tint.rgb *= mix(vec3(1.), vec3(1., .42, .16), t) * (1. - t) * (1. - t);
+      else {
+        // white at first, then yellow, orange and a dark red.
+        float hot = 1. - t;
+        tint.rgb *= mix(mix(vec3(.5, .07, .008), vec3(1., .42, .09), min(1., 2. * hot)), vec3(1.5, 1.25, .95), max(0., 2. * hot - 1.)) * hot * hot;
+      }
     }
     if (kind < 1.5) {
       shade = ambient(vec3(0., 1., 0.));
