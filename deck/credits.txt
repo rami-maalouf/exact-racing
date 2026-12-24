@@ -57,9 +57,12 @@ https://basemap.at/
 (2021) processed by ESA WorldCover consortium.
 https://esa-worldcover.org/en/data-access
 
-The mountains south of Styria: Copernicus DEM GLO-30, © DLR e.V. 2010-2014
-and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by
-the European Union and ESA; all rights reserved.
+The mountains south of Styria: produced using Copernicus WorldDEM-30
+© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided
+under COPERNICUS by the European Union and ESA; all rights reserved.
+The organisations in charge of the Copernicus programme by law or by
+delegation do not incur any liability for any use of the Copernicus
+WorldDEM-30.
 https://doi.org/10.5270/ESA-c5d3d65
 
 Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
@@ -74,16 +77,14 @@ The tone of the tarmac at both circuits comes from the same aerial imagery.
 The artwork and race setup are interpretations. No certification or
 endorsement is implied.
 
-Additional trees and materials, CC0 1.0
-Fir Tree 01 by Rob Tuytel and Rico Cilliers, rendered in Blender.
-https://polyhaven.com/a/fir_tree_01
-For shared sky, other materials and trees see coast/credits.txt.
+The trees of both circuits are grown by a script and drawn in Blender. Their
+bark comes from the pine bark in coast/credits.txt, which also names the other
+materials. The skies are named in sky/credits.txt.
 
 The exposed bank below the Raidillon grandstand uses a resized colour map
 from Rock Face 03 by Dario Barresi and Rico Cilliers (Poly Haven, CC0 1.0).
 https://polyhaven.com/a/rock_face_03
 https://polyhaven.com/license
-The window reflections are views captured in Exact Racing.
 
 People
 

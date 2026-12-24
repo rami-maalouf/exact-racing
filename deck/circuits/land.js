@@ -162,21 +162,30 @@ export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, 
   return { corners, normals, index: index.subarray(0, drawn), blocks, ground };
 }
 
-// where every tree of the survey stands: x, foot, z, height and kind.
-function grow({ grove: [x, y, z], parts: { trees } }) {
-  const count = trees.length / 8;
+// where every plant of the survey stands, as deck/flora.js wants it.
+async function grow({ grove: [x, y, z], parts: { trees } }, turn) {
+  const count = trees.length / 9;
   const out = [];
   let i = 0,
     j = 0,
     up = 0;
   for (let n = 0; n < count; n++) {
-    const step = (row) => trees[row * count + n] + 256 * trees[(row + 3) * count + n];
+    if (n % 4096 === 0) await turn();
+    const byte = (row) => trees[row * count + n],
+      step = (row) => byte(row) + 256 * byte(row + 3);
     i = (i + step(0)) & 65535;
     up = (up + step(1)) & 65535;
     j = (j + step(2)) & 65535;
-    out.push([x + i / 4, y + up / 8, z + j / 4, trees[6 * count + n] / 4, trees[7 * count + n]]);
+    const side = (i ^ j) & 1 ? 1 : -1;
+    out.push([x + i / 4, y + up / 8, z + j / 4, byte(6) / 5, byte(7) / 2, side, byte(8) / 200, n]);
   }
   return out;
+}
+
+// a bit for each plant and stretch of road tells whether the one can be seen from the other.
+export function sight({ trees, sights }) {
+  const row = (sights.length * 9) / trees.length;
+  return (plant, stretch) => (sights[plant[7] * row + (stretch >> 3)] >> (stretch & 7)) & 1;
 }
 
 export async function loadLand(key, turn) {
@@ -185,7 +194,7 @@ export async function loadLand(key, turn) {
     picture(key + "-near.webp"),
     picture(key + "-far.webp"),
   ]);
-  return { ...head, ...(await unfold(head, turn)), trees: grow(head), pictures: { near, far } };
+  return { ...head, ...(await unfold(head, turn)), trees: await grow(head, turn), pictures: { near, far } };
 }
 
 const vertexShader = `
@@ -211,27 +220,47 @@ const fragmentShader = `
   varying vec3 facing;
   varying float roof;
 
-  // the picture from above around the circuit, and the one around the horizon beyond it.
-  vec3 survey(vec2 p) {
-    vec2 at = (p - nearBox.xy) * nearBox.zw;
-    vec2 edge = min(at, 1. - at) / nearBox.zw;
-    // its two sides meet in the north, so the size of a pixel comes from the ground.
-    vec2 way = p - farRing.xy, u = dFdx(p), v = dFdy(p), turn = vec2(-way.y, way.x) / 6.283185;
+  // the country around the horizon. its two sides meet in the north, so the size of a pixel comes from the ground.
+  vec3 country(vec2 p, vec2 u, vec2 v) {
+    vec2 way = p - farRing.xy, turn = vec2(-way.y, way.x) / 6.283185;
     float r = dot(way, way);
     mat2 spread = mat2(turn, way * farRing.w) / r;
     vec2 ring = vec2(atan(way.x, -way.y) / 6.283185, .5 * log(r / (farRing.z * farRing.z)) * farRing.w);
-    vec3 wide = textureGrad(far, ring, u * spread, v * spread).rgb;
-    return mix(wide, meadow(p), smoothstep(0., 60., min(edge.x, edge.y)));
+    return textureGrad(far, ring, u * spread, v * spread).rgb;
   }
 
   void main() {
-    vec3 across = dFdx(world), down = dFdy(world), tone = survey(world.xz);
-    vec3 grass = sward(tone * .52 * blades(world.xz, across.xz, down.xz), world);
-    // between the tops of a forest the eye falls into its shade, and even more under its edge.
-    float crowns = texture2D(lawn, world.xz / 63.).g * 2.4 + texture2D(lawn, world.zx / 210.).g;
-    float steep = 1. - smoothstep(.35, .8, abs(normalize(cross(across, down)).y));
-    vec3 colour = mix(grass, tone * .35 * crowns * (1. - .85 * steep), min(1., roof * 5.));
-    vec3 n = normalize(facing);
+    vec2 p = world.xz, u = dFdx(p), v = dFdy(p), at = (p - nearBox.xy) * nearBox.zw, edge = min(at, 1. - at) / nearBox.zw;
+    float inside = smoothstep(0., 60., min(edge.x, edge.y)), wood = min(1., roof * 9.), rise = fwidth(world.y);
+    float level = 3. + lodShift + .5 * log2(max(dot(u, u), dot(v, v)));
+    vec3 n = normalize(facing), tone = meadow(p), colour = vec3(0.);
+    if (inside < 1.) tone = mix(country(p, u, v), tone, inside);
+    if (wood < 1.) {
+      // some metres of dry grass, then some of clover. on a slope the mower goes along it, there and back.
+      float patches = textureLod(lawn, p / 170., level - 1.4).g;
+      vec3 grass = tone * mix(vec3(1.17, 1.04, .86), vec3(.83, .96, .9), smoothstep(.18, .32, patches));
+      // nobody mows a dry meadow. its old grass stands in dark tufts, and between them lies pale straw and bare ground.
+      float dry = smoothstep(.95, 1.12, tone.r / tone.g) * smoothstep(.8, .6, tone.b / tone.g);
+      grass *= 1. + (1. - dry) * .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * smoothstep(.7, .2, rise);
+      if (dry > 0.) {
+        float tufts = textureLod(lawn, vec2(.8 * p.x - .6 * p.y, .6 * p.x + .8 * p.y) / 40., max(2.8, level + .7)).g;
+        grass *= mix(vec3(1.), mix(vec3(1.3, 1.22, 1.1), vec3(.4, .46, .36), smoothstep(.525, .57, tufts)), dry);
+      }
+      colour = sward(grass * .52 * blades(p, u, v), world);
+      // where the survey is grey the ground is bare. it has one colour for some metres, so stones and tufts break the edge.
+      float grey = tone.b / tone.g;
+      if (grey > .42) {
+        float light = dot(tone, vec3(.21, .72, .07)), stones = textureLod(lawn, p / 9.7, max(1., level + 2.7)).g / .514;
+        colour = mix(colour, colour * light * vec3(.94, 1.17, .4) / tone, smoothstep(.42, .55, grey));
+        colour = mix(colour, light * vec3(1.08, 1., .85) * (.24 + .3 * stones), smoothstep(.56, .66, grey + .4 * (stones - 1.)));
+      }
+      colour *= 1. - wood;
+    }
+    if (wood > 0.) {
+      // between the tops of a forest the eye falls into its shade. behind its first trees it is dark.
+      float crowns = textureLod(lawn, p / 63., level).g * 2.4 + textureLod(lawn, p.yx / 210., level - 1.7).g;
+      colour += wood * tone * .35 * crowns * mix(.26, 1., smoothstep(.5, 1., roof));
+    }
     vec2 open = reach(world);
     vec3 shine = ambient(n) * open.y + sunlight * (max(0., dot(n, sun)) * open.x);
     gl_FragColor = vec4(air(colour * shine, world), 1.);
@@ -279,10 +308,11 @@ export function layLand(ctx, land) {
   let shown;
   return function show({ position: { x, z } }) {
     const away = ({ x: px, z: pz }) => (px - x) ** 2 + (pz - z) ** 2;
-    const near = middles.reduce((best, p) => (away(p) < away(best) ? p : best));
-    if (near === shown) return;
+    const near = middles.reduce((best, p, n) => (away(p) < away(middles[best]) ? n : best), 0);
+    if (near === shown) return near;
     shown = near;
-    const at = middles.indexOf(near) * row;
+    const at = near * row;
     meshes.forEach((mesh, n) => (mesh.visible = !!((parts.views[at + (n >> 3)] >> (n & 7)) & 1)));
+    return near;
   };
 }

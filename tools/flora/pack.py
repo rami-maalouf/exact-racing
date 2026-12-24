@@ -8,14 +8,17 @@
 # flora-sun.webp: how much more light the sun of this circuit brings to each point.
 # leaves.webp: the clumps for the plants beside the road, one square under the other.
 # flora.bin and flora.json: those plants as cards with their light, and a table of the kinds.
-import json, pathlib, sys
+import itertools, json, pathlib, sys
 import numpy as np, OpenEXR
 from PIL import Image
 from scipy import ndimage as nd
-import grow
+from scipy.optimize import linprog
+import grow, forest
 
 folder, name = pathlib.Path(sys.argv[1]), sys.argv[2]
 spec = grow.sets[name]
+gain = spec.get("gain", 1)  # a circuit whose ground is brighter than in nature needs brighter plants. one number, or one for each kind.
+gains = lambda kind: gain.get(kind, 1) if isinstance(gain, dict) else gain
 deck = pathlib.Path(__file__).resolve().parents[2] / "deck" / spec["deck"]
 bearing, height = np.radians(spec["sun"])
 sun = np.array([np.sin(bearing) * np.cos(height), np.cos(bearing) * np.cos(height), np.sin(height)])
@@ -31,33 +34,59 @@ def bleed(colour, alpha):
     near = nd.distance_transform_edt(alpha < 0.5, return_distances=False, return_indices=True)
     return colour[tuple(near)]
 
-def octagon(points):
-    """eight corners around some points, with sides that lean by 45 degrees."""
-    a = np.arange(8) * np.pi / 4
-    n = np.stack([np.cos(a), np.sin(a)], 1)
-    far = (points @ n.T).max(0)
-    corners = []
-    for k in range(8):
-        m = np.stack([n[k], n[(k + 1) % 8]])
-        corners.append(np.linalg.solve(m, [far[k], far[(k + 1) % 8]]))
-    return np.array(corners)
-
 def waxed(colour):
     """leaves with a skin that shines a little, so that their green is softer. flowers and wood stay as they are."""
-    wax = spec.get("wax", 0) * (colour[..., 1:2] > colour[..., :1] * 0.9)
+    if "wax" not in spec: return colour
+    wax = spec["wax"] * (colour[..., 1:2] > colour[..., :1] * 0.9)
     return colour * (1 - wax) + (colour @ luma)[..., None] * [0.96, 1.0, 0.94] * wax
 
 # --- the plants from all sides
 PAD, WIDE = 3, 1024
+
+def rim(alpha):
+    """the first and the last leaf in each row of a picture, from the ground up."""
+    shown = ((alpha > 0.5) | (nd.gaussian_filter(alpha, 2) > 0.3))[::-1]
+    rows = np.nonzero(shown.any(1))[0]
+    return rows, shown[rows].argmax(1), shown.shape[1] - shown[rows, ::-1].argmax(1)
+
+def core(alpha):
+    """the longest part of each row that is full of leaves."""
+    full = nd.gaussian_filter(alpha, 5)[::-1] > 0.36
+    rows = np.nonzero(full.any(1))[0]
+    runs = [max(np.split(x, np.nonzero(np.diff(x) > 1)[0] + 1), key=len) for x in (np.nonzero(full[y])[0] for y in rows)]
+    return rows, nd.maximum_filter1d([r[0] for r in runs], 3), nd.minimum_filter1d([r[-1] + 1 for r in runs], 3)
+
+CUT = 12  # a leaf that sticks out of the rim costs as much as this many empty points inside.
+
+def shape(views, inside):
+    """a shape for each view of a plant, from four levels with a left and a right end. the core is the largest one inside
+    of the leaves, and the rim is the smallest one around them. all views have the same levels, so that two of them can mix."""
+    size, best = views[0].shape, (-np.inf, np.zeros(4), np.zeros((len(views), 8)))
+    parts = [(core if inside else rim)(alpha) for alpha in views]
+    if min(len(rows) for rows, *_ in parts) > 5:
+        low, top = (f(rows[k] for rows, *_ in parts) for f, k in (((max, 0), (min, -1)) if inside else ((min, 0), (max, -1))))
+        for levels in itertools.combinations(np.unique(np.linspace(low, top, 9 if inside else 13).astype(int)), 4):
+            if not inside and (levels[0], levels[3]) != (low, top): continue
+            area, ends = 0, []
+            for rows, left, right in parts:
+                mine = (rows >= levels[0]) & (rows <= levels[3])
+                share = np.stack([np.interp(rows[mine], levels, one) for one in np.eye(4)], 1)
+                none, wide, over = np.zeros_like(share), np.concatenate([-share.sum(0), share.sum(0)]), -np.eye(len(share))
+                if inside: found = linprog(-wide, np.block([[-share, none], [none, share], [np.eye(4), -np.eye(4)]]), np.concatenate([-left[mine], right[mine], np.zeros(4)]), bounds=(None, None))
+                else: found = linprog(np.concatenate([wide, np.full(2 * len(share), CUT)]), np.block([[share, none, over, 0 * over], [none, -share, 0 * over, over]]), np.concatenate([left[mine], -right[mine]]), bounds=[(None, None)] * 8 + [(0, None)] * (2 * len(share)))
+                if not found.success: break
+                area -= found.fun; ends.append(found.x[:8])
+            if len(ends) == len(parts) and area > best[0]: best = area, np.array(levels) + 0.5, np.array(ends)
+    return np.round(best[1] / size[0], 3).tolist(), np.round(best[2].reshape(-1, 2, 4) / size[1] * 2 - 1, 3).tolist()
+
 cells, table, mean, outline = [], {}, {}, {}
 for kind, (views, tall) in spec["kinds"].items():
     half, high, _ = np.load(folder / f"{kind}.npy")
     shots, bounds = [], []
     for view in range(views):
-        sky, alpha = read(folder / f"{kind}-{view}-sky.exr"); lit, _ = read(folder / f"{kind}-{view}-sun.exr")
+        (sky, alpha), (lit, _) = (read(folder / f"{kind}-{view}-{light}.exr") for light in ("sky", "sun"))
         across = np.nonzero(alpha.max(0) > 0.05)[0]
-        gain = spec.get("gain", {}).get(kind, 1)
-        bounds.append((across[0], across[-1] + 1)); shots.append((waxed(sky) * gain, lit * gain, alpha))
+        bounds.append((across[0], across[-1] + 1)); shots.append((waxed(sky) * gains(kind), lit * gains(kind), alpha))
     scale = shots[0][0].shape[0] / high  # pixels to a metre
     middle = shots[0][0].shape[1] / 2
     reach = max(b - a for a, b in bounds) / 2 / scale
@@ -67,7 +96,7 @@ for kind, (views, tall) in spec["kinds"].items():
         row, column = np.nonzero((alpha > 0.5) & (tint[..., 1] > tint[..., 0]))
         outline[kind].append(np.stack([(column + 0.5 - middle) / scale, high - (row + 0.5) / scale], 1))
     size = (round(reach * 2 * tall / high) + 2 * PAD, tall + 2 * PAD)
-    rows, points = [], []
+    rows = []
     total = [np.zeros(3), np.zeros(3), 0]
     for view, (sky, lit, alpha) in enumerate(shots):
         shift = (sum(bounds[view]) / 2 - middle) / scale
@@ -84,12 +113,8 @@ for kind, (views, tall) in spec["kinds"].items():
         share = (shine @ luma) / np.maximum(colour @ luma, 2e-3)
         rows.append([len(cells), round(float(shift / high), 4)])
         cells.append((size, bleed(colour, a), bleed(share, a), a))
-        py, px = np.nonzero(a > 0.08)
-        points.append(np.stack([((px + 0.5) / size[0] - 0.5) * 2 * size[0] / (size[0] - 2 * PAD), 1 - (py + 0.5 - PAD) / tall], 1))
-    points = np.concatenate(points)
-    if views < 8: points = np.concatenate([points, points * [-1, 1]])
     mean[kind] = total[0] / total[2], total[1] / total[2]
-    table[kind] = {"views": rows, "wide": round(float(reach / high), 4), "hull": np.round(octagon(points), 3).tolist(), "size": size}
+    table[kind] = {"views": rows, "wide": round(float(reach / high), 4), "size": size}
 order = sorted(range(len(cells)), key=lambda i: -cells[i][0][1])
 x = y = shelf = 0
 spots = {}
@@ -112,16 +137,16 @@ side, strip, layers = spec["leaf"], [], []
 asked = list(dict.fromkeys(l for k in spec["kinds"] if k in grow.dresses for l in grow.dresses[k](grow.kinds[k]()).layers))
 tone = {}
 for layer in asked:
-    colour, alpha = read(folder / f"clump-{layer}-0-sky.exr")
+    colour, alpha = read(folder / f"clump-{layer}-0-sky.exr"); colour = colour * gains("leaf")
     step = alpha.shape[0] // side
     pool = lambda plane: plane[: side * step, : side * step].reshape(side, step, side, step, -1).mean((1, 3))
     a = pool(alpha[..., None])[..., 0]
     c = waxed(bleed(pool(colour * alpha[..., None]) / np.maximum(a, 1e-3)[..., None], a))
     tone[layer] = c[a > 0.5].mean(0)
     strip.append(np.dstack([byte(encode(c)), byte(a)])); layers.append(layer)
-for layer, file in (("bark", "pine_bark"), ("scars", "palm_tree_bark")):
-    scan = Image.open(pathlib.Path("/Volumes/Exact/cache/realism/flora") / f"{file}.jpg").convert("RGB").resize((side, side), Image.LANCZOS)
-    c = np.asarray(scan) / 255.0
+wears = {kind: grow.skins.get(kind, "bark") for kind in spec["kinds"] if kind in grow.dresses}
+for layer in dict.fromkeys(wears.values()):
+    c = grow.barks[layer](side)
     tone[layer] = ((c + 0.055) / 1.055).__pow__(2.4).mean((0, 1))
     strip.append(np.dstack([byte(c), np.full((side, side), 255, np.uint8)])); layers.append(layer)
 Image.fromarray(np.concatenate(strip)).save(deck / "leaves.webp", quality=72, method=6, alpha_quality=60, exact=True)
@@ -183,7 +208,7 @@ for kind in spec["kinds"]:
     print(f"{kind}: the crown grows by {grown[0]:.2f} across and {grown[2]:.2f} up")
     # wood: a round trunk, four sides for limbs, and a cross of ribbons for what is thinner than a hand.
     wood = [], [], []
-    for line, radius, _ in plant.tubes:
+    for line, radius, _ in getattr(plant, "bare", plant.tubes):
         thick = radius.max() / h
         sides, steps = (8, 9) if thick > 0.02 else (4, 3) if thick > 0.009 else (2, 1)
         pick = np.round(np.linspace(0, len(line) - 1, min(steps, len(line) - 1) + 1)).astype(int)
@@ -192,7 +217,7 @@ for kind in spec["kinds"]:
         else:
             along = grow.unit(line[pick][1:] - line[pick][:-1]); u = grow.unit(np.cross(along, [0.2, 0.3, 0.9])) * radius[pick].mean() * 1.6
             faces = np.stack([line[pick][:-1] - u, line[pick][:-1] + u, line[pick][1:] + u, line[pick][1:] - u], 1); uv = np.tile([[0, 0], [1, 0], [1, 1], [0, 1]], (len(faces), 1, 1)).astype(float)
-        wood[0].append(faces); wood[1].append(np.stack([uv[..., 0], uv[..., 1] * (0.8 if kind != "palm" else 0.5)], -1)); wood[2].append(np.full(len(faces), layers.index("scars" if kind == "palm" else "bark")))
+        wood[0].append(faces); wood[1].append(np.stack([uv[..., 0], uv[..., 1] * (0.8 if kind != "palm" else 0.5)], -1)); wood[2].append(np.full(len(faces), layers.index(wears[kind])))
     trunk, wrap, skin = (np.concatenate(w) if w else np.zeros((0, 4, d)[:n]) for w, d, n in zip(wood, (3, 2, 0), (3, 3, 1)))
     leaves, _ = grow.faces(plant)
     blockers = np.concatenate([leaves, plant.wood(8)[0]]) if len(plant.tubes) else leaves
@@ -224,8 +249,14 @@ rows = {}
 for kind, t in table.items():
     views = t["views"]
     if len(views) == 5: views = views + [[views[8 - k][0], views[8 - k][1], -1] for k in (5, 6, 7)]
-    rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "hull": [[round(x * (t["size"][0] - 2 * PAD) / t["size"][0], 3), y] for x, y in t["hull"]], "near": kinds.get(kind)}
-(deck / "flora.json").write_text(json.dumps({"sun": round(strong, 3), "leaf": side, "layers": len(layers), "kinds": rows}, separators=(",", ":")))
+    # the levels of the rim and of the core, then for each view their left and right ends.
+    pictures = sorted({i for i, *_ in views}); alphas = [cells[i][3] for i in pictures]
+    (high, wide), (low, slim) = shape(alphas, False), shape(alphas, True)
+    strips = [high, low] + [ends for i, *_ in views for ends in wide[pictures.index(i)] + slim[pictures.index(i)]]
+    rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "strips": strips, "near": kinds.get(kind)}
+# light that comes through a leaf is yellower than light that it sends back.
+warm = np.sum([mean[k][1] for k in kinds], 0) / np.sum([mean[k][0] for k in kinds], 0)
+(deck / "flora.json").write_text(json.dumps({"sun": round(strong, 3), "warm": np.round(warm / (warm @ luma), 3).tolist(), "through": spec.get("through", (0, 0, 0)), "bearing": spec["sun"][0], "leaf": side, "layers": len(layers), "kinds": rows}, separators=(",", ":")))
 (folder / "crowns.json").write_text(json.dumps(crowns))
 for f in ("flora.webp", "flora-sun.webp", "leaves.webp", "flora.bin", "flora.json"): print(f, (deck / f).stat().st_size)
 print("sheet", WIDE, tall, "sun up to", round(strong, 2), {k: v[1] for k, v in kinds.items()})
