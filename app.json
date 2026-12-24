@@ -110,6 +110,13 @@
         {"link":{"rel":"modulepreload","href":"./deck/marks.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/particles.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/warmup.js"}},
+        {"link":{"rel":"modulepreload","href":"./gpu-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./gpu.js"}},
+        {"link":{"rel":"modulepreload","href":"./timer-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./documents-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./input-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./frames.js"}},
+        {"link":{"rel":"preload","as":"fetch","href":"./gpu_bg.wasm","crossorigin":"anonymous"}},
         {"script":{"type":"module","src":"./deck/racing.js"}}
       ]
     }
