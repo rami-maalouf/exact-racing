@@ -17,8 +17,8 @@ export function depthFor(renderer, part) {
   else renderer.getContext().depthRange(1 - to, 1 - from);
 }
 
-// the samples for each pixel, along one side of the picture.
-const part = 0.8;
+// the samples for each pixel, along one side of the picture. the frames add up to the rest.
+const part = 0.72;
 
 // how the frames add up: the number of frames that count when the camera
 // stands and when it moves, how much one sample covers, how little samples differ
@@ -584,8 +584,6 @@ export function picture(renderer) {
   // share below one draws fewer samples for the same picture.
   function draw(paint, camera, view, moving, share, dt) {
     open.value = fresh || dt <= 0 ? 0 : shutter.value / dt;
-    // what moves loses its fine detail anyway. fewer samples pay for the lines.
-    if (open.value) share *= 0.9;
     const width = Math.round(drawn.width * share),
       height = Math.round(drawn.height * share);
     const k = ++turn.value & 1,
