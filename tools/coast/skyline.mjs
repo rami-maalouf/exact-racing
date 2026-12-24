@@ -36,10 +36,15 @@ async function scan({ WIDE, TALL, RING }) {
 
   // the heaps, the mill and the birds stand in the water, so they have a mirror of their own.
   const named = (name) => scene.getObjectByName(name);
-  const town = named("town").geometry, sunk = new Set();
+  const sunk = new Set();
   const own = named("sunk town").geometry.index.array;
   for (let i = 0; i < own.length; i += 3) sunk.add(own[i] + ":" + own[i + 1]);
-  town.setIndex(Array.from(town.index.array).filter((_, i, all) => !sunk.has(all[i - (i % 3)] + ":" + all[i - (i % 3) + 1])));
+  scene.traverse(({ name, geometry }) => {
+    if (name !== "town") return;
+    const { start, count } = geometry.drawRange;
+    const part = Array.from(geometry.index.array.subarray(start, start + count));
+    geometry.setIndex(part.filter((_, i) => !sunk.has(part[i - (i % 3)] + ":" + part[i - (i % 3) + 1]))).setDrawRange(0, Infinity);
+  });
   named("tubes").geometry.instanceCount -= named("sunk tubes").geometry.instanceCount;
   for (const name of ["still water", "sails", "sunk sails", "sunk town", "sunk tubes"]) named(name).visible = false;
 

@@ -17,7 +17,8 @@ import grow, forest
 
 folder, name = pathlib.Path(sys.argv[1]), sys.argv[2]
 spec = grow.sets[name]
-gain = spec.get("gain", 1)  # a circuit whose ground is brighter than in nature needs brighter plants
+gain = spec.get("gain", 1)  # a circuit whose ground is brighter than in nature needs brighter plants. one number, or one for each kind.
+gains = lambda kind: gain.get(kind, 1) if isinstance(gain, dict) else gain
 deck = pathlib.Path(__file__).resolve().parents[2] / "deck" / spec["deck"]
 bearing, height = np.radians(spec["sun"])
 sun = np.array([np.sin(bearing) * np.cos(height), np.cos(bearing) * np.cos(height), np.sin(height)])
@@ -32,6 +33,12 @@ def bleed(colour, alpha):
     """carry the colour of the edge outwards, so a soft edge never mixes with black."""
     near = nd.distance_transform_edt(alpha < 0.5, return_distances=False, return_indices=True)
     return colour[tuple(near)]
+
+def waxed(colour):
+    """leaves with a skin that shines a little, so that their green is softer. flowers and wood stay as they are."""
+    if "wax" not in spec: return colour
+    wax = spec["wax"] * (colour[..., 1:2] > colour[..., :1] * 0.9)
+    return colour * (1 - wax) + (colour @ luma)[..., None] * [0.96, 1.0, 0.94] * wax
 
 # --- the plants from all sides
 PAD, WIDE = 3, 1024
@@ -78,9 +85,8 @@ for kind, (views, tall) in spec["kinds"].items():
     shots, bounds = [], []
     for view in range(views):
         (sky, alpha), (lit, _) = (read(folder / f"{kind}-{view}-{light}.exr") for light in ("sky", "sun"))
-        sky, lit = sky * gain, lit * gain
         across = np.nonzero(alpha.max(0) > 0.05)[0]
-        bounds.append((across[0], across[-1] + 1)); shots.append((sky, lit, alpha))
+        bounds.append((across[0], across[-1] + 1)); shots.append((waxed(sky) * gains(kind), lit * gains(kind), alpha))
     scale = shots[0][0].shape[0] / high  # pixels to a metre
     middle = shots[0][0].shape[1] / 2
     reach = max(b - a for a, b in bounds) / 2 / scale
@@ -131,11 +137,11 @@ side, strip, layers = spec["leaf"], [], []
 asked = list(dict.fromkeys(l for k in spec["kinds"] if k in grow.dresses for l in grow.dresses[k](grow.kinds[k]()).layers))
 tone = {}
 for layer in asked:
-    colour, alpha = read(folder / f"clump-{layer}-0-sky.exr"); colour = colour * gain
+    colour, alpha = read(folder / f"clump-{layer}-0-sky.exr"); colour = colour * gains("leaf")
     step = alpha.shape[0] // side
     pool = lambda plane: plane[: side * step, : side * step].reshape(side, step, side, step, -1).mean((1, 3))
     a = pool(alpha[..., None])[..., 0]
-    c = bleed(pool(colour * alpha[..., None]) / np.maximum(a, 1e-3)[..., None], a)
+    c = waxed(bleed(pool(colour * alpha[..., None]) / np.maximum(a, 1e-3)[..., None], a))
     tone[layer] = c[a > 0.5].mean(0)
     strip.append(np.dstack([byte(encode(c)), byte(a)])); layers.append(layer)
 wears = {kind: grow.skins.get(kind, "bark") for kind in spec["kinds"] if kind in grow.dresses}

@@ -369,6 +369,8 @@ skins = {"palm": "scars"}
 sets = {
     "aurelia": {
         "deck": "aurelia", "sun": (243, 16), "leaf": 160,
+        # how much paler than the drawn leaves: in the last sun dust and wax make them shine. the wax sends its share back without the green.
+        "gain": {"umbrella": 2.3, "umbrella-tall": 2.3, "cypress": 3.8, "cypress-young": 3.8, "palm": 1.8, "oak": 3.0, "bush": 3.6, "olive": 1.6}, "wax": 0.26,
         "kinds": {"umbrella": (8, 168), "umbrella-tall": (8, 176), "cypress": (5, 184), "cypress-young": (5, 128), "palm": (5, 168), "olive": (5, 104), "oak": (5, 120), "bush": (5, 60), "oleander": (5, 80), "oleander-white": (5, 80), "agave": (5, 48)},
     },
 }

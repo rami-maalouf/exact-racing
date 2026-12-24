@@ -77,6 +77,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/aurelia/roadside.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/aurelia/land.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/aurelia/boulders.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/aurelia/cliff.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/flora.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/wind.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/crowd.js"}},
@@ -109,6 +110,13 @@
         {"link":{"rel":"modulepreload","href":"./deck/marks.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/particles.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/warmup.js"}},
+        {"link":{"rel":"modulepreload","href":"./gpu-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./gpu.js"}},
+        {"link":{"rel":"modulepreload","href":"./timer-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./documents-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./input-glue.js"}},
+        {"link":{"rel":"modulepreload","href":"./frames.js"}},
+        {"link":{"rel":"preload","as":"fetch","href":"./gpu_bg.wasm","crossorigin":"anonymous"}},
         {"script":{"type":"module","src":"./deck/racing.js"}}
       ]
     }
