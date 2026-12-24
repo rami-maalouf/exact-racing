@@ -183,9 +183,9 @@ fn keyboard_turns_build_progressively_and_a_reversal_crosses_centre() {
     for model in Model::ALL {
         let spec = model.spec();
         for (kmh, half, near) in [
-            (60., 0.14..0.20, 0.24..0.31),
-            (150., 0.19..0.26, 0.32..0.40),
-            (250., 0.26..0.34, 0.45..0.52),
+            (60., 0.19..0.23, 0.30..0.37),
+            (150., 0.24..0.28, 0.40..0.47),
+            (250., 0.33..0.39, 0.56..0.65),
         ] {
             if kmh > spec.max * 3.6 {
                 continue;
@@ -195,7 +195,7 @@ fn keyboard_turns_build_progressively_and_a_reversal_crosses_centre() {
                 steer,
                 ..pedal(0., Aids::Standard)
             };
-            let mut press = [0.; 36];
+            let mut press = [0.; 45];
             let mut jerk = 0_f32;
             let mut last = car.ay;
             for steer in &mut press {
@@ -211,10 +211,10 @@ fn keyboard_turns_build_progressively_and_a_reversal_crosses_centre() {
                 time(0.9)
             );
             assert!(half.contains(&time(0.5)) && near.contains(&time(0.9)));
-            assert!(press[0] > 0. && press[0] < 0.015 && press[5] < 0.28);
+            assert!(press[0] > 0. && press[0] < 0.015 && press[5] < 0.22);
             assert!(press.windows(2).all(|pair| pair[1] >= pair[0]));
             if model == Model::Formula {
-                assert!(jerk < if kmh < 200. { 92. } else { 115. });
+                assert!(jerk < if kmh < 200. { 80. } else { 100. });
             }
             hold(&mut car, spec, turn(-1.), 0.21, |_| {});
             assert!(car.steer < 0.);

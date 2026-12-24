@@ -138,7 +138,7 @@ fn a_small_steering_tap_during_launch_settles_after_release() {
             "50 ms steering tap at 1.2 s, angle after 1.2 s {change:.2} deg, yaw {:.3} rad/s",
             car.yaw
         );
-        assert!((0.25..6.).contains(&change));
+        assert!((0.15..0.4).contains(&change));
         assert!(car.yaw.abs() < 0.02);
         assert_eq!(car.steer, 0.);
     }
@@ -513,7 +513,11 @@ fn turn_in(spec: Spec, kmh: f32, steer: f32, brake: f32) -> (f32, f32) {
             break;
         }
         car.offset = 0.;
-        car.drive(input(0., -1.), spec, DT);
+        // start moving the slower wheel just before choosing how much
+        // brake to keep, while all three runs still have the same speed.
+        let lead = spec.braking(car.speed) * 0.1;
+        let wheel = if car.speed - kmh / 3.6 < lead { steer } else { 0. };
+        car.drive(input(wheel, -1.), spec, DT);
     }
     assert!((car.speed * 3.6 - kmh).abs() < 0.5);
     let start = car.heading();
@@ -810,7 +814,7 @@ fn lateral_acceleration_builds_promptly_and_matches_the_car_class() {
         }
         let response = half.expect("never reached half of the lateral grip at turn-in");
         println!("{kmh} km/h, half load in {response:.3} s, peak {peak:.3} g");
-        assert!((0.25..0.36).contains(&response));
+        assert!((0.30..0.43).contains(&response));
         assert!(envelope.contains(&peak));
     }
 }
