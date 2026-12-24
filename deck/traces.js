@@ -181,9 +181,12 @@ export function tyreTraces(scene) {
         if (near) throwUp(w, t, c, dt, track, a, y, b, vx, vz, sn, cs, slip, use, spinning);
         // rubber stays where the tyre slides under load. a tyre in the gravel digs.
         const loose = t.gravel > 0.5, weight = Math.min(1.5, t.load / 2.45);
+        // the electronics let a wheel go fourteen times in a second, so its line breaks into dashes.
+        const { help } = c.ride, bites = (14 * state.time + 0.23 * k) % 1 < 0.5;
+        const dash = bites * 0.14 * (t.x < 0 ? help.gas : help.brake) * smoothstep(c.speed, 3, 12);
         const mark = loose
           ? 0.34 + 0.3 * Math.min(1, slip / 8)
-          : t.grass > 0.4 ? 0 : 0.6 * smoothstep(use, 1.12, 2.4) * smoothstep(slip, 1.2, 7) * weight ** 0.7;
+          : t.grass > 0.4 ? 0 : Math.max(dash, 0.6 * smoothstep(use, 1.12, 2.4) * smoothstep(slip, 1.2, 7) * weight ** 0.7);
         lines.draw(w, a, y + (loose ? 0.03 : 0.012), b, cs * width, width * (p.bank * Math.cos(turn) - p.grade * Math.sin(turn)), sn * width, 1 - (1 - Math.min(0.85, mark)) ** (loose ? 1.4 : 2.2), loose ? stones[track.key] : null, dt * (Math.hypot(vx, vz) + 8));
       });
     });

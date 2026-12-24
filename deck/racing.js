@@ -748,7 +748,6 @@ function status(s) {
   hide("#direction", s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5);
   set("#direction", c.gear === 0 ? "Drive" : "Reverse");
   $(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
-  $(".lamps").childNodes.forEach((lamp, i) => lamp.classList.toggle("on", c[["abs", "tc", "esc"][i]] > 0.04));
   if (options.setup.live) live(c, vehicleId(s), performance.now());
   $(".pedals i").style.transform = "scaleX(" + c.brake + ")";
   $(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
@@ -932,6 +931,13 @@ function queue(now) {
   });
 }
 
+// a lamp lights at the moment at which you hear the electronics and feel them in the triggers.
+function lamps(car) {
+  if (!car?.ride || $("#hud").hidden) return;
+  const { brake, gas } = car.ride.help, work = [brake, gas, 5 * car.esc];
+  $(".lamps").childNodes.forEach((lamp, i) => lamp.classList.toggle("on", work[i] > 0.2));
+}
+
 const moment = between();
 let last = 0,
   owed = 0;
@@ -980,6 +986,7 @@ function tick(now) {
   show(!!view?.draw(shown.state, options, menu ? owed * breathe(now, owed) : owed, now, track, shown.ghost));
   engine.update(options.sound, shown.state, options, track, now);
   inputs.feel(now, shown.state);
+  lamps(shown.state.cars[0]);
   owed = 0;
   previous = state;
 }

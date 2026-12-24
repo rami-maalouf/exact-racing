@@ -48,18 +48,19 @@ export function instruments(parent, formula) {
     rect(x, y + 17, w, 10, "#17332f");
     rect(x, y + 17, w * T.MathUtils.clamp(c.throttle, 0, 1), 10, "#59ecb1");
   }
-  let last = -Infinity,
-    lastSpeed,
-    lastGear;
+  let last = -Infinity, read = -Infinity, lastGear, kmh, rpm;
   return (c, now, redline) => {
-    const kmh = Math.round(Math.hypot(c.speed, c.lateral) * 3.6);
-    const rpm = Math.round(c.rpm);
-    const gear = c.gear === 0 ? "R" : c.gear;
-    if (lastSpeed === kmh && lastGear === gear && now >= last && now - last < 50) return;
+    const gear = c.gear === 0 ? "R" : c.gear, since = (then) => (now < then ? Infinity : now - then);
+    if (gear === lastGear && since(last) < 48) return;
     last = now;
-    lastSpeed = kmh;
     lastGear = gear;
-    const ratio = rpm / redline;
+    // nobody can read a number that changes in every picture.
+    if (since(read) > 95) {
+      read = now;
+      kmh = Math.round(Math.hypot(c.speed, c.lateral) * 3.6);
+      rpm = Math.round(c.rpm / 10) * 10;
+    }
+    const ratio = c.rpm / redline;
     rect(0, 0, width, height, "#06101a");
     lights(ratio);
     if (formula) {
