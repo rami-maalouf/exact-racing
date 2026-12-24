@@ -1,5 +1,5 @@
-// records what stands around the salt pans of costa aurelia, for their mirror. the game draws its own scene from the
-// middle of the pans, once around. alpha is zero where the sky shows. run it again after a change of the scenery or the
+// records what stands around the salt pans and the lagoon of costa aurelia, for their mirror. the game draws its own scene
+// from the middle of the water, once around. alpha is zero where the sky shows. run it again after a change of the scenery or the
 // light, like tools/roadside.mjs.
 // usage: bun tools/coast/skyline.mjs
 import { execFileSync } from "node:child_process";
@@ -9,12 +9,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 import { chromium } from "../../.exact/checkout/node_modules/playwright-core/index.mjs";
+import { POND } from "../../deck/aurelia/lagoon.js";
 import { RING } from "../../deck/aurelia/saltworks.js";
 
 const deck = fileURLToPath(new URL("../../deck/", import.meta.url));
 const WIDE = 1536, TALL = 96;
 
-async function scan({ WIDE, TALL, RING }) {
+async function scan({ WIDE, TALL, rings }) {
   const T = await import("/deck/three.js");
   const { surveyed } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
@@ -38,6 +39,7 @@ async function scan({ WIDE, TALL, RING }) {
   // the heaps, the mill and the birds stand in the water, so they have a mirror of their own.
   const named = (name) => scene.getObjectByName(name);
   const sunk = new Set();
+  // both sheets of water share one list of these faces.
   const own = named("sunk town").geometry.index.array;
   for (let i = 0; i < own.length; i += 3) sunk.add(own[i] + ":" + own[i + 1]);
   scene.traverse(({ name, geometry }) => {
@@ -47,7 +49,8 @@ async function scan({ WIDE, TALL, RING }) {
     geometry.setIndex(part.filter((_, i) => !sunk.has(part[i - (i % 3)] + ":" + part[i - (i % 3) + 1]))).setDrawRange(0, Infinity);
   });
   named("tubes").geometry.instanceCount -= named("sunk tubes").geometry.instanceCount;
-  for (const name of ["still water", "sails", "sunk sails", "sunk town", "sunk tubes"]) named(name).visible = false;
+  const hidden = ["still water", "lagoon", "sails", "sunk sails", "sunk town", "sunk tubes"];
+  scene.traverse((o) => hidden.includes(o.name) && (o.visible = false));
 
   // twelve views of 30 degrees, four samples across and four up for each point.
   const VIEWS = 12, FINE = 4, near = 0.3, side = near * Math.tan(Math.PI / VIEWS);
@@ -55,7 +58,7 @@ async function scan({ WIDE, TALL, RING }) {
   const strip = new T.WebGLRenderTarget(WIDE, TALL, { depthBuffer: false });
   const camera = new T.PerspectiveCamera();
   camera.matrixAutoUpdate = false;
-  const high = (near * RING.tall) / Math.cos(Math.PI / VIEWS);
+  const high = (near * rings[0].tall) / Math.cos(Math.PI / VIEWS);
   camera.projectionMatrix.makePerspective(-side, side, high, 0, near, 32000);
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   const material = new T.ShaderMaterial({
@@ -79,8 +82,9 @@ async function scan({ WIDE, TALL, RING }) {
   });
   const flat = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   flat.frustumCulled = false;
-  const eye = new T.Vector3(RING.x, RING.eye, RING.z), up = new T.Vector3(0, 1, 0);
-  for (let k = 0; k < VIEWS; k++) {
+  const up = new T.Vector3(0, 1, 0), pictures = [];
+  for (let k = 0; k < VIEWS * rings.length; k++) {
+    const ring = rings[Math.floor(k / VIEWS)], eye = new T.Vector3(ring.x, ring.eye, ring.z);
     const a = ((k + 0.5) / VIEWS) * 2 * Math.PI;
     camera.matrix.lookAt(new T.Vector3(), new T.Vector3(Math.sin(a), 0, -Math.cos(a)), up).setPosition(eye);
     camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
@@ -88,17 +92,19 @@ async function scan({ WIDE, TALL, RING }) {
     update(0, camera, { phase: "menu", time: 0, cars: [] });
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
-    strip.viewport.set((k * WIDE) / VIEWS, 0, WIDE / VIEWS, TALL);
+    strip.viewport.set(((k % VIEWS) * WIDE) / VIEWS, 0, WIDE / VIEWS, TALL);
     renderer.setRenderTarget(strip);
     renderer.autoClear = false;
     renderer.render(flat, camera);
     renderer.autoClear = true;
+    if (k % VIEWS < VIEWS - 1) continue;
+    const data = new Uint8Array(WIDE * TALL * 4);
+    renderer.readRenderTargetPixels(strip, 0, 0, WIDE, TALL, data);
+    let text = "";
+    for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768));
+    pictures.push(btoa(text));
   }
-  const data = new Uint8Array(WIDE * TALL * 4);
-  renderer.readRenderTargetPixels(strip, 0, 0, WIDE, TALL, data);
-  let text = "";
-  for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768));
-  return btoa(text);
+  return pictures;
 }
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -112,7 +118,14 @@ try {
     return route.fulfill({ path: join(deck, pathname.slice(6)) });
   });
   await page.goto("https://race.invalid/deck/credits.txt");
-  const data = Buffer.from(await page.evaluate(scan, { WIDE, TALL, RING }), "base64");
+  const pictures = await page.evaluate(scan, { WIDE, TALL, rings: [RING, POND] });
+  pictures.forEach((text, i) => save(["skyline", "shoreline"][i], Buffer.from(text, "base64")));
+} finally {
+  await browser.close();
+  rmSync(folder, { recursive: true });
+}
+
+function save(name, data) {
   // the sky takes the colour of what stands below it, so that no dark edge shows around the roofs.
   for (let x = 0; x < WIDE; x++)
     for (let y = 1; y < TALL; y++) {
@@ -121,11 +134,8 @@ try {
     }
   const image = new PNG({ width: WIDE, height: TALL });
   for (let y = 0; y < TALL; y++) data.copy(image.data, (TALL - 1 - y) * WIDE * 4, y * WIDE * 4, (y + 1) * WIDE * 4);
-  const file = join(folder, "skyline.png"), out = join(deck, "aurelia/skyline.webp");
+  const file = join(folder, `${name}.png`), out = join(deck, `aurelia/${name}.webp`);
   writeFileSync(file, PNG.sync.write(image));
   execFileSync("cwebp", ["-quiet", "-exact", "-m", "6", "-q", "66", "-alpha_q", "60", file, "-o", out]);
-  console.log(`skyline ${WIDE} x ${TALL}, ${Math.round(readFileSync(out).length / 1000)} kB`);
-} finally {
-  await browser.close();
-  rmSync(folder, { recursive: true });
+  console.log(`${name} ${WIDE} x ${TALL}, ${Math.round(readFileSync(out).length / 1000)} kB`);
 }

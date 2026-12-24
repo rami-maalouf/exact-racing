@@ -38,6 +38,9 @@ islet = ring()
 # corner, the run to the hairpin, and a tongue of land for the mill. the water stands a little below the road.
 PAN = -0.42
 pans = [(22, -16), (22, -196)] + beside(216, 446, 23, 18.6) + beside(500, 688, 14, 16.8) + beside(688, 688, 1, 36) + beside(722, 722, 1, 38) + [(112, -58), (101, -34), (97, -16)]
+# a lagoon in the middle of the fields, where fishermen lower a net from a house on piles. its shore, clockwise from the
+# bend over the cafe, around the foot of the olive hill and along the low fields.
+lagoon = beside(822, 954, 22, 19.5) + [(338, -30), (352, -12), (346, 8), (342, 28), (347, 50), (360, 71), (378, 88), (400, 97), (396, 116), (364, 128), (330, 132), (302, 134), (276, 119), (247, 112), (216, 117), (188, 124), (167, 112), (157, 88), (158, 64), (170, 48)]
 def beach(inward, step=6.0):
     """corners along the edge of the pans, some metres inside of it."""
     line = np.array(pans + pans[:1]); spots = []
@@ -72,6 +75,11 @@ def scanned(x, z):
 def outline(x, z, w, d, turn):
     c, s = np.cos(turn), np.sin(turn)
     return [(x + u * c - v * s, z + u * s + v * c) for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))]
+
+def rise(x, z):
+    """the round hill of the lavender in the loop of the road. it is level under the farm on its top. lavender.js knows the same hill."""
+    t = np.clip((52 - np.hypot(x - 247, z + 58)) / 35, 0, 1)
+    return 4.6 * t * t * (3 - 2 * t)
 
 def land(cut=True):
     """heights over the road, metres to the middle of the road, and where the real ground is."""

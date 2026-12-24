@@ -4,6 +4,7 @@ import { farCoast } from "./aurelia/far.js";
 import { sea } from "./aurelia/sea.js";
 import { stillWater } from "./aurelia/stillwater.js";
 import { town } from "./aurelia/town.js";
+import { islands } from "./aurelia/isles.js";
 import { land } from "./aurelia/land.js";
 import { flora, loadFlora } from "./flora.js";
 import { crowd, loadCrowd } from "./crowd.js";
@@ -42,6 +43,7 @@ export function trunks(draw) {
 
 export async function coast(scene, turn) {
   farCoast(scene, strips);
+  islands(scene);
   await turn();
   const updateLand = land(scene, ground, rock);
   await turn();
@@ -49,7 +51,7 @@ export async function coast(scene, turn) {
   await turn();
   const ripples = await sea(scene, afloat, turn);
   await turn();
-  stillWater(scene, ground.pans, ripples);
+  stillWater(scene, ground, ripples);
   reflect(ripples);
   await turn();
   const updatePlants = await flora(scene, plants, garden, turn);

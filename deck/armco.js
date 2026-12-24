@@ -136,7 +136,7 @@ function strip(mesh, material) {
 // on the outside of a corner the red and white wall stays, half as high, under the upper tube.
 const STONE = 0xcfc4ae,
   CREAM = [232, 224, 206];
-const water = (s, side) => (side < 0 ? s > 1284 || s < 176 : (s > 145 && s < 445) || (s > 500 && s < 736));
+const water = (s, side) => (side < 0 ? s > 1284 || s < 176 : (s > 145 && s < 445) || (s > 500 && s < 736) || (s > 790 && s < 965));
 function open({ block, shadow, offset, pipes }, { a, b, side, middle, centre, length, padded, colour }) {
   const high = padded ? 0.52 : 0.18;
   block(centre, 0, 0, high / 2 - 0.05, padded ? 0.4 : 0.36, high + 0.1, length + 0.05, colour);

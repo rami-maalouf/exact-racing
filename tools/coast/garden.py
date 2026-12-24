@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy", "scipy", "pillow"]
+# dependencies = ["numpy", "scipy", "pillow", "scikit-image"]
 # ///
 # plants the near coast: palms on the promenade, umbrella pines over the road, olives
 # on the terraces, and in the old town a tree where the laser saw one.
@@ -12,12 +12,13 @@ from scipy import ndimage as nd
 from cliff import LOW, PX, places
 from geo import data, fetch
 from PIL import Image, ImageDraw
+from ground import shore
 from near import EAST, LASER, NORTH, SOUTH, STREET, WEST, Views, beside, grid, outline, scanned
 
 out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
 kinds = list(json.loads((out / "flora.json").read_text())["kinds"])
 near = np.load(data / "surface.npz")
-h, q, away, north, edge, pan = (near[k] for k in ("h", "q", "away", "north", "edge", "pan"))
+h, q, away, north, edge, pan, pool = (near[k] for k in ("h", "q", "away", "north", "edge", "pan", "pool"))
 dice = np.random.default_rng(12)
 slope = np.hypot(*np.gradient(nd.gaussian_filter(h, 0.8)))
 
@@ -27,14 +28,15 @@ pic = Image.new("1", (EAST - WEST, SOUTH - NORTH))
 for x, z, w, d, turn, *_ in town["houses"]:
     ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in outline(x, z, w + 1.2, d + 1.2, turn)], fill=1)
 for ring in ([(12, -4), (40, -4), (40, 104), (12, 104)], beside(742, 802, 5, 15) + beside(742, 802, 5, 32)[::-1], beside(1074, 1084, 2, -30) + beside(1074, 1084, 2, 31)[::-1], beside(653, 701, 6, -14) + beside(653, 701, 6, -29)[::-1], beside(973, 1023, 5, 14) + beside(973, 1023, 5, 29)[::-1],
-    beside(2084, 2262, 8, 13) + beside(2084, 2262, 8, 15.8)[::-1]):
+    beside(2084, 2262, 8, 13) + beside(2084, 2262, 8, 15.8)[::-1],
+    beside(1752, 2048, 12, 19.5) + [(190, 235), (222, 231), (262, 230), (298, 225)], beside(588, 642, 9, -19) + beside(650, 704, 27, -37) + beside(713, 983, 9, -19) + [(298, -89), (292, -118), (286, -147)]):
     ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in ring], fill=1)
 built = np.asarray(pic)
 rows = []
 
 def plant(kind, x, z, height, foot=None, gap=1.0, clear=14.6):
     """one plant, if nothing else stands there."""
-    if at(away, x, z) < clear or at(built, x, z) > 0 or at(pan, x, z) > -0.8: return
+    if at(away, x, z) < clear or at(built, x, z) > 0 or at(pan, x, z) > -0.8 or at(pool, x, z) > -1.6: return
     if any((x - r[0]) ** 2 + (z - r[2]) ** 2 < (gap * (height + r[3]) * 0.16) ** 2 for r in rows): return
     y = at(h, x, z) - 0.12 if foot is None else foot
     if foot is None and (at(edge, x, z) < 1.2 or at(slope, x, z) > 1.3): return
@@ -128,10 +130,18 @@ for (r, c), n, far in zip(spots.tolist(), seen, close):
     left -= len(rows) - before
 for first, last, side in ((1300, 1470, -15.6), (1712, 1800, -15.4), (1905, 2075, -15.6)):
     along("agave", first, last, 7, side, 0.9, 1.5, loose=0.8, gaps=0.3, gap=0.6)
-for first, last, side in ((62, 100, 15.6), (446, 500, 15.8), (850, 960, 15.8), (1190, 1300, 15.8), (1960, 2060, 15.8)):
+for first, last, side in ((62, 100, 15.6), (446, 500, 15.8), (854, 861, 15.8), (936, 960, 15.8), (1190, 1300, 15.8), (1960, 2060, 15.8)):
     along("oleander", first, last, 3, side, 1.7, 2.5, loose=0.3, gaps=0.12, gap=0.5)
 for first, last, side in ((1010, 1090, 15.8), (1400, 1470, 15.8)):
     along("oleander-white", first, last, 3, side, 1.6, 2.4, loose=0.3, gaps=0.15, gap=0.5)
+
+# --- the lagoon: pines that lean over the far shore, and scrub behind the reeds. the shore at the road stays open.
+for x, z, height in ((371, 134, 10.5), (383, 131, 12.0), (341, 138, 11.0), (296, 142, 12.5), (175, 128, 9.5), (166, 124, 11.0)): plant("umbrella", x, z, height)
+for x, z in ((321, 139), (324, 141), (152, 96), (150, 101)): plant("cypress", x, z, dice.uniform(8, 11), gap=0.3)
+for x, z in shore(pool, -3.4, 3.2):
+    if (z > 92 or x > 330) and dice.random() < 0.5: plant(str(dice.choice(["bush", "oleander", "olive"], p=[0.72, 0.2, 0.08])), x + dice.normal(0, 1), z + dice.normal(0, 1), dice.uniform(0.8, 1.7), gap=0.4)
+# flowers in long boxes on the terrace of the pits.
+for z in np.arange(6.2, 66, 2.8): rows.append([23.35, 4.9, float(z), float(dice.uniform(0.8, 1.15)), kinds.index("oleander"), int(dice.choice([-1, 1])), 0])
 
 # --- the golden rock: scrub on every step of it, small pines and cypresses along its edge, and what grows in the rubble.
 with np.load(data / "cliff.npz") as c: deep, line = c["depth"], [c[k] for k in ("foot", "along", "into")]
@@ -150,6 +160,12 @@ for r, c_ in steps[dice.permutation(len(steps))]:
     x, y, z = on(r, c_)
     size = min(0.55 + 0.45 * wide, 2.3) * dice.uniform(0.75, 1.15)
     if at(away, x, z) > 14.4: rows.append([float(x), float(y) - 0.12, float(z), float(size), kinds.index(str(dice.choice(["bush", "agave", "olive"], p=[0.84, 0.1, 0.06]))), int(dice.choice([-1, 1])), 0])
+# the farm in the lavender: cypresses at its corners, a plane and a pine that shade the yard, and a few olives. see FARM in lavender.js.
+for kind, u, v, tall in (("cypress", -13.6, -11.4, 11.0), ("cypress", 14.8, -10.4, 9.5), ("cypress", 16.4, -12.4, 12.0), ("umbrella", 9.6, 9.8, 9.0), ("oak", -12.6, 9.4, 7.2), ("olive", 14.6, -3.6, 4.2), ("olive", -16.0, -6.0, 4.4),
+    ("oleander", -8.4, 0.1, 1.9), ("oleander-white", 1.2, 0.0, 1.8), ("bush", 16.6, 12.0, 1.4), ("bush", -15.8, 11.8, 1.6), ("agave", 6.6, 5.0, 0.8), ("cypress-young", 23.0, 1.4, 5.2), ("cypress-young", 23.0, 9.6, 5.6), ("cypress-young", 30.0, 1.4, 5.4),
+    ("cypress-young", 30.0, 9.6, 5.0), ("cypress-young", 37.0, 1.4, 5.6), ("cypress-young", 37.0, 9.6, 5.3)):
+    x, z = 247 + u * np.cos(0.42) - v * np.sin(0.42), -58 + u * np.sin(0.42) + v * np.cos(0.42)
+    rows.append([x, at(h, x, z) - 0.12, z, tall, kinds.index(kind), int(dice.choice([-1, 1])), 0])
 # where the rock comes out of the slope beside the last arches, a small dark wood closes the gap.
 for kind, x, z, tall in (("cypress", 405.6, -213.4, 10.5), ("cypress", 408.2, -215.6, 12.0), ("cypress-young", 403.4, -215.2, 6.4), ("umbrella", 399.0, -218.6, 7.5), ("oak", 395.2, -217.2, 4.6),
     ("bush", 401.6, -212.6, 1.7), ("bush", 407.6, -212.2, 1.5), ("bush", 410.0, -213.4, 1.9), ("bush", 397.8, -214.4, 1.6), ("bush", 393.4, -214.6, 1.8), ("olive", 391.5, -219.5, 4.2), ("olive", 396.5, -221.8, 4.6), ("bush", 398.6, -220.4, 1.9), ("bush", 402.0, -218.4, 1.8), ("cypress-young", 389.2, -217.6, 5.5), ("agave", 404.4, -211.4, 1.0), ("agave", 399.6, -212.6, 0.9)):

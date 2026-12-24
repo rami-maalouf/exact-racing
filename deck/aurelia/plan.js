@@ -2,8 +2,11 @@
 // in tools/coast lays the same list, so its picture always fits the walls.
 import { boat } from "./boats.js";
 import { along, cell, Mason, tone } from "./built.js";
+import { fishery } from "./lagoon.js";
+import { lavender } from "./lavender.js";
 import { arcade, roadside } from "./roadside.js";
 import { saltworks } from "./saltworks.js";
+import { vineyard } from "./vines.js";
 
 // the street on the quay wall stands this many metres above the road.
 const STREET = 4.3;
@@ -35,6 +38,28 @@ function lighthouse(mason, x, z, foot, size) {
   spin([[2.05, 13], [1.8, 17.4], [2.7, 18.2], [2.7, 18.6], [1.5, 18.6]], white);
   spin([[1.35, 18.6], [1.35, 21.2]], { ...white, skin: cell.modern, paint: [255, 236, 190], bay: (1.35 * Math.PI) / 8, storey: 2.6 });
   spin([[1.8, 21.2], [1.7, 21.5], [0.7, 22.7], [0.12, 23], [0.05, 24.6]], red);
+  // a door, and windows that climb with the stairs. they look at the road, which passes in the north.
+  const opening = (turn, low, high, wide, look) => {
+    const [s, c] = [Math.sin(turn), Math.cos(turn)];
+    const radius = (y) => 3.1 - (y - 1.2) * (y < 9 ? 0.0962 : 0.09) + 0.04;
+    const at = (u, y, out) => {
+      const r = (radius(y) + out) * size;
+      return [x + r * s + u * c, foot + y * size, z - r * c + u * s, u + wide / 2, y - low];
+    };
+    for (const [grow, out, more] of [[0.16, 0, { paint: [222, 210, 186] }], [0, 0.03, look]])
+      mason.toward([at(-wide / 2 - grow, low - grow, out), at(wide / 2 + grow, low - grow, out), at(wide / 2 + grow, high + grow, out), at(-wide / 2 - grow, high + grow, out)], [s, 0, -c], { skin: cell.plain, fine: 1, ...more });
+  };
+  const pane = { paint: [44, 54, 62] };
+  opening(0.18, 1.2, 3.4, 1.1, { skin: cell.door, bay: 1.1, storey: 2.2 });
+  for (const [turn, low] of [[-0.35, 5.2], [0.5, 8.4], [-0.2, 11.4], [0.35, 14.4]]) opening(turn, low, low + 1.05, 0.5, pane);
+  // the rail of the gallery.
+  const gallery = Array.from({ length: 13 }, (_, i) => [x + 2.6 * size * Math.sin((i * Math.PI) / 6), z - 2.6 * size * Math.cos((i * Math.PI) / 6)]);
+  gallery.forEach(([px, pz], i) => {
+    if (!i) return;
+    const [qx, qz] = gallery[i - 1];
+    mason.tubes.push([[px, foot + 18.6 * size, pz, 0.03], [px, foot + 19.7 * size, pz, 0.03], tone.iron]);
+    for (const y of [19.1, 19.7]) mason.tubes.push([[qx, foot + y * size, qz, 0.025], [px, foot + y * size, pz, 0.025], tone.iron]);
+  });
 }
 
 // boats at the quay of the old harbour with their sterns to the promenade, and some at anchor.
@@ -62,6 +87,9 @@ export function lay({ houses, quay, terraces, pans }) {
   fleet(mason, dice);
   roadside(mason, dice);
   saltworks(mason, pans, dice);
+  fishery(mason, dice);
+  vineyard(mason, dice);
+  lavender(mason, dice);
   // olives stand on low terraces, each held by a wall of dry stone.
   for (const [step, ...line] of terraces) {
     const points = [];

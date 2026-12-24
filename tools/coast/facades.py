@@ -18,7 +18,7 @@ paints = {
     "wall": ((0.80, 0.80, 0.80), 1.0), "shutter": ((0.80, 0.80, 0.80), 0.66), "frame": ((0.70, 0.66, 0.58), 0.33), "glass": ((0.022, 0.028, 0.034), 0.0),
     "curtain": ((0.42, 0.40, 0.36), 0.33), "stone": ((0.50, 0.41, 0.30), 0.33), "iron": ((0.030, 0.034, 0.040), 0.33), "wood": ((0.17, 0.085, 0.04), 0.33), "teal": ((0.045, 0.13, 0.12), 0.33),
     "dark": ((0.018, 0.016, 0.014), 0.33), "clay": ((0.40, 0.17, 0.09), 0.33), "leaf": ((0.045, 0.085, 0.022), 0.33), "bloom": ((0.55, 0.05, 0.11), 0.33), "white": ((0.78, 0.77, 0.74), 0.33),
-    "red": ((0.55, 0.06, 0.04), 0.33), "blue": ((0.05, 0.12, 0.30), 0.33), "yellow": ((0.75, 0.46, 0.09), 0.33), "metal": ((0.32, 0.33, 0.33), 0.33), "lamp": ((0.9, 0.62, 0.30), 0.33),
+    "red": ((0.55, 0.06, 0.04), 0.33), "blue": ((0.05, 0.12, 0.30), 0.33), "yellow": ((0.75, 0.46, 0.09), 0.33), "metal": ((0.32, 0.33, 0.33), 0.33), "lavender": ((0.21, 0.125, 0.46), 0.33), "sage": ((0.125, 0.15, 0.085), 0.33), "vine": ((0.29, 0.38, 0.12), 1.0), "lamp": ((0.9, 0.62, 0.30), 0.33),
 }
 # one mesh for each paint. a stone or a tile also gets a tone of its own.
 solids = {name: ([], []) for name in paints}
@@ -117,12 +117,19 @@ class Bay:
                 x = (x + w) % W
             y += h
         self.back("dark", -0.12)
-    def leaves(self, bloom, many=1500):
+    def leaves(self, bloom, many=1500, leaf="leaf"):
         """a wall under climbing plants."""
         self.back("leaf", -0.12)
         for _ in range(many):
             s = self.random.uniform(0.07, 0.17)
-            self.block("bloom" if self.random.random() < bloom else "leaf", self.random.uniform(0, W), self.random.uniform(0, H), self.random.uniform(-0.12, 0.1), s, s * 0.8, 0.012, tone=self.random.uniform(0.5, 1.7), tip=self.random.uniform(-1.1, 0.3), swing=self.random.uniform(-1, 1))
+            self.block("bloom" if self.random.random() < bloom else leaf, self.random.uniform(0, W), self.random.uniform(0, H), self.random.uniform(-0.12, 0.1), s, s * 0.8, 0.012, tone=self.random.uniform(0.5, 1.7), tip=self.random.uniform(-1.1, 0.3), swing=self.random.uniform(-1, 1))
+    def lavender(self):
+        """a row of lavender. the lowest 62 centimetres are its side with stems and flowers, above them are flowers as seen from the sky."""
+        self.back("sage", -0.10)
+        dice = self.random
+        for _ in range(900): self.block("sage", dice.uniform(0, W), dice.uniform(0, 0.36), dice.uniform(-0.1, 0.02), 0.022, dice.uniform(0.12, 0.26), 0.012, tone=dice.uniform(0.45, 1.5), swing=dice.uniform(-0.35, 0.35))
+        for _ in range(1500): self.block("lavender", dice.uniform(0, W), dice.triangular(0.2, 0.6, 0.48), dice.uniform(-0.06, 0.09), 0.03, dice.uniform(0.07, 0.15), 0.02, tone=dice.uniform(0.45, 1.5), swing=dice.uniform(-0.3, 0.3))
+        for _ in range(7000): self.block("lavender" if dice.random() < 0.86 else "sage", dice.uniform(0, W), dice.uniform(0.64, H), dice.uniform(-0.09, 0.09), dice.uniform(0.03, 0.05), dice.uniform(0.04, 0.09), 0.02, tone=dice.uniform(0.4, 1.55), swing=dice.uniform(-1.5, 1.5))
     def tiles(self, rows=9, across=14, spread=0.4):
         """roman tiles, seen square to the roof. the next roof pitch is the shader's work."""
         step, long = W / across, H / rows
@@ -179,13 +186,13 @@ def cells():
     b(3, 6, storeys=3).stones(5, 1.0, joint=0.012, rough=0.004, spread=0.12, paint="white")
     b(4, 6, storeys=3).stones(26, 0.13, joint=0.012, rough=0.006, spread=0.2)
     b(5, 6, storeys=3).leaves(0.62)
-    b(6, 6, storeys=3).leaves(0.0)
+    b(6, 6, storeys=3).leaves(0.0, leaf="vine")
     b(7, 6, storeys=3).stones(3, 1.4, joint=0.01, rough=0.004, spread=0.1)
     b(0, 7, storeys=3).tiles(spread=0.30)
     b(1, 7, storeys=3).tiles(spread=0.55)
     c = b(2, 7); c.window(w=1.9, h=2.1, foot=0.15, shutters="none", trim="none", veil=0.35); c.rail(W / 2, 0.1, W, 0.95, 0.2, step=0.14)
     c = b(3, 7); c.window(w=2.0, h=1.35, foot=0.95, shutters="none", trim="sill", veil=0.4)
-    c = b(4, 7); c.wall((W / 2, 0.1, 2.3, 2.7, 1.1)); c.back("dark", -1.2); c.rail(W / 2, 0.1, 2.3, 0.95, -0.1)
+    b(4, 7, storeys=3).lavender()
 cells()
 
 def material(name):

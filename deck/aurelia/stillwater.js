@@ -2,9 +2,10 @@ import * as T from "../three.js";
 import { light } from "../light.js";
 import { farMirror } from "./far.js";
 import { water } from "./sea.js";
+import { POND } from "./lagoon.js";
 import { basins, PAN, RING, wheel } from "./saltworks.js";
 
-// the water of the salt pans, what stands in it, and the wheel of the mill.
+// the water of the salt pans and of the lagoon, what stands in it, and the wheel of the mill.
 const vec = (list) => `vec${list.length}(${list.map((v) => v.toFixed(5)).join(", ")})`;
 
 // `sink` puts a shape that hangs under the water, upside down, at the depth of the surface: so the banks and the cars hide
@@ -42,22 +43,36 @@ T.ShaderChunk.brine = `
     float crust = 1. - smoothstep(.5, 1.5, min(edge.x, edge.y) + (grain - .5) * 2.6);
     floor_ = mix(floor_, vec3(.86, .82, .76), crust);
     mirror *= 1. - .75 * crust;
+    // the lagoon is deeper: green water over dark mud, and sand along the shore.
+    if (at.y > 36. || at.x > 300.) {
+      floor_ = mix(mix(vec3(.035, .085, .075), vec3(.10, .17, .12), smoothstep(.25, .8, plan.b)), vec3(.34, .30, .20), smoothstep(.8, .98, plan.b));
+      mirror = mirrored(v, leaning(w, v, sigma), sigma);
+    }
     float open = plan.g * plan.g;
     return vec4(floor_ * (ambient(vec3(0., 1., 0.)) * open + sunlight * sun.y * 1.15 * reach) * (1. - mirror), mirror);
   }`;
 
-export function stillWater(scene, edge, ripples) {
-  const skyline = new T.TextureLoader().load(new URL("skyline.webp", import.meta.url).href, undefined, undefined, () => {
+export function stillWater(scene, { pans, lagoon }, ripples) {
+  const uniforms = { ...light, ...farMirror(), ...ripples };
+  basin(scene, "still water", pans, RING, "skyline.webp", uniforms);
+  basin(scene, "lagoon", lagoon, POND, "shoreline.webp", uniforms);
+  sails(scene, uniforms);
+}
+
+// one sheet of water. `ring` tells where the picture of its shore stands.
+function basin(scene, name, edge, ring, file, shared) {
+  const skyline = new T.TextureLoader().load(new URL(file, import.meta.url).href, undefined, undefined, () => {
     skyline.image = new ImageData(1, 1);
     skyline.needsUpdate = true;
   });
   skyline.colorSpace = T.SRGBColorSpace;
   skyline.wrapS = T.RepeatWrapping;
-  const uniforms = { ...light, ...farMirror(), ...ripples, skyline: { value: skyline } };
+  const uniforms = { ...shared, skyline: { value: skyline } };
   const face = new T.ShapeGeometry(new T.Shape(edge.map(([x, z]) => new T.Vector2(x, -z))));
   face.rotateX(-Math.PI / 2).translate(0, PAN, 0);
   scene.add(
-    named("still water",
+    named(
+      name,
       face,
       new T.ShaderMaterial({
         uniforms,
@@ -84,11 +99,11 @@ export function stillWater(scene, edge, ripples) {
           vec3 sky = skyLight(r, .05 + sigma);
           vec4 ridges = farLight(r, 1. + sigma * 20.);
           sky = mix(sky, ridges.rgb, ridges.a);
-          vec2 p = world.xz - vec2(${RING.x}., ${RING.z}.);
-          float a = dot(r.xz, r.xz), b = dot(p, r.xz), c = dot(p, p) - ${RING.wide ** 2}.;
+          vec2 p = world.xz - vec2(${ring.x}., ${ring.z}.);
+          float a = dot(r.xz, r.xz), b = dot(p, r.xz), c = dot(p, p) - ${ring.wide ** 2}.;
           float t = (sqrt(max(b * b - a * c, 0.)) - b) / a;
           vec2 q = p + r.xz * t;
-          vec4 shore = textureLod(skyline, vec2(atan(q.x, -q.y) / 6.283185, r.y * t / ${(RING.wide * RING.tall).toFixed(2)}), log2(1. + sigma * 260.));
+          vec4 shore = textureLod(skyline, vec2(atan(q.x, -q.y) / 6.283185, r.y * t / ${(ring.wide * ring.tall).toFixed(2)}), log2(1. + sigma * 260.));
           sky = mix(sky, shore.rgb, shore.a);
           vec3 colour = own.rgb + sky * own.a;
           // the road of the sun.
@@ -102,7 +117,6 @@ export function stillWater(scene, edge, ripples) {
       }),
     ),
   );
-  sails(scene, uniforms);
 }
 
 function named(name, ...parts) {

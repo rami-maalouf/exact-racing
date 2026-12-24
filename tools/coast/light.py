@@ -9,10 +9,10 @@
 # also reads. red = share of the sun, green = open sky, blue = how green the ground is.
 import json, multiprocessing, os, pathlib, sys, time
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from geo import data
-from near import EAST, NORTH, PAN, SOUTH, WEST
+from near import EAST, NORTH, PAN, SOUTH, WEST, beside
 from place import SUN
 
 out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
@@ -163,24 +163,34 @@ def ground():
     x, z = np.meshgrid((np.arange(side) + 0.5) / side * frame - 100, (np.arange(side) + 0.5) / side * frame - 400)
     at = [z - NORTH - 0.5, x - WEST - 0.5]
     read = lambda grid: nd.map_coordinates(grid, at, order=1, mode="nearest")
-    h, edge, away, north, q, pan = (read(near[k]) for k in ("h", "edge", "away", "north", "q", "pan"))
+    h, edge, away, north, q, pan, pool = (read(near[k]) for k in ("h", "edge", "away", "north", "q", "pan", "pool"))
     gz, gx = np.gradient(nd.gaussian_filter(h, 1.0), frame / side)
     normal = np.stack([-gx, np.ones_like(gx), -gz], -1); normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
     # steep ground is lit like the flat ground beside it. the shader knows its slope.
     normal = np.where(normal[..., 1:2] < 0.75, [0.0, 1.0, 0.0], normal)
-    normal = np.where(pan[..., None] > 0, [0.0, 1.0, 0.0], normal)
+    water = np.maximum(pan, pool)
+    normal = np.where(water[..., None] > 0, [0.0, 1.0, 0.0], normal)
     dry = edge > -4
     reach, sky = np.ones_like(h), np.ones_like(h)
-    place = np.stack([x, np.where(pan > 0.4, PAN + 0.05, np.maximum(h, 0) + 0.06), z], -1)
+    place = np.stack([x, np.where(water > 0.4, PAN + 0.05, np.maximum(h, 0) + 0.06), z], -1)
     a, b, _ = light(place[dry], normal[dry], 32, 8)
     reach[dry], sky[dry] = a, b
     soft = lambda size, seed: (lambda n: n / n.std())(nd.gaussian_filter(np.random.default_rng(seed).standard_normal(h.shape), size, mode="wrap"))
     lush = 0.46 + soft(9, 1) * 0.11 + soft(3, 2) * 0.08 + soft(28, 5) * 0.12
     lush = np.where(q > 0.05, lush - 0.16, lush)  # tilled earth under the olives
     lush = np.where(north > 0, 0.55 + soft(5, 3) * 0.2, lush)
+    # stony earth lies between the rows of lavender and under the vines, and dust on the yard of the farm.
+    for ring, green in ((beside(588, 642, 9, -19.5) + beside(650, 704, 27, -37) + beside(713, 983, 9, -19.5) + [(297, -90), (291, -118), (285, -146)], 0.13), (beside(1752, 2048, 12, 20) + [(190, 236), (222, 232), (262, 231), (298, 226)], 0.27)):
+        pic = Image.new("L", (side, side)); ImageDraw.Draw(pic).polygon([((a + 100) / frame * side, (b + 400) / frame * side) for a, b in ring], fill=255)
+        share = nd.gaussian_filter(np.asarray(pic) / 255.0, 1.6)
+        lush = lush * (1 - share) + (green + soft(2, 7) * 0.05) * share
     lush = np.where(edge < 7, lush * np.clip(edge / 7, 0, 1), lush)
     # salt keeps the ground bare beside the pans.
     lush = np.where(pan > -5, lush * np.clip(-pan / 5, 0, 1), lush)
+    # reeds and wet grass around the lagoon, and a hand of sand at the water.
+    lush = np.maximum(lush, 1.05 * np.exp(-(((pool + 5) / 3.4) ** 2)) * (1 + soft(4, 6) * 0.12))
+    lush = np.where(pool > -1.6, 0.16, lush)
+    lush = np.where(pool > 0, np.exp(-np.maximum(pool, 0) / 9), lush)
     # over the sea the same number tells how near the shore is: 1 there, and a third of it every fourteen metres.
     lush = np.where(edge < 0, np.exp(np.minimum(edge, 0) / 14), lush)
     if "--plain" in sys.argv: reach[:] = 1

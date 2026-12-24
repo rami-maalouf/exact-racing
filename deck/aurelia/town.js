@@ -20,8 +20,8 @@ function plaster(size) {
   const material = new T.ShaderMaterial({
     uniforms: {
       ...light,
-      fronts: { value: layers(here("fronts.webp"), 128, 60, T.SRGBColorSpace) },
-      relief: { value: layers(here("relief.webp"), 128, 60) },
+      fronts: { value: layers(here("fronts.webp"), 128, 61, T.SRGBColorSpace) },
+      relief: { value: layers(here("relief.webp"), 128, 61) },
       lamp: { value: lamp },
       lampSize: { value: new T.Vector2(...size) },
     },
@@ -217,14 +217,20 @@ export async function town(scene, lists, turn) {
   // the same faces and birds once more, upside down in the salt pans.
   const upturned = ([x, y, z, r]) => [x, 2 * PAN - Math.max(y, PAN), z, r];
   const reflect = (ripples) => {
-    const sunk = shape.clone();
-    for (const name in shape.attributes) sunk.setAttribute(name, shape.attributes[name]);
-    sunk.setIndex(new T.BufferAttribute(built.sunk, 1));
-    sunk.boundingSphere = new T.Sphere(new T.Vector3(130, 0, -140), 150);
-    const still = new T.Mesh(sunk, mirror(ripples));
-    still.name = "sunk town";
-    still.renderOrder = 1;
-    scene.add(still);
+    // the pans lie north of the pits and the lagoon south of them, so the eye seldom needs both.
+    const south = built.sunk.findIndex((corner) => built.position[corner * 3 + 2] > 30),
+      order = new T.BufferAttribute(built.sunk, 1),
+      material = mirror(ripples);
+    for (const [from, to, ball] of [[0, south, [130, 0, -140, 150]], [south, built.sunk.length, [270, 0, 70, 90]]]) {
+      const sunk = new T.BufferGeometry();
+      for (const name in shape.attributes) sunk.setAttribute(name, shape.attributes[name]);
+      sunk.setIndex(order).setDrawRange(from, to - from);
+      sunk.boundingSphere = new T.Sphere(new T.Vector3(...ball), ball[3]);
+      const still = new T.Mesh(sunk, material);
+      still.name = "sunk town";
+      still.renderOrder = 1;
+      scene.add(still);
+    }
     tubes(scene, mason.flock.map(([a, b, paint]) => [upturned(a), upturned(b), paint]), true);
   };
   return { afloat: mason.afloat, reflect };

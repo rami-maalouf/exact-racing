@@ -29,7 +29,7 @@ const salt = [255, 251, 243],
   crust = [246, 236, 218];
 
 // the parts of a straight line that lie inside of the edge, as pairs of metres from `from`.
-function inside(edge, [x, z], [dx, dz]) {
+export function inside(edge, [x, z], [dx, dz]) {
   const cuts = [];
   for (let i = 0; i < edge.length; i++) {
     const [ax, az] = edge[i],

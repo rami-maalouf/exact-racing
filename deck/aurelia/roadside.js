@@ -279,7 +279,7 @@ function cafe(mason) {
   const high = 2.5,
     front = row(800, 744, 7, 17),
     back = row(800, 744, 7, 31);
-  arcade(mason, front.map(([x, z]) => [x, z]), high, { wide: 4.6, half: 0.95, foot: 0.85, deep: 0.6, front: { skin: cell.rubble, paint: stone, fine: 1.4 }, backs: [{ skin: cell.door }, { skin: cell.ivy }, { skin: cell.arch }, { skin: cell.ivy }] });
+  arcade(mason, front.map(([x, z]) => [x, z]), high, { wide: 4.6, half: 0.95, foot: 0.85, deep: 0.6, front: { skin: cell.rubble, paint: stone, fine: 1.4 }, backs: [{ skin: cell.door }, { skin: cell.ivy, paint: [140, 158, 120] }, { skin: cell.arch }, { skin: cell.ivy, paint: [140, 158, 120] }] });
   for (let i = 0; i + 1 < front.length; i++) {
     const [a, b, c, d] = [front[i], front[i + 1], back[i + 1], back[i]];
     mason.toward([[a[0], high, a[1], 0, 0], [b[0], high, b[1], 7, 0], [c[0], high, c[1], 7, 14], [d[0], high, d[1], 0, 14]], [0, 1, 0], { skin: cell.cobble, paint: stone, fine: 0.7 });
@@ -309,7 +309,7 @@ function cafe(mason) {
       deep = [Math.cos(h) * 1.6, Math.sin(h) * 1.6],
       top = high + 2.7;
     const roof = [[px - deep[0], top, pz - deep[1], 0, 0], [x - deep[0], top, z - deep[1], 4, 0], [x + deep[0], top + 0.1, z + deep[1], 4, 3.2], [px + deep[0], top + 0.1, pz + deep[1], 0, 3.2]];
-    for (const way of [1, -1]) mason.toward(roof, [0, way, 0], { skin: i % 3 ? cell.bloom : cell.ivy, paint: [255, 255, 255], fine: 0.6, glow: way < 0 ? 70 : 0 });
+    for (const way of [1, -1]) mason.toward(roof, [0, way, 0], { skin: i % 3 ? cell.bloom : cell.ivy, paint: [168, 184, 150], fine: 0.6, glow: way < 0 ? 70 : 0 });
     mason.toward([[px - deep[0], top - 0.7, pz - deep[1], 0, 0], [x - deep[0], top - 0.35, z - deep[1], 4, 0], [x - deep[0], top + 0.3, z - deep[1], 4, 0.8], [px - deep[0], top + 0.3, pz - deep[1], 0, 0.8]], [-deep[0], 0, -deep[1]], { skin: cell.bloom, paint: [255, 255, 255], fine: 0.6, glow: 40 });
   }
 }
