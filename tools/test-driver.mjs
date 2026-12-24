@@ -13,9 +13,9 @@ function targetSpeed(guide, player, horizon) {
 export function testDriver(track, { car, pace, pad, paced }) {
   const gp = track.corners.length > 0;
   const formula = car === "formula";
-  // a short preview on the g 63 can make each correction arrive as it rolls
-  // into the previous one. look half a second ahead in all road cars.
-  const preview = formula ? (pad ? 0.33 : 0.42) : 0.5;
+  // the road cars take about another tenth of a second to steer at speed.
+  // anticipate the bend that much earlier, including the roll of the g 63.
+  const preview = formula ? (pad ? 0.33 : 0.42) : 0.6;
   const lookAhead = gp ? preview : pad ? 0.68 : paced ? 0.56 : 0.65;
   const clamp = (x) => Math.max(-1, Math.min(1, x));
   return (player, guide) => {

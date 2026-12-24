@@ -16,7 +16,20 @@ Each car runs on [four spinning wheels](../logic/src/chassis.rs) at 240 steps pe
 | Engine | It turns with the driven wheels, so wheelspin raises the revs. Closing the throttle slows the car |
 | Air | A car close behind another loses drag. A car with wings also loses downforce |
 
-The steering needs time to move, and the available angle depends on speed. In the GT3 the wheel takes 0.21 s to reach full travel at 50 km/h and gives 0.192 rad at the front wheels. At 230 km/h it takes 0.25 s and gives 0.057 rad.
+A direction key requests full steering. The [steering model](../logic/src/road.rs) accelerates toward the request, leaves enough travel to slow down, then stops at the requested position. At low speed the extra travel of a road car takes longer. A partial stick movement has a shorter throw. Letting go unwinds the wheel, and pressing the opposite key brings it through centre faster. The steering position and its rate both travel in the room snapshot. The cockpit and front wheels follow the angle that reaches the tyres.
+
+The [step test](../logic/src/vehicle/grip.rs) starts a coasting car on uniform road, holds the key for 600 ms and then reverses it. The percentages below refer to available steering travel at that speed. Front tyre slip and vehicle rotation also affect the road wheel angle. The change in lateral acceleration is sampled at 60 Hz before contact. For example, the GT3 takes about 0.32 s to reach 98% travel at 50 km/h and 0.53 s at 230 km/h.
+
+| Formula entry speed | Time to 50% | Time to 90% | Peak change in lateral acceleration |
+| --- | ---: | ---: | ---: |
+| 60 km/h | 167 ms | 267 ms | 76 m/s³ |
+| 150 km/h | 217 ms | 350 ms | 79 m/s³ |
+| 250 km/h | 300 ms | 483 ms | 103 m/s³ |
+
+Two real drives informed the timing. The [Piastri pole lap in Spain](https://github.com/danielsaed/F1-steering-angle-model#f1-steering-angle-model) has a 10 Hz estimate from onboard video. One quick input around 13.3 s reaches roughly half of a 43° turn in 0.2 s and 90% in 0.4 s. The [nuScenes CAN bus recordings](https://github.com/nutonomy/nuscenes-devkit/blob/master/python-sdk/nuscenes/can_bus/README.md#steer-angle-feedback) supply road-car steering angles. In scene 0011, about 3.7 s into the steering channel, a 115° input takes roughly 0.41 s and 0.88 s to reach those fractions. Both examples start near centre, within 8% of the local peak. Drivers choose their own turn-in and can take much longer. These are examples of how steering develops, with no prescribed time for a full-lock key press.
+
+The change affects human inputs, including how early to start a turn. Saved position traces still play and existing records remain visible. A driver repeating the same keys can now follow a different path. Compare timed runs on matching builds. Use the same build of the grid on the server and in each browser for prediction.
+
 
 ### Aids
 

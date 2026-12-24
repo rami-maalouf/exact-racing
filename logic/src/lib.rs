@@ -371,7 +371,7 @@ mod tests {
                     steer: -1.,
                     ..controls
                 };
-                for _ in 0..20 {
+                for _ in 0..42 {
                     r.advance(&o, left);
                 }
                 assert_eq!(r.cars[0].steer, -1.);

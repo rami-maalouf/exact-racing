@@ -315,7 +315,8 @@ fn shifts_unload_smoothly_without_cutting_the_engine() {
 // on tarmac so the test measures the chassis, even in a long fast sweep.
 fn in_turn(spec: Spec, kmh: f32, steer: f32, pedal: f32) -> Car {
     let mut car = rolling(spec, kmh / 3.6, 0.);
-    for _ in 0..96 {
+    // compare braking from the same settled rack angle at every speed.
+    for _ in 0..168 {
         car.offset = 0.;
         car.drive(input(steer, pedal), spec, DT);
     }
@@ -809,7 +810,7 @@ fn lateral_acceleration_builds_promptly_and_matches_the_car_class() {
         }
         let response = half.expect("never reached half of the lateral grip at turn-in");
         println!("{kmh} km/h, half load in {response:.3} s, peak {peak:.3} g");
-        assert!((0.1..0.3).contains(&response));
+        assert!((0.25..0.36).contains(&response));
         assert!(envelope.contains(&peak));
     }
 }

@@ -113,7 +113,9 @@ fn analog_and_pad_inputs_are_proportional_and_disconnect_cleanly() {
     sim.bind(&options.values(), None).unwrap();
     sim.pad_stick(0, Pad::Left, -1., 0.);
     sim.pad_button(0, "GamepadL2", 0.7);
-    sim.run(250.);
+    sim.run(100.);
+    assert!(state(&sim).cars[0].brake > 0.5);
+    sim.run(350.);
     let car = state(&sim).cars[0];
     assert!(car.steer < -0.9 && car.brake > 0.5 && car.throttle == 0.);
     sim.pad_disconnect(0);
