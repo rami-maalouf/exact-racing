@@ -88,7 +88,7 @@ export class Body {
     const scraped = this.scrape, rubbed = this.rub;
     // the road is never even, so the floor touches it in short strokes.
     this.skip += (noise.next() - this.skip) * 0.05;
-    this.scrape += (Math.max(scrape * (0.3 + 0.9 * smooth(this.skip, -0.07, 0.07)), this.belly) - this.scrape) * 0.25;
+    this.scrape += (Math.max(scrape * (0.3 + 0.9 * smooth(this.skip, -0.07, 0.07)), 2 * this.belly) - this.scrape) * 0.25;
     this.rub += (rub - this.rub) * 0.12;
     const strained = this.strain, bitten = this.bite;
     this.strain += (Math.min(1.2, pace) * smooth(heavy, 0.1, 0.9) - this.strain) * 0.06;
