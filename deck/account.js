@@ -47,6 +47,7 @@ export function accountPanel(root, icon, identity, book, guest, refresh) {
     </details>
     <div class="pit-row pit-foot">
       <a href="https://playthe6ix.com/privacy#racing" target="_blank" rel="noreferrer">Privacy</a>
+      <a href="${new URL("credits.txt", import.meta.url)}" target="_blank" rel="noreferrer">Credits</a>
       <button data-profile="logout">Sign out of racing</button>
     </div>`;
   root.append(dialog);
