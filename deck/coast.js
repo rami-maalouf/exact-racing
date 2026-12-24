@@ -31,6 +31,16 @@ export const loadCoast = () =>
 // the light on the ground, drawn first into the picture that the road reads too.
 export const groundShade = () => shade;
 
+// in the evening the thin shadow of a trunk crosses the whole road. the picture above has only
+// the crowns. what stands on the street above the wall never reaches the road.
+export function trunks(draw) {
+  const names = Object.keys(plants.kinds);
+  for (const [x, foot, z, height, kind] of garden) {
+    const bare = names[kind] === "palm" ? 0.85 : names[kind].startsWith("umbrella") ? 0.6 : 0;
+    if (bare && foot < 0.5) draw(x, z, height * bare);
+  }
+}
+
 export async function coast(scene, turn) {
   farCoast(scene, strips);
   await turn();

@@ -1,7 +1,7 @@
 import { guardrails } from "./armco.js";
 import { asphalt } from "./circuits/road.js";
 import * as T from "./three.js";
-import { coast, groundShade, loadCoast } from "./coast.js";
+import { coast, groundShade, loadCoast, trunks } from "./coast.js";
 import { board, light, sun } from "./light.js";
 import { wind } from "./wind.js";
 
@@ -90,6 +90,14 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
     ink.fillRect(-w / 2, -d / 2, w, d);
     ink.restore();
   }
+  ink.strokeStyle = ink.fillStyle;
+  ink.lineWidth = 0.7;
+  trunks((x, z, height) => {
+    ink.beginPath();
+    ink.moveTo(x, z);
+    ink.lineTo(x - (height * sun.x) / sun.y, z - (height * sun.z) / sun.y);
+    ink.stroke();
+  });
   const shadows = new T.CanvasTexture(shade);
   shadows.flipY = false;
   scene.userData.projection = { shade: shadows, atlas: new T.Vector4(-100, -400, 1 / 800, 1 / 800) };
