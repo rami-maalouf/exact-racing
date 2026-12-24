@@ -281,22 +281,11 @@ export function layLand(ctx, land) {
     vertexShader,
     fragmentShader,
   });
-  const corner = new T.BufferAttribute(corners, 4),
-    normal = new T.BufferAttribute(normals, 4, true),
-    order = new T.BufferAttribute(index, 1);
-  const meshes = blocks.map(({ start, count, sphere }) => {
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute("corner", corner);
-    geometry.setAttribute("normal", normal);
-    geometry.setIndex(order);
-    geometry.setDrawRange(start, count);
-    geometry.boundingSphere = new T.Sphere(new T.Vector3(), sphere.radius);
-    // the shader knows where the land is. the place of the mesh sorts and culls the block.
-    const mesh = ctx.mesh(geometry, material);
-    mesh.position.copy(sphere.center);
-    mesh.updateMatrix();
-    return mesh;
-  });
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("corner", new T.BufferAttribute(corners, 4));
+  geometry.setAttribute("normal", new T.BufferAttribute(normals, 4, true));
+  geometry.setIndex(new T.BufferAttribute(index, 1));
+  const ground = ctx.spread(geometry, material, blocks.map((block, n) => ({ ...block, n })));
 
   // hills and forests hide most of the land. each stretch of road knows the blocks that it can see.
   const row = Math.ceil(blocks.length / 8);
@@ -306,13 +295,14 @@ export function layLand(ctx, land) {
     (_, n) => points[Math.min(points.length - 1, ((n + 0.5) * (station / 2)) | 0)],
   );
   let shown;
-  return function show({ position: { x, z } }) {
+  // a tool that looks at the circuit from the sky needs all of it.
+  return function show({ position: { x, z }, everywhere }) {
     const away = ({ x: px, z: pz }) => (px - x) ** 2 + (pz - z) ** 2;
     const near = middles.reduce((best, p, n) => (away(p) < away(middles[best]) ? n : best), 0);
     if (near === shown) return near;
     shown = near;
     const at = near * row;
-    meshes.forEach((mesh, n) => (mesh.visible = !!((parts.views[at + (n >> 3)] >> (n & 7)) & 1)));
+    ground.show(({ n }) => everywhere || (parts.views[at + (n >> 3)] >> (n & 7)) & 1);
     return near;
   };
 }

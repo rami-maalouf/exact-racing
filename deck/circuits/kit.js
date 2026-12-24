@@ -1,6 +1,7 @@
 import * as T from "../three.js";
 import { panel } from "../armco.js";
 import { board } from "../light.js";
+import { Patches } from "../patches.js";
 
 export function local(p, side, up = 0, along = 0) {
   const sn = Math.sin(p.h),
@@ -60,28 +61,37 @@ export function kit(scene, track, texture) {
   }
   let seed = spa ? 1931 : 1970;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const visible = [];
+  const visible = [],
+    sheets = [],
+    crates = [];
+  // from how far away something with this ball around it can still be seen.
+  const reach = ({ center: { x, z }, radius }, range) => ({ x, z, r2: (radius + range) ** 2 });
   function add(obj, cutoff = 0) {
     obj.matrixAutoUpdate = false;
     obj.updateMatrix();
     if (cutoff) {
-      if (obj.isInstancedMesh) obj.computeBoundingSphere();
-      else if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
-      const { center, radius } = obj.boundingSphere ?? obj.geometry.boundingSphere;
-      visible.push({ obj, x: center.x, z: center.z, r2: (radius + cutoff) ** 2 });
+      if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+      visible.push({ obj, ...reach(obj.geometry.boundingSphere, cutoff) });
     }
     scene.add(obj);
     return obj;
   }
   function structure(model, range) {
     scene.add(model);
-    const bounds = new T.Box3().setFromObject(model).getBoundingSphere(new T.Sphere());
-    visible.push({ obj: model, x: bounds.center.x, z: bounds.center.z, r2: (range + bounds.radius) ** 2 });
+    visible.push({ obj: model, ...reach(new T.Box3().setFromObject(model).getBoundingSphere(new T.Sphere()), range) });
     model.traverse((o) => {
       o.matrixAutoUpdate = false;
     });
   }
   const mesh = (geometry, material, cutoff) => add(new T.Mesh(geometry, material), cutoff);
+  function spread(geometry, material, patches) {
+    const sheet = add(new Patches(geometry, material, patches));
+    if (patches.some(({ range }) => range)) {
+      for (const patch of sheet.patches) Object.assign(patch, reach(patch.sphere, patch.range));
+      sheets.push(sheet);
+    }
+    return sheet;
+  }
   const shape = new T.BoxGeometry(),
     tube = new T.CylinderGeometry(0.5, 0.5, 1, 8);
   const stone = new T.IcosahedronGeometry(0.5, 1);
@@ -96,13 +106,9 @@ export function kit(scene, track, texture) {
   }
   function instance(geometry, tint, range) {
     const { x, z } = axis.position;
-    const g = batch("i" + geometry.id + ":" + range + ":" + cell(x, z), () => ({
-      geometry,
-      range,
-      items: [],
-    }));
+    const g = batch("i" + geometry.id + ":" + cell(x, z), () => ({ geometry, items: [] }));
     axis.updateMatrix();
-    g.items.push(axis.matrix.clone(), new T.Color(tint));
+    g.items.push({ matrix: axis.matrix.clone(), tint: new T.Color(tint), range });
   }
   function solid(
     pos,
@@ -132,7 +138,7 @@ export function kit(scene, track, texture) {
     instance(round ? tube : shape, color, range);
   }
 
-  // combine flat surfaces and signage into spatially culled draws.
+  // combine flat surfaces and signage into one draw for each material. what lies in one cell comes and goes together.
   function quad(material, a, b, c, d, u = 0, v = 0, w = 1, h = 1, range = 620) {
     const g = batch("q" + material.id + ":" + range + ":" + cell(a.x, a.z), () => ({
       material,
@@ -210,30 +216,60 @@ export function kit(scene, track, texture) {
       1,
     );
   }
+  // the copies of a shape in one cell. those that can be seen from far away come first, so one number says how many to draw.
+  function crate({ geometry, items }) {
+    const group = new T.InstancedMesh(geometry, matte, items.length),
+      ball = new T.Sphere(),
+      steps = [];
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    items.sort((a, b) => b.range - a.range);
+    for (const [i, { matrix, tint, range }] of items.entries()) {
+      group.setMatrixAt(i, matrix);
+      group.setColorAt(i, tint);
+      if (steps.at(-1)?.range !== range) steps.push({ range, sphere: new T.Sphere().makeEmpty() });
+      const step = steps.at(-1);
+      step.sphere.union(ball.copy(geometry.boundingSphere).applyMatrix4(matrix));
+      step.count = i + 1;
+    }
+    group.computeBoundingSphere();
+    crates.push({ group: add(group), steps: steps.map(({ range, sphere, count }) => ({ count, ...reach(sphere, range) })) });
+  }
   async function finish(turn) {
+    const flat = new Map();
     for (const g of batches.values()) {
-      await turn();
       if (g.items) {
-        const group = new T.InstancedMesh(g.geometry, matte, g.items.length / 2);
-        for (let i = 0; i < group.count; i++) {
-          group.setMatrixAt(i, g.items[i * 2]);
-          group.setColorAt(i, g.items[i * 2 + 1]);
-        }
-        add(group, g.range);
-      } else {
-        const geo = new T.BufferGeometry();
-        geo.setAttribute("position", new T.Float32BufferAttribute(g.pos, 3));
-        geo.setAttribute("uv", new T.Float32BufferAttribute(g.uv, 2));
-        geo.setIndex(g.idx);
-        geo.computeVertexNormals();
-        mesh(geo, g.material, g.range);
+        await turn();
+        crate(g);
+        continue;
       }
+      if (!flat.has(g.material)) flat.set(g.material, { pos: [], uv: [], idx: [], patches: [] });
+      const { pos, uv, idx, patches } = flat.get(g.material),
+        first = pos.length / 3;
+      patches.push({ start: idx.length, count: g.idx.length, range: g.range });
+      for (const v of g.pos) pos.push(v);
+      for (const v of g.uv) uv.push(v);
+      for (const k of g.idx) idx.push(first + k);
+    }
+    for (const [material, { pos, uv, idx, patches }] of flat) {
+      await turn();
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      spread(geo, material, patches);
     }
     batches.clear();
   }
-  function cull(camera) {
-    const { x, z } = camera.position;
-    for (const g of visible) g.obj.visible = (x - g.x) ** 2 + (z - g.z) ** 2 < g.r2;
+  // a tool that looks at the circuit from the sky needs everything.
+  function cull({ position: { x, z }, everywhere }) {
+    const near = (place) => everywhere || (x - place.x) ** 2 + (z - place.z) ** 2 < place.r2;
+    for (const place of visible) place.obj.visible = near(place);
+    for (const sheet of sheets) sheet.show(near);
+    for (const { group, steps } of crates) {
+      group.count = steps.findLast(near)?.count ?? 0;
+      group.visible = group.count > 0;
+    }
   }
   return {
     scene,
@@ -246,6 +282,7 @@ export function kit(scene, track, texture) {
     clear,
     built,
     mesh,
+    spread,
     solid,
     structure,
     stone,
