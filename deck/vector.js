@@ -8,6 +8,29 @@ export function carLoader() {
   return new T.GLTFLoader().setMeshoptDecoder(T.MeshoptDecoder);
 }
 
+// the bumpers of the road cars hang 14 to 16 cm above the road behind the rear tyres, so nobody behind them sees a
+// tyre and the car floats. a real bumper climbs there. all of the body that lies below this line moves up to it, and
+// only the diffuser between the wheels stays low.
+export function tuck(source) {
+  const body = source.getObjectByName("Chassis"), axle = source.getObjectByName("RearR").position;
+  const { radius, widths, slicks } = body.userData;
+  if (slicks) return;
+  const end = axle.z - radius, inner = Math.abs(axle.x) - widths[0] / 2, point = new T.Vector3();
+  source.updateMatrixWorld(true);
+  body.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const { position } = mesh.geometry.attributes, back = mesh.matrixWorld.clone().invert();
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+      const rise = 0.25 + 0.12 * (end - point.z) - point.y, share = T.MathUtils.smoothstep(Math.abs(point.x), inner - 0.2, inner);
+      if (point.z > end + 0.1 || rise < 0 || !share) continue;
+      point.y += share * rise;
+      point.applyMatrix4(back);
+      position.setXYZ(i, point.x, point.y, point.z);
+    }
+  });
+}
+
 // the glb contains one shaded shell and two linked pairs of wheels.
 // all instances can share their glass, metal, tyres and vertex buffers.
 const distant = new WeakMap();
