@@ -525,7 +525,10 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     const shadows = new T.Mesh(cards, dark);
     shadows.renderOrder = -0.4;
     long.push(shadows);
-    scene.add(new T.Mesh(cards, pictures_), shadows);
+    // a picture with holes is shaded wherever nothing stands before it yet, so these wait for everything solid.
+    const people = new T.Mesh(cards, pictures_);
+    people.renderOrder = 0.4;
+    scene.add(people, shadows);
   }
 
   const bodies = new T.InstancedBufferGeometry();

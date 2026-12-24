@@ -12,6 +12,7 @@ import itertools, json, pathlib, sys
 import numpy as np, OpenEXR
 from PIL import Image
 from scipy import ndimage as nd
+from scipy.optimize import linprog
 import grow, forest
 
 folder, name = pathlib.Path(sys.argv[1]), sys.argv[2]
@@ -32,44 +33,44 @@ def bleed(colour, alpha):
     near = nd.distance_transform_edt(alpha < 0.5, return_distances=False, return_indices=True)
     return colour[tuple(near)]
 
-def octagon(points):
-    """eight corners around some points, with sides that lean by 45 degrees."""
-    a = np.arange(8) * np.pi / 4
-    n = np.stack([np.cos(a), np.sin(a)], 1)
-    far = (points @ n.T).max(0)
-    corners = []
-    for k in range(8):
-        m = np.stack([n[k], n[(k + 1) % 8]])
-        corners.append(np.linalg.solve(m, [far[k], far[(k + 1) % 8]]))
-    return np.array(corners)
-
 # --- the plants from all sides
 PAD, WIDE = 3, 1024
 
+def rim(alpha):
+    """the first and the last leaf in each row of a picture, from the ground up."""
+    shown = ((alpha > 0.5) | (nd.gaussian_filter(alpha, 2) > 0.3))[::-1]
+    rows = np.nonzero(shown.any(1))[0]
+    return rows, shown[rows].argmax(1), shown.shape[1] - shown[rows, ::-1].argmax(1)
+
 def core(alpha):
-    """the largest shape full of leaves: four levels from the ground up, each with a left and a right end."""
-    full = nd.gaussian_filter(alpha[PAD:-PAD, PAD:-PAD], 5)[::-1] > 0.36
-    high, wide = full.shape
-    left, right = np.full(high, wide / 2), np.full(high, wide / 2)
-    for y in np.nonzero(full.any(1))[0]:
-        x = np.nonzero(full[y])[0]
-        run = max(np.split(x, np.nonzero(np.diff(x) > 1)[0] + 1), key=len)
-        left[y], right[y] = run[0], run[-1] + 1
+    """the longest part of each row that is full of leaves."""
+    full = nd.gaussian_filter(alpha, 5)[::-1] > 0.36
     rows = np.nonzero(full.any(1))[0]
-    if len(rows) < 6: return np.zeros((8, 2))
-    left, right = nd.maximum_filter1d(left, 3), nd.minimum_filter1d(right, 3)
-    best, most = None, 0
-    for levels in itertools.combinations(np.unique(np.linspace(rows[0], rows[-1], 15).astype(int)), 4):
-        levels = list(levels)
-        y = np.arange(levels[0], levels[3] + 1)
-        # both sides move in until no point of them looks out.
-        a = left[levels] + max(0, (left[y] - np.interp(y, levels, left[levels])).max())
-        b = right[levels] - max(0, (np.interp(y, levels, right[levels]) - right[y]).max())
-        area = np.maximum(np.interp(y, levels, b - a), 0).sum()
-        if area > most: best, most = (np.array(levels), a, np.maximum(a, b)), area
-    levels, a, b = best
-    x = (np.stack([a, b], 1).ravel() / wide * 2 - 1) * wide / alpha.shape[1]
-    return np.stack([x, (np.repeat(levels, 2) + 0.5 + PAD) / alpha.shape[0]], 1)
+    runs = [max(np.split(x, np.nonzero(np.diff(x) > 1)[0] + 1), key=len) for x in (np.nonzero(full[y])[0] for y in rows)]
+    return rows, nd.maximum_filter1d([r[0] for r in runs], 3), nd.minimum_filter1d([r[-1] + 1 for r in runs], 3)
+
+CUT = 12  # a leaf that sticks out of the rim costs as much as this many empty points inside.
+
+def shape(views, inside):
+    """a shape for each view of a plant, from four levels with a left and a right end. the core is the largest one inside
+    of the leaves, and the rim is the smallest one around them. all views have the same levels, so that two of them can mix."""
+    size, best = views[0].shape, (-np.inf, np.zeros(4), np.zeros((len(views), 8)))
+    parts = [(core if inside else rim)(alpha) for alpha in views]
+    if min(len(rows) for rows, *_ in parts) > 5:
+        low, top = (f(rows[k] for rows, *_ in parts) for f, k in (((max, 0), (min, -1)) if inside else ((min, 0), (max, -1))))
+        for levels in itertools.combinations(np.unique(np.linspace(low, top, 9 if inside else 13).astype(int)), 4):
+            if not inside and (levels[0], levels[3]) != (low, top): continue
+            area, ends = 0, []
+            for rows, left, right in parts:
+                mine = (rows >= levels[0]) & (rows <= levels[3])
+                share = np.stack([np.interp(rows[mine], levels, one) for one in np.eye(4)], 1)
+                none, wide, over = np.zeros_like(share), np.concatenate([-share.sum(0), share.sum(0)]), -np.eye(len(share))
+                if inside: found = linprog(-wide, np.block([[-share, none], [none, share], [np.eye(4), -np.eye(4)]]), np.concatenate([-left[mine], right[mine], np.zeros(4)]), bounds=(None, None))
+                else: found = linprog(np.concatenate([wide, np.full(2 * len(share), CUT)]), np.block([[share, none, over, 0 * over], [none, -share, 0 * over, over]]), np.concatenate([left[mine], -right[mine]]), bounds=[(None, None)] * 8 + [(0, None)] * (2 * len(share)))
+                if not found.success: break
+                area -= found.fun; ends.append(found.x[:8])
+            if len(ends) == len(parts) and area > best[0]: best = area, np.array(levels) + 0.5, np.array(ends)
+    return np.round(best[1] / size[0], 3).tolist(), np.round(best[2].reshape(-1, 2, 4) / size[1] * 2 - 1, 3).tolist()
 
 cells, table, mean, outline = [], {}, {}, {}
 for kind, (views, tall) in spec["kinds"].items():
@@ -89,7 +90,7 @@ for kind, (views, tall) in spec["kinds"].items():
         row, column = np.nonzero((alpha > 0.5) & (tint[..., 1] > tint[..., 0]))
         outline[kind].append(np.stack([(column + 0.5 - middle) / scale, high - (row + 0.5) / scale], 1))
     size = (round(reach * 2 * tall / high) + 2 * PAD, tall + 2 * PAD)
-    rows, points = [], []
+    rows = []
     total = [np.zeros(3), np.zeros(3), 0]
     for view, (sky, lit, alpha) in enumerate(shots):
         shift = (sum(bounds[view]) / 2 - middle) / scale
@@ -106,12 +107,8 @@ for kind, (views, tall) in spec["kinds"].items():
         share = (shine @ luma) / np.maximum(colour @ luma, 2e-3)
         rows.append([len(cells), round(float(shift / high), 4)])
         cells.append((size, bleed(colour, a), bleed(share, a), a))
-        py, px = np.nonzero(a > 0.08)
-        points.append(np.stack([((px + 0.5) / size[0] - 0.5) * 2 * size[0] / (size[0] - 2 * PAD), 1 - (py + 0.5 - PAD) / tall], 1))
-    points = np.concatenate(points)
-    if views < 8: points = np.concatenate([points, points * [-1, 1]])
     mean[kind] = total[0] / total[2], total[1] / total[2]
-    table[kind] = {"views": rows, "wide": round(float(reach / high), 4), "hull": np.round(octagon(points), 3).tolist(), "size": size}
+    table[kind] = {"views": rows, "wide": round(float(reach / high), 4), "size": size}
 order = sorted(range(len(cells)), key=lambda i: -cells[i][0][1])
 x = y = shelf = 0
 spots = {}
@@ -246,7 +243,11 @@ rows = {}
 for kind, t in table.items():
     views = t["views"]
     if len(views) == 5: views = views + [[views[8 - k][0], views[8 - k][1], -1] for k in (5, 6, 7)]
-    rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "hull": [[round(x * (t["size"][0] - 2 * PAD) / t["size"][0], 3), y] for x, y in t["hull"]], "near": kinds.get(kind), "core": [np.round(core(cells[i][3]), 3).tolist() for i, *_ in views]}
+    # the levels of the rim and of the core, then for each view their left and right ends.
+    pictures = sorted({i for i, *_ in views}); alphas = [cells[i][3] for i in pictures]
+    (high, wide), (low, slim) = shape(alphas, False), shape(alphas, True)
+    strips = [high, low] + [ends for i, *_ in views for ends in wide[pictures.index(i)] + slim[pictures.index(i)]]
+    rows[kind] = {"views": [[round(spots[i][0] / WIDE, 5), round(spots[i][1] / tall, 5), shift, flip[0] if flip else 1] for i, shift, *flip in views], "cell": [round((t["size"][0]) / WIDE, 5), round(t["size"][1] / tall, 5), round(t["wide"] * t["size"][0] / (t["size"][0] - 2 * PAD), 4), round(PAD / t["size"][1], 5)], "strips": strips, "near": kinds.get(kind)}
 # light that comes through a leaf is yellower than light that it sends back.
 warm = np.sum([mean[k][1] for k in kinds], 0) / np.sum([mean[k][0] for k in kinds], 0)
 (deck / "flora.json").write_text(json.dumps({"sun": round(strong, 3), "warm": np.round(warm / (warm @ luma), 3).tolist(), "bearing": spec["sun"][0], "leaf": side, "layers": len(layers), "kinds": rows}, separators=(",", ":")))

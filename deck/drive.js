@@ -243,6 +243,12 @@ export function createView(canvas, settings) {
     reversedDepthBuffer: true,
     powerPreference: "high-performance",
   });
+  // three reads the depth of a reversed buffer the wrong way round. what is near goes first here, so that it hides the
+  // rest, and what the light goes through goes last to first.
+  const order = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder;
+  const shader = (a, b) => a.material.id - b.material.id || a.materialVariant - b.materialVariant;
+  renderer.setOpaqueSort((a, b) => order(a, b) || shader(a, b) || b.z - a.z || a.id - b.id);
+  renderer.setTransparentSort((a, b) => order(a, b) || a.z - b.z || a.id - b.id);
   const fleetGroup = new T.Group(),
     camera = new T.PerspectiveCamera(60, 1, 0.095, 3200);
   const film = picture(renderer);
