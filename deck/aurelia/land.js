@@ -31,7 +31,7 @@ T.ShaderChunk.earth = `
   }
   // the sea keeps the foot of a rock dark and wet.
   vec3 stoneLight(vec3 colour, vec3 r, vec3 world, vec3 n, float open, float reach) {
-    float wet = smoothstep(-1.7, -2.5, world.y + (r.r - .5) * .8);
+    float wet = 1. - smoothstep(-2.5, -1.7, world.y + (r.r - .5) * .8);
     colour *= mix(vec3(1.), vec3(.36, .37, .34), wet);
     float beam = max(0., dot(n, sun) + .34 * (r.g - .5)) * r.g * 2.;
     vec3 v = normalize(cameraPosition - world), h = normalize(v + sun);
@@ -82,7 +82,7 @@ export function land(scene, shape) {
           colour = mix(colour, rockColour(s, world), steep);
         }
         // the sea keeps the foot of the land dark and wet.
-        colour *= mix(vec3(1.), vec3(.36, .37, .34), smoothstep(-1.7, -2.5, world.y + (soil.r - .5) * .8));
+        colour *= mix(vec3(1.), vec3(.36, .37, .34), 1. - smoothstep(-2.5, -1.7, world.y + (soil.r - .5) * .8));
         float beam = max(0., dot(n, sun) + .34 * (r.g - .5)) * r.g * 2.;
         vec3 lit = colour * (ambient(n) * (.12 + 1.05 * plan.g * plan.g) + sunlight * beam * smoothstep(.42, 1., plan.r) * cloudReach(world) + sunlight * vec3(.05, .036, .022) * steep);
         gl_FragColor = vec4(lit * through + added, 1.);

@@ -174,12 +174,12 @@ function model(materials, formula, reflection, pane) {
   return { root, turn, update, sun, sky, mirrors };
 }
 
-export function driverSeat() {
+export function driverSeat(renderer) {
   // the first visit creates one mirror target and a steering assembly for
   // that class. a second driver, a replay or a track change reuses them.
   const materials = finishes();
   const shine = cabinLight(Object.values(materials));
-  const reflection = rearView();
+  const reflection = rearView(renderer);
   const seats = new Map();
   let current, player;
   const local = new T.Quaternion(),

@@ -77,7 +77,7 @@ endorsement is implied.
 Additional trees and materials, CC0 1.0
 Fir Tree 01 by Rob Tuytel and Rico Cilliers, rendered in Blender.
 https://polyhaven.com/a/fir_tree_01
-For shared sky, other materials and trees see coast/credits.txt.
+For shared skies see sky/credits.txt; for other materials and trees see coast/credits.txt.
 
 The exposed bank below the Raidillon grandstand uses a resized colour map
 from Rock Face 03 by Dario Barresi and Rico Cilliers (Poly Haven, CC0 1.0).

@@ -181,7 +181,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
 // corners in a row belong to one person, so the number of the corner says who it is.
 function eager(material) {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, wind);
+    Object.assign(shader.uniforms, light, wind);
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
       #include <wind>
       float rise(vec2 ground) {

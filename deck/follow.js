@@ -10,7 +10,7 @@ const clamp = T.MathUtils.clamp;
 
 // the chase, nose, cockpit and rear views of the player's car. the driver's
 // seat draws its own interior, so follow returns it while someone sits there.
-export function follower(camera) {
+export function follower(camera, renderer) {
   const chase = chaseArm(), head = neck();
   // behind the car the camera is a weight on a soft boom. it runs on towards the car under
   // braking, falls back when the car leaps away, sinks into a compression and floats over a crest.
@@ -123,7 +123,7 @@ export function follower(camera) {
   }
   // the first call builds the seat for this class of car, before anybody looks from it.
   function seat(formula) {
-    cockpit ??= driverSeat();
+    cockpit ??= driverSeat(renderer);
     return cockpit.prepare(formula);
   }
   return { follow, seat, reset };

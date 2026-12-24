@@ -44,14 +44,14 @@ const corner = `
   vec3 dome = twin * ((position * twin - lensAt) / lensSize + vec3(.3, .45, 1.2));
   vAway = normalMatrix * (traits.z > 0. ? vec3(0., position.yz) : dome);
 
-  vec2 spray = smoothstep(vec2(.6), vec2(.1), abs(position.z - axles + .6));
-  float low = smoothstep(.8, .15, position.y), back = max(0., -normal.z) * smoothstep(1.3, .4, position.y);
+  vec2 spray = 1. - smoothstep(vec2(.1), vec2(.6), abs(position.z - axles + .6));
+  float low = 1. - smoothstep(.15, .8, position.y), back = max(0., -normal.z) * (1. - smoothstep(.4, 1.3, position.y));
   vDirt = grime * (traits.z > 0. ? .5 : min(1., low * (.25 + max(spray.x, spray.y)) + .8 * back));
 
   vec3 side = cross(way, rise), at = (modelMatrix * vec4(transformed, 1.)).xyz - base;
   vec3 beam = vec3(dot(sun, side), dot(sun, rise), dot(sun, way));
   vec3 walls = (sign(beam) * hull - vec3(dot(at, side), dot(at, rise), dot(at, way))) / beam;
-  vSunny = smoothstep(.4, .05, min(min(walls.x, walls.y), walls.z));
+  vSunny = 1. - smoothstep(.05, .4, min(min(walls.x, walls.y), walls.z));
 `;
 
 const mirrors = `
@@ -96,7 +96,7 @@ const mirrors = `
     vec2 uv = vec2((s - row * 2040.) * 2. + 8., row * 128. + clamp(texel.y, .5, 127.5)) / size;
     vec4 beside = textureGrad(roadside, uv, clamp(dFdx(texel), -16., 16.) / size, clamp(dFdy(texel), -16., 16.) / size);
     float hard = 4000. / (1. + 1000. * dot(fwidth(ray), fwidth(ray)));
-    float edge = max(.004, fwidth(r.y)), falls = smoothstep(edge, -edge, r.y);
+    float edge = max(.004, fwidth(r.y)), falls = 1. - smoothstep(-edge, edge, r.y);
     vec3 far = beside.rgb;
     if (falls < 1. && beside.a < .99) {
       float near = max(dot(ray, sun), 0.);
@@ -111,7 +111,7 @@ const mirrors = `
     vec2 shade = hit + .55 * vec2(dot(sun, side), dot(sun, way)) / max(.2, dot(sun, rise));
     float open = max(smoothstep(.7, 1.15, abs(shade.x)), smoothstep(1.8, 2.5, abs(shade.y)));
     vec3 ground = mix(vec3(.115, .111, .106), vec3(.06, .09, .025), smoothstep(-.2, .2, x - spot.z - .5));
-    ground = mix(ground, vec3(.6), smoothstep(.2, .08, abs(x - spot.z + .12)));
+    ground = mix(ground, vec3(.6), 1. - smoothstep(.08, .2, abs(x - spot.z + .12)));
     ground *= ambient(rise) + sunlight * max(0., dot(sun, rise)) * open * cloud * shadeReach(world + ray * min(fall, 90.), 0.);
     ground = mix(ground, beside.rgb, smoothstep(8., 20., x));
     return mix(far, ground, falls);
@@ -137,7 +137,7 @@ const lights = `
     clearcoatRadiance += open * around(vAirWorld, look, solar);
   #else
     // clear glass stands over the lamps.
-    float glass = max(traits.w, smoothstep(1., .93, length((vec3(abs(vPanel.x), vPanel.yz) - lensAt) / lensSize)));
+    float glass = max(traits.w, 1. - smoothstep(.93, 1., length((vec3(abs(vPanel.x), vPanel.yz) - lensAt) / lensSize)));
     if (glass > 0.) {
       vec3 dome = traits.w > 0. ? geometryNormal : normalize(vAway);
       float edge = .06 + .8 * pow(1. - saturate(dot(dome, geometryViewDir)), 5.);
@@ -170,10 +170,10 @@ const skin = `
     diffuseColor.rgb = (diffuseColor.rgb + .012) * (1. + seen * (1.4 * over - .7));
   } else {
     open = smoothstep(.12, .75, vColor.g);
-    float fine = smoothstep(.004, .002, pixel);
+    float fine = 1. - smoothstep(.002, .004, pixel);
     if (fine > 0.) normal = normalize(normal + vec3(textureGrad(stones, skin * 9., ax * 9., ay * 9.).rg * 2. - 1., 0.) * .3 * fine);
     diffuseColor.rgb = .8 * pow(diffuseColor.rgb, vec3(1.2));
-    metalnessFactor *= smoothstep(.5, .4, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
+    metalnessFactor *= 1. - smoothstep(.4, .5, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
   }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .115, .1), .85 * dust);
   metalnessFactor *= 1. - dust;
@@ -227,7 +227,7 @@ const parts = `
       off = min(off, length(from - along * saturate(dot(from, along) / dot(along, along))));
     }
     float core = min(1., .006 / pixel) * saturate(.5 + (.003 - off) / pixel);
-    core *= mix(1., .3 + 1.4 * pow(.5 + .5 * cos(at.x * 520.), 2.), smoothstep(.006, .002, pixel));
+    core *= mix(1., .3 + 1.4 * pow(.5 + .5 * cos(at.x * 520.), 2.), 1. - smoothstep(.002, .006, pixel));
     totalEmissiveRadiance *= mix(step(off, .06) * (.1 + exp(-80. * off)), 1., brake);
     totalEmissiveRadiance += emissive.r * core * vec3(1.5, .45, .3);
   }
@@ -240,7 +240,7 @@ const wall = `
   {
     vec2 at = vec2(2. * vMapUv.y, (.965 - vMapUv.x) / .075), dx = dFdx(vMapUv), dy = dFdy(vMapUv);
     at.x *= sign(dx.x * dy.y - dx.y * dy.x);
-    float ink = texture(walls, at, 9. * smear).r * smoothstep(0., .1, at.y) * smoothstep(1., .9, at.y);
+    float ink = texture(walls, at, 9. * smear).r * smoothstep(0., .1, at.y) * (1. - smoothstep(.9, 1., at.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .39, .37), ink * (1. - .5 * smear));
   }
 `;
@@ -249,7 +249,7 @@ const wall = `
 const rings = `
   {
     float up = (.965 - vMapUv.x) / .075, ring = up * 11., seen = 1. - smoothstep(.2, .6, fwidth(ring));
-    seen *= step(-.4, up) * smoothstep(.2, .1, up) + smoothstep(.88, .95, up) * step(up, 1.4);
+    seen *= step(-.4, up) * (1. - smoothstep(.1, .2, up)) + smoothstep(.88, .95, up) * step(up, 1.4);
     normal = normalize(normal + .5 * seen * sin(6.2832 * ring) * normalize(vAway));
   }
 `;

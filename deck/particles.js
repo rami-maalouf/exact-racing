@@ -148,7 +148,10 @@ export function particles(scene) {
     geometry.setAttribute(name, part);
     return part;
   });
-  const puffs = new T.TextureLoader().load(new URL("./puffs.webp", import.meta.url).href);
+  const puffs = new T.TextureLoader().load(new URL("./puffs.webp", import.meta.url).href, undefined, undefined, () => {
+    puffs.image = new ImageData(1, 1);
+    puffs.needsUpdate = true;
+  });
   const uniforms = { ...light, ...wind, now: { value: 0 }, eyePace: { value: new T.Vector3() }, rise: { value: new T.Vector2() }, puffs: { value: puffs } };
   const material = new T.ShaderMaterial({
     uniforms, vertexShader, fragmentShader,

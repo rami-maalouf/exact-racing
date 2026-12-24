@@ -215,13 +215,15 @@ const fragmentShader = `
   vec3 survey(vec2 p) {
     vec2 at = (p - nearBox.xy) * nearBox.zw;
     vec2 edge = min(at, 1. - at) / nearBox.zw;
+    float inner = min(edge.x, edge.y);
+    if (inner >= 60.) return meadow(p);
     // its two sides meet in the north, so the size of a pixel comes from the ground.
     vec2 way = p - farRing.xy, u = dFdx(p), v = dFdy(p), turn = vec2(-way.y, way.x) / 6.283185;
-    float r = dot(way, way);
+    float r = max(dot(way, way), 1e-4);
     mat2 spread = mat2(turn, way * farRing.w) / r;
     vec2 ring = vec2(atan(way.x, -way.y) / 6.283185, .5 * log(r / (farRing.z * farRing.z)) * farRing.w);
     vec3 wide = textureGrad(far, ring, u * spread, v * spread).rgb;
-    return mix(wide, meadow(p), smoothstep(0., 60., min(edge.x, edge.y)));
+    return mix(wide, meadow(p), smoothstep(0., 60., inner));
   }
 
   void main() {

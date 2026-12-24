@@ -131,7 +131,7 @@ const leafy = {
       vCoord = vec3(uv * 2.0079, how.x * 255.);
       float reach = smoothstep(look.z - .08, look.z + .08, p.y + step(look.z, 0.));
       float far = distance(cameraPosition.xz, plant.xz);
-      vGlow = vec4(ambient(OPEN) * how.y * 2.55 + sunlight * (how.z * 5.1 * reach), smoothstep(${NEAR}., ${NEAR - 7}., far));
+      vGlow = vec4(ambient(OPEN) * how.y * 2.55 + sunlight * (how.z * 5.1 * reach), 1. - smoothstep(${NEAR - 7}., ${NEAR}., far));
       gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
     }`,
   fragmentShader: `
@@ -155,7 +155,10 @@ const leafy = {
 export function flora(scene, set, plants) {
   const names = Object.keys(set.kinds);
   const picture = (name, format, colorSpace) => {
-    const map = new T.TextureLoader().load(new URL(name, set.folder).href);
+    const map = new T.TextureLoader().load(new URL(name, set.folder).href, undefined, undefined, () => {
+      map.image = new ImageData(1, 1);
+      map.needsUpdate = true;
+    });
     Object.assign(map, { flipY: false, anisotropy: 2, colorSpace });
     if (format) map.format = format;
     return map;

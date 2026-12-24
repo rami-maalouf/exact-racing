@@ -10,9 +10,19 @@ export function layers(url, side, count, colorSpace = T.NoColorSpace) {
   map.minFilter = T.LinearMipmapLinearFilter;
   map.generateMipmaps = true;
   map.anisotropy = 4;
-  new T.ImageBitmapLoader().setOptions({ colorSpaceConversion: "none" }).load(url, (picture) => {
-    map.image.data = picture;
-    map.needsUpdate = true;
-  });
+  new T.ImageBitmapLoader().setOptions({ colorSpaceConversion: "none" }).load(
+    url,
+    (picture) => {
+      map.image.data = picture;
+      map.needsUpdate = true;
+    },
+    undefined,
+    () => {
+      // keep warmup from stalling if an optional strip fails to download.
+      map.image = { data: new Uint8Array(count * 4), width: 1, height: 1, depth: count };
+      map.generateMipmaps = false;
+      map.needsUpdate = true;
+    },
+  );
   return map;
 }

@@ -80,7 +80,7 @@ const wear = `
       float middle=p.x-(k.x+k.y-1.)*2.9-(r.w-.5)*.03*along;
       float tyre=abs(abs(middle)-.8)/(.1+.05*k.w);
       float ribs=.1+.9*lumps(vec2(middle*31.,along*.16+k.z*40.),vec2(997.));
-      rubber+=(1.-smoothstep(.72,1.,tyre))*ribs*smoothstep(0.,4.,along)*smoothstep(length,length*.55,along)*(.12+.9*pow(r.z,5.));
+      rubber+=(1.-smoothstep(.72,1.,tyre))*ribs*smoothstep(0.,4.,along)*(1.-smoothstep(length*.55,length,along))*(.12+.9*pow(r.z,5.));
     }
     vec4 crumb=dice(floor(at*vec2(512.,1024.))+7.);
     float loose=step(.965,crumb.x)*smoothstep(1.7,2.6,abs(p.x))*crumb.y;
@@ -94,7 +94,7 @@ const wear = `
       float length=30.+30.*r.x,t=(p.y-r.y*(82.-length))/length;
       float middle=abs(mod(p.x-3.*(r.z-.5)-24.*(r.w-.5)*t*t+5.12,10.24)-5.12);
       float wheel=1.-smoothstep(.09+.05*k.y,.11+.05*k.y,abs(middle-.78));
-      skid=max(skid,wheel*k.x*smoothstep(0.,.08,t)*smoothstep(.98,.6,t));
+      skid=max(skid,wheel*k.x*smoothstep(0.,.08,t)*(1.-smoothstep(.6,.98,t)));
     }
     gl_FragColor=vec4(1.-exp(-rubber),loose,tone,skid);
   }`;
@@ -145,7 +145,8 @@ T.ShaderChunk.ground = `
 
   // the share of a pixel of width w that a stripe covers. r is half the stripe.
   float stripe(float d, float r, float w) {
-    return clamp((r + .5 * w - abs(d)) / min(w, 2. * r), 0., 1.) * min(1., 2. * r / w);
+    float ws = max(w, 1e-5);
+    return clamp((r + .5 * ws - abs(d)) / min(ws, 2. * r), 0., 1.) * min(1., 2. * r / ws);
   }
 
   // stretch a pixel on the ground along the way of the eye while the shutter is open.

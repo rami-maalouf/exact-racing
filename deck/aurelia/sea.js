@@ -52,9 +52,16 @@ async function ripples(size, turn) {
   map.needsUpdate = true;
   return map;
 }
-// the sea and the salt pans read the same tile.
+// the sea and the salt pans read the same tile. clear a failed or cancelled build so later loads retry.
 let tile;
-const waves = (turn) => (tile ??= ripples(256, turn).then((value) => ({ value })));
+function waves(turn) {
+  if (!tile) {
+    const task = ripples(256, turn).then((value) => ({ value }));
+    tile = task;
+    task.catch(() => { if (tile === task) tile = undefined; });
+  }
+  return tile;
+}
 
 // three trains of waves cross each other. gusts darken and roughen long patches of the water.
 export const water = `
@@ -145,9 +152,9 @@ export async function sea(scene, afloat, turn) {
           float far = -14. * log(shore);
           vec2 grain = texture2D(waves, world.xz * .085 + vec2(.02, .013) * time).xy;
           float swell = sin(time * .7 + grain.x * 5. + world.x * .05) * .7;
-          float foam = smoothstep(2.4, .2, far + swell + (grain.y - .5) * 4.5);
-          foam += .55 * smoothstep(.8, 1., sin(far * .95 + time * .5 + grain.x * 7.)) * smoothstep(11., 3., far);
-          foam *= smoothstep(.36, .62, texture2D(waves, world.zx * .31 - .02 * time).x + .22 * smoothstep(2.5, 0., far));
+          float foam = 1. - smoothstep(.2, 2.4, far + swell + (grain.y - .5) * 4.5);
+          foam += .55 * smoothstep(.8, 1., sin(far * .95 + time * .5 + grain.x * 7.)) * (1. - smoothstep(3., 11., far));
+          foam *= smoothstep(.36, .62, texture2D(waves, world.zx * .31 - .02 * time).x + .22 * (1. - smoothstep(0., 2.5, far)));
           colour = mix(colour, .82 * (ambient(vec3(0., 1., 0.)) + sunlight * (sun.y * 1.3 * reach)), min(foam, .9));
         }
 
@@ -221,8 +228,8 @@ function mirrors(afloat, uniforms) {
         float u = dot(hit.xz - vAt, vec2(-ahead.y, ahead.x)), y = hit.y - world.y;
         // waves that are too small to see make the edges soft.
         float soft = .12 + sigma * max(run, 0.) * .9;
-        float hull = smoothstep(vSize.x + soft, vSize.x - soft, abs(u)) * smoothstep(vSize.y + soft, vSize.y - soft, y);
-        float mast = smoothstep(vPaint.a + soft, 0., abs(u)) * min(1., vPaint.a * 2.4 / soft) * smoothstep(vSize.z + soft, vSize.z - soft, y);
+        float hull = (1. - smoothstep(vSize.x - soft, vSize.x + soft, abs(u))) * (1. - smoothstep(vSize.y - soft, vSize.y + soft, y));
+        float mast = (1. - smoothstep(0., vPaint.a + soft, abs(u))) * min(1., vPaint.a * 2.4 / soft) * (1. - smoothstep(vSize.z - soft, vSize.z + soft, y));
         float seen = max(hull, mast) * step(0., t);
         if (seen < .01) discard;
         vec3 colour = mix(vec3(.62, .58, .5), vPaint.rgb, hull / max(hull + mast, .001));

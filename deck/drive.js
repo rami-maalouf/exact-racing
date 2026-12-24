@@ -259,7 +259,7 @@ export function createView(canvas, settings) {
     height = 0,
     average = 16.7,
     lastAdjust = 0;
-  const chase = follower(camera),
+  const chase = follower(camera, renderer),
     calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let lastShot,
     lastPhase,
@@ -288,8 +288,13 @@ export function createView(canvas, settings) {
   // the film gets its real size with the first picture.
   film.resize(16, 16);
   const warm = warmup(renderer, film.target);
-  const develop = () => Promise.all([film.prepare(warm.paint), portraits(warm.paint)]);
+  const develop = () => {
+    const task = Promise.all([film.prepare(warm.paint), portraits(warm.paint)]);
+    task.catch(() => { if (developed === task) developed = undefined; });
+    return task;
+  };
   let developed = develop();
+  const ensureDeveloped = () => (developed ??= develop());
   let stage;
   // the work on a circuit ends at its next step when a newer one has taken its place.
   const still = (own) => {
@@ -325,7 +330,7 @@ export function createView(canvas, settings) {
       scene.userData.projection.shade.onUpdate = forgetPicture;
       // first what stands in the picture of the garage, then the rest of the circuit.
       await warm.add(scenery(own), scene, garageView(own));
-      await Promise.all([ground, developed]);
+      await Promise.all([ground, ensureDeveloped()]);
       still(own);
       own.ready = true;
       await warm.add(scenery(own), scene);
@@ -335,7 +340,10 @@ export function createView(canvas, settings) {
     })();
     // whoever waits for this circuit hears of an error. nobody waits for the one that was given up.
     own.standing.catch(() => {
-      if (stage === own) stage = undefined;
+      if (stage !== own) return;
+      stage = undefined;
+      for (const material of [...own.spent.splice(0), ...strike(own)]) material.dispose();
+      for (const name of [...own.past.splice(0), ...own.pictures]) release(name);
     });
     return own;
   }
@@ -485,6 +493,7 @@ export function createView(canvas, settings) {
     for (const [name, team] of teams) {
       team.forEach(({ root }, i) => (root.visible = name === id && (menu ? i === 0 : i < state.cars.length)));
     }
+    let player;
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
       const m = cars[0];
@@ -501,10 +510,10 @@ export function createView(canvas, settings) {
     } else {
       if (state.phase === "grid" || back) chase.reset();
       camera.clearViewOffset();
-      const player = placeCars(cars, state, dt, track);
+      player = placeCars(cars, state, dt, track);
       cockpit = chase.follow(player, state, seated ? options : { ...options, camera: "chase" }, dt, now, track, { width, height });
       if (ghost && !ghosts.has(id)) {
-        const model = ghostVehicle(player.rig, state.formula);
+        const model = ghostVehicle(player.rig, state.formula, renderer.capabilities.reversedDepthBuffer);
         model.root.visible = false;
         fleetGroup.add(model.root);
         ghosts.set(id, model);
@@ -536,7 +545,9 @@ export function createView(canvas, settings) {
     const seconds = menu ? previewTime : state.time;
     moveSky(calm.matches ? 0 : seconds);
     stage.update(seconds, camera, state);
-    const moving = cars.filter((car) => car.root.visible).map((car) => car.rig.body);
+    const moving = [];
+    if (player?.root.visible) moving.push(player.rig.body);
+    for (const car of cars) if (car !== player && car.root.visible) moving.push(car.rig.body);
     for (const model of ghosts.values()) if (model.root.visible) moving.push(model.body);
     film.draw(
       () => {
@@ -556,6 +567,7 @@ export function createView(canvas, settings) {
   canvas.addEventListener("webglcontextrestored", () => {
     reload();
     warm.forget();
+    film.forget();
     developed = develop();
     if (!stage) return;
     const { track, fields } = stage;
