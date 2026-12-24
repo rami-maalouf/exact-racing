@@ -365,10 +365,10 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     const { time: elapsed, camera, paused, cut } = review;
     review.cut = false;
     const { cars, place } = drive.at(elapsed);
+    const lap = elapsed < lapTime(run.sectors, 0) ? 1 : 2;
     if (review.shown !== elapsed) {
       review.shown = elapsed;
       const c = cars[0];
-      const lap = elapsed < lapTime(run.sectors, 0) ? 1 : 2;
       scrub.value = elapsed;
       scrub.style.setProperty("--played", (100 * elapsed) / run.time + "%");
       $(".playback-clock").textContent = time(elapsed) + "  /  " + time(run.time);
@@ -378,7 +378,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
         Math.round(3.6 * Math.hypot(c.speed, c.lateral)) + " km/h   ·   " + (c.gear || "R");
     }
     return {
-      state: { phase: "racing", time: elapsed, formula: run.formula, model: vehicleId(run), paused, cars, cut, replay: true },
+      state: { phase: "racing", time: elapsed, lap, formula: run.formula, model: vehicleId(run), paused, cars, cut, replay: true },
       options: { line: "off", camera },
       track: circuit(run.circuit),
       dt: dt * speed,
