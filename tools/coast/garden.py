@@ -16,7 +16,7 @@ from near import EAST, LASER, NORTH, SOUTH, STREET, WEST, Views, beside, grid, o
 out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
 kinds = list(json.loads((out / "flora.json").read_text())["kinds"])
 near = np.load(data / "surface.npz")
-h, q, away, north, edge = (near[k] for k in ("h", "q", "away", "north", "edge"))
+h, q, away, north, edge, pan = (near[k] for k in ("h", "q", "away", "north", "edge", "pan"))
 dice = np.random.default_rng(12)
 
 at = lambda plane, x, z: float(plane[int(np.clip(z - NORTH, 0, plane.shape[0] - 1)), int(np.clip(x - WEST, 0, plane.shape[1] - 1))])
@@ -24,12 +24,15 @@ town = json.loads((out / "town.json").read_text())
 pic = Image.new("1", (EAST - WEST, SOUTH - NORTH))
 for x, z, w, d, turn, *_ in town["houses"]:
     ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in outline(x, z, w + 1.2, d + 1.2, turn)], fill=1)
+for ring in ([(12, -4), (40, -4), (40, 104), (12, 104)], beside(742, 802, 5, 15) + beside(742, 802, 5, 32)[::-1], beside(1074, 1084, 2, -30) + beside(1074, 1084, 2, 31)[::-1], beside(653, 701, 6, -14) + beside(653, 701, 6, -29)[::-1], beside(973, 1023, 5, 14) + beside(973, 1023, 5, 29)[::-1],
+    beside(2084, 2262, 8, 13) + beside(2084, 2262, 8, 15.8)[::-1]):
+    ImageDraw.Draw(pic).polygon([(a - WEST, b - NORTH) for a, b in ring], fill=1)
 built = np.asarray(pic)
 rows = []
 
 def plant(kind, x, z, height, foot=None, gap=1.0, clear=14.6):
     """one plant, if nothing else stands there."""
-    if at(away, x, z) < clear or at(built, x, z) > 0: return
+    if at(away, x, z) < clear or at(built, x, z) > 0 or at(pan, x, z) > -0.8: return
     if any((x - r[0]) ** 2 + (z - r[2]) ** 2 < (gap * (height + r[3]) * 0.16) ** 2 for r in rows): return
     y = at(h, x, z) - 0.12 if foot is None else foot
     if foot is None and at(edge, x, z) < 1.2: return
@@ -49,7 +52,10 @@ def group(kinds_, x, z, wide, count, low, high, **more):
 # --- the promenade: a row of palms between the road and the sea, with a gap where the start lights hang.
 for z in np.arange(128, -240, -16.0):
     if -2 < z < 14: continue
-    plant("palm", -19.4, z, dice.uniform(8.6, 10.6), foot=-0.05)
+    plant("palm", -16.8, z, dice.uniform(8.6, 10.6), foot=-0.05)
+    # the other side of the road has its own row, from the pits to the first corner.
+    if z < -20: plant("palm", 18.2, z + 8, dice.uniform(8.0, 9.8), foot=-0.05)
+for x, z in beside(2100, 2256, 17, 16.6): plant("palm", x, z, dice.uniform(6.2, 7.4), foot=0.0)
 # palms and oleander on the street above the quay wall.
 quay = np.array(town["quay"])
 run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(quay, axis=0).T))])
@@ -63,15 +69,20 @@ for k, s in enumerate(np.arange(6, run[-1] - 8, 9.0)):
         elif dice.random() < 0.55: plant(str(dice.choice(["oleander", "oleander-white"])), px, pz, dice.uniform(1.4, 2.0), foot=STREET - 0.05, gap=0.5)
 
 # --- the pines: over the road from the bay to the lighthouse, and around the hairpin. the sea shows between the trunks.
-along("umbrella", 1484, 1706, 13, -15.9, 10.5, 13.5, loose=0.5, gaps=0.22)
+# they stand on the noses of rock, and between two groups the driver sees the open water.
+for first, last in ((1482, 1506), (1562, 1580), (1634, 1672), (1711, 1722)): along("umbrella", first, last, 11, -16.3, 10.5, 13.5, loose=0.4)
 along("umbrella-tall", 1478, 1690, 15, 17.0, 12, 15, loose=1.2, gaps=0.15)
 along("umbrella", 1470, 1700, 14, 25.0, 9, 13, loose=2.5, gaps=0.2)
-group(["umbrella", "umbrella-tall"], 146, 12, 18, 9, 10, 14)
+# behind the cafe, so that their crowns stand over its roof.
+for x, z in beside(738, 806, 9, 35): plant(str(dice.choice(["umbrella", "umbrella-tall"])), x + dice.normal(0, 1.5), z + dice.normal(0, 1.5), dice.uniform(12, 15.5))
+for x, z in beside(730, 742, 6, 20): plant("cypress", x, z, dice.uniform(8, 11), gap=0.4)
 group(["umbrella", "umbrella-tall"], 404, 22, 34, 12, 9, 13)
-group(["umbrella"], 294, 372, 26, 6, 8, 11)
+plant("umbrella", 285.4, 385.5, 7.2, gap=0.4)
+plant("umbrella", 303.2, 396.5, 6.0, gap=0.4)
 along("umbrella-tall", 930, 1010, 16, 18.0, 11, 14, gaps=0.15)
 along("umbrella", 1185, 1290, 18, 19, 9, 12, gaps=0.2)
-along("umbrella", 285, 440, 26, 22, 9, 12, loose=3, gaps=0.2)
+# a few lean over the water of the salt pans.
+for s in (290, 352, 361, 424): along("umbrella", s, s, 1, 15.6, 9, 12, loose=0.2)
 
 # --- the terraces: olives in rows along the walls, and a line of cypresses on top.
 zz, xx = np.nonzero((q > 0.25) & (np.abs(q - np.floor(q) - 0.55) < 0.05))
@@ -113,11 +124,11 @@ for (r, c), n, far in zip(spots.tolist(), seen, close):
     before = len(rows)
     plant(str(dice.choice(["bush", "agave", "olive"], p=[0.8, 0.12, 0.08])), c + WEST + 0.5, r + NORTH + 0.5, dice.uniform(1.0, 2.6), gap=0.9)
     left -= len(rows) - before
-for first, last, side in ((1300, 1470, -16.2), (1712, 1800, -16.4), (1905, 2075, -16.4)):
+for first, last, side in ((1300, 1470, -15.6), (1712, 1800, -15.4), (1905, 2075, -15.6)):
     along("agave", first, last, 7, side, 0.9, 1.5, loose=0.8, gaps=0.3, gap=0.6)
-for first, last, side in ((62, 190, 15.6), (300, 470, 15.8), (850, 960, 15.8), (1190, 1300, 15.8), (1960, 2060, 15.8)):
+for first, last, side in ((62, 100, 15.6), (446, 500, 15.8), (850, 960, 15.8), (1190, 1300, 15.8), (1960, 2060, 15.8)):
     along("oleander", first, last, 3, side, 1.7, 2.5, loose=0.3, gaps=0.12, gap=0.5)
-for first, last, side in ((520, 600, 15.8), (1010, 1090, 15.8), (1400, 1470, 15.8)):
+for first, last, side in ((1010, 1090, 15.8), (1400, 1470, 15.8)):
     along("oleander-white", first, last, 3, side, 1.6, 2.4, loose=0.3, gaps=0.15, gap=0.5)
 
 crowns = json.loads((pathlib.Path(sys.argv[1]) / "crowns.json").read_text())
