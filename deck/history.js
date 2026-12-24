@@ -128,7 +128,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
           : book.temporary(run)
             ? "Available in this tab only."
             : handling(run) < physics
-              ? "Driven before the four tyre model. Its times are not compared with new ones."
+              ? `Driven ${handling(run) === 1 ? "before the four tyre model" : "with the quicker steering of earlier versions"}. Its times are not compared with new ones.`
               : "";
     const lap = !run.legacy && Math.min(lapTime(run.sectors, 0), lapTime(run.sectors, 3));
     $(".run-detail").innerHTML = `

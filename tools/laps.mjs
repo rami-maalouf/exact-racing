@@ -70,7 +70,7 @@ try {
       const frame = (time) => {
         const { cars } = drive.at(time);
         if (plain) for (const name of Object.keys(cars[0])) if (/[FR][LR]$/.test(name)) delete cars[0][name];
-        return { ...run, physics: 2, aids: "standard", manual: false, time, cars, phase: time === run.time ? "finished" : time ? "racing" : "grid" };
+        return { ...run, physics: 3, aids: "standard", manual: false, time, cars, phase: time === run.time ? "finished" : time ? "racing" : "grid" };
       };
       for (let time = 0; time < run.time; time += 0.05) capture.sample(frame(time));
       capture.sample(frame(run.time));
