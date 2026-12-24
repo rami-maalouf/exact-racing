@@ -48,6 +48,13 @@ BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": []}  # white stems beside the
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
           (2080, 36), (2110, 30), (2150, 27), (2180, 25), (2205, 22.5), (2235, 22), (2285, 25), (2325, 27), (2360, 28)]
 
+# the lanes of the pits as deck/circuits/paddock.js builds them: from, to, and how far the asphalt reaches from the middle of the road.
+# a lane that leads in or out is six metres wide, with a taper over a third of its length.
+LANES = {
+    "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
+    "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
+}
+
 
 def circuit(key):
     """the road as the game builds it: x, z, y, heading, bank, grade and both edges of its mesh."""
@@ -128,6 +135,26 @@ def excavate(ground, site, stands, x0, z0, spa):
         beyond = np.hypot(np.maximum(abs(along) - p["length"] / 2 - 2, 0), np.maximum(np.maximum(side - 3, -side - p["depth"] - 1), 0))
         cut = p["y"] + p["first"] - 1.6 + 0.48 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
         ground = np.where(beyond < 25, np.minimum(ground, cut), ground)
+    return ground
+
+
+def sink(ground, road, lanes, x0, z0):
+    """in many places the survey is higher than the lanes of the pits. the ground stays under them, and a bank rises behind."""
+    for first, last, reach in lanes:
+        n = np.arange(first // 2, last // 2 + 1)
+        line = road[n % len(road)]
+        low, high = ((f(line[:, :2], 0) - [x0, z0] + rim) / CELL for f, rim in ((np.min, -60), (np.max, 60)))
+        at = tuple(slice(max(int(a), 0), int(b)) for a, b in zip(low[::-1], high[::-1]))
+        z, x = np.mgrid[at] * CELL + np.array([z0, x0])[:, None, None]
+        met = cKDTree(line[:, :2]).query(np.stack([x, z], -1))[1]
+        px, pz, y, h, bank, grade, _, right = np.moveaxis(line[met], -1, 0)
+        side, ahead = (x - px) * np.cos(h) + (z - pz) * np.sin(h), (x - px) * np.sin(h) - (z - pz) * np.cos(h)
+        foot, way = right - 0.36, (n[met] * 2 - first) / (last - first)
+        edge = reach if reach not in ("in", "out") else foot + 6.1 * np.minimum(1, 3 * (way if reach == "in" else 1 - way))
+        past = np.where((met == 0) | (met == len(n) - 1), np.maximum(np.abs(ahead) - 1, 0), 0)
+        beyond = np.hypot(np.maximum(side - edge, 0), past)
+        lane = y + bank * foot + grade * np.clip(ahead, -1, 1) - 0.07
+        ground[at] = np.where((side > foot - 1) & (beyond < 25), np.minimum(ground[at], lane - 0.4 + 0.7 * beyond), ground[at])
     return ground
 
 
@@ -537,6 +564,7 @@ class Land:
         self.young = self.grown(x, z, alive)
         self.canopy = np.maximum(self.canopy, self.young * YOUNG)
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
+        ground = sink(ground, self.road, LANES[key], self.x, self.z)
         self.canopy[self.away < 2.5] = 0
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
         # trees stand free, because its side is made of large triangles.
