@@ -61,6 +61,8 @@ export function ride(spec, { front, rear, halfTrack }) {
   // the last blow from a wall or a car: the change of speed in m/s, forward and to the
   // right, and the place on the body that took it, in metres from its middle.
   const knock = { force: 0, forward: 0, right: 0, x: 0, y: 0 };
+  // how much the electronics work against wheels that lock under braking or spin under power, from 0 to 1.
+  const help = { brake: 0, gas: 0 };
   // stands in for the springs of the simulation in a recording that lacks them.
   const slow = { weight: G, pitch: 0, roll: 0 };
   const before = { speed: 0, lateral: 0, yaw: 0, impact: 0 };
@@ -75,7 +77,7 @@ export function ride(spec, { front, rear, halfTrack }) {
       t.rate = t.tooth = t.push = t.blow = 0;
       t.joint = -1;
     }
-    for (const part of [shake, knock, slow]) for (const key in part) part[key] = 0;
+    for (const part of [shake, knock, slow, help]) for (const key in part) part[key] = 0;
     slow.weight = G;
     placed = true;
   }
@@ -130,6 +132,13 @@ export function ride(spec, { front, rear, halfTrack }) {
     before.lateral = car.lateral;
     before.yaw = car.yaw;
     before.impact = car.impact;
+  }
+
+  // they let a wheel go and take it again in single steps of the simulation. the driver feels one long shudder.
+  function assist(car, dt) {
+    const follow = (now, want) => now + (want - now) * (1 - Math.exp(-(want > now ? 30 : 7) * dt));
+    help.brake = follow(help.brake, car.brake > 0.1 ? clamp(((car.abs ?? 0) - 0.002) / 0.012, 0, 1) : 0);
+    help.gas = follow(help.gas, car.throttle > 0.1 ? clamp((car.tc ?? 0) / 0.1, 0, 1) : 0);
   }
 
   // the moment inside this frame when a tyre meets the edge of a kerb or a seam.
@@ -208,6 +217,7 @@ export function ride(spec, { front, rear, halfTrack }) {
     if (dt > 0) {
       weigh(car, dt, road);
       strike(car, dt);
+      assist(car, dt);
       edges(track, dt);
       spare += Math.min(dt, 0.1);
       const count = Math.floor(spare / tick);
@@ -228,5 +238,5 @@ export function ride(spec, { front, rear, halfTrack }) {
     placed = false;
   }
 
-  return { tyres, body, shake, knock, step, rest };
+  return { tyres, body, shake, knock, help, step, rest };
 }

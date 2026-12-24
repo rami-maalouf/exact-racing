@@ -85,6 +85,14 @@ https://polyhaven.com/a/rock_face_03
 https://polyhaven.com/license
 The window reflections are views captured in Exact Racing.
 
+People
+
+The people who watch, and their pictures from far away, are drawn from bodies
+of the Microsoft Rocketbox Avatar Library: twelve of its people with fewer
+triangles, plain clothes in our colours and hats of our own.
+Copyright (c) 2020 Microsoft. MIT License, see crowd/rocketbox-license.txt.
+https://github.com/microsoft/Microsoft-Rocketbox
+
 Sound
 
 The engines, tyres, kerbs, gravel and wind are computed while the game runs.

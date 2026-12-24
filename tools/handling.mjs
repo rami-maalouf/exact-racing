@@ -4,6 +4,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { connectGamepad } from "./gamepad.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { started } from "./started.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -21,6 +22,7 @@ async function trial(car, input, late) {
   try {
     const gamepad = pad && (await connectGamepad(page));
     await page.goto(url);
+    await started(page);
     const select = (id) => page.locator('#garage [data-action="' + id + '"]').click();
     await select(car);
     await select("trial");

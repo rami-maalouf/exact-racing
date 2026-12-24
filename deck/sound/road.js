@@ -35,6 +35,10 @@ export class Corner {
     this.first = this.second = this.tone = this.driftA = this.driftB = this.flutter = 0;
     this.sing = this.howl = this.level = this.height = this.lastSlope = 0;
     this.hit = this.age = this.click = 0;
+    // the electronics let left and right go in turn, never quite on time. most of it is in front.
+    this.beat = 0.5 * (i % 2);
+    this.bite = i < 2 ? 1 : 0.4;
+    this.haste = 14;
     this.length = Math.round(0.0045 * rate);
   }
 
@@ -45,11 +49,13 @@ export class Corner {
   }
 
   // use: share of the grip. from, to: the teeth of the kerb at the ends of this block.
-  run(t, speed, voice, cuts) {
+  // abs: how much the electronics work.
+  run(t, speed, voice, cuts, abs) {
     const { air, bone, noise, rate } = this;
     air.fill(0);
     bone.fill(0);
-    const pace = Math.min(1.25, speed / 70), weight = clamp(t.load / 2.45, 0, 3) ** 0.6;
+    const press = clamp(t.load / 2.45, 0, 3);
+    const pace = Math.min(1.25, speed / 70), weight = press ** 0.6;
     const loose = clamp(t.gravel + t.grass, 0, 1), hard = 1 - loose;
     const still = speed < 0.4 && !this.hit;
     if (still && this.level < 1e-4) return;
@@ -58,14 +64,29 @@ export class Corner {
     const before = this.level;
     this.level = still ? 0 : pace ** 1.4 * weight ** 0.4;
     const dl = (this.level - before) / n;
-    const hum = 0.42 * (0.25 + 0.75 * hard) * (0.4 + 0.6 * pace), rumble = 1.5 * (1 + 2.2 * t.gravel + t.grass);
+    // more weight comes through the springs much louder than through the air, and a tyre that floats goes quiet.
+    const hum = 0.42 * (0.25 + 0.75 * hard) * (0.4 + 0.6 * pace) * press ** 0.3;
+    const rumble = 1.5 * (1 + 2.2 * t.gravel + t.grass) * press ** 1.2;
     this.hum.tune(620 + 5.5 * speed, 0.75);
 
     const near = hard * smooth(speed, 2, 10) * Math.min(1.35, weight);
     const sing0 = this.sing, howl0 = this.howl;
     const slides = smooth(t.use, 1, 2.2);
-    this.sing = near * smooth(t.use, 0.74, 1.12) * (voice.sing + scream * slides);
+    // the last tenth before the limit is what a driver listens for.
+    this.sing = near * smooth(t.use, 0.7, 1.06) * (1.9 * voice.sing + scream * slides);
     this.howl = hiss * voice.scrub * near * smooth(t.use, 0.9, 2.1) * (0.5 + 0.5 * pace);
+    if (abs > 0.05 && speed > 2) {
+      // fourteen times a second the brakes let go and bite again: the tread chirps and the pedal knocks.
+      const was = this.beat % 1;
+      this.beat = was + (this.haste * n) / rate;
+      if (this.beat >= 1 && !this.hit) {
+        const luck = noise.next();
+        this.strike((0.05 + 0.17 * abs) * this.bite * (0.8 + 0.4 * luck) * Math.min(1, speed / 45), Math.floor(((1 - was) * rate) / this.haste));
+        this.haste = 14 * (1 + 0.22 * luck);
+      }
+      if (this.beat % 1 > 0.5) this.sing *= 1 - 0.8 * abs;
+      else this.howl += 0.3 * abs * near * pace;
+    }
     const singing = this.sing > 1e-3 || sing0 > 1e-3, howling = this.howl > 1e-3 || howl0 > 1e-3;
     this.driftA = 0.86 * this.driftA + 0.14 * noise.next();
     this.driftB = 0.9 * this.driftB + 0.1 * noise.next();

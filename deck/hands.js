@@ -33,8 +33,8 @@ export function hands() {
     const front = Math.max(Math.abs(car.slideFL ?? 0), Math.abs(car.slideFR ?? 0));
     const rear = Math.max(Math.abs(car.slideRL ?? 0), Math.abs(car.slideRR ?? 0));
     const beat = clock * 14 % 1 < 0.5 ? 1 : 0.25;
-    felt.brake = speed < 3 ? 0 : beat * Math.max(0.5 * (car.abs > 0.05), 0.6 * share((front - 1.2) / 3) * (car.brake > 0.1));
-    felt.gas = speed < 1 ? 0 : beat * Math.max(0.35 * (car.tc > 0.05), 0.5 * share((rear - 1.2) / 3) * (car.throttle > 0.1));
+    felt.brake = speed < 3 ? 0 : beat * Math.max(0.5 * (ride?.help.brake ?? 0), 0.6 * share((front - 1.2) / 3) * (car.brake > 0.1));
+    felt.gas = speed < 1 ? 0 : beat * Math.max(0.35 * (ride?.help.gas ?? 0), 0.5 * share((rear - 1.2) / 3) * (car.throttle > 0.1));
     const slides = 0.35 * Math.max(felt.brake, felt.gas) + 0.2 * (ride?.body.scrape ?? 0);
     const left = Math.max(blows[0], sides[0]), right = Math.max(blows[1], sides[1]);
     felt.heavy = share(Math.max(left, 0.25 * right, jolt) + slides);
