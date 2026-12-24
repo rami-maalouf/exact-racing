@@ -236,7 +236,7 @@ const gather = (lines) => `
         vec4 old = textureLod(past, uv, 0.);
         vec2 way = (uv - at) * whole.xy;
         kept = min(old.a * memory, mix(memory, moving, min(4. * dot(way, way), 1.)));
-        float share = 1. / (1. + lit), more = mine ? rest : 0.;
+        float share = 1. / (1. + lit), more = mine && onCar ? rest : 0.;
         vec3 lo = max(least.rgb * share - more, vec3(0.));
         vec3 hi = min(top.rgb * share + more, vec3(.998));
         now = mix(now, clamp(old.rgb * old.rgb, lo, hi), kept / (kept + 1.));
@@ -569,7 +569,9 @@ export function picture(renderer) {
   // the rectangle around a box, or the whole screen when it reaches the eye. it
   // answers how near the far side of the box is.
   function cover(min, max, area) {
-    let far = 1, ahead = false, behind = false;
+    let far = 1,
+      ahead = false,
+      behind = false;
     area.set(1, 1, -1, -1);
     for (let i = 0; i < 8; i++) {
       corner
