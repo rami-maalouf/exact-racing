@@ -1,5 +1,4 @@
 import * as T from "./three.js";
-import { light } from "./light.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
 import { carLoader, motor } from "./vector.js";
@@ -120,11 +119,7 @@ function createCar(id, index, source, plate, lighting) {
     wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat, plain: formula }));
     return heat;
   });
-  const shadow = vehicleShadow(spec, rig, {
-    trackSun: light.sun,
-    trackShade: light.sunShade,
-    trackAtlas: light.sunAtlas,
-  });
+  const shadow = vehicleShadow(spec, rig);
   root.add(shadow, rig.body, rig.tyres, ...rig.wheels);
   const spin = rig.wheels.map(() => 0);
   const springs = ride(spec, contact);

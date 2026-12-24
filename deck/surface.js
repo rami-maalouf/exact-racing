@@ -172,13 +172,13 @@ T.ShaderChunk.ground = `
   // rough ground is brighter with the sun behind you, because its stones hide
   // their own shadows. it shines when the sun stands ahead. rough is the square
   // of the width of that shine, and only the tops of the stones take part in it.
-  // reach is the share of the sun that gets there.
-  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world, float reach) {
+  // open holds the share of the sun and of the open sky that get there.
+  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world, vec2 open) {
     vec3 view = normalize(cameraPosition - world), middle = normalize(view + sun);
     float nl = max(0., dot(normal, sun)), nv = max(.01, dot(normal, view)), nh = dot(normal, middle);
     float facing = dot(sun, view) - nl * nv;
     facing /= facing > 0. ? max(nl, nv) : 1.;
-    vec3 beam = sunlight * nl * lit * reach;
+    vec3 beam = sunlight * nl * lit * open.x;
     float spread = nh * nh * (rough - 1.) + 1.;
     float edge = .04 + .96 * pow(1. - max(0., dot(view, middle)), 5.);
     float glint = edge * .36 * rough / (spread * spread)
@@ -186,8 +186,11 @@ T.ShaderChunk.ground = `
     vec4 q = sqrt(sqrt(rough)) * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04);
     float thin = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
     float sheen = .998 * thin + .04 * q.z + q.w;
-    return colour * (ambient(normal) + beam * (1. + .3 * facing)) + top * (beam * glint + skyAbove * sheen);
+    return colour * (ambient(normal) * open.y + beam * (1. + .3 * facing)) + top * (beam * glint + skyAbove * (sheen * open.y));
+  }
+  vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world, float seen) {
+    return groundLight(colour, normal, rough, top, lit, world, vec2(seen, 1.));
   }
   vec3 groundLight(vec3 colour, vec3 normal, float rough, float top, float lit, vec3 world) {
-    return groundLight(colour, normal, rough, top, lit, world, sunReach(world));
+    return groundLight(colour, normal, rough, top, lit, world, reach(world));
   }`;
