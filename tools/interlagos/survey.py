@@ -9,6 +9,7 @@ of 2017 and the footprints of the buildings with their heights under CC BY-SA 4.
 them stays in deck/survey/interlagos*, deck/circuits/interlagos/ and tools/interlagos/. The outline
 (bacinger/f1-circuits, MIT) gives only the route. Everything is in SIRGAS 2000, UTM zone 23 south, metres."""
 
+import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -30,6 +31,7 @@ LAP = (326440, 7377080, 327460, 7378480)
 SHEETS = (424, 433, 452, 454, 461, 463)
 LASER = "https://laz-m3dc-pmsp.s3.sa-east-1.amazonaws.com/MDS_color_3333-%d.laz"
 PICTURES = "http://raster.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/wms?"
+HOUSES = "http://wfs.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/wfs?"
 OUTLINE = "https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/br-1940.geojson"
 
 
@@ -65,9 +67,29 @@ def picture(target, layer, box, pixel, tile=2000):
     print(target.name, data.shape, flush=True)
 
 
+def houses(target, box, tall=0):
+    """the plan of each house in a box with its height, from the map of the city, page by page."""
+    if target.exists():
+        return
+    query = dict(service="WFS", version="2.0.0", request="GetFeature", typeNames="geoportal:edificacao", count=5000)
+    query |= dict(outputFormat="application/json", srsName=f"EPSG:{ZONE}", sortBy="cd_identificador")
+    query["cql_filter"] = f"BBOX(ge_poligono,{','.join(map(str, box))}) AND qt_altura_edificacao > {tall}"
+    found = []
+    while len(found) % 5000 == 0:
+        page = json.loads(get(HOUSES + urlencode(query | dict(startIndex=len(found)))))["features"]
+        found += [dict(height=p["properties"]["qt_altura_edificacao"], rings=p["geometry"]["coordinates"]) for p in page]
+        if not page:
+            break
+    target.write_text(json.dumps(found))
+    print(target.name, len(found), "houses", flush=True)
+
+
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
     jobs = [lambda q=q: once(ROOT / f"laser-{q}.laz", LASER % q) for q in SHEETS]
     jobs.append(lambda: once(ROOT / "br-1940.geojson", OUTLINE))
     jobs.append(lambda: picture(ROOT / "air-2020.tif", "ORTO_RGB_2020", LAP, 0.1))
+    # the city on the hills around the lap, and its towers as far as the horizon.
+    jobs.append(lambda: houses(ROOT / "houses-near.json", (324900, 7375730, 329000, 7379830)))
+    jobs.append(lambda: houses(ROOT / "houses-tall.json", (318900, 7369730, 335000, 7385830), 20))
     list(ThreadPoolExecutor(len(jobs)).map(lambda job: job(), jobs))
