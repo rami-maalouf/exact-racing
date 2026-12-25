@@ -49,7 +49,7 @@ export function stand(ctx, bodies, ground) {
       if (Math.abs(foot - at.y) > 1.6) continue;
       people.wait(at, foot);
     }
-  return crowd(scene, bodies, people.rows, turn, people.tops);
+  return crowd(scene, bodies, people.rows.splice(0), turn, people.tops);
 }
 
 // the garages of the teams stand between the start and the pool, along the pit lane.

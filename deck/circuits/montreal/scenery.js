@@ -103,7 +103,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   });
   await turn();
   const flow = await river(ctx, levels);
-  const watch = await crowd(scene, bodies, people.rows, turn, people.tops, 0.16);
+  const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);
   return (time, camera, state) => {
     show(camera);
     watch(time, camera.position);

@@ -103,7 +103,7 @@ export async function build(ctx, [land, forest, bodies]) {
     marshalPosts(ctx, ground, panels.suzuka.map((s, i) => [s + 7 * Math.sign(s), i + 1]));
     await turn();
   });
-  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);
   return (time, camera, state) => {
     show(camera);
     watch(time, camera.position);

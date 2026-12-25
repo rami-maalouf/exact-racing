@@ -262,7 +262,10 @@ export function createView(canvas, settings) {
   // rest, and what the light goes through goes last to first. a device without such a buffer gets the usual one.
   if (renderer.capabilities.reversedDepthBuffer) {
     const order = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder;
-    const shader = (a, b) => a.material.id - b.material.id || a.materialVariant - b.materialVariant;
+    // the warm-up gives the materials of one shader the same place.
+    const place = ({ place, id }) => (place ? place.id : id);
+    const shader = (a, b) =>
+      place(a.material) - place(b.material) || a.material.id - b.material.id || a.materialVariant - b.materialVariant;
     renderer.setOpaqueSort((a, b) => order(a, b) || shader(a, b) || b.z - a.z || a.id - b.id);
     renderer.setTransparentSort((a, b) => order(a, b) || a.z - b.z || a.id - b.id);
   }
@@ -349,6 +352,9 @@ export function createView(canvas, settings) {
         await warm.turn();
         still(own);
       });
+      // what moves on a circuit moves in its shaders. so its parts keep their matrices, and no frame makes them again.
+      for (const part of scenery(own)) part.traverse(hold);
+      hold(scene);
       bindShade(scene.userData.projection);
       scene.userData.projection.shade.onUpdate = forgetPicture;
       // first what stands in the picture of the garage, then the rest of the circuit.
@@ -371,6 +377,19 @@ export function createView(canvas, settings) {
     return own;
   }
   const scenery = ({ scene }) => scene.children.filter((part) => part !== fleetGroup);
+  function hold(part) {
+    if (part.matrixAutoUpdate) part.updateMatrix();
+    part.matrixAutoUpdate = false;
+    // the graphics chip has its own copy of a large shape after the first draw. the page keeps only its size. a circuit
+    // is built again when the chip loses it.
+    const { geometry } = part;
+    for (const list of Object.values({ ...geometry?.attributes, index: geometry?.index }).map((one) => one?.data ?? one))
+      if (list?.usage === T.StaticDrawUsage && list.array.byteLength > 2e4)
+        list.onUpload(() => {
+          if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+          list.array = new list.array.constructor();
+        });
+  }
   // in the garage the camera goes slowly from side to side in front of the car.
   function lookAtCar(eye, track, distance) {
     const place = parking(track);
@@ -409,7 +428,7 @@ export function createView(canvas, settings) {
   function crew(id) {
     if (!crews.has(id)) {
       const task = (async () => {
-        await loadCar(id);
+        await loadCar(id, warm.turn);
         const cars = [];
         for (let i = 0; i < 4; i++) {
           await warm.turn();

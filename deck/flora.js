@@ -17,6 +17,7 @@ const FAR = 150; // farther away it shows one side only.
 const CORE = 250; // nearer than this a plant is large enough to hide much of what stands behind it.
 const AGAIN = 5; // choose the near plants again after so many metres.
 const SOON = 25; // so many metres into a stretch of road all of its plants are there.
+const ROW = 8; // the numbers of a plant. the last one is its number in the survey, for `sees`.
 
 export async function loadFlora(folder) {
   const get = async (name, how) => {
@@ -246,16 +247,26 @@ export async function flora(scene, set, plants, turn, sees, tone) {
     edges = material(card),
     twigs = material(leafy);
 
-  // the plants of each block, and those of each kind that get leaves beside the road.
-  const blocks = new Map(),
-    close = names.map(() => []);
+  const blocks = new Map();
   for (const [i, row] of plants.entries()) {
     if (i % 2048 === 0) await turn();
     const key = Math.floor(row[0] / BLOCK) * 4096 + Math.floor(row[2] / BLOCK);
     if (!blocks.has(key)) blocks.set(key, []);
-    blocks.get(key).push(row);
-    if (set.kinds[names[row[4]]]?.near) close[row[4]].push(row);
+    blocks.get(key).push(i);
   }
+  // from here on all plants are one long list, block after block. a list for each of them would fill the page.
+  const all = new Float32Array(plants.length * ROW),
+    seat = new Uint32Array(plants.length);
+  let next = 0;
+  for (const block of blocks.values())
+    for (const i of block) {
+      if (next % 4096 === 0) await turn();
+      all.set(plants[i], next * ROW);
+      seat[i] = next++;
+    }
+  // those of each kind that get leaves beside the road.
+  const close = names.map(() => []);
+  for (const [i, row] of plants.entries()) if (set.kinds[names[row[4]]]?.near) close[row[4]].push(seat[i]);
   // the strip that every plant of a block repeats. a corner is only its number.
   const numbers = new T.BufferAttribute(
     new Float32Array(24).map((_, i) => (i % 3 ? 0 : i / 3)),
@@ -272,9 +283,9 @@ export async function flora(scene, set, plants, turn, sees, tone) {
       geometry.setAttribute(name, part.setUsage(T.DynamicDrawUsage));
       return part;
     });
-  const put = ([plant, look], row, n) => {
-    for (let k = 0; k < 4; k++) plant.array[n * 4 + k] = row[k];
-    for (let k = 0; k < 3; k++) look.array[n * 3 + k] = row[k + 4];
+  const put = ([plant, look], i, n) => {
+    for (let k = 0; k < 4; k++) plant.array[n * 4 + k] = all[i * ROW + k];
+    for (let k = 0; k < 3; k++) look.array[n * 3 + k] = all[i * ROW + k + 4];
   };
   const upload = (parts, geometry, count) => {
     geometry.instanceCount = count;
@@ -286,27 +297,32 @@ export async function flora(scene, set, plants, turn, sees, tone) {
   };
   // hills and forests hide most of the plants. each stretch of road knows the ones that it can see, and what cannot be
   // seen is not drawn.
-  const fill = ({ rows, parts, geometry, edge }, stretch) => {
+  const fill = ({ first, count, parts, geometry, edge }, stretch) => {
     let n = 0;
-    for (const row of rows) if (stretch === undefined || sees(row, stretch)) put(parts, row, n++);
+    for (let i = first; i < first + count; i++)
+      if (stretch === undefined || sees(all[i * ROW + 7], stretch)) put(parts, i, n++);
     upload(parts, geometry, n);
     edge.visible = n > 0;
   };
   const groves = [];
-  for (const rows of blocks.values()) {
+  let first = 0;
+  for (const block of blocks.values()) {
     await turn();
     const geometry = new T.InstancedBufferGeometry().setIndex(strip);
     geometry.setAttribute("position", numbers);
-    const parts = places(geometry, rows.length);
+    const count = block.length,
+      parts = places(geometry, count);
     const box = new T.Box3(),
       spot = new T.Vector3();
-    for (const [x, y, z, height] of rows) {
+    for (const i of block) {
+      const [x, y, z, height] = plants[i];
       const half = height * 0.6;
       box.expandByPoint(spot.set(x - half, y, z - half));
       box.expandByPoint(spot.set(x + half, y + height, z + half));
     }
     geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    const grove = { rows, parts, geometry, box };
+    const grove = { first, count, parts, geometry, box };
+    first += count;
     grove.core = new T.Mesh(geometry, solid);
     grove.edge = ragged(geometry, edges, 0.5);
     fill(grove);
@@ -329,6 +345,8 @@ export async function flora(scene, set, plants, turn, sees, tone) {
     const [first, count] = set.kinds[names[kind]].near;
     const geometry = new T.InstancedBufferGeometry();
     for (const [name, part] of Object.entries(corners)) geometry.setAttribute(name, part);
+    // all kinds share their corners, and these plants stand around the eye. nobody needs a size.
+    geometry.boundingSphere = new T.Sphere();
     const index = new Uint16Array(count * 6);
     for (let q = 0; q < count; q++)
       [0, 1, 2, 0, 2, 3].forEach((c, k) => (index[q * 6 + k] = (first + q) * 4 + c));
@@ -368,8 +386,12 @@ export async function flora(scene, set, plants, turn, sees, tone) {
     for (const { core, geometry, box } of groves) core.visible = geometry.instanceCount > 0 && box.distanceToPoint(eye) < CORE;
     for (const { mine, room, parts, geometry, mesh } of stands) {
       let n = 0;
-      for (const row of mine)
-        if (n < room && Math.hypot(row[0] - x, row[2] - z) < NEAR + AGAIN) put(parts, row, n++);
+      for (let k = 0; k < mine.length && n < room; k++) {
+        const i = mine[k],
+          east = all[i * ROW] - x,
+          south = all[i * ROW + 2] - z;
+        if (east * east + south * south < (NEAR + AGAIN) ** 2) put(parts, i, n++);
+      }
       upload(parts, geometry, n);
       mesh.visible = n > 0;
     }

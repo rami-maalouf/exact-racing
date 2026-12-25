@@ -4,6 +4,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { connectGamepad } from "./gamepad.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { patient } from "./patient.mjs";
 import { started } from "./started.mjs";
 
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -12,18 +13,24 @@ const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 async function test(car) {
   const page = await browser.newPage({ viewport: { width: 1120, height: 700 } });
   const pad = await connectGamepad(page);
+  // each picture shows one tick, so every machine measures the same.
+  const go = await patient(page, 1000 / 60);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const wait = (phase, speed = 0, slowing = false, time = 0) =>
+  // the race stands from the moment that somebody waits for until the next call, so the input in between comes in time.
+  const wait = (phase, speed = 0, slowing = false, time = 0, locked = false) =>
     page.waitForFunction(
-      ([phase, speed, slowing, time]) => {
+      ([phase, speed, slowing, time, locked]) => {
+        window.hold(Infinity);
         const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
         const kmh = s.cars[0].speed * 3.6;
         if (s.phase !== phase || s.time < time || (slowing ? kmh > speed : kmh < speed)) return false;
+        if (locked && s.cars[0].steer !== 1) return false;
+        window.hold();
         return { time: s.time };
       },
-      [phase, speed, slowing, time],
-      { timeout: 25000 },
+      [phase, speed, slowing, time, locked],
+      { timeout: 60000 },
     );
 
   async function drive(kmh, mode, stick) {
@@ -38,7 +45,7 @@ async function test(car) {
         await wait("racing", 0, false, (await start.jsonValue()).time + 0.39);
       } else {
         await page.keyboard.down("d");
-        await page.waitForFunction(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].steer === 1);
+        await wait("racing", 0, false, 0, true);
       }
       if (stick) await pad(-0.72, -1);
       else await page.keyboard.down("s");
@@ -66,16 +73,10 @@ async function test(car) {
       ({ mode, kmh }) =>
         new Promise((resolve, reject) => {
           const rows = [];
-          const timeout = setTimeout(() => reject(Error("manoeuvre timed out")), 35000);
-          let entry, brakeInput;
-          const read = () => JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
-          function onKey(event) {
-            if (event.code === "KeyS") brakeInput ??= read().time;
-          }
-          window.addEventListener("keydown", onKey, true);
+          const timeout = setTimeout(() => reject(Error("manoeuvre timed out")), 90000);
+          let entry;
           function sample() {
-            const s = read();
-            if (navigator.getGamepads()[0]?.buttons[6].pressed) brakeInput ??= s.time;
+            const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
             if (!s.trial || s.auto || s.assisted) return reject(Error("manual trial interrupted"));
             const previous = rows.at(-1);
             if (s.phase === "racing" && s.time !== previous?.time) {
@@ -90,14 +91,13 @@ async function test(car) {
             const duration = mode === "corner" ? 0.52 : kmh === 45 && mode !== "pickup" ? 0.82 : 0.62;
             if (!entry || s.time < entry.time + duration) return requestAnimationFrame(sample);
             clearTimeout(timeout);
-            window.removeEventListener("keydown", onKey, true);
-            resolve({ rows, entry, brakeInput });
+            resolve({ rows, entry });
           }
           sample();
         }),
       { mode, kmh },
     );
-    const [result] = await Promise.all([recording, drive(kmh, mode, stick)]);
+    const [result] = await Promise.all([recording, drive(kmh, mode, stick).then(go)]);
     if (process.env.SHOTS) {
       await Bun.write(join(process.env.SHOTS, label + ".json"), JSON.stringify(result.rows));
       await page.screenshot({ path: join(process.env.SHOTS, label + ".jpg"), quality: 90 });
@@ -114,36 +114,15 @@ async function test(car) {
 
   async function measure(kmh, mode = "brake", stick = false) {
     const label = [car, mode + (stick ? "-stick" : ""), kmh].join("-");
-    let rows, entry, brakeInput;
-    for (let take = 1; ; take++) {
-      ({ rows, entry, brakeInput } = await record(kmh, mode, stick, label));
-      // measure input arrival independently of the vehicle response. a delayed
-      // test runner can miss the braking point and drive into the first wall.
-      if (mode !== "corner") {
-        const target = rows.find(c => c.speed * 3.6 >= Math.max(105, kmh + 23));
-        assert.ok(target && Number.isFinite(brakeInput), label + " missing brake input");
-        const delay = brakeInput - target.time;
-        if (delay > 0.2) {
-          const why = label + " test input arrived " + delay.toFixed(2) + " s late";
-          assert.ok(take < 3, why);
-          console.log(why + ", driving again");
-          continue;
-        }
-      }
-      if (mode !== "pickup") break;
-      // a browser frame can span several simulation ticks. missing the
-      // brake release would include braking in the first 50 ms of power.
-      const ticks = new Set(rows.map((c) => Math.round((c.time - entry.time) * 60)));
-      // the settled rate divides by its own elapsed time, so the end of that
-      // window can fall a tick or two late.
-      const missing = [[1], [3], [15, 16, 17]].filter((any) => !any.some((tick) => ticks.has(tick)));
-      if (!missing.length) break;
-      const why = label + " missed pedal samples at ticks " + missing.join(", ");
-      assert.ok(take < 5, why);
-      console.log(why + ", recording the transition again");
-    }
+    const { rows, entry } = await record(kmh, mode, stick, label);
+    assert.ok(
+      rows.every((c, i) => !i || c.time - rows[i - 1].time < 0.02),
+      label + " missed a tick",
+    );
     const after = (seconds) => rows.find((c) => c.time >= entry.time + seconds - 0.001);
     const end = after(mode === "corner" ? 0.5 : 0.6);
+    // how far the car has turned, in degrees.
+    const turned = ({ h }) => (Math.atan2(Math.sin(h - entry.h), Math.cos(h - entry.h)) * (stick ? -180 : 180)) / Math.PI;
     // only the launch contains a first-to-second upshift. after braking
     // the car can already be in second with a negative filtered acceleration.
     const launch = rows.slice(
@@ -187,8 +166,7 @@ async function test(car) {
       assert.ok(after(0.15).speed > after(0.1).speed, label + " brakes held on after release");
       return;
     }
-    const change = end.h - entry.h;
-    const angle = (Math.atan2(Math.sin(change), Math.cos(change)) * (stick ? -180 : 180)) / Math.PI;
+    const angle = turned(end);
     console.log(label, "entry km/h", (entry.speed * 3.6).toFixed(1), "degrees", angle.toFixed(1));
     assert.ok(stick ? end.steer < -0.65 && end.steer > -0.8 : end.steer === 1);
     if (mode === "release") assert.equal(end.brake, 0);
@@ -196,10 +174,9 @@ async function test(car) {
     // keep the turn-in checks at 600 ms. at hairpin speed the extra
     // steering travel costs two more tenths before the tyres settle.
     if (kmh !== 45) return { angle };
-    const settled = after(0.8);
-    assert.ok(settled.time - entry.time < 0.86, label + " missed brake comparison");
-    const arc = settled.h - entry.h;
-    return { angle, arc: (Math.atan2(Math.sin(arc), Math.cos(arc)) * 180) / Math.PI };
+    const arc = turned(after(0.8));
+    console.log(label, "degrees after 0.8 s", arc.toFixed(1));
+    return { angle, arc };
   }
 
   try {

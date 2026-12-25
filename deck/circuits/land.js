@@ -185,7 +185,9 @@ async function grow({ grove: [x, y, z], parts: { trees } }, turn) {
 // a bit for each plant and stretch of road tells whether the one can be seen from the other.
 export function sight({ trees, sights }) {
   const row = (sights.length * 9) / trees.length;
-  return (plant, stretch) => (sights[plant[7] * row + (stretch >> 3)] >> (stretch & 7)) & 1;
+  // a list of its own. all lists of the land are parts of one large file, and one of them would keep it.
+  const bits = sights.slice();
+  return (tree, stretch) => (bits[tree * row + (stretch >> 3)] >> (stretch & 7)) & 1;
 }
 
 export async function loadLand(key, turn) {
@@ -309,9 +311,10 @@ export function layLand(ctx, land) {
 
   // hills and forests hide most of the land. each stretch of road knows the blocks that it can see.
   const row = Math.ceil(blocks.length / 8);
+  const views = parts.views.slice();
   const { points } = ctx.track;
   const middles = Array.from(
-    { length: parts.views.length / row },
+    { length: views.length / row },
     (_, n) => points[Math.min(points.length - 1, ((n + 0.5) * (station / 2)) | 0)],
   );
   let shown;
@@ -322,7 +325,7 @@ export function layLand(ctx, land) {
     if (near === shown) return near;
     shown = near;
     const at = near * row;
-    ground.show(({ n }) => everywhere || (parts.views[at + (n >> 3)] >> (n & 7)) & 1);
+    ground.show(({ n }) => everywhere || (views[at + (n >> 3)] >> (n & 7)) & 1);
     return near;
   };
 }

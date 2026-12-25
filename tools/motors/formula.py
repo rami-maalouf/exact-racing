@@ -547,7 +547,15 @@ def driver(parts):
     with parts.pair():
         cabin.tube([(0.145, 0.757, -0.14), (0.199, 0.682, 0.072), (0.144, 0.717, 0.259)], 0.057, 0x222836, 10)
         cabin.tube([(0.143, 0.776, -0.101), (0.099, 0.684, 0.027)], (0.011, 0.035), 0xAE3F10)
-        cabin.ellipsoid((0.138, 0.728, 0.291), (0.047, 0.058, 0.051), 0xDCDCD4, sides=12, steps=6)
+        # each glove closes around a rubber grip: the back of the hand, four fingers and a thumb.
+        x, z, glove = 0.141, 0.306, 0xC9CAC4
+        cabin.tube([(x, 0.678, z - 0.011), (x, 0.79, z + 0.011)], 0.017, BLACK, 8, caps=True)
+        cabin.ellipsoid((x + 0.024, 0.733, z - 0.022), (0.021, 0.045, 0.031), glove, sides=10, steps=5)
+        for i, reach in enumerate([0.029, 0.034, 0.035, 0.032]):
+            y = 0.701 + 0.0205 * i
+            finger = [(x + 0.033, y, z - 0.006), (x + 0.03, y, z + 0.02), (x + 0.008, y, z + reach), (x - 0.02, y, z + 0.021)]
+            cabin.tube(finger, 0.0108, glove, 6, axis=Y, caps=True)
+        cabin.tube([(x + 0.02, 0.765, z - 0.036), (x - 0.006, 0.777, z - 0.034), (x - 0.028, 0.776, z - 0.02)], 0.0115, glove, 6, axis=Y, caps=True)
     # full-face helmet with a continuous wraparound visor, vents and rubber gasket.
     helmet = refine(
         [

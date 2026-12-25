@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { light } from "./light.js";
 import { grit } from "./surface.js";
+import { front, span } from "./whirl.js";
 
 // a car mirrors the place where it is. base is the point of the road below it, way the
 // road ahead and rise away from the road. spot holds the metres along the lap, the metres
@@ -34,6 +35,9 @@ const knows = `
   uniform vec3 lensAt, lensSize, base, way, rise, hull, sun;
   uniform vec2 axles;
   uniform float grime;
+  #ifdef LAMP
+    varying vec3 vEye, vBeam;
+  #endif
 `;
 const corner = `
   #include <project_vertex>
@@ -54,6 +58,15 @@ const corner = `
   vSunny = 1. - smoothstep(.05, .4, min(min(walls.x, walls.y), walls.z));
 `;
 
+// the way of the eye and of the sun in the space of the part itself. a wheel turns, so its part has a space of its own.
+const inward = `
+  #ifdef LAMP
+    mat3 home = transpose(mat3(modelMatrix));
+    vEye = home * ((modelMatrix * vec4(transformed, 1.)).xyz - cameraPosition);
+    vBeam = home * sun;
+  #endif
+`;
+
 const mirrors = `
   varying vec3 vPanel, vAway;
   varying vec2 vInside;
@@ -69,6 +82,8 @@ const mirrors = `
   // the share of the light that gets into gaps, wheel wells and grilles, the share that gets
   // through the clouds, how turned metal bends its mirror, and the glow of a hot brake.
   float open = 1., cloud = 1.;
+  // the share of the sun that comes between the spokes of a wheel.
+  float between = 1.;
   vec3 bent = vec3(0.), glow = vec3(0.);
 
   // rough metal and plastic only see the sky above, a dark belt of trees and the road.
@@ -83,7 +98,7 @@ const mirrors = `
   // solar is the sun that reaches the panel itself.
   vec3 around(vec3 world, vec3 ray, float solar) {
     vec3 side = cross(way, rise), at = world - base;
-    vec3 r = vec3(dot(ray, side), dot(ray, rise), dot(ray, way));
+    vec3 r = vec3(dot(ray, side), dot(ray, rise), dot(ray, way)), turn = fwidth(r);
     vec3 p = vec3(dot(at, side), max(.03, dot(at, rise)), dot(at, way));
 
     vec2 wall = vec2(r.x, max(r.y, 0.));
@@ -97,7 +112,7 @@ const mirrors = `
     vec2 uv = vec2((s - row * 2040.) * 2. + 8., row * 128. + clamp(texel.y, .5, 127.5)) / size;
     vec4 beside = textureGrad(roadside, uv, clamp(dFdx(texel), -16., 16.) / size, clamp(dFdy(texel), -16., 16.) / size);
     float hard = 4000. / (1. + 1000. * dot(fwidth(ray), fwidth(ray)));
-    float edge = max(.004, fwidth(r.y)), falls = 1. - smoothstep(-edge, edge, r.y);
+    float edge = max(.004, turn.y), falls = 1. - smoothstep(-edge, edge, r.y);
     vec3 far = beside.rgb;
     if (falls < 1. && beside.a < .99) {
       float near = max(dot(ray, sun), 0.);
@@ -112,16 +127,74 @@ const mirrors = `
     vec2 shade = hit + .55 * vec2(dot(sun, side), dot(sun, way)) / max(.2, dot(sun, rise));
     float open = max(smoothstep(.7, 1.15, abs(shade.x)), smoothstep(1.8, 2.5, abs(shade.y)));
     vec3 ground = mix(vec3(.115, .111, .106), vec3(.06, .09, .025), smoothstep(-.2, .2, x - spot.z - .5));
-    ground = mix(ground, vec3(.6), 1. - smoothstep(.08, .2, abs(x - spot.z + .12)));
+    // where a round panel makes the white line thinner than a pixel, it gets soft and pale instead of broken.
+    float blur = fall * (turn.x + turn.y * abs(r.x) / max(-r.y, .004));
+    ground = mix(ground, vec3(.6), (1. - smoothstep(.08, .2 + blur, abs(x - spot.z + .12))) * .14 / (.14 + .5 * blur));
     ground *= ambient(rise) + sunlight * max(0., dot(sun, rise)) * open * cloud * shadeReach(world + ray * min(fall, 90.), 0.);
     ground = mix(ground, beside.rgb, smoothstep(8., 20., x));
     return mix(far, ground, falls);
   }
 `;
 
+// the inside of a headlamp behind its clear glass: a dark bowl with fine ribs, and balls of glass in bright rings.
+// p is a place on the front and ray the way of the eye, both in the space of the car.
+const lamp = `
+  #ifdef WHEEL
+  uniform sampler2D spokes;
+  uniform vec4 pad;
+
+  // a surface leans by its rise to the next pixel on the right and to the next one above, in metres.
+  vec3 leaning(vec3 n, vec2 up) {
+    vec3 across = dFdx(-vViewPosition), above = dFdy(-vViewPosition), a = cross(above, n), b = cross(n, across);
+    float size = dot(across, a);
+    return normalize(abs(size) * n - sign(size) * (up.x * a + up.y * b));
+  }
+  #endif
+
+  #ifdef LAMP
+  varying vec3 vEye, vBeam;
+  uniform vec4 ballA, ballB;
+
+  // what the eye meets there: the way of its mirror in aim, with the roughness in w, and the share of that light in
+  // tint. the answer is the light that needs no mirror. one mirror for all parts keeps the shader short, because the
+  // driver writes every call out in full and holds the picture back meanwhile.
+  vec3 within(vec3 p, vec3 ray, float solar, out vec4 aim, out vec3 tint) {
+    vec3 twin = vec3(p.x < 0. ? -1. : 1., 1., 1.);
+    mat3 world = mat3(-twin.x * cross(way, rise), rise, way);
+    p *= twin;
+    ray *= twin;
+    vec3 q = (p - lensAt) / lensSize, d = ray / lensSize;
+    float a = dot(d, d), b = dot(q, d), far = (sqrt(max(0., b * b - a * (dot(q, q) - 1.))) - b) / a;
+    vec3 end = q + d * far, n = -normalize(end / lensSize);
+    float rib = end.x * lensSize.x / .007, ribs = 1. - smoothstep(.2, .6, fwidth(rib));
+    vec3 toA = ballA.xyz - p, toB = ballB.xyz - p;
+    bool second = ballA.w * length(cross(toB, ray)) < ballB.w * length(cross(toA, ray));
+    vec3 to = second ? toB : toA, beside = (ray * dot(to, ray) - to) / max(1e-4, second ? ballB.w : ballA.w);
+    float off = length(beside), pixel = fwidth(off);
+    if (off < 1.3) {
+      // a ball of glass turns the light from above to its foot, and mirrors a little more at its edge. the ring around
+      // it is round metal.
+      float metal = smoothstep(1. - pixel, 1. + pixel, off);
+      vec3 skin = normalize(beside - ray * sqrt(max(0., 1. - off * off)));
+      float edge = .05 + .8 * pow(1. - saturate(-dot(skin, ray)), 4.);
+      if (off > 1.) skin = normalize(beside / off * (off - 1.15) / .16 - ray * .7);
+      aim = vec4(world * reflect(ray, skin), mix(.05, .2, metal));
+      tint = vec3(mix(edge, .55, metal));
+      vec3 inside = vec3(.01, .014, .03) + .3 * skyAbove * smoothstep(.1, .95, -beside.y) * (1. - smoothstep(.8, 1., off));
+      return (1. - metal) * (1. - edge) * inside;
+    }
+    n.x += .5 * ribs * cos(6.2832 * rib);
+    vec3 look = reflect(ray, normalize(n));
+    aim = vec4(world * look, .3);
+    tint = vec3(.09, .095, .105) * smoothstep(-.1, .6, dot(look, normalize(vec3(.3, .45, 1.2))));
+    return tint * 2.5 * pow(saturate(dot(look, vBeam * twin)), 40.) * solar * sunlight;
+  }
+  #endif
+`;
+
 // the sun, the sky and the place take over from the picture that three would mirror.
 const lights = `
-  float seen = open * vSunny * shadeReach(vAirWorld, mix(vPanel.y, .3, traits.z));
+  float seen = open * between * vSunny * shadeReach(vAirWorld, mix(vPanel.y, .3, traits.z));
   reflectedLight.directDiffuse *= seen;
   reflectedLight.directSpecular *= seen;
   // the direct light has crossed the clouds already.
@@ -132,14 +205,28 @@ const lights = `
   // the sun outshines a glowing brake.
   totalEmissiveRadiance += glow * (1. - .7 * solar);
   vec3 look = inverseTransformDirection(reflect(-geometryViewDir, normalize(geometryNormal + bent)), viewMatrix);
-  radiance += open * roomy * about(look, material.roughness, solar);
+  vec4 aim = vec4(look, material.roughness);
+  vec3 tint = vec3(open);
+  bool covered = false;
+  #ifdef LAMP
+    // clear glass stands over the lamps, and what is behind it has a light of its own.
+    float glass = max(traits.w, vInside.x * (1. - traits.z));
+    covered = glass > 0. && (traits.w == 0. || traits.w < 0. && length(vec2(abs(vPanel.x), vPanel.y) - ballA.xy) < ballA.w);
+    if (covered) {
+      reflectedLight.directDiffuse *= 0.;
+      reflectedLight.directSpecular *= 0.;
+      irradiance *= 0.;
+      totalEmissiveRadiance = roomy * within(vPanel, normalize(vEye), solar, aim, tint);
+    }
+  #endif
+  vec3 mirror = roomy * tint * about(aim.xyz, aim.w, solar);
+  if (covered) totalEmissiveRadiance += mirror;
+  else radiance += mirror;
   #ifdef USE_CLEARCOAT
     clearcoatSpecularDirect *= seen;
     look = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);
     clearcoatRadiance += open * around(vAirWorld, look, solar);
-  #else
-    // clear glass stands over the lamps.
-    float glass = max(traits.w, 1. - smoothstep(.93, 1., length((vec3(abs(vPanel.x), vPanel.yz) - lensAt) / lensSize)));
+  #elif defined(LAMP)
     if (glass > 0.) {
       vec3 dome = traits.w > 0. ? geometryNormal : normalize(vAway);
       float edge = .06 + .8 * pow(1. - saturate(dot(dome, geometryViewDir)), 5.);
@@ -149,8 +236,7 @@ const lights = `
   #endif
 `;
 
-// dark and grey paint carries small metal flakes that lean every way, a strong light colour
-// is solid. from more than some metres away nobody sees the single flakes.
+// dark and grey paint carries small metal flakes, too fine to see one of them. a strong light colour is solid.
 // dust dulls the coat. carbon shows its twill, where each tow of 4 mm runs over two others
 // and then under two.
 const skin = `
@@ -172,8 +258,6 @@ const skin = `
     diffuseColor.rgb = (diffuseColor.rgb + .012) * (1. + seen * (1.4 * over - .7));
   } else {
     open = smoothstep(.12, .75, vColor.g);
-    float fine = 1. - smoothstep(.002, .004, pixel);
-    if (fine > 0.) normal = normalize(normal + vec3(textureGrad(stones, skin * 9., ax * 9., ay * 9.).rg * 2. - 1., 0.) * .3 * fine);
     diffuseColor.rgb = .8 * pow(diffuseColor.rgb, vec3(1.2));
     metalnessFactor *= 1. - smoothstep(.4, .5, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
   }
@@ -201,24 +285,73 @@ const layers = `
 const parts = `
   #include <emissivemap_fragment>
   float dust = .4 * vDirt;
-  // black parts are the holes of the car: pipes, grilles and gaps.
+  // black parts are the holes of the car: pipes, grilles and gaps. under a roof less than half of the light is left.
   #ifdef USE_COLOR
-    if (traits.x > 0.) open = smoothstep(.005, .01, vColor.r);
+    if (traits.x > 0.) open = traits.x < 1. ? traits.x : smoothstep(.005, .01, vColor.r);
   #endif
   if (traits.z > 0.) {
-    float r = length(vPanel.yz), warm = smoothstep(470., 980., heat), depth = traits.y - vPanel.x;
-    float disc = step(.001, traits.y) * step(.105, r) * step(r, .205) * step(.055, depth) * step(depth, .085);
-    // the pads keep the disc clean.
-    dust *= 1. - disc;
-    open = 1. - .92 * max(vInside.y, step(.001, traits.y) * smoothstep(.02, .12, depth));
+    float warm = smoothstep(470., 980., heat), disc = 0., deep = vInside.y;
+    #ifdef WHEEL
+      float r = length(vPanel.yz), depth = abs(traits.y) - vPanel.x, size = r / max(.01, pad.x);
+      disc = step(.001, traits.y) * step(.605, size) * step(size, 1.18) * step(.055, depth) * step(depth, .085);
+      deep = max(deep, step(.001, abs(traits.y)) * smoothstep(.02, .12, depth));
+      // the pads keep the disc clean.
+      dust *= 1. - disc;
+    #endif
+    open = 1. - .92 * deep;
     if (disc + vInside.y > 0.) {
       vec3 groove = normalize(cross(normal, vAway)), eye = normalize(vViewPosition);
       bent = 2. * normalize(eye - groove * dot(eye, groove));
     }
     glow = max(disc, vInside.x) * warm * vec3(.36, .012 + .1 * warm, .002 + .012 * warm);
+    #ifdef WHEEL
+    if (traits.y != 0.) {
+      // the spokes stand before the brake: the sun comes only between them, and so does the light of the sky.
+      vec2 at = vPanel.yz / lensAt.x, right = dFdx(at), above = dFdy(at), climb = vec2(0.);
+      float behind = smoothstep(.03, .05, depth), pixel = max(length(right), length(above)) * lensAt.x;
+      if (behind > 0.) {
+        vec2 from = at + vBeam.yz * (depth - .02) / (max(.12, vBeam.x) * lensAt.x);
+        float shade = traits.y > 0. ? texture(spokes, .5 + .5 * from).r : textureLod(spokes, .5 + .5 * at, 6.).r;
+        between = 1. - behind * max(shade, smoothstep(.97, 1.03, length(from)));
+        open *= 1. - .55 * behind * textureLod(spokes, .5 + .5 * at, 5.).r;
+      } else {
+        // the edge of a spoke is round over four millimetres.
+        vec2 e = vec2(.004 / lensAt.x, 0.);
+        vec2 slope = vec2(texture(spokes, .5 + .5 * (at + e.xy), 1.5).r - texture(spokes, .5 + .5 * (at - e.xy), 1.5).r,
+                          texture(spokes, .5 + .5 * (at + e.yx), 1.5).r - texture(spokes, .5 + .5 * (at - e.yx), 1.5).r);
+        climb = .5 * lensAt.x * vec2(dot(slope, right), dot(slope, above));
+      }
+      if (disc > 0.) {
+        // four rows of drilled holes on a swirl, and the fine marks of the pads.
+        float row = clamp(floor((size - .657) / .121), 0., 3.), turn = atan(vPanel.z, vPanel.y) / 6.2832;
+        vec2 hole = vec2((fract(turn * 32. + .31 * row) - .5) * .19635 * r, (size - .7175 - .121 * row) * pad.x);
+        float drilled = .0034 - length(hole), clear = 1. - smoothstep(.0015, .004, pixel);
+        float marks = cos(6.2832 * r / .0016) * (1. - smoothstep(.0003, .0009, pixel));
+        diffuseColor.rgb = vec3(.17 + .02 * marks);
+        diffuseColor.rgb *= 1. - .93 * mix(.07, saturate(.5 + drilled / pixel), clear);
+        diffuseColor.rgb += .2 * clear * saturate(1. - abs(drilled + .0008) / max(.0006, pixel)) * step(hole.y, 0.);
+      }
+      if (traits.y < 0.) {
+        // a cast calliper: round at its ends, with a bridge over the disc and a cap on each piston.
+        vec2 p = vec2(r - pad.x, r * (atan(vPanel.y, abs(vPanel.z)) - pad.z)), half_ = vec2(pad.y, pad.w * pad.x);
+        vec2 q = p / half_, cap = vec2(length(p - vec2(0., .5 * half_.y)), length(p + vec2(0., .5 * half_.y)));
+        float up = .016 * (1. - pow(q.x, 4.)) * (1. - pow(q.y, 6.));
+        up += .003 * (1. - smoothstep(.010, .013, min(cap.x, cap.y))) - .004 * (1. - smoothstep(.003, .006, abs(p.y)));
+        climb = vec2(dFdx(up), dFdy(up));
+      }
+      normal = leaning(normal, climb);
+    }
+    #endif
   }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .115, .1), dust);
   roughnessFactor = mix(roughnessFactor, .8, dust);
+  #ifdef LAMP
+  if (traits.w < 0.) {
+    // a guide of light is frosted glass with a row of small lights behind it.
+    float row = vPanel.x / .008, seen = 1. - smoothstep(.15, .5, fwidth(row));
+    diffuseColor.rgb *= .2;
+    totalEmissiveRadiance *= .85 + .4 * seen * cos(6.2832 * row);
+  }
   if (traits.w > 0.) {
     vec3 eye = normalize(cameraPosition - vAirWorld);
     vec2 slide = vec2(-dot(eye, cross(way, rise)), dot(eye, rise)) / max(.25, abs(dot(eye, way)));
@@ -235,6 +368,7 @@ const parts = `
     totalEmissiveRadiance *= mix(step(off, .06) * (.1 + exp(-80. * off)), 1., brake);
     totalEmissiveRadiance += emissive.r * core * vec3(1.5, .45, .3);
   }
+  #endif
 `;
 
 // the name on the side wall in worn white letters. it reads the same way on both sides of
@@ -293,44 +427,55 @@ export function circuitLight() {
     shared.roadside.value = texture(track.key + "-side");
     shared.lap.value = track.length;
   }
-  // paint and carbon share one shader and all other parts another one. traits tells them
-  // apart: carbon or a part with holes, where the face of a rim stands, a part of a wheel,
-  // and a rear lamp. heat is the brake disc of this wheel, lens the middle and the size of the
-  // left headlamp, and lines the paths of light in the left rear lamp. a tyre with a name of
-  // its own is plain, and so is a car whose black parts are not holes.
-  function coat({ material, geometry }, place, { heat, plain, lens = [[0, 0, 0], [0.001, 0.001, 0.001]], lines = [[0, 0, 0, 0.001]] } = {}) {
+  // paint and carbon share one shader and all other parts another one. traits tells them apart: carbon, a part with
+  // holes or a part under a roof, then where the face of a wheel stands (below zero for its calliper), a part of a
+  // wheel, and a lamp at the back or in front (below zero). heat is the brake disc of this wheel, rim its metal, first
+  // the metal of the first wheel, whose front all wheels share, and pads its calliper. lens is the middle and the size
+  // of the left headlamp, balls are the lenses in it, and lines the paths of light in the left rear lamp. a tyre with a
+  // name of its own is plain, and so is a car whose black parts are not holes.
+  function coat({ material, geometry }, place, { heat, rim, first, pads, plain, lens = [[0, 0, 0], [0.001, 0.001, 0.001]], balls = [], lines = [[0, 0, 0, 0.001]] } = {}) {
     if (!material?.isMeshStandardMaterial || installed.has(material)) return;
     installed.add(material);
-    const { name } = material;
+    const { name } = material, { x: face, y: lip } = rim?.geometry.boundingBox.max ?? {};
     const carbon = name === "Wing" || name === "Blade", paint = name === "Paint" || carbon;
     const [linesA, linesB] = pieces(lines);
+    const cabin = lens[0][0] && (name === "Cockpit" || name === "Driver");
     const own = {
       traits: {
         value: new T.Vector4(
-          +(carbon || (!plain && (name === "Trim" || name === "Metal"))),
-          name === "Rim" ? geometry.boundingBox.max.x : 0,
+          cabin ? 0.4 : +(carbon || (!plain && (name === "Trim" || name === "Metal"))),
+          name === "Rim" ? face : name === "Calliper" ? -face : 0,
           heat ? 1 : 0,
-          name === "Brakelight" ? 1 : 0,
+          name === "Brakelight" ? 1 : name === "Headlight" ? -1 : 0,
         ),
       },
+      spokes: { value: null },
+      pad: { value: pads ? span(pads.geometry) : new T.Vector4() },
+      ballA: { value: new T.Vector4(...(balls[0] ?? [0, 0, 0, 0])) },
+      ballB: { value: new T.Vector4(...(balls[1] ?? [0, 0, 0, 0])) },
       heat: heat ?? { value: 0 },
-      lensAt: { value: new T.Vector3(...lens[0]) },
+      lensAt: { value: rim ? new T.Vector3(lip, 0, 0) : new T.Vector3(...lens[0]) },
       lensSize: { value: new T.Vector3(...lens[1]) },
       linesA,
       linesB,
     };
+    // the driver takes its time for all code of a shader, and the picture waits. so the glass, the tyres, the letters and
+    // the rings of a fast wheel go without the code of a lamp and of a brake. what shares one shader has both.
+    const both = ["Brakelight", "Headlight", "Metal", "Cockpit", "Driver", "Calliper", "Rim"].includes(name);
+    if (both || name === "Trim") Object.assign(material.defines, { LAMP: "" }, both && { WHEEL: "" });
     const before = material.onBeforeCompile;
     const key = material.customProgramCacheKey() + "-circuit-light" + (paint ? "-paint" : plain && name === "Rubber" ? "-plain" : "");
     material.customProgramCacheKey = () => key;
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
       walls.value ??= lettering();
+      if (rim) own.spokes.value = front(first);
       Object.assign(shader.uniforms, shared, place, own);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>" + knows)
-        .replace("#include <project_vertex>", paint ? corner + "vSunny = 1.;" : corner);
+        .replace("#include <project_vertex>", corner + (paint ? "vSunny = 1.;" : inward));
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <fog_pars_fragment>", "#include <fog_pars_fragment>" + mirrors)
+        .replace("#include <fog_pars_fragment>", "#include <fog_pars_fragment>" + mirrors + (paint ? "" : lamp))
         .replace("#include <lights_fragment_maps>", lights)
         .replace(...(paint ? ["#include <normal_fragment_maps>", skin] : ["#include <emissivemap_fragment>", parts]))
         .replace("#include <lights_physical_fragment>", paint ? layers : "#include <lights_physical_fragment>");
