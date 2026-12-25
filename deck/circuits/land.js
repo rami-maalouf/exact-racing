@@ -185,7 +185,7 @@ async function grow({ grove: [x, y, z], parts: { trees } }, turn) {
 // a bit for each plant and stretch of road tells whether the one can be seen from the other.
 export function sight({ trees, sights }) {
   const row = (sights.length * 9) / trees.length;
-  return (plant, stretch) => (sights[plant[7] * row + (stretch >> 3)] >> (stretch & 7)) & 1;
+  return (tree, stretch) => (sights[tree * row + (stretch >> 3)] >> (stretch & 7)) & 1;
 }
 
 export async function loadLand(key, turn) {
