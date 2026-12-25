@@ -107,6 +107,8 @@ pub struct Circuit {
     pub sectors: [f32; 2],
     pub rows: &'static [Station],
     pub paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
+    // the part of the brake that the plan leaves out at the full side load of a turn.
+    pub ease: f32,
     plans: [OnceLock<Line>; Model::ALL.len()],
 }
 
@@ -128,8 +130,13 @@ impl Circuit {
             sectors,
             paths,
             rows,
+            ease: 0.,
             plans: [const { OnceLock::new() }; Model::ALL.len()],
         }
+    }
+    pub const fn easing(mut self, ease: f32) -> Self {
+        self.ease = ease;
+        self
     }
     pub fn named(key: &str) -> &'static Self {
         CIRCUITS

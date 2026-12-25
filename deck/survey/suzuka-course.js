@@ -12,6 +12,9 @@ export const japan = {
   length: 5807,
   start: 300,
   sectors: [2184, 4710],
+  // the plan leaves this part of the brake out at the full side load of a turn. without it, half of the cars run
+  // wide at the hairpin and in spoon, where the braking ends in the turn.
+  ease: 0.3,
   corners: [
     [700, "First Curve"],
     [850, "Second Curve"],

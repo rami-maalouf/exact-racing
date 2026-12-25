@@ -54,7 +54,7 @@ const source = [
   "",
 ];
 for (const [id, course] of circuits.entries()) {
-  const { key, points, start, sectors, length, step } = course;
+  const { key, points, start, sectors, length, step, ease } = course;
   checkBarriers(course);
   const title = key.toUpperCase();
   if (!(start >= 0 && start < sectors[0] && sectors[0] < sectors[1] && sectors[1] < length)) {
@@ -80,7 +80,7 @@ for (const [id, course] of circuits.entries()) {
     }
     source.push(`        station(${list(shape)}, ${edge(left)}, ${edge(right)}),`);
   }
-  source.push("    ],", ");", "");
+  source.push("    ],", ease ? `).easing(${number(ease)});` : ");", "");
   console.log(key, length.toFixed(2) + " m", points.length + " stations");
 }
 source.push(
