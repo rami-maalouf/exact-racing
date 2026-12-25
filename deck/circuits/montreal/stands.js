@@ -20,8 +20,10 @@ export const stands = [
   { x: 28.7, z: 363.2, y: 14.8, turn: -66.1, length: 83, rows: 30, first: 2.6, seats: "steel" },
   // inside turn 1: beside 212 m, 18 m from the road.
   { x: -18.8, z: 208.0, y: 10.7, turn: -3.8, length: 55, rows: 16, first: 1.6, seats: "steel" },
-  // along the exit of the hairpin: beside 2738 m, 13 m from the road.
-  { x: -339.0, z: -1560.7, y: 15.0, turn: 166.4, length: 102, rows: 31, first: 2.4, seats: "steel" },
+  // along the exit of the hairpin: beside 2756 m, 14 m from the road.
+  { x: -332.3, z: -1533.0, y: 15.0, turn: 166.4, length: 45, rows: 31, first: 2.4, seats: "steel" },
+  // the other half of it: the wall swings out to the escape road there, so the first eleven rows are not there.
+  { x: -335.6, z: -1584.7, y: 15.0, turn: 166.4, length: 57, rows: 20, first: 6.69, seats: "steel" },
   // the steps above it: beside 2758 m, 46 m from the road.
   { x: -303.0, z: -1547.1, y: 16.0, turn: 165.5, length: 128, rows: 19, first: 1.2, seats: "steel" },
   // north of the exit: beside 2716 m, 79 m from the road.

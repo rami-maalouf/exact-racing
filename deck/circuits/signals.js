@@ -191,7 +191,7 @@ export function walls(ctx, sponsors, own) {
   const { panels = [], fit, followWall } = ctx.signs ?? signs[track.key] ?? {};
   // far from the road the wall has a corner at each station. a circuit can ask for boards that have theirs at the same places.
   const pace = fit ? track.step : 2;
-  for (const [from, to, side, idx] of own ?? panels) {
+  for (const [from, to, side, idx, tall] of own ?? panels) {
     const corner = (r, y) => onRoad(r, side * ((side < 0 ? r.left : r.right).wall - 0.051), y);
     const first = fit ? Math.round(from / pace) * pace : from;
     let way = (s) => s - from;
@@ -206,7 +206,7 @@ export function walls(ctx, sponsors, own) {
     for (let s = first; s < to; s += pace) {
       const p = track.at(s),
         q = track.at(s + pace);
-      const height = side > 0 && s < 281 ? 1.13 : 0.94;
+      const height = tall ?? (side > 0 && s < 281 ? 1.13 : 0.94);
       quad(
         sponsors[idx],
         corner(p, 0.073),

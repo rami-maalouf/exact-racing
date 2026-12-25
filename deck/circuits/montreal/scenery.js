@@ -15,9 +15,41 @@ import { seating } from "./stands.js";
 export const load = ({ key }, turn) =>
   Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url)), loadRiver(), loadCrowd(), loadCity()]);
 
+// the survey counts every top. one old poplar has many of them, so of the tallest trees only the highest one stays where
+// several stand together. none is higher than 27 m, and a birch does not get that tall: it becomes a beech. what is
+// higher than 38 m is a mast, and the tops inside the round lattice are its bars.
+function thinned(survey) {
+  const cell = 8,
+    kept = new Map(),
+    gone = new Set();
+  const trees = survey.filter(([x, , z, tall]) => tall < 38 && Math.hypot(x + 680.6, z + 1555.4) > 39);
+  // the ferns behind the walls stand below the trees, so the sun reaches only their tips.
+  for (const plant of trees) if (Math.floor(plant[4]) === 11) plant[6] = Math.max(plant[6], 0.85);
+  for (const tree of trees.filter((t) => t[3] > 18).sort((a, b) => b[3] - a[3])) {
+    const [i, j] = [Math.floor(tree[0] / cell), Math.floor(tree[2] / cell)],
+      room = Math.min(0.24 * tree[3], cell);
+    let free = true;
+    for (let u = i - 1; u <= i + 1; u++)
+      for (let v = j - 1; v <= j + 1; v++)
+        for (const [x, z] of kept.get(u * 65536 + v) ?? []) if (Math.hypot(x - tree[0], z - tree[2]) < room) free = false;
+    if (!free) {
+      gone.add(tree);
+      continue;
+    }
+    const key = i * 65536 + j;
+    if (!kept.has(key)) kept.set(key, []);
+    kept.get(key).push([tree[0], tree[2]]);
+    tree[3] = Math.min(tree[3], 27);
+    if (Math.floor(tree[4]) === 6) tree[4] += 2;
+  }
+  return trees.filter((tree) => !gone.has(tree));
+}
+
 export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   const { scene, turn } = ctx;
-  Object.assign(ctx, { land, forest });
+  land.trees = thinned(land.trees);
+  // in june the crowns of the island are a calm, deep green. the mean of photographs is (82, 100, 53).
+  Object.assign(ctx, { land, forest, leaves: [0.84, 0.88, 1.9] });
   ctx.signs = {
     text: "MONTREAL",
     start: 8,
@@ -26,7 +58,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
       label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
       label("Q   U   E   B   E   C", "#1c4a94", "#fefffa", 9),
       label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
-      label("BONNE   ROUTE", "#0d5a4a", "#faf6df", 9),
+      label("Bonne route", "#f3f2ed", "#17191d", 8.5),
     ],
     bridges: [],
     approaches: [
@@ -45,8 +77,8 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
       [2160, 2470, -1, 0],
       [2950, 3180, -1, 2],
       [3300, 3720, -1, 1],
-      // the wall at the exit of the last chicane.
-      [3958, 4050, 1, 4],
+      // the wall at the exit of the last chicane is white from top to foot, with words as high as it.
+      [3946, 4056, 1, 4, 1.16],
     ],
   };
   const people = audience(ctx, bodies);
@@ -71,7 +103,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   });
   await turn();
   const flow = await river(ctx, levels);
-  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  const watch = await crowd(scene, bodies, people.rows, turn, people.tops, 0.16);
   return (time, camera, state) => {
     show(camera);
     watch(time, camera.position);
