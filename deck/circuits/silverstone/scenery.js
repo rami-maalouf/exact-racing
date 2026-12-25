@@ -1,0 +1,192 @@
+import { crowd, loadCrowd } from "../../crowd.js";
+import { loadFlora } from "../../flora.js";
+import { loadLand } from "../land.js";
+import { landscape } from "../landscape.js";
+import { bleacher } from "../grandstands.js";
+import { eventVillage } from "../landmarks.js";
+import { pitRoad } from "../paddock.js";
+import { hall, marshalPosts, screens, transport } from "../support.js";
+import { audience } from "../people.js";
+import { local } from "../kit.js";
+import { stand, stands } from "../sites.js";
+import { roofs, newer } from "../../survey/silverstone-roofs.js";
+import { bridge, hotel, parks } from "../../survey/silverstone-map.js";
+import { pits } from "./wing.js";
+
+export const load = ({ key }, turn) =>
+  Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url)), loadCrowd()]);
+
+const white = 0xe0e2e0,
+  steel = 0x565f66,
+  ink = 0x22282d;
+
+// the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left.
+const posts = [
+  [420, 1], [-520, 1.5], [680, 2.4], [850, 3], [-930, 3.5], [1085, 4.5], [1290, 5.2], [-1560, 5.6], [1810, 5.8],
+  [1990, 6], [2200, 7], [-2370, 7.4], [-2480, 7.8], [-2680, 8.2], [2880, 8.6], [3040, 8.9], [-3130, 9], [-3350, 9.7],
+  [-3600, 9.9], [-3740, 10], [3930, 10.5], [4010, 12], [-4190, 13.7], [4290, 14.2], [-4620, 14.5], [-5010, 14.9],
+  [-5190, 15.2], [-5510, 15.7], [-5660, 17.4], [-5790, 18.1], [-190, 18.7],
+];
+
+// the buildings that are not stands. the survey knows their outline and height, and a map of 2026 the outline of the newer ones.
+function buildings(ctx, ground) {
+  const { block, facade, glass, clear } = ctx;
+  const places = stands.silverstone.map((site) => {
+    const p = stand(ctx.track, site),
+      middle = local(p, -p.depth / 2);
+    return { x: middle.x, z: middle.z, reach: 6 + Math.min(p.depth, p.length) / 2, h: p.h, half: p.length / 2 };
+  });
+  const seated = (x, z) =>
+    places.some((p) => {
+      const dx = x - p.x,
+        dz = z - p.z,
+        along = dx * Math.sin(p.h) - dz * Math.cos(p.h),
+        side = dx * Math.cos(p.h) + dz * Math.sin(p.h);
+      return Math.abs(along) < p.half + 4 && Math.abs(side) < p.reach;
+    });
+  const sheds = [0x9aa1a4, 0xb9bcb8, 0x7d868b, 0xa8a49a, 0x8b9398];
+  function shed(x, z, h, length, depth, height, i) {
+    const p = { x, z, h, y: ground(x, z) };
+    clear(p, depth, length);
+    block(p, 0, 0, -3, depth, height + 3, length, sheds[i % sheds.length], 0, 900);
+    block(p, 0, 0, height, depth + 0.5, 0.34, length + 0.5, i % 3 ? white : 0x6d757a, 0, 900);
+    if (length < 16 || height < 3.2) return;
+    for (const side of [-1, 1]) {
+      facade(p, (side * depth) / 2 + side * 0.06, 0, height > 6 ? height - 3 : 1, length - 1.4, height > 6 ? 1.9 : 1.6, glass);
+      for (let a = 4 - length / 2; a < length / 2 - 3; a += 9) block(p, (side * depth) / 2, a, 0, 0.24, 2.9, 3.6, steel, 0, 480);
+    }
+  }
+  // the garages of a pit building look at the road.
+  function garages([x, z, h, length, depth, , ...rest], side) {
+    const height = Math.max(...rest.slice(0, 4)),
+      p = { x, z, h, y: rest.at(-1) };
+    clear(p, depth, length);
+    block(p, 0, 0, -3, depth, height + 3, length, 0xc3c6c4, 0, 900);
+    block(p, (side * 3) / 2, 0, height, depth + 3, 0.5, length + 1, white, 0, 900);
+    facade(p, (side * depth) / 2 + side * 0.1, 0, 4.3, length - 1, Math.max(0.8, height - 5.2), glass);
+    for (let a = 3 - length / 2; a < length / 2 - 2; a += 5.6) {
+      block(p, (side * depth) / 2, a, 0, 0.3, 3.4, 4.4, ink, 0, 620);
+      block(p, (side * depth) / 2 + side * 0.12, a + 2.8, 0, 0.5, 4, 0.5, white, 0, 620);
+    }
+  }
+  roofs.forEach((row, i) => {
+    const [x, z, h, length, depth, , ...rest] = row,
+      height = Math.max(...rest.slice(0, 4)),
+      s = row[10];
+    if (s === 186 || seated(x, z)) return;
+    if (s === 2790 || s === 582) return garages(row, -1);
+    if (length > 40 && depth > 15) return hall(ctx, ground, x, z, h, length, depth, height);
+    shed(x, z, h, length, depth, height, i);
+  });
+  newer.forEach(([x, z, h, length, depth], i) => {
+    if (seated(x, z)) return;
+    // the long ones beside copse are halls for guests, and the small ones the new houses along the road to becketts.
+    shed(x, z, h, length, depth, length > 100 ? 8.4 : length > 27 && length < 31 ? 9.6 : 6.5, i);
+  });
+}
+
+// six storeys of rooms look over the straight, and a glass bridge leads from there to the wing.
+function guests(ctx) {
+  const { block, facade, glass, clear, beam } = ctx;
+  {
+    const [x, z, h, length, depth] = hotel[0],
+      p = { x, z, h, y: 146 };
+    clear(p, depth, length);
+    block(p, 0, 0, -3, depth, 23.4, length, 0x3f464c, 0, 1300);
+    block(p, 0, 0, 20.4, depth + 1, 0.5, length + 1, white, 0, 1300);
+    for (const side of [-1, 1]) {
+      facade(p, side * (depth / 2 + 0.05), 0, 0.4, length - 1, 3.4, glass);
+      for (let storey = 1; storey < 6; storey++) {
+        const y = 1.1 + storey * 3.25;
+        facade(p, side * (depth / 2 + 0.05), 0, y, length - 1, 1.9, glass);
+        block(p, side * (depth / 2 + 0.3), 0, y - 0.7, 0.8, 0.3, length, white, 0, 1000);
+      }
+      for (let a = -length / 2; a <= length / 2; a += length / 28)
+        block(p, side * (depth / 2 + 0.2), a, 3.6, 0.5, 16.8, 0.34, 0x69727a, 0, 760);
+    }
+  }
+  const [x, z, h, length, depth] = bridge.find(([x]) => x > 0),
+    p = { x, z, h, y: 146 };
+  block(p, 0, 0, 14.5, depth, 0.5, length, white, 0, 1100);
+  block(p, 0, 0, 18, depth + 0.4, 0.5, length, white, 0, 1100);
+  for (const side of [-1, 1]) {
+    facade(p, (side * depth) / 2, 0, 15, length, 3, glass);
+    for (let a = -length / 2; a < length / 2; a += 4.4) {
+      const post = (a, y) => local(p, (side * depth) / 2, y, a);
+      beam(post(a, 15), post(Math.min(length / 2, a + 4.4), 18), 0.16, white, false, 760);
+    }
+  }
+}
+
+const spot = (x, z) => Math.floor(x / 5) * 4096 + Math.floor(z / 5);
+// the ground between the barriers and a little more.
+function course(track) {
+  const cells = new Set();
+  for (const p of track.points)
+    for (let d = -p.left.wall - 9; d < p.right.wall + 9; d += 2.5) {
+      const { x, z } = local(p, d);
+      cells.add(spot(x, z));
+    }
+  return cells;
+}
+
+// cars of the people who came. a park is full to its rim, with ways between the rows.
+function parked(ctx, ground, road, [x, z, h, length, depth], share) {
+  const { block, random, built } = ctx;
+  const paints = [0xd9dbdb, 0x1c1f22, 0x7b8186, 0x9b1e22, 0x24406e, 0x3a4044, 0xb8bcbf, 0x53646b];
+  const p = { x, z, h, y: 0 };
+  for (let side = 3 - depth / 2; side < depth / 2 - 2; side += 7.6)
+    for (let a = 2 - length / 2; a < length / 2 - 1; a += 2.7) {
+      if (random() > share) continue;
+      const q = { ...local(p, side, 0, a), h };
+      if (built(q.x, q.z) || road.has(spot(q.x, q.z))) continue;
+      q.y = ground(q.x, q.z);
+      const van = random() < 0.12;
+      block(q, 0, 0, 0.25, 4.3, van ? 1.5 : 0.62, 1.78, paints[Math.floor(random() * paints.length)], 0, 360);
+      block(q, 0.2, 0, van ? 1.75 : 0.87, van ? 3.9 : 2.3, 0.5, 1.6, van ? white : 0x20272d, 0, 360);
+    }
+}
+
+export async function build(ctx, [land, forest, bodies]) {
+  const { scene, turn, track } = ctx;
+  Object.assign(ctx, { land, forest });
+  let watchScreens;
+  const people = audience(ctx, bodies);
+  const show = await landscape(ctx, async (ground) => {
+    for (const site of stands.silverstone) {
+      await turn();
+      bleacher(ctx, people, stand(track, site));
+    }
+    await turn();
+    pits(ctx);
+    guests(ctx);
+    pitRoad(ctx, 2700, 2992, 21);
+    await turn();
+    buildings(ctx, ground);
+    await turn();
+    marshalPosts(ctx, ground, posts);
+    const beside = (s, side) => {
+      const p = track.at(s),
+        { x, z } = local(p, side);
+      return [x, z, p.h - Math.sign(side) * 0.35];
+    };
+    watchScreens = screens(ctx, ground, [beside(620, 50), beside(2330, 60), beside(3180, 62), beside(4190, 58), beside(5190, 60), beside(5830, 58)]);
+    transport(ctx, ground, 196, -118, 0.6 - Math.PI / 2, 24, 9);
+    transport(ctx, ground, 168, -78, 0.6 - Math.PI / 2, 20, 9);
+    eventVillage(ctx, ground, 236, -72, 0.6, 22);
+    eventVillage(ctx, ground, 640, -1070, 1.48, 16);
+    await turn();
+    const road = course(track);
+    for (const park of parks) {
+      const away = Math.min(...track.points.filter((_, i) => i % 8 === 0).map((p) => Math.hypot(p.x - park[0], p.z - park[1])));
+      if (away < 260) parked(ctx, ground, road, park, 0.55 * park[5]);
+      await turn();
+    }
+  });
+  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  return (time, camera, state) => {
+    show(camera);
+    watch(time, camera.position);
+    watchScreens(state);
+  };
+}

@@ -71,7 +71,7 @@ const fragmentShader = `
   varying vec4 cloth;
   varying vec3 place, face;
   // two crosses over one another, the red one of saint patrick turned like a pinwheel.
-  vec3 union(vec2 uv) {
+  vec3 jack(vec2 uv) {
     vec2 p = (uv - .5) * vec2(1.23, 1.);
     float soft = max(fwidth(p.y), .004), slope = .813;
     float one = (p.y - slope * p.x) * .776, two = (p.y + slope * p.x) * .776, turn = p.x * p.y > 0. ? one : two;
@@ -87,7 +87,7 @@ const fragmentShader = `
     vec3 red = vec3(.62, .012, .025), white = vec3(.8, .8, .76), black = vec3(.018), yellow = vec3(.86, .5, .008);
     float design = floor(cloth.z + .5);
     vec3 paint = cloth.y > .666 ? red : cloth.y > .333 ? white : design > 1.5 ? vec3(.015, .06, .27) : red;
-    if (design > 4.5 && design < 5.5) paint = union(cloth.xy);
+    if (design > 4.5 && design < 5.5) paint = jack(cloth.xy);
     if (design < .5) paint = cloth.x < .333 ? black : cloth.x < .667 ? yellow : red;
     if (design > 8.5) paint = design < 9.5 ? vec3(.5) : design < 11.5 ? vec3(.01, .36, .06) : yellow;
     if (design > 12.5) {

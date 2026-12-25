@@ -92,6 +92,9 @@ def wing(roof):
     out = np.array(out)
     # the scan leaves teeth along both edges.
     out[:, [1, 2, 5, 6]] = nd.median_filter(out[:, [1, 2, 5, 6]], (5, 1), mode="nearest")
+    # the first profile only grazes the tip, and in the second one the roof is a point.
+    out = out[1:]
+    out[0, 1::2], out[0, 2::2] = out[0, 3], out[0, 4]
     return out.tolist()
 
 
