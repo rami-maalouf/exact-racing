@@ -45,7 +45,7 @@ export const seams = {
   spa: [1627, 1655, 1848, 3655, 4182, 5310, 5435, 6422],
   spielberg: [803, 1149, 1361],
   aurelia: [],
-  austin: [376, 1037, 2118, 2256, 2707, 3814, 4404, 5157],
+  austin: [376, 1038, 2119, 2257, 2708, 3815, 4404, 5157],
 };
 // how far along the way from a to b a tyre meets a seam, from 0 to 1, or -1.
 export function seam(track, a, b) {

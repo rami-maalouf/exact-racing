@@ -36,6 +36,17 @@ const places = {
     ],
     cuts: [0, 0, 0],
   },
+  austin: {
+    pit: [[-117, 424]],
+    // the start gantry, the light gantries and the two foot bridges.
+    bridges: [323, 763, 1139, 1583, 2413, 3383, 4497],
+    woods: [],
+    people: [
+      [-80, 480, 42], [600, 760, 52], [2080, 2230, 40], [2900, 3000, -35], [3680, 3830, 95], [4330, 4480, -48],
+      [4560, 4700, -70], [5330, 5440, 60],
+    ],
+    cuts: [0, 0, 0],
+  },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import rasterio
 from pyproj import Transformer
-from scipy.ndimage import binary_dilation, gaussian_filter, map_coordinates, median_filter, uniform_filter1d
+from scipy.ndimage import binary_dilation, correlate1d, gaussian_filter, map_coordinates, median_filter, uniform_filter1d
 from scipy.signal import savgol_filter
 
 HERE = Path(__file__).resolve()
@@ -109,7 +109,7 @@ def trace(files):
 def heights(line, half):
     """height of the centre and rise to the right, from the ground points of the laser on the road."""
     with np.load(CACHE / "points-2017.npz") as file:
-        ground = file["points"][file["kind"] == 2]
+        ground = file["points"][np.isin(file["kind"], (2, 14))]  # 14 is a road above a culvert
     # a coarse map of the lap first: the survey holds 26 million points.
     near = np.zeros((230, 160), bool)
     near[tuple(((line - BOX) // 10).astype(int).T)] = True
@@ -117,19 +117,21 @@ def heights(line, half):
     ground = ground[near[tuple((ground[:, :2] // 10).astype(int).T)]]
     kept, s, d = unroll(line, ground[:, :2] + BOX, 20)
     s, z, count = np.rint(s).astype(int) % len(line), ground[kept, 2], len(line)
-    good = abs(d) < half[s] - 0.3
-    add = lambda values: soft(np.bincount(s[good], values[good], count), 3)
+    inside = good = abs(d) < half[s] - 0.3
+    near = np.arange(-15, 16)
+    # a plane for each metre, through the points of about ten metres around it. a foot bridge hides some metres
+    # of the road from the laser. the plane knows the slope along the road, so it does not bend beside such a gap.
     for _ in range(4):
-        n, a, b, c, e = (add(v) for v in (np.ones(len(d)), d, d * d, z, z * d))
-        rise = (n * e - a * c) / (n * b - a * a)
-        middle = (c - rise * a) / n
-        off = abs(z - middle[s] - rise[s] * d)
-        good = (abs(d) < half[s] - 0.3) & (off < 0.12)
-    # a bridge hides the road from the laser.
-    seen, at = n > 6, np.arange(count)
-    whole = lambda values: np.interp(at, at[seen], values[seen], period=count)
-    print(f"laser: {np.median(off[good]):.3f} m from the plane of the road, {(~seen).sum()} m without points")
-    return soft(whole(middle), 2), soft(whole(rise), 4)
+        add = lambda values, power: correlate1d(
+            np.bincount(s[good], values[good], count), np.exp(-0.02 * near**2) * near**power, mode="wrap"
+        )
+        left = [[add(d ** (i + j), a + b) for j, b in ((0, 0), (0, 1), (1, 0))] for i, a in ((0, 0), (0, 1), (1, 0))]
+        right = [add(z, 0), add(z, 1), add(z * d, 0)]
+        plane = np.linalg.solve(np.array(left).transpose(2, 0, 1), np.array(right).T[..., None])[..., 0]
+        off = abs(z - plane[s, 0] - plane[s, 2] * d)
+        good = inside & (off < 0.12)
+    print(f"laser: {np.median(off[good]):.3f} m from the plane of the road")
+    return plane[:, 0], plane[:, 2]
 
 
 if __name__ == "__main__":
@@ -141,17 +143,19 @@ if __name__ == "__main__":
     # the lap starts at the stripe and has the official length.
     start = np.argmin(np.hypot(*(line - STRIPE).T))
     line, left, right, half, height, slope = (np.roll(a, -start, 0) for a in (line, left, right, half, height, slope))
-    ring = np.vstack([line, line[:1]])
-    length = np.hypot(*np.diff(ring, axis=0).T).sum()
+    # the official length is measured on the road, so it counts the slopes.
+    along = np.linalg.norm(np.diff(np.c_[line, height], axis=0, append=[[*line[0], height[0]]]), axis=1)
+    along = np.r_[0, along.cumsum()]
+    length = along[-1]
     scale, count = LAP / length, round(LAP / 2)
-    at = np.arange(count) * len(line) / count
+    at = np.interp(np.arange(count) * length / count, along, np.arange(len(along)))
     pick = lambda values: np.interp(at, np.arange(len(line) + 1), np.r_[values, values[:1]])
     x, y = pick(line[:, 0]), pick(line[:, 1])
     rows = [(x - x[0]) * scale * 1000, (y[0] - y) * scale * 1000, pick(height) * 1000, pick(half) * 100, pick(slope) * 1e4]
     text = ",\n".join("  " + ", ".join(str(int(n)) for n in row) for row in np.rint(np.stack(rows, 1)))
     head = "// east, south and height in millimetres, half width in centimetres, rise to the right in parts per ten thousand.\n"
     (ROOT / "deck/survey/austin.js").write_text(head + "export const stations = [\n" + text + ",\n];\n")
-    np.savez(CACHE / "road.npz", line=line, left=left, right=right, half=half, height=height, slope=slope, scale=scale)
+    np.savez(CACHE / "road.npz", line=line, left=left, right=right, half=half, height=height, slope=slope, along=along, scale=scale)
     middle = abs(left + right) / 2
     print(f'"austin": {{"crs": 26914, "east": {float(x[0])!r}, "north": {float(y[0])!r}, "scale": {scale:.7f}}},')
     print(f"traced {length:.1f} m, {count} stations, width {2 * half.min():.1f} to {2 * half.max():.1f} m")

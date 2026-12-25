@@ -47,8 +47,8 @@ PLACES = {
     # the frame of tools/survey.py. the picture has a hole at turn eleven.
     "austin": {
         "turn": 0,
-        "scale": 1.002868,
-        "move": (-632591.020807, 3343922.093400),
+        "scale": 1.0022332,
+        "move": (-632190.600433, 3341805.442210),
         "shade": [(2560, 2660)],
     },
 }
