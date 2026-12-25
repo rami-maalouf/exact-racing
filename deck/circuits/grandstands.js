@@ -10,7 +10,7 @@ const rows = { steel: 0x767e88, blue: 0x265f9b, red: 0x952a27, black: 0x263641 }
 
 function roof(ctx, p, length, depth, level, type) {
   const { block, beam } = ctx;
-  const top = type === "red" ? 0xb92a2d : silver;
+  const top = { red: 0xb92a2d, white }[type] ?? silver;
   const front = 3.5;
   const back = -depth - 1.5;
   const pitch = type === "red" ? 0.094 : 0.045;
@@ -40,7 +40,7 @@ function roof(ctx, p, length, depth, level, type) {
   }
 }
 
-function bleacher(ctx, people, p) {
+export function bleacher(ctx, people, p) {
   // p is the front edge of a level bank, looking into the direction of travel.
   const { block, beam, clear, random } = ctx;
   const { length, depth, rows: count, first: height, seats: style } = p;

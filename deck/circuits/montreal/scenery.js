@@ -1,13 +1,18 @@
+import { crowd, loadCrowd } from "../../crowd.js";
 import { loadFlora } from "../../flora.js";
 import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
+import { audience } from "../people.js";
+import { island } from "./island.js";
 import { loadRiver, river } from "./river.js";
+import { seating } from "./stands.js";
 
 // the long island in the river: water on both sides, tall trees over the walls and the city behind the harbour.
-export const load = ({ key }, turn) => Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url)), loadRiver()]);
+export const load = ({ key }, turn) =>
+  Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url)), loadRiver(), loadCrowd()]);
 
-export async function build(ctx, [land, forest, levels]) {
-  const { turn } = ctx;
+export async function build(ctx, [land, forest, levels, bodies]) {
+  const { scene, turn } = ctx;
   Object.assign(ctx, { land, forest });
   ctx.signs = {
     text: "MONTREAL",
@@ -40,11 +45,19 @@ export async function build(ctx, [land, forest, levels]) {
       [3958, 4050, 1, 4],
     ],
   };
-  const show = await landscape(ctx, async () => {});
+  const people = audience(ctx, bodies);
+  const show = await landscape(ctx, async () => {
+    await seating(ctx, people);
+    await turn();
+    island(ctx);
+    await turn();
+  });
   await turn();
   const flow = await river(ctx, levels);
+  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
   return (time, camera) => {
     show(camera);
+    watch(time, camera.position);
     flow.value = time;
   };
 }
