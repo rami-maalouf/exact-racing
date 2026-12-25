@@ -18,14 +18,15 @@ photographs = pathlib.Path(os.environ["SKIES"])
 # flip: mirror the photograph. halo: how much of the glow close to the sun
 # comes back. white: the colour of a cloud in the sun becomes neutral. blue: what the blue
 # of the sky gets for each unit of it, so that clouds keep their colour.
-# bright: one is a white surface that faces the sun. air: how much brighter
+# bright: one is a white surface that faces the sun. a cloud hides the sun of farm_field, so there the brightest clouds
+# set the scale. air: how much brighter
 # the lowest sky is than the part above it. fill: the light of the whole sky
 # on flat ground, which photographs show as dark blue in the shade. ground: the light that comes up from the land.
 skies = {
     "spa": dict(photo="sunflowers", white=(0.97, 0.95, 1.05), blue=(-0.12, 0.0, 0.6), bright=1.2, air=(1.25, 1.35, 1.5), fill=(0.215, 0.27, 0.385), ground=(0.09, 0.1, 0.06)),
     "spielberg": dict(photo="kloofendal_48d_partly_cloudy", white=(1.0, 1.02, 0.98), blue=(-0.05, 0.13, 0.45), bright=1.5, air=(1.3, 1.35, 1.4), fill=(0.22, 0.275, 0.38), ground=(0.13, 0.15, 0.08)),
     "aurelia": dict(photo="wasteland_clouds", flip=True, halo=0.6, white=(1.0, 0.92, 0.95), blue=(-0.05, -0.1, 0.4), bright=0.024, air=(1.15, 1.15, 1.2), fill=(0.2, 0.24, 0.32), ground=(0.07, 0.07, 0.07)),
-    "silverstone": dict(photo="farm_field", white=(0.98, 0.98, 1.02), blue=(-0.1, 0.05, 0.5), bright=1.5, air=(1.25, 1.3, 1.35), fill=(0.23, 0.275, 0.37), ground=(0.11, 0.13, 0.06)),
+    "silverstone": dict(photo="farm_field", white=(0.98, 0.98, 1.02), blue=(-0.1, 0.05, 0.5), bright=0.0045, air=(1.25, 1.3, 1.35), fill=(0.23, 0.275, 0.37), ground=(0.11, 0.13, 0.06)),
 }
 PICTURE, EDGE, RANGE = 2048, 0.49, 5  # pixels, where the horizon lies, and the brightest ratio
 LOW, HIGH = 0.5, 6.5  # below this height the photographs hold no sky, only a smear

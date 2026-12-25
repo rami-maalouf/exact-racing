@@ -28,6 +28,17 @@ const posts = [
   [-5190, 15.2], [-5510, 15.7], [-5660, 17.4], [-5790, 18.1], [-190, 18.7],
 ];
 
+// the raised banks beside the road, measured in the laser survey: from, to, side, and how far behind the barrier.
+const slopes = [
+  [440, 502, -1, 6, 22],
+  [1700, 1792, -1, 6, 20],
+  [3330, 3612, 1, 8, 25],
+  [4120, 4204, 1, 9, 30],
+  [5170, 5290, -1, 10, 36],
+  [5300, 5444, 1, 7, 20],
+  [5450, 5522, 1, 7, 16],
+];
+
 // the buildings that are not stands. the survey knows their outline and height, and a map of 2026 the outline of the newer ones.
 function buildings(ctx, ground) {
   const { block, facade, glass, clear } = ctx;
@@ -63,7 +74,14 @@ function buildings(ctx, ground) {
     clear(p, depth, length);
     block(p, 0, 0, -3, depth, height + 3, length, 0xc3c6c4, 0, 900);
     block(p, (side * 3) / 2, 0, height, depth + 3, 0.5, length + 1, white, 0, 900);
-    facade(p, (side * depth) / 2 + side * 0.1, 0, 4.3, length - 1, Math.max(0.8, height - 5.2), glass);
+    // rooms above the garages, behind a balcony when there is height for them.
+    const rooms = Math.min(2.3, height - 5.2);
+    if (rooms > 0.8) {
+      facade(p, (side * depth) / 2 + side * 0.1, 0, 5, length - 1, rooms, glass);
+      block(p, (side * (depth + 1.4)) / 2, 0, 4.2, 1.8, 0.3, length, white, 0, 760);
+      block(p, (side * (depth + 3)) / 2, 0, 5.3, 0.06, 0.07, length, steel);
+      for (let a = -length / 2; a < length / 2; a += 2.8) block(p, (side * depth) / 2 + side * 0.14, a, 5, 0.12, rooms, 0.2, white);
+    }
     for (let a = 3 - length / 2; a < length / 2 - 2; a += 5.6) {
       block(p, (side * depth) / 2, a, 0, 0.3, 3.4, 4.4, ink, 0, 620);
       block(p, (side * depth) / 2 + side * 0.12, a + 2.8, 0, 0.5, 4, 0.5, white, 0, 620);
@@ -101,6 +119,10 @@ function guests(ctx) {
         facade(p, side * (depth / 2 + 0.05), 0, y, length - 1, 1.9, glass);
         block(p, side * (depth / 2 + 0.3), 0, y - 0.7, 0.8, 0.3, length, white, 0, 1000);
       }
+      const end = local(p, 0, 0, (side * length) / 2 + side * 0.06),
+        gable = { x: end.x, z: end.z, y: p.y, h: p.h };
+      for (let storey = 1; storey < 6; storey++)
+        for (const across of [-6, 0, 6]) ctx.sign(gable, across, 0, 1.1 + storey * 3.25, 3.2, 1.9, glass);
       for (let a = -length / 2; a <= length / 2; a += length / 28)
         block(p, side * (depth / 2 + 0.2), a, 3.6, 0.5, 16.8, 0.34, 0x69727a, 0, 760);
     }
@@ -152,7 +174,7 @@ export async function build(ctx, [land, forest, bodies]) {
   Object.assign(ctx, { land, forest });
   let watchScreens;
   const people = audience(ctx, bodies);
-  const show = await landscape(ctx, async (ground) => {
+  const show = await landscape(ctx, async (ground, wood) => {
     for (const site of stands.silverstone) {
       await turn();
       bleacher(ctx, people, stand(track, site));
@@ -165,6 +187,16 @@ export async function build(ctx, [land, forest, bodies]) {
     buildings(ctx, ground);
     await turn();
     marshalPosts(ctx, ground, posts);
+    for (const slope of slopes) {
+      const places = people.slope(slope, ground, wood);
+      for (let i = 20; i < places.length; i += 90) ctx.flags.hoist({ ...places[i], h: 0 }, 3.6 + ctx.random(), 1.2, "britain");
+      await turn();
+    }
+    for (let i = 0; i < 9; i++) {
+      const p = track.at(24 + 40 * i),
+        { x, z } = local(p, p.right.wall + 1.1);
+      ctx.flags.hoist({ x, y: Math.max(146.5, p.y) + 1, z, h: 0 }, 5.4, 1.4, "britain");
+    }
     const beside = (s, side) => {
       const p = track.at(s),
         { x, z } = local(p, side);
