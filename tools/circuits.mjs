@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { circuits } from "../deck/track.js";
+import { sites } from "../deck/circuits/sites.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
 import { started } from "./started.mjs";
 
@@ -328,12 +329,12 @@ async function finish(t, formula) {
   assert.equal(await page.textContent("#record"), "");
 }
 try {
-  const [original, spa, ring] = circuits;
+  const [original, ...modern] = circuits, [spa] = modern;
   await page.goto(new URL("?track=unknown", base).href);
   await started(page);
   await select(original);
   await page.keyboard.press("ArrowLeft");
-  await select(ring);
+  await select(modern.at(-1));
   await page.keyboard.press("ArrowRight");
   await select(original);
   await page.keyboard.press("ArrowRight");
@@ -341,15 +342,15 @@ try {
   await page.reload();
   await started(page);
   await select(spa);
-  for (const t of [spa, ring]) {
+  for (const t of modern) {
     checkWarnings(t);
     await click("venue-" + t.key);
     await select(t);
-    await checkStand(t);
+    if (sites[t.key]) await checkStand(t);
     for (const formula of [true, false]) await checkLightsOut(t, formula);
   }
   if (process.env.FULL === "1" || process.env.FULL === "cockpit")
-    for (const t of [ring, spa]) for (const formula of [true, false]) await finish(t, formula);
+    for (const t of modern) for (const formula of [true, false]) await finish(t, formula);
   await click("venue-aurelia");
   await select(original);
   await click("launch");

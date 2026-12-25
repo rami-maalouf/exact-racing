@@ -33,18 +33,20 @@ const shapes = {
 // trees, stands and clouds are far away, so the corners know their shade well enough.
 const outside = `
   #include <light>
-  varying vec3 vSeat, vGrain;
+  varying vec3 vSeat, vGrain, vRoom;
   varying float vReach;
   uniform mat4 seatWorld;
   void takeSeat(vec3 seat) {
     vSeat = seat;
-    vReach = sunReach((seatWorld * vec4(seat, 1.)).xyz, seat.y * .001);
+    vec3 world = (seatWorld * vec4(seat, 1.)).xyz;
+    vReach = sunReach(world, seat.y * .001);
+    vRoom = skyReach(world);
   }
 `;
 
 const shade = `
   #include <light>
-  varying vec3 vSeat, vGrain;
+  varying vec3 vSeat, vGrain, vRoom;
   varying float vReach;
   uniform vec3 seatSun;
   uniform vec4 roof, edge;
@@ -125,6 +127,10 @@ const inside = `
   reflectedLight.directSpecular *= lit;
   irradiance *= open;
   radiance *= material.roughness < .6 ? comesIn(vSeat, inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), .3) : open;
+  if (roofs > .5) {
+    irradiance *= vRoom;
+    radiance *= vRoom;
+  }
 `;
 
 export function cabinLight(materials) {
