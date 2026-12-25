@@ -236,8 +236,10 @@ def under(ring):
     """the height of the road that runs through this plan, or none."""
     low = ring.min(0)
     shape = (ring - low).astype(np.float32)[:, None]
-    hit = [y for (x, z), y in zip(rows[:, :2] - low, rows[:, 2]) if cv2.pointPolygonTest(shape, (float(x), float(z)), True) > 1]
-    return max(hit) if len(hit) > 2 else None
+    deep = np.array([cv2.pointPolygonTest(shape, (float(x), float(z)), True) for x, z in rows[:, :2] - low])
+    # the tube of the tunnel is 6 m wide on each side, and no corner of a house may stand in it.
+    hit = rows[(deep > 1) | (tunnel & (deep > -6)), 2]
+    return hit.max() if len(hit) > 2 else None
 
 
 def gardeners(houses):

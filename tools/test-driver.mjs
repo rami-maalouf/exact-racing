@@ -15,7 +15,7 @@ export function testDriver(track, { car, pace, pad, paced }) {
   const formula = car === "formula";
   // between walls a person keeps a reserve and looks round each corner, not across it.
   const walled = gp && track.points.every((p) => p.left.wall + p.right.wall < 2 * p.half + 10);
-  if (walled) pace = Math.min(pace, 0.86);
+  if (walled) pace = Math.min(pace, formula ? 0.8 : 0.86);
   // allow for steering travel before the apex. the tall g 63 also
   // needs extra clearance while it rolls back after a correction.
   const keys = formula ? 0.48 : 0.64;
