@@ -132,7 +132,6 @@
         {"link":{"rel":"modulepreload","href":"./timer-glue.js"}},
         {"link":{"rel":"modulepreload","href":"./documents-glue.js"}},
         {"link":{"rel":"modulepreload","href":"./input-glue.js"}},
-        {"link":{"rel":"modulepreload","href":"./frames.js"}},
         {"link":{"rel":"preload","as":"fetch","href":"./gpu_bg.wasm","crossorigin":"anonymous"}},
         {"script":{"type":"module","src":"./deck/racing.js"}}
       ]
