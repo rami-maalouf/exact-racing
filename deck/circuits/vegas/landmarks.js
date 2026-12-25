@@ -60,7 +60,7 @@ function hall({ add }, time) {
         return vec3(1.25) * abs(t.x - t.y) * (.7 + .6 * wave) + vec3(.03, .03, .05);
       }
       float ring = fract(n.y * 2.5 + time * .22), hue = n.y * 1.5 + time * .1;
-      return (.5 + .5 * cos(6.283 * (hue + vec3(0., .33, .67)))) * smoothstep(.0, .5, ring) * smoothstep(1., .7, ring) * 1.7;
+      return (.5 + .5 * cos(6.283 * (hue + vec3(0., .33, .67)))) * smoothstep(.0, .5, ring) * (1. - smoothstep(.7, 1., ring)) * 1.7;
     }
     void main() {
       vec3 n = normalize(spot);
@@ -210,21 +210,72 @@ function lake({ mesh }, time) {
     }`, { transparent: true, depthWrite: false, side: T.DoubleSide }));
 }
 
+// what a passer-by sees through the glass of the pit building: four rooms with lamps in the ceiling and guests in front of
+// a lit wall. below them are four garages with cupboards, tyres and a lamp over each car.
+function interiors() {
+  // luck of its own, so that a change here moves no tree.
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const canvas = Object.assign(document.createElement("canvas"), { width: 1024, height: 256 });
+  const ink = canvas.getContext("2d");
+  const box = (colour, x, y, wide, high) => ((ink.fillStyle = colour), ink.fillRect(x, y, wide, high));
+  for (let k = 0; k < 4; k++) {
+    const x = k * 256;
+    // the upper half of the picture: a room.
+    const wall = ink.createLinearGradient(0, 0, 0, 128);
+    wall.addColorStop(0, "#8a6a42");
+    wall.addColorStop(0.35, "#c79a5c");
+    wall.addColorStop(1, "#4a3521");
+    box(wall, x, 0, 256, 128);
+    for (let i = 0; i < 5; i++) box("#fff3d8", x + 14 + i * 50, 7 + (i % 2) * 6, 26, 3);
+    box(["#7c2f3c", "#2f5b6e", "#6e5a2c", "#3c4a74"][k], x + 40 + 30 * k, 34, 74, 36);
+    box("#2a1d14", x, 98, 256, 30);
+    for (let i = 0; i < 9; i++) {
+      const at = x + 8 + 27 * i + 12 * random(), tall = 50 + 14 * random();
+      ink.fillStyle = ["#17120f", "#2b2320", "#3b2e2a", "#6b5b50"][Math.floor(4 * random())];
+      ink.fillRect(at, 128 - tall, 11, tall);
+      ink.beginPath();
+      ink.arc(at + 5.5, 128 - tall - 5, 5, 0, 7);
+      ink.fill();
+    }
+    for (let i = 0; i <= 4; i++) box("#15171b", x + i * 64 - 2, 0, 4, 128);
+    // the lower half: a garage.
+    const white = ink.createLinearGradient(0, 128, 0, 256);
+    white.addColorStop(0, "#f4f8ff");
+    white.addColorStop(0.6, "#aab4c2");
+    white.addColorStop(1, "#5d646e");
+    box(white, x, 128, 256, 128);
+    box("#ffffff", x + 20, 132, 216, 5);
+    const team = ["#a3202c", "#1f5fa8", "#1d7f63", "#c4741b"][k];
+    box(team, x + 10, 146, 236, 15);
+    for (let i = 0; i < 6; i++) box(i % 3 ? "#3a4049" : team, x + 14 + i * 39, 190, 34, 44);
+    for (let i = 0; i < 4; i++) box("#121316", x + 176 + (i % 2) * 24, 208 + 20 * (i >> 1), 22, 18);
+    box("#15171b", x, 128, 5, 128);
+    box("#15171b", x + 251, 128, 5, 128);
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
 // the pit building: garages, two floors of glass and a roof with a pattern of light. it stands to the left of the straight.
 function pits(ctx, wall) {
   const { track, block, quad } = ctx;
-  const glass = new T.MeshBasicMaterial({ color: new T.Color(0.95, 0.72, 0.44), side: T.DoubleSide });
-  const garage = new T.MeshBasicMaterial({ color: new T.Color(0.95, 1, 1.08), side: T.DoubleSide });
+  const map = interiors();
+  const glass = new T.MeshBasicMaterial({ map, color: new T.Color(1.15, 1.1, 1), side: T.DoubleSide });
+  const garage = new T.MeshBasicMaterial({ map, color: new T.Color(1.1, 1.12, 1.15), side: T.DoubleSide });
   const line = new T.MeshBasicMaterial({ color: new T.Color(3.2, 0.12, 0.16), side: T.DoubleSide });
-  const face = (p, material, side, low, high, from, to) => quad(material, local(p, side, low, from), local(p, side, low, to), local(p, side, high, to), local(p, side, high, from), 0, 0, 1, 1, 1100);
+  const face = (p, material, side, low, high, from, to, u = 0, v = 0) => quad(material, local(p, side, low, from), local(p, side, low, to), local(p, side, high, to), local(p, side, high, from), u / 4, v, 1 / 4, 0.5, 1100);
   for (let s = -118; s < 190; s += 7) {
     const p = track.at(s), front = -p.left.wall - 19;
     block(p, front - 13, 3.5, -4, 24, 4.2, 7.1, 0x5c5e63, 0, 1100);
     block(p, front - 13.4, 3.5, 0.2, 22, 14.6, 7.1, 0x23262c, 0, 1100);
     for (const y of [4.6, 9.4, 14.2]) block(p, front - 11.6, 3.5, y, 26, 0.6, 7.1, 0xb9bcc2, 0, 1100);
-    face(p, garage, front - 1.9, 0.3, 3.9, 0.5, 6.4);
-    face(p, glass, front - 1.9, 5.4, 8.9, 0.15, 6.85);
-    face(p, glass, front - 1.9, 10.2, 13.6, 0.15, 6.85);
+    const room = (s + 118) / 7;
+    face(p, garage, front - 1.9, 0.3, 3.9, 0.5, 6.4, room % 4);
+    face(p, glass, front - 1.9, 5.4, 8.9, 0.15, 6.85, (room * 3) % 4, 0.5);
+    face(p, glass, front - 1.9, 10.2, 13.6, 0.15, 6.85, (room * 3 + 2) % 4, 0.5);
     face(p, line, front + 1.45, 14.3, 14.7, 0, 7);
     block(p, front - 0.8, 0, 0, 0.5, 14.4, 0.5, 0xd4d6da, 0, 900);
   }
