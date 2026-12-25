@@ -824,8 +824,6 @@ class Land:
         fresh = np.maximum(np.interp(around[..., 1] / around[..., 0], self.fresh, (0, 1)), near(self.inside) > -1)
         # the strip beside the road is mown all summer.
         fresh = np.maximum(fresh, 0.9 * np.clip((8 - near(self.away)) / 2, 0, 1))
-        if self.key == "interlagos":
-            fresh = np.maximum(fresh, 0.75)  # the picture is from the dry winter, and the race is in the rains of november
         colour = seen * np.exp(bare + (green - bare) * leaf[..., None])
         painted = colour[..., 0] > 1.3 * colour[..., 1]
         colour = lively(colour, leaf, fresh)
@@ -850,6 +848,10 @@ class Land:
         stone *= (np.clip(light, dark, bright) / light)[..., None]
         ground += (stone - ground) * bare[..., None]
         if self.key == "interlagos":
+            # the picture is from the dry winter, and the race is in the rains of november: soil and straw are grass then.
+            light = ground @ [0.21, 0.72, 0.07]
+            wet = 0.85 * np.clip((0.8 - ground[..., 2] / ground[..., 1]) / 0.12, 0, 1)[..., None]
+            ground += (np.clip(light, 0.03, 0.075)[..., None] * LAWN - ground) * wet
             # old asphalt and dry soil have one hue there, but the laser survey knows them apart.
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
