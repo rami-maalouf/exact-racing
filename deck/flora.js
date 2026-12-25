@@ -44,7 +44,7 @@ async function picture(file, format, colorSpace) {
 const common = `
   #include <light>
   #include <wind>
-  uniform vec3 through, tone;
+  uniform vec3 through;
   // the pictures and the leaves carry a share of the light that comes from all around. most of it is the open sky. on
   // the side away from the sun a part of the sun comes through the leaves.
   vec3 around(vec3 root, vec2 eye) {
@@ -55,7 +55,13 @@ const common = `
   #ifndef GREENS
     #define GREENS vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06)
   #endif
-  vec3 own(vec3 root) { return tone * mix(GREENS, fract(root.x * .371 + root.z * .713)); }
+  vec3 own(vec3 root) { return mix(GREENS, fract(root.x * .371 + root.z * .713)); }
+  // a place can give its leaves a tone. bark keeps its own colour: it has almost as much blue as green, and a leaf less than half.
+  #ifdef TONE
+    vec3 toned(vec3 c) { return c * mix(TONE, vec3(1.), smoothstep(.45, .68, c.b / max(c.g, .001))); }
+  #else
+    #define toned(c) c
+  #endif
   // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
     float phase = root.x * .7 + root.z;
@@ -145,7 +151,7 @@ const card = {
       float lit = textureLod(shine, at, level).r;
       if (vSecond.z > 0.) lit = mix(lit, textureLod(shine, to, level).r, vSecond.z);
       float reach = smoothstep(vSky.w - .08, vSky.w + .08, vAt.y + step(vSky.w, 0.));
-      gl_FragColor = vec4(c.rgb * (vSky.rgb * (.5 + .5 * reach) + vSun * (lit * lit * reach)) + vAdded, 1.);
+      gl_FragColor = vec4(toned(c.rgb) * (vSky.rgb * (.5 + .5 * reach) + vSun * (lit * lit * reach)) + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -191,7 +197,7 @@ const leafy = {
       float cover = c.a * (1. + small * .3);
       // the leaves grow in while the picture still stands.
       if (cover < mix(1.02, .36, vGlow.w)) discard;
-      gl_FragColor = vec4(c.rgb * vGlow.rgb + vAdded, 1.);
+      gl_FragColor = vec4(toned(c.rgb) * vGlow.rgb + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -203,7 +209,7 @@ function ragged(geometry, material, order) {
 
 // `sees` tells whether an eye on a stretch of road sees a plant. without it every plant is always there.
 // `tone` is the green of the place: how much red, green and blue its leaves keep of the pictures.
-export async function flora(scene, set, plants, turn, sees, tone = [1, 1, 1]) {
+export async function flora(scene, set, plants, turn, sees, tone) {
   const names = Object.keys(set.kinds);
   const [sheet, shine] = await Promise.all([
     picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
@@ -233,10 +239,9 @@ export async function flora(scene, set, plants, turn, sees, tone = [1, 1, 1]) {
     drawn: { value: new T.Vector2(Math.sin(bearing), -Math.cos(bearing)) },
     warm: { value: new T.Vector3(...set.warm) },
     through: { value: new T.Vector3(...set.through) },
-    tone: { value: new T.Vector3(...tone) },
   };
-  const material = (shader, defines = {}) =>
-    new T.ShaderMaterial({ ...shader, uniforms, defines: set.greens ? { ...defines, GREENS: set.greens } : defines, side: T.DoubleSide });
+  const own = { ...(set.greens && { GREENS: set.greens }), ...(tone && { TONE: `vec3(${tone.map((v) => v.toFixed(3))})` }) };
+  const material = (shader, defines) => new T.ShaderMaterial({ ...shader, uniforms, defines: { ...defines, ...own }, side: T.DoubleSide });
   const solid = material(card, { FULL: 1 }),
     edges = material(card),
     twigs = material(leafy);
