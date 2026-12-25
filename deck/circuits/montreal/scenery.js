@@ -49,7 +49,7 @@ function thinned(survey) {
 const spread = { 6: 0.26, 7: 0.26, 9: 0.33, 10: 0.64 };
 
 // the survey knows the top of a plant, not its width. where the low branches would hang through the fence and over the
-// boards, the plant stands farther behind the wall. between two walls it is only as large as its place.
+// boards, the plant stands farther behind the wall.
 function apart(trees, track, ground) {
   const cell = 10,
     walls = new Map(),
@@ -70,25 +70,18 @@ function apart(trees, track, ground) {
         }
     }
   }
-  // how far a place lies behind the nearest wall, and the way out from there.
-  const behind = (x, z) => {
+  for (const tree of trees) {
+    const [x, , z, tall, kind] = tree;
+    // how far it stands behind the nearest wall, and the way out from there.
     let [least, gap, out] = [cell, cell];
     for (const [a, b, u, v] of walls.get(key(x, z)) ?? []) {
       const far = Math.hypot(x - a, z - b);
       if (far < least) [least, gap, out] = [far, (x - a) * u + (z - b) * v, [u, v]];
     }
-    return { gap, out };
-  };
-  for (const tree of trees) {
-    const share = spread[Math.floor(tree[4])],
-      need = share * Math.min(tree[3], 13) + 0.3,
-      { gap, out } = behind(tree[0], tree[2]);
-    if (!(gap < need)) continue;
-    const [x, z] = [tree[0] + out[0] * (need - gap), tree[2] + out[1] * (need - gap)],
-      room = behind(x, z).gap;
-    tree[1] += ground(x, z) - ground(tree[0], tree[2]);
-    [tree[0], tree[2]] = [x, z];
-    if (room < need - 0.3) tree[3] = Math.max(0.5, room - 0.3) / share;
+    const more = spread[Math.floor(kind)] * Math.min(tall, 13) + 0.3 - gap;
+    if (!(more > 0)) continue;
+    [tree[0], tree[2]] = [x + out[0] * more, z + out[1] * more];
+    tree[1] += ground(tree[0], tree[2]) - ground(x, z);
   }
   return trees;
 }
