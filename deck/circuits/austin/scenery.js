@@ -56,7 +56,7 @@ const posts = [
 export async function build(ctx, [land, forest, bodies]) {
   const { scene, turn } = ctx;
   // the summer has dried the grass.
-  Object.assign(ctx, { land, forest, signs, coat: await painting(ctx.track, turn), pale: [1.1, 1.04, 0.57, 0.14] });
+  Object.assign(ctx, { land, forest, signs, coat: await painting(ctx.track, turn), pale: [1.1, 1.04, 0.57, 0] });
   const people = audience(ctx, bodies);
   let score, picture;
   const show = await landscape(ctx, async (ground) => {
