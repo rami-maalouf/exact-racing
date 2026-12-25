@@ -112,8 +112,7 @@ https://registry.opendata.aws/dataforgood-fb-forestsv2/
 
 The road, the land and the buildings of Montreal were made by processing
 © Gouvernement du Québec, orthophotographies aériennes 2018 (20 cm), and
-© Ville de Montréal, cartographie de base 2020 to 2024, LiDAR aérien 2015
-and bâtiments 3D 2020.
+© Ville de Montréal, cartographie de base 2020 to 2024 and LiDAR aérien 2015.
 https://www.donneesquebec.ca/recherche/dataset/imagerie-orthorectifiee-du-quebec
 https://donnees.montreal.ca/dataset/cartographie-de-base
 https://donnees.montreal.ca/dataset/lidar-aerien-2015
