@@ -200,21 +200,25 @@ async function checkLightsOut(t, formula) {
   assert.ok(Math.abs(start.cars[0].s - t.start + (formula ? 27 : 3)) < 0.01);
   assert.ok(!start.auto && !start.assisted);
   await shot(id + "-grid");
+  // allow the road car 205 m to reach 162 km/h from its standing start. in monaco the road bends after some metres.
+  const run =
+    t.key === "monaco"
+      ? { to: 26, speed: 14, drift: 3 }
+      : { to: t.key === "spa" ? (formula ? 290 : 324) : 365, speed: 45, drift: 1.25 };
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(
     (braking) =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
-    // allow the road car 205 m to reach 162 km/h from its standing start.
-    t.key === "spa" ? (formula ? 290 : 324) : 365,
+    run.to,
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
   assert.ok(
-    c.speed > 45 && c.steer === 0 && c.wheel === 0,
+    c.speed > run.speed && c.steer === 0 && c.wheel === 0,
     "straight launch at " + c.s + " m, speed " + c.speed + ", steer " + c.steer + ", rack " + c.wheel,
   );
-  assert.ok(Math.abs(c.offset - start.cars[0].offset) < 1.25, "the car drifted out of its starting lane");
+  assert.ok(Math.abs(c.offset - start.cars[0].offset) < run.drift, "the car drifted out of its starting lane");
   assert.equal(c.hits, 0);
   await shot(id + "-approach");
   await page.keyboard.up("w");
