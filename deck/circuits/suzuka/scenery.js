@@ -84,7 +84,8 @@ function poles(ctx, ground) {
 
 export async function build(ctx, [land, forest, bodies]) {
   const { scene, turn } = ctx;
-  // the grass of march is still the straw of the winter.
+  // the grass of march is still the straw of the winter, and the woods are brown cedars and old leaves of evergreen oaks.
+  forest.greens = "vec3(1.3, .84, .95), vec3(.7, .58, .8)";
   Object.assign(ctx, { land, forest, signs, decks: [deck], winter: true });
   const people = audience(ctx, bodies);
   let screens;

@@ -696,7 +696,8 @@ class Land:
         if self.key in SMOOTH:
             trees = np.concatenate([trees, self.between(trees, np.where(alive & (away > 3), height, 0), leafy, random)])
         print("  leafy", kind.mean().round(2), flush=True)
-        trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random)])
+        wild = [self.thicket(random)] if self.key in DRY else []
+        trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random), *wild])
         inside = self.at(self.inside, trees[:, 0], trees[:, 2])
         tops = self.ground + np.where(self.inside > 5, nd.gaussian_filter(self.canopy, 1) * 0.85, 0)
         eyes, station = self.eyes()
@@ -773,6 +774,21 @@ class Land:
         high = np.where(fern, random.uniform(0.8, 1.5, len(x)), random.uniform(1.6, 5.0, len(x)))
         stay = ~self.open_edge(x, z) | (random.random(len(x)) < np.where(fern, 0.5, 0.12))
         return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)[stay]
+
+    def thicket(self, random):
+        """bushes and tall weeds on the steep banks that nobody mows, where the picture from the air is green."""
+        pace = 3
+        x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
+        x, z = (v + o + random.uniform(-0.45, 0.45, len(v)) * pace for v, o in ((x, self.x), (z, self.z)))
+        steep, away = self.at(np.hypot(*np.gradient(nd.gaussian_filter(self.ground, 1), CELL)), x, z), self.at(self.away, x, z)
+        there = (steep > 0.2) & (away > 4) & (away < 100) & (self.at(self.inside, x, z) < -1.5)
+        x, z = x[there], z[there]
+        leaf = self.seen_by_plane(x[None], z[None], np.full((1, len(x)), 1.0))[1][0]
+        stay = random.random(len(x)) < 0.8 * leaf
+        x, z = x[stay], z[stay]
+        print("  thicket", len(x), flush=True)
+        fern = random.random(len(x)) < 0.45
+        return np.stack([x, self.at(self.ground, x, z), z, np.where(fern, random.uniform(0.5, 1.1, len(x)), random.uniform(0.8, 2.6, len(x))), np.where(fern, 2, 1)], 1)
 
     def species(self, trees, near, met, random):
         """twice the kind of each tree, and one more for a tree that no driver sees from close by."""
