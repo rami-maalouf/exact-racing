@@ -51,7 +51,11 @@ try {
     ["spa", false, true, 312, false, "gt3"],
     ["spa", false, true, 315, false, "gt3"],
   ]);
-  await page.evaluate(() => localStorage.setItem("exact-racing:aurelia2:1:0:v2", "119"));
+  // a time from before the race history, for the car as it drives now. a time of an earlier car would not count.
+  await page.evaluate(
+    (car) => localStorage.setItem("exact-racing:aurelia2:1:0:v" + car, "119"),
+    (await state()).physics,
+  );
   await page.reload();
   await garage();
   assert.equal(await page.textContent("#record"), "", "a formula time must never count for a gt3");

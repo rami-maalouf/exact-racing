@@ -471,6 +471,9 @@
   #racing .run-list button {
     padding: 14px 26px 14px 8px;
   }
+}
+/* also on a phone of 440 pixels the three actions stay on one line. */
+@media (max-width: 440px) {
   #racing .run-actions button,
   #racing .run-actions .primary {
     padding: 0 8px;
