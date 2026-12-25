@@ -123,7 +123,15 @@ function storeys(ctx) {
   for (const a of [from, to]) {
     const [, front, fh, , , , bh] = roofAt(a),
       wall = front + 3.6;
-    quad(panel, at(wall, level - 3, a), at(back, level - 3, a), at(back, bh - 0.8, a), at(wall, fh - 0.8, a), 0, 0, 1, 1, 1000);
+    // a wall as high as the garages, and glass between posts above it.
+    const sill = level + floor,
+      out = a === from ? -0.1 : 0.1,
+      head = (x) => fh - 0.8 + ((bh - fh) * (x - wall)) / (back - wall);
+    quad(panel, at(wall, level - 3, a), at(back, level - 3, a), at(back, sill, a), at(wall, sill, a), 0, 0, 1, 1, 1000);
+    quad(glass, at(wall, sill, a), at(back, sill, a), at(back, bh - 0.8, a), at(wall, fh - 0.8, a), 0, 0, 1, 1, 1000);
+    for (let x = wall; x <= back + 0.1; x += (back - wall) / 7) ctx.beam(at(x, sill, a + out), at(x, head(x), a + out), 0.2, white, false, 700);
+    for (const y of [sill, sill + 3.7]) ctx.beam(at(wall, y, a + out), at(back, y, a + out), 0.34, white, false, 700);
+    for (const x of [-4, 3, 9]) block(base, x, a + out, 0, 3.2, 3.3, 0.16, ink, 0, 620);
   }
   // a leg carries the tip.
   for (const across of [-9, -2]) ctx.beam(at(across, level - 2, -168), at(-13, 166, -172), 0.9, 0xc4c9cc, true, 900);
@@ -132,13 +140,13 @@ function storeys(ctx) {
 // the lane of the pits is level, while the road climbs four metres past it.
 function lane(ctx) {
   const { track, quad, paint, clear } = ctx;
+  // the lines run along the building, and the road leaves it at an angle. so they count from the garages.
   const bands = [
-    [0, concrete],
-    [1.1, 0x55585b],
-    [2.6, white],
-    [2.75, 0x3d4043],
-    [6.9, white],
-    [7.05, 0x4c4f52],
+    [0, 0x696b6c],
+    [5.2, white],
+    [5.35, 0x606263],
+    [9.6, white],
+    [9.75, 0x6f7172],
   ];
   const cs = Math.cos(place.h),
     sn = Math.sin(place.h);
@@ -148,8 +156,8 @@ function lane(ctx) {
       edge = (d) => ({ x: p.x + d * Math.cos(p.h), z: p.z + d * Math.sin(p.h) });
     const o = edge(0),
       across = (o.x - place.x) * cs + (o.z - place.z) * sn;
-    // it ends below the floor of the garages.
-    const far = (-3 - across) / Math.cos(p.h - place.h);
+    // the front of the garages.
+    const far = (-7.6 - across) / Math.cos(p.h - place.h);
     const spot = (d, y = level) => {
       const { x, z } = edge(d);
       return new T.Vector3(x, y, z);
@@ -157,16 +165,17 @@ function lane(ctx) {
     const road = p.y + p.bank * p.right.wall;
     return { spot, wall, far, road };
   };
-  const from = -40,
+  const from = 0,
     to = 384,
     face = paint(0xa3a5a3);
   let p = section(from);
   for (let s = from; s < to; s += 4) {
     const q = section(s + 4);
     bands.forEach(([d, colour], i) => {
-      const next = bands[i + 1]?.[0];
-      const end = (r) => (next === undefined ? r.far : r.wall + next);
-      quad(paint(colour), p.spot(p.wall + d), q.spot(q.wall + d), q.spot(end(q)), p.spot(end(p)));
+      const start = (r) => Math.max(r.wall, i ? r.far - d : r.far + 5),
+        next = bands[i + 1]?.[0],
+        end = (r) => (next === undefined ? r.wall : Math.max(r.wall, r.far - next));
+      quad(paint(colour), p.spot(end(p)), q.spot(end(q)), q.spot(start(q)), p.spot(start(p)));
     });
     // the wall holds the lane up at one end and the road at the other.
     const low = (r) => Math.min(r.road, level) - 0.6,
