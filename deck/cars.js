@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
-import { carLoader, motor, tuck } from "./vector.js";
+import { carLoader, dress, motor } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
 import { exhaust } from "./exhaust.js";
@@ -35,21 +35,16 @@ export function garage(lighting) {
   const plate = badge();
   const sources = new Map();
   const pending = new Map();
-  function prepare(id) {
+  function prepare(id, turn) {
     const { asset } = vehicle(id);
     if (!pending.has(asset)) {
-      const url = new URL(asset + ".glb", import.meta.url);
-      const task = loader.loadAsync(url.href).then(
-        ({ scene }) => {
-          tuck(scene);
-          sources.set(asset, scene);
-        },
-        (error) => {
-          pending.delete(asset);
-          throw error;
-        },
-      );
+      const task = (async () => {
+        const { scene } = await loader.loadAsync(new URL(asset + ".glb", import.meta.url).href);
+        await dress(scene, lamps[id]?.lens, turn);
+        sources.set(asset, scene);
+      })();
       pending.set(asset, task);
+      task.catch(() => pending.delete(asset));
     }
     return pending.get(asset);
   }
@@ -58,23 +53,26 @@ export function garage(lighting) {
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb, vector: 0xd8240e, formula: 0xd8240e };
-// the lamps on the left of each car, in metres: the middle and the size of the glass in front,
-// and the corners of the lines of light at the back, seen from behind.
+// the lamps on the left of each car, in metres: the middle and the size of the glass in front, the middle and the
+// radius of the lenses in it, and the corners of the lines of light at the back, seen from behind.
 const lamps = {
   gt3: {
     lens: [[0.66, 0.67, 2], [0.175, 0.175, 0.2]],
+    balls: [[0.669, 0.61, 2.03, 0.043], [0.65, 0.708, 1.945, 0.043]],
     lines: [[0, 0.7135, 0.33, 0.7125, 0.52, 0.7018, 0.67, 0.6935, 0.775, 0.6915], [0.54, 0.681, 0.715, 0.662]],
   },
   m3: {
-    lens: [[0.6, 0.675, 2.3], [0.21, 0.08, 0.16]],
+    lens: [[0.646, 0.684, 2.17], [0.34, 0.11, 0.27]],
+    balls: [[0.522, 0.657, 2.325, 0.024], [0.693, 0.672, 2.255, 0.024]],
     lines: [[0.25, 0.8, 0.6, 0.796, 0.74, 0.815, 0.84, 0.85, 0.912, 0.862], [0.8, 0.885, 0.91, 0.9]],
   },
   g63: {
     lens: [[0.645, 0.905, 2.23], [0.14, 0.14, 0.12]],
+    balls: [[0.641, 0.906, 2.215, 0.05]],
     lines: [[0.6, 0.702, 0.808, 0.702, 0.823, 0.718, 0.823, 0.76, 0.808, 0.776, 0.6, 0.776]],
   },
   vector: {
-    lens: [[0.66, 0.6, 2.05], [0.2, 0.11, 0.22]],
+    lens: [[0.625, 0.62, 2.03], [0.26, 0.16, 0.27]],
     lines: [[0, 0.711, 0.287, 0.699, 0.43, 0.685, 0.57, 0.6755, 0.866, 0.677], [0.4, 0.655, 0.56, 0.632, 0.72, 0.644]],
   },
 };
@@ -116,9 +114,11 @@ function createCar(id, index, source, plate, lighting) {
   const { uniforms, stand } = standing(rig.body.userData.axles, hull);
   // the cover of the spare wheel is black, too.
   rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { ...lamps[id], plain: id === "g63" }));
-  const discs = rig.wheels.map((wheel) => {
+  const rims = rig.wheels.map((wheel) => wheel.userData.hub.children.find((mesh) => mesh.material.name === "Rim"));
+  const discs = rig.wheels.map((wheel, i) => {
     const heat = { value: 0 };
-    wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat, plain: formula }));
+    const pads = wheel.children.find((mesh) => mesh.material?.name === "Calliper");
+    wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat, rim: rims[i], first: rims[0], pads, plain: formula }));
     return heat;
   });
   const shadow = vehicleShadow(spec, rig);

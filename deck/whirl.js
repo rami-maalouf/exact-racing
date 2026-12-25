@@ -52,35 +52,57 @@ function ink(material, radius) {
   };
 }
 
+// where a calliper lies around its axle: the middle and half of its height, and the middle and half of its angle. the
+// disc behind it has the same scale: 0.617 to 1.158 times that middle.
+export function span({ attributes: { position } }) {
+  const r = [], turn = [];
+  for (let i = 0; i < position.count; i++) {
+    r.push(Math.hypot(position.getY(i), position.getZ(i)));
+    turn.push(Math.atan2(position.getY(i), Math.abs(position.getZ(i))));
+  }
+  const [low, high] = [Math.min(...r), Math.max(...r)], [first, last] = [Math.min(...turn), Math.max(...turn)];
+  return new T.Vector4((low + high) / 2, (high - low) / 2, (first + last) / 2, (last - first) / 2);
+}
+
 function shape(rim, brake, lettering, radius) {
   rim.geometry.computeBoundingBox();
   const { x: face, y: lip } = rim.geometry.boundingBox.max;
   const cover = lettering?.material.map && ink(lettering.material, radius);
   const inner = Math.round(lip / cell), rings = cover ? Math.round(lettered / cell) : inner;
   const wheel = look(rim, inner), still = look(brake ?? { geometry: new T.BufferGeometry().setIndex([]) }, inner);
-  const yellow = new T.Color(0xf9cf45);
+  const yellow = new T.Color(0xf9cf45), size = brake ? span(brake.geometry).x : 0;
   const place = [], normal = [], colour = [], inside = [], index = [], mean = [0, 0, 0];
   for (let ring = 0; ring < rings; ring++) {
     const r = ((ring + 0.5) * cell * lip) / (inner * cell), from = ring * sectors;
     const out = ring < inner ? Math.max(face - 0.05, ...wheel.near.subarray(from, from + sectors)) : face + 0.002;
+    // the first ring closes the middle, and the last one ends at the lip. its corners stand a little further out, so
+    // that its straight sides leave no gap at the tyre.
+    const reach = ring ? (ring === inner - 1 ? 1.006 * lip : r) : 0;
+    // the spokes keep the sun from what is behind them.
+    const shade = ring < inner ? wheel.near.subarray(from, from + sectors).reduce((sum, near) => sum + (face - near < 0.045), 0) / sectors : 0;
     for (let j = 0; j < sectors; j += 2) {
-      let disc = 0, dark = 0;
+      let disc = 0, dark = 0, seen = 0, clear = ring < inner ? 1 : cover(r);
       const angle = (j / sectors) * 2 * Math.PI;
-      place.push(out, r * Math.cos(angle), r * Math.sin(angle));
+      place.push(out, reach * Math.cos(angle), reach * Math.sin(angle));
       normal.push(1, 0, 0);
       if (ring < inner) {
-        // what passes in front of this place, and the brake in the gaps.
+        // all that passes in front of this place. a calliper stands still behind it and shows in the gaps, so only what
+        // passes in front of the calliper counts there. where nothing stands, the gap is dark.
         mean.fill(0);
+        const back = still.near[from + j];
         for (let i = from; i < from + sectors; i++) {
-          const [layer, at] = wheel.near[i] > still.near[from + j] ? [wheel, i] : [still, from + j];
-          const depth = face - layer.near[at];
-          for (let k = 0; k < 3; k++) mean[k] += layer.tint[at * 3 + k] / sectors;
+          if (back > -Infinity && wheel.near[i] <= back) continue;
+          const depth = face - wheel.near[i];
+          seen += 1 / sectors;
+          for (let k = 0; k < 3; k++) mean[k] += (wheel.tint[i * 3 + k] * (depth < 0.045 ? 1 : 1 - 0.8 * shade)) / sectors;
           // the disc glows, and little light comes in behind the spokes.
-          if (layer === wheel && r > 0.105 && r < 0.205 && depth > 0.055 && depth < 0.085) disc += 1 / sectors;
+          if (r > 0.605 * size && r < 1.18 * size && depth > 0.055 && depth < 0.085) disc += 1 / sectors;
           dark += T.MathUtils.smoothstep(depth, 0.02, 0.12) / sectors;
         }
+        clear = seen;
+        for (let k = 0; k < 3; k++) mean[k] /= seen || 1;
       } else yellow.toArray(mean);
-      colour.push(...mean, ring < inner ? 1 : cover(r));
+      colour.push(...mean, clear);
       inside.push(disc, dark);
       if (!ring) continue;
       const wide = sectors / 2, here = ring * wide + j / 2, next = ring * wide + ((j / 2 + 1) % wide);
@@ -94,6 +116,44 @@ function shape(rim, brake, lettering, radius) {
   geometry.setAttribute("inside", new T.Float32BufferAttribute(inside, 2));
   geometry.setIndex(index);
   return geometry;
+}
+
+// the front of a wheel as a small picture: white where a spoke, the nut or the lip stands, black where the eye falls
+// through to the brake. the light of the car finds the shade of the spokes and the round of their edges in it.
+const fronts = new WeakMap(), fine = 512;
+export function front({ geometry }) {
+  if (fronts.has(geometry)) return fronts.get(geometry);
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const { attributes: { position }, index, boundingBox } = geometry;
+  const { x: face, y: lip } = boundingBox.max, data = new Uint8Array(fine * fine);
+  const place = (v) => ((v / lip + 1) * fine) / 2 - 0.5;
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => index.getX(i + k));
+    if (corners.some((k) => position.getX(k) < face - 0.045)) continue;
+    const [ay, by, cy] = corners.map((k) => place(position.getY(k))), [az, bz, cz] = corners.map((k) => place(position.getZ(k)));
+    // what looks away from the eye does not count.
+    if ((by - ay) * (cz - az) <= (bz - az) * (cy - ay)) continue;
+    const sides = [ay, az, by, bz, cy, cz, ay, az], last = Math.min(fine - 1, Math.max(az, bz, cz));
+    for (let z = Math.max(0, Math.ceil(Math.min(az, bz, cz))); z <= last; z++) {
+      let low = fine, high = -1;
+      for (let k = 0; k < 6; k += 2) {
+        const y0 = sides[k], z0 = sides[k + 1], y1 = sides[k + 2], z1 = sides[k + 3];
+        if (z0 === z1 || (z - z0) * (z - z1) > 0) continue;
+        const y = y0 + ((y1 - y0) * (z - z0)) / (z1 - z0);
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+      }
+      if (low <= high) data.fill(255, Math.max(0, Math.ceil(low)) + z * fine, Math.min(fine - 1, Math.floor(high)) + 1 + z * fine);
+    }
+  }
+  const picture = new T.DataTexture(data, fine, fine, T.RedFormat);
+  picture.generateMipmaps = true;
+  picture.minFilter = T.LinearMipmapLinearFilter;
+  picture.magFilter = T.LinearFilter;
+  picture.anisotropy = 4;
+  picture.needsUpdate = true;
+  fronts.set(geometry, picture);
+  return picture;
 }
 
 // the parts of one wheel. the result fades from the sharp wheel to its rings: it takes
