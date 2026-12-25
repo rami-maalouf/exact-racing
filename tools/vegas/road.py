@@ -5,9 +5,10 @@
 """Build deck/survey/vegas.js from the traced edges and the ground survey of 2022.
 
 trace.json holds the left and right edge of the track every 10 m from the timing stripe, read
-from the NAIP pictures of May 2024. The heights come from the USGS survey at 1 m. The pits were
-built after that survey, on ground up to 4 m higher. "lift" adds the difference, from the heights
-in 82 qualifying laps of 2026 (OpenF1), which agree with the survey everywhere else.
+from the NAIP pictures of May 2024: the painted lines, kerbs and walls from turn 17 to turn 4,
+and elsewhere the kerbstones of the streets with the drawing of the FIA between them. The
+heights come from the USGS survey at 1 m. The land of the pits was raised after that survey,
+so there they are an estimate, see raised().
 Run tools/vegas/survey.py first."""
 
 import json
@@ -23,6 +24,9 @@ from scipy.ndimage import map_coordinates
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = Path(os.environ.get("VEGAS", ROOT / "artifacts/vegas"))
 LAP = 6201
+# the site of the pits in metres from the origin of the trace, and its highest wall.
+SITE = [(1566, 510), (1950, 875)]
+WALL = 4.88
 
 
 def smooth(a, metres):
@@ -64,10 +68,24 @@ heights = sample("ground-2022.tif", centre[:, None] + offsets[None, :, None] * a
 middle = np.median(heights, axis=1)
 bank = np.array([np.median([(row[j] - row[i]) / (offsets[j] - offsets[i]) for i in range(7) for j in range(i + 2, 7)]) for row in heights])
 bank = smooth(np.clip(bank, -0.045, 0.045), 24)
-at = np.arange(n) * 2
-station, lift = np.array(trace["lift"]).T
-raised = np.interp(np.where(at > LAP / 2, at - 2 * n, at), station, lift, left=0, right=0)
-height = smooth(middle, 14) + smooth(raised, 14)
+
+
+def raised(points, ground):
+    """how far the platform of the pits lies above the old ground.
+
+    the builders levelled the site for the building and the track with walls of 16 feet
+    (kimley-horn, engineering news-record). the highest one stands on the lowest edge."""
+    low, high = np.array(SITE) + trace["origin"]
+    x, y = [np.arange(low[k], high[k], 1.0) for k in (0, 1)]
+    fence = np.vstack([np.column_stack([x, 0 * x + side]) for side in (low[1], high[1])]
+                      + [np.column_stack([0 * y + side, y]) for side in (low[0], high[0])])
+    level = np.percentile(sample("ground-2022.tif", fence), 1) + WALL
+    inside = ((points > low) & (points < high)).all(axis=1)
+    return np.where(inside, np.maximum(0, level - ground), 0)
+
+
+height = smooth(middle, 14)
+height += smooth(raised(centre, height), 24)
 
 scale = LAP / length
 plan = (centre - centre[0]) * [1, -1] * scale
@@ -75,7 +93,7 @@ rows = np.column_stack([plan * 1000, height * 1000, half * 100, bank * 10000]).r
 if __name__ == "__main__":
     old = smooth(np.median(sample("ground-2016.tif", centre[:, None] + offsets[None, :, None] * across[:, None]), axis=1), 14)
     print(f"traced {length:.1f} m, scale {scale:.6f}, heights {height.min():.1f} to {height.max():.1f} m")
-    print(f"width {2 * half.min():.1f} to {2 * half.max():.1f} m, against 2016 {np.median(abs(old - height + raised)):.2f} m median")
+    print(f"width {2 * half.min():.1f} to {2 * half.max():.1f} m, against 2016 {np.median(abs(old - smooth(middle, 14))):.2f} m median")
     (Path(__file__).parent / "frame.json").write_text(
         json.dumps({"crs": 26911, "east": centre[0, 0], "north": centre[0, 1], "scale": scale}) + "\n"
     )
