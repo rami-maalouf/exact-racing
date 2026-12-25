@@ -34,6 +34,12 @@ LAPS = {
         "2026-03-28T06:49:01.042000+00:00",
         "2026-03-28T06:50:29.820000+00:00",
     ),
+    "austin": (
+        11392,
+        12,
+        "2026-10-24T21:49:51.657000+00:00",
+        "2026-10-24T21:51:25.692000+00:00",
+    ),
 }
 
 
@@ -112,4 +118,6 @@ if __name__ == "__main__":
     folder = parser.parse_args().directory
     survey = subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT)
     for track in json.loads(survey):
-        compare(track, positions(track["key"], folder))
+        # not every circuit has a reference lap.
+        if folder or track["key"] in LAPS:
+            compare(track, positions(track["key"], folder))
