@@ -10,6 +10,7 @@ const white = 0xe9e9e4,
   steel = 0x8b9297,
   dark = 0x2c3136,
   concrete = 0xb7b3a8,
+  cream = 0xd8d1be,
   crimson = 0x9e1b1c,
   pane = 0x24333d;
 
@@ -72,7 +73,7 @@ function sheet(ctx, rows, material, range = 0) {
   return ctx.mesh(geometry, material, range);
 }
 
-const cloth = (color = 0xf3f2ec, emissive = 0x5e6063) => new T.MeshLambertMaterial({ color, emissive, side: T.DoubleSide });
+const cloth = (color = 0xf3f2ec, emissive = 0x5e6063, side = T.DoubleSide) => new T.MeshLambertMaterial({ color, emissive, side });
 
 // glass between posts, with a pale floor line. one picture is six metres of a storey.
 function windows(texture) {
@@ -132,7 +133,9 @@ function main(ctx, people, glass) {
     }
     rows.push(row);
   }
-  sheet(ctx, rows, cloth());
+  // the sun comes through the cloth, so it is bright from below as well.
+  sheet(ctx, rows, cloth(0xf3f2ec, 0x5e6063, T.FrontSide));
+  sheet(ctx, rows, cloth(0xd9dbdc, 0xa3a5a4, T.BackSide));
   for (let k = 0; k <= bays; k++) {
     const a = k * wide - long / 2;
     beam(local(p, 0.5, 178.3, a), local(p, -26, 175.6, a), 0.5, white, false, 1500);
@@ -167,7 +170,7 @@ function pits(ctx, glass) {
   for (let i = 0; i < bays; i++) {
     const a = -half + (i + 0.5) * span,
       tint = team[Math.floor(i / 3.1) % team.length];
-    block(p, -12.6, a, -3, 24.6, 8.2, span + 0.05, 0xc4c4bd, 0, 1500);
+    block(p, -12.6, a, -3, 24.6, 8.2, span + 0.05, cream, 0, 1500);
     for (const d of [-0.25, 0.25]) {
       block(p, -0.18, a + d * span, 0, 0.3, 3.7, span * 0.42, 0x15191d, 0, 800);
       block(p, 0.05, a + d * span, 3.5, 0.3, 0.6, span * 0.45, tint, 0, 800);
@@ -190,7 +193,15 @@ function pits(ctx, glass) {
   block(p, -14.1, 0, 5.8, 21, 9.3, long - 1, pane, 0, 1500);
   block(p, -10.6, 0, 14.9, 30.4, 0.45, long + 5, white, 0, 2200);
   block(p, 4.7, 0, 14.75, 0.35, 0.75, long + 5, 0xc9ccca, 0, 1800);
-  for (const end of [-1, 1]) block(p, -12.6, end * (half - 0.2), 5.2, 24.6, 9.8, 0.5, 0xb9bcb8, 0, 1600);
+  // the pale lane throws its light up under the roof.
+  const soffit = new T.MeshLambertMaterial({ color: 0x9a9c9c, emissive: 0x6f7475 });
+  quad(soffit, local(p, -4, 14.87, half + 2), local(p, 4.6, 14.87, half + 2), local(p, 4.6, 14.87, -half - 2), local(p, -4, 14.87, -half - 2), 0, 0, 1, 1, 1500);
+  for (const end of [-1, 1]) block(p, -12.6, end * (half - 0.2), 5.2, 24.6, 9.8, 0.5, cream, 0, 1600);
+  // the machines for the cold air.
+  for (let i = 0; i < 26; i++) {
+    const [w, high, d] = [[3.4, 2.1, 5.2], [2.4, 1.5, 2.6], [5.2, 2.7, 7.5]][i % 3];
+    block(p, -15 - 3.1 * ((i * 7) % 4), -half + 9 + i * 13.6, 15.3, w, high, d, i % 4 ? 0xdedfdb : 0xb4b9bb, 0, 1300);
+  }
   // the stands of the teams on the wall.
   for (let i = 0; i < 11; i++) {
     const a = -half + 60 + i * 27;
@@ -202,9 +213,58 @@ function pits(ctx, glass) {
   // the hall behind the last bend, a low house at the way out, and the mast of its flag.
   const west = facing(2, -84, 155, 37.4);
   clear(west, 56, 60);
-  block(west, 0, 0, -3, 46, 10.9, 52, 0xc6c8c3, 0, 1500);
+  block(west, 0, 0, -3, 46, 10.9, 52, cream, 0, 1500);
   block(west, 0, 0, 7.9, 47, 0.5, 53, white, 0, 1500);
-  block(facing(357, 209, 155, 127.4), 0, 0, -3, 12, 7.5, 32, 0xcfcfc8, 0, 900);
+  for (const side of [-23.1, 23.1]) for (let a = -21; a < 22; a += 7) block(west, side, a, 0.2, 0.2, a % 2 ? 4.4 : 3.2, 5.2, a % 2 ? 0x77808a : 0x56616b, 0, 700);
+  const low = facing(357, 209, 155, 127.4);
+  block(low, 0, 0, -3, 12, 7.5, 32, cream, 0, 900);
+  block(low, 0, 0, 4.4, 12.8, 0.4, 32.8, white, 0, 900);
+  for (let a = -13; a < 14; a += 6.5) for (const side of [-6.05, 6.05]) block(low, side, a, 0.3, 0.12, 3.1, 4.2, 0x3f5d7a, 0, 520);
+}
+
+// the black pylon at the end of the pit wall. it shows the lap and the order of the cars on both of its sides.
+function scores(ctx) {
+  const { block, sign, clear } = ctx,
+    r = ctx.track.at(386),
+    p = { ...local(r, -10.4), h: r.h };
+  p.y = r.y;
+  clear(p, 5, 5);
+  const wide = 192,
+    row = 92;
+  const map = panel(wide, 1264, () => {}),
+    c = map.image.getContext("2d");
+  const face = new T.MeshBasicMaterial({ map, color: 0xd8d8d8 });
+  block(p, 0, 0, -1, 1.1, 5, 1.1, dark, 0, 1500);
+  block(p, 0, 0, 3.6, 3.5, 21.8, 1.5, 0x101316, 0, 2400);
+  for (const [h, along] of [[0, -0.77], [Math.PI, -0.77]]) sign({ ...p, h: p.h + h }, 0, along, 3.8, 3.2, 21.07, face);
+  let last;
+  return ({ cars = [], lap = 0, phase }) => {
+    const order = cars.map((car, i) => [i + 1, car.finish > 0 ? 1e6 - car.finish : car.s]).sort((a, b) => b[1] - a[1]).map(([n]) => n);
+    const now = (phase === "menu" ? 0 : lap) + ":" + order;
+    if (now === last) return;
+    last = now;
+    c.fillStyle = "#0b0d0f";
+    c.fillRect(0, 0, wide, 1264);
+    c.fillStyle = "#c8281c";
+    c.fillRect(0, 0, wide, 168);
+    c.textBaseline = "middle";
+    c.textAlign = "center";
+    c.fillStyle = "#fff";
+    c.font = "italic 900 56px Archivo,Arial,sans-serif";
+    c.fillText("EXACT", wide / 2, 88, wide - 24);
+    c.font = "900 52px Archivo,Arial,sans-serif";
+    c.fillText("LAP", 62, 222);
+    c.fillStyle = "#ffa62b";
+    c.fillText(now.split(":")[0], 146, 222);
+    for (let i = 0; i < 10; i++) {
+      const y = 322 + i * row;
+      c.fillStyle = "#e9ebec";
+      c.fillText(i + 1, 48, y);
+      c.fillStyle = "#ffa62b";
+      if (order[i]) c.fillText(order[i], 136, y);
+    }
+    map.needsUpdate = true;
+  };
 }
 
 // the tower. two shafts of stairs and lifts carry a platform 70 metres up. a veil of thin red tubes leaves its roof,
@@ -367,19 +427,66 @@ const halls = [
   [772, -372, 161, 12, 26, 5.5, 52, 0xeeeee9],
 ];
 
-function tents({ block, clear, quad, paint }, ground) {
+function tents({ block, clear, quad, paint }, ground, glass) {
   for (const [x, z, , turn, wide, high, long, colour] of halls) {
     const p = facing(x, z, ground(x, z), turn);
     clear(p, wide + 2, long + 2);
-    block(p, 0, 0, -2, wide, high * 0.72 + 2, long, colour, 0, 1300);
-    // a roof with a low ridge along its middle.
-    const eave = high * 0.72;
-    for (const side of [-1, 1]) {
-      const [a, b] = [-long / 2, long / 2];
-      quad(paint(0xfbfbf7), local(p, (side * wide) / 2, eave, a), local(p, (side * wide) / 2, eave, b), local(p, 0, high, b), local(p, 0, high, a), 0, 0, 1, 1, 1500);
+    // a floor behind a black skirt, open sides between white posts, and a roof of cloth with a low ridge along its middle.
+    const eave = high * 0.72,
+      floor = high > 5 ? 1.1 : 0.4;
+    block(p, 0, 0, -2, wide, 2 + floor, long, 0x4a4f55, 0, 1300);
+    const [w, l] = [wide / 2 - 0.8, long / 2 - 0.8];
+    for (const [a, b] of [[[-w, -l], [-w, l]], [[-w, l], [w, l]], [[w, l], [w, -l]], [[w, -l], [-w, -l]]]) {
+      const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      quad(glass, local(p, a[0], floor, a[1]), local(p, b[0], floor, b[1]), local(p, b[0], eave - 0.3, b[1]), local(p, a[0], eave - 0.3, a[1]), 0, 0, width / 6, 1, 1300);
     }
-    for (const a of [-long / 2, long / 2]) quad(paint(colour), local(p, -wide / 2, eave, a), local(p, wide / 2, eave, a), local(p, 0, high, a), local(p, 0, high, a), 0, 0, 1, 1, 1100);
-    for (let a = -long / 2 + 3; a < long / 2; a += 6) for (const side of [-1, 1]) block(p, (side * (wide + 0.1)) / 2, a, 0.4, 0.1, eave * 0.62, 3.6, 0x56656f, 0, 500);
+    for (const side of [-1, 1]) {
+      const [a, b] = [-long / 2 - 0.4, long / 2 + 0.4],
+        out = (side * wide) / 2 + side * 0.4;
+      quad(paint(0xfbfbf7), local(p, out, eave, a), local(p, out, eave, b), local(p, 0, high, b), local(p, 0, high, a), 0, 0, 1, 1, 1500);
+      block(p, (side * wide) / 2, 0, eave - 0.55, 0.1, 0.6, long + 0.8, colour, 0, 1300);
+      block(p, (side * wide) / 2, 0, floor + 1, 0.06, 0.08, long, colour, 0, 420);
+      for (let a = -long / 2; a <= long / 2 + 0.1; a += long / Math.round(long / 5)) block(p, (side * wide) / 2, a, floor, 0.22, eave - floor, 0.22, white, 0, 800);
+      quad(paint(colour), local(p, -wide / 2 - 0.4, eave, side * b), local(p, wide / 2 + 0.4, eave, side * b), local(p, 0, high, side * b), local(p, 0, high, side * b), 0, 0, 1, 1, 1100);
+      for (let d = -wide / 2; d <= wide / 2 + 0.1; d += wide / Math.round(wide / 5)) block(p, d, (side * long) / 2, floor, 0.22, eave - floor, 0.22, white, 0, 800);
+    }
+  }
+}
+
+// the blue track of the ride behind turn nineteen, traced on the picture of 2024: over the road of the visitors, once around,
+// and at each end up a spike where the train turns back. the shadows in the picture give the height of the spikes.
+function ride(ctx, ground) {
+  const { beam } = ctx;
+  const way = [
+    [150, -407.5, 29], [146.5, -409.5, 26], [139, -413.5, 15], [131, -418, 6], [124, -424.5, 3], [122.5, -434, 4], [124.5, -446, 8], [126.5, -458, 12], [123, -470, 13.5], [114, -484, 13],
+    [105, -495, 12], [92, -502.5, 14], [79, -500, 17], [69, -489, 17], [60, -476, 14], [50, -473, 11], [42.5, -482, 9], [41.5, -495, 7.5], [49, -504.5, 6.5], [60, -506, 5], [70, -511.5, 5.5], [78.5, -521, 11],
+    [84, -528, 20], [87, -532, 29],
+  ].map(([x, z, up]) => new T.Vector3(x, Math.max(ground(x, z), 154) + up, z));
+  const curve = new T.CatmullRomCurve3(way, false, "centripetal"),
+    blue = new T.MeshLambertMaterial({ color: 0x1f56a8, emissive: 0x040a16 });
+  ctx.mesh(new T.TubeGeometry(curve, 220, 0.34, 6), blue, 0);
+  // two rails above the pipe, and the ties that carry them.
+  const steps = 220,
+    rails = [[], []],
+    up = new T.Vector3(0, 1, 0);
+  for (let i = 0; i <= steps; i++) {
+    const at = curve.getPointAt(i / steps),
+      along = curve.getTangentAt(i / steps),
+      out = new T.Vector3().crossVectors(along, up).normalize(),
+      over = new T.Vector3().crossVectors(out, along).normalize();
+    for (const side of [0, 1]) rails[side].push(at.clone().addScaledVector(out, side ? 0.62 : -0.62).addScaledVector(over, 0.72));
+    if (i % 2 === 0) for (const side of [0, 1]) beam(at, rails[side][i], 0.09, 0x1f56a8, false, 520);
+  }
+  for (const rail of rails) ctx.mesh(new T.TubeGeometry(new T.CatmullRomCurve3(rail), 330, 0.1, 4), blue, 1300);
+  // white posts, in pairs where the track is high.
+  for (let i = 4; i < steps; i += 9) {
+    const at = curve.getPointAt(i / steps),
+      foot = ground(at.x, at.z),
+      high = at.y - foot;
+    if (high < 2.5) continue;
+    const along = curve.getTangentAt(i / steps),
+      out = new T.Vector3(-along.z, 0, along.x).normalize().multiplyScalar(high > 9 ? 0.24 * high : 0);
+    for (const side of high > 9 ? [-1, 1] : [0]) beam(new T.Vector3(at.x, foot - 0.5, at.z).addScaledVector(out, side), at, 0.22, 0xe8ebec, true, 1500);
   }
 }
 
@@ -394,5 +501,9 @@ export async function buildings(ctx, people, ground) {
   await ctx.turn();
   bridges(ctx);
   lights(ctx);
-  tents(ctx, ground);
+  tents(ctx, ground, glass);
+  ride(ctx, ground);
+  // the large flag beside turn six, as a photograph from the tower shows it.
+  ctx.flags.hoist({ x: 992, y: ground(992, -256), z: -256, h: 0 }, 40, 12, "america", false, 2400);
+  return scores(ctx);
 }
