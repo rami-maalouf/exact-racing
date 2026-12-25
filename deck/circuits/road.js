@@ -482,7 +482,7 @@ function wallTexture(padded) {
 }
 
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, texture, turn } = ctx;
+  const { track, spa, beam, quad, paint, texture, turn, decks = [] } = ctx;
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -527,8 +527,9 @@ export async function barriers(ctx) {
       const top = cushion ? 1.12 : pits ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
-      // continue the face down below the cut in the coarser terrain.
-      quad(base, lift(q, -4), lift(r, -4), r, q);
+      // continue the face down below the cut in the coarser terrain. on a bridge there is none.
+      const deep = decks.some(([from, to]) => s >= from && s < to) ? -0.4 : -4;
+      quad(base, lift(q, deep), lift(r, deep), r, q);
       const finish = cushion ? cushion.face : pits ? pit : steel;
       const length = finish === steel ? 5.4 : 6;
       quad(finish, q, r, v, u, s / length, 0, track.step / length, 1);

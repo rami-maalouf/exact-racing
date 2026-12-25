@@ -58,6 +58,9 @@ const hours = {
 // circuit projects its shadows along it.
 export const sun = new T.Vector3();
 
+// the middle of a bridge, how far it reaches, and the height from which a point lies on it. most circuits have none.
+const flat = new T.Vector4(0, 0, 0, 1e6);
+
 // every material of the world reads these same objects, so a new hour reaches
 // all of them at once.
 export const light = {
@@ -65,6 +68,7 @@ export const light = {
   sunlight: { value: new T.Vector3() },
   sunShade: { value: null },
   sunAtlas: { value: new T.Vector4() },
+  sunBridge: { value: flat.clone() },
   skyPart: { value: new T.Vector2() },
   skySoft: { value: null },
   skyPicture: { value: null },
@@ -98,7 +102,7 @@ T.ShaderChunk.light = `
   uniform vec3 sun, sunlight, skyAbove, skyGlow, skyFlare, airHaze, airCool, airWarm;
   uniform samplerCube skySoft;
   uniform sampler2D skyPicture, cloudCover, sunShade;
-  uniform vec4 sunAtlas, skyTurn, airLayer;
+  uniform vec4 sunAtlas, sunBridge, skyTurn, airLayer;
   uniform vec2 skyPart;
   uniform mat3 skyShapeA, skyShapeB, skyShapeC, lightFrame;
   #ifdef gl_FragDepthEXT
@@ -131,6 +135,8 @@ T.ShaderChunk.light = `
   // the picture has one number for both: the sky fills its lower part, and the sun the rest.
   vec2 reach(vec3 world, float cloud) {
     float all = texture2D(sunShade, (world.xz - sunAtlas.xy) * sunAtlas.zw).r;
+    // the picture knows the ground below a bridge. what lies on the bridge has the open sky.
+    if (world.y > sunBridge.w && distance(world.xz, sunBridge.xy) < sunBridge.z) all = 1.;
     all *= all;
     return vec2(max(0., all - skyPart.x) / (1. - skyPart.x) * cloud, 1. - max(0., skyPart.x - all) * skyPart.y);
   }
@@ -368,7 +374,8 @@ export function moveSky(seconds) {
 }
 
 // the circuit's own picture of where the sun reaches the ground.
-export function bindShade({ shade, atlas }) {
+export function bindShade({ shade, atlas, bridge = flat }) {
   light.sunShade.value = shade;
   light.sunAtlas.value.copy(atlas);
+  light.sunBridge.value.copy(bridge);
 }
