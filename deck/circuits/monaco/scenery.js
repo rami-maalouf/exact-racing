@@ -42,10 +42,11 @@ function* grove(bytes, names, high, points) {
   const rows = new Int16Array(bytes.slice().buffer);
   for (let i = 0; i < rows.length; i += 5) {
     const [x, z, y, tall] = [rows[i], rows[i + 1], rows[i + 2], rows[i + 3]].map((v) => v / 10);
-    let away = Infinity;
-    for (const p of points) away = Math.min(away, Math.hypot(p.x - x, p.z - z) - p.half);
-    // a low crown would hang through the fence over the road.
-    if (tall < 8 && away < 1 + 0.6 * tall) continue;
+    let least = Infinity;
+    for (const p of points) least = Math.min(least, (p.x - x) ** 2 + (p.z - z) ** 2);
+    const away = Math.sqrt(least);
+    // a low crown would hang through the fence, which stands 5 m from the middle of the road.
+    if (tall < 8 && away < 5.4 + 0.6 * tall) continue;
     const luck = Math.abs(Math.sin(x * 12.99 + z * 78.23) * 43758.5) % 1;
     const kind =
       tall < 2.6 ? (luck < 0.5 ? "bush" : "oleander")
@@ -53,7 +54,7 @@ function* grove(bytes, names, high, points) {
       : tall < 6 ? (luck < 0.4 ? "olive" : luck < 0.7 ? "oak" : "bush")
       : luck < 0.45 ? "oak" : luck < 0.62 ? "umbrella" : luck < 0.87 ? "umbrella-tall" : "cypress";
     // beside the road the ground is known at every 3 m, and no trunk may end above it.
-    yield [x, away < 40 ? Math.min(y, high(x, z)) - 0.4 : y - 0.1, z, tall, names.indexOf(kind), luck < 0.5 ? 1 : -1, 0];
+    yield [x, away < 44 ? Math.min(y, high(x, z)) - 0.4 : y - 0.1, z, tall, names.indexOf(kind), luck < 0.5 ? 1 : -1, 0];
   }
 }
 
