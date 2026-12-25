@@ -8,30 +8,9 @@ const dark = 0x202835,
 
 // distances in metres along each approach. the reference is the end of the
 // straight, ahead of the apex. the boards stay outside the collision rail.
-function distances(ctx) {
-  const { track, spa, block, sign, label } = ctx;
-  const approaches = ctx.signs?.approaches ?? (spa
-    ? [
-        [363, -1, 150],
-        [1041, 1, 100],
-        [2411, -1, 200],
-        [3035, -1, 150],
-        [3292, 1, 50],
-        [3801, 1, 150],
-        [4501, -1, 150],
-        [4937, -1, 100],
-        [6171, 1, 100],
-        [6732, -1, 200],
-      ]
-    : [
-        [437, -1, 150],
-        [1371, -1, 200],
-        [2164, -1, 200],
-        [2698, 1, 150],
-        [3036, 1, 100],
-        [3752, -1, 150],
-        [3981, -1, 100],
-      ]);
+export function distances(ctx, own) {
+  const { track, block, sign, label } = ctx;
+  const approaches = own ?? (ctx.signs ?? signs[track.key]).approaches;
   for (const [reference, side, first] of approaches) {
     for (let distance = first; distance > 0; distance -= 50) {
       const r = track.at(reference - distance);
@@ -46,7 +25,104 @@ function distances(ctx) {
   }
 }
 
-function gantry(ctx, s, banner, start) {
+// what the signs of each circuit say, and where they stand.
+const signs = {
+  spa: {
+    text: "SPA-FRANCORCHAMPS",
+    place: "A R D E N N E S",
+    region: "W A L L O N I E",
+    colours: ["#12473e", "#e9c872", "#142f54"],
+    start: 149,
+    // distance boards before a corner: where the straight ends, side, and the first board.
+    approaches: [
+      [363, -1, 150], [1041, 1, 100], [2411, -1, 200], [3035, -1, 150], [3292, 1, 50], [3801, 1, 150], [4501, -1, 150],
+      [4937, -1, 100], [6171, 1, 100], [6732, -1, 200],
+    ],
+    // gantries over the road, then boards on the barrier: from, to, side. the last number is one of the five signs.
+    bridges: [[819, 0], [1518, 2], [2230, 3], [2862, 1], [4256, 4], [4822, 0], [5724, 2], [6482, 3]],
+    panels: [
+      [-50, 280, 1, 0],
+      [24, 166, -1, 1],
+      [342, 440, -1, 4],
+      [563, 1002, 1, 1],
+      [827, 1060, -1, 2],
+      [1424, 1560, 1, 0],
+      [2160, 2410, -1, 3],
+      [2444, 2582, 1, 1],
+      [2940, 3142, -1, 4],
+      [3692, 3892, 1, 0],
+      [4350, 4470, -1, 2],
+      [4550, 4744, 1, 2],
+      [5110, 5300, -1, 3],
+      [5442, 5680, -1, 0],
+      [6116, 6330, 1, 2],
+      [6472, 6640, -1, 1],
+      [6710, 6852, -1, 4],
+    ],
+  },
+  spielberg: {
+    text: "RED BULL RING",
+    place: "S P I E L B E R G",
+    region: "S T E I E R M A R K",
+    colours: ["#172447", "#fefffa", "#18523d"],
+    start: 148,
+    // distance boards before a corner: where the straight ends, side, and the first board.
+    approaches: [
+      [437, -1, 150], [1371, -1, 200], [2164, -1, 200], [2698, 1, 150], [3036, 1, 100], [3752, -1, 150], [3981, -1, 100],
+    ],
+    // gantries over the road, then boards on the barrier: from, to, side. the last number is one of the five signs.
+    bridges: [[793, 2], [1128, 3], [1546, 1], [2104, 4], [2504, 2], [3492, 3], [3758, 0]],
+    panels: [
+      [-106, 282, 1, 1],
+      [-128, 278, -1, 0],
+      [339, 466, -1, 2],
+      [524, 750, -1, 1],
+      [933, 1060, 1, 4],
+      [1202, 1416, -1, 1],
+      [1416, 1630, -1, 3],
+      [1990, 2178, -1, 2],
+      [2208, 2386, -1, 3],
+      [2634, 2822, 1, 1],
+      [3064, 3190, 1, 2],
+      [3348, 3428, -1, 4],
+      [3572, 3696, 1, 0],
+      [3802, 3890, -1, 2],
+      [3932, 4110, -1, 1],
+    ],
+  },
+  silverstone: {
+    text: "SILVERSTONE",
+    place: "N O R T H A N T S",
+    region: "E N G L A N D",
+    colours: ["#14365c", "#f4f3ea", "#8c1c24"],
+    start: 152,
+    // distance boards before a corner: where the straight ends, side, and the first board.
+    approaches: [
+      [880, -1, 150], [1990, 1, 150], [3095, -1, 150], [5045, -1, 200], [5500, 1, 150],
+    ],
+    // gantries over the road, then boards on the barrier: from, to, side. the last number is one of the five signs.
+    bridges: [[2866, 4], [3515, 0], [5372, 2]],
+    panels: [
+      [-52, 372, 1, 0],
+      [120, 330, -1, 1],
+      [540, 700, -1, 2],
+      [1330, 1480, -1, 3],
+      [1680, 1900, -1, 4],
+      [2060, 2250, 1, 1],
+      [2650, 2840, 1, 0],
+      [2880, 3020, -1, 3],
+      [3160, 3320, -1, 2],
+      [3620, 3760, 1, 4],
+      [4340, 4500, -1, 1],
+      [4540, 4700, 1, 3],
+      [4760, 4930, -1, 0],
+      [5290, 5440, 1, 2],
+      [5600, 5800, -1, 4],
+    ],
+  },
+};
+
+export function gantry(ctx, s, banner, start) {
   const { track, block, beam, sign } = ctx;
   const p = track.at(s);
   const lo = -p.left.wall - 0.89,
@@ -88,7 +164,7 @@ function gantry(ctx, s, banner, start) {
 }
 
 // just before the line somebody stands over the pit wall and waves the winner home.
-function rostrum(ctx) {
+export function rostrum(ctx) {
   const { track, block, solid, stone } = ctx;
   const line = track.at(-14),
     left = track.pits < 0,
@@ -109,45 +185,9 @@ function rostrum(ctx) {
   ctx.flags.hold(p, 0.72, floor + 1.38, -0.06);
 }
 
-function walls(ctx, sponsors) {
-  const { track, spa, signs, quad } = ctx;
-  const panels = signs?.walls ?? (spa
-    ? [
-        [-50, 280, 1, 0],
-        [24, 166, -1, 1],
-        [342, 440, -1, 4],
-        [563, 1002, 1, 1],
-        [827, 1060, -1, 2],
-        [1424, 1560, 1, 0],
-        [2160, 2410, -1, 3],
-        [2444, 2582, 1, 1],
-        [2940, 3142, -1, 4],
-        [3692, 3892, 1, 0],
-        [4350, 4470, -1, 2],
-        [4550, 4744, 1, 2],
-        [5110, 5300, -1, 3],
-        [5442, 5680, -1, 0],
-        [6116, 6330, 1, 2],
-        [6472, 6640, -1, 1],
-        [6710, 6852, -1, 4],
-      ]
-    : [
-        [-106, 282, 1, 1],
-        [-128, 278, -1, 0],
-        [339, 466, -1, 2],
-        [524, 750, -1, 1],
-        [933, 1060, 1, 4],
-        [1202, 1416, -1, 1],
-        [1416, 1630, -1, 3],
-        [1990, 2178, -1, 2],
-        [2208, 2386, -1, 3],
-        [2634, 2822, 1, 1],
-        [3064, 3190, 1, 2],
-        [3348, 3428, -1, 4],
-        [3572, 3696, 1, 0],
-        [3802, 3890, -1, 2],
-        [3932, 4110, -1, 1],
-      ]);
+export function walls(ctx, sponsors, own) {
+  const { track, quad } = ctx;
+  const panels = own ?? (ctx.signs ?? signs[track.key]).panels;
   for (const [from, to, side, idx] of panels) {
     const count = Math.round((to - from) / 9);
     const u = (s) => ((s - from) / (to - from)) * count * -side;
@@ -172,39 +212,19 @@ function walls(ctx, sponsors) {
 }
 
 export function signals(ctx) {
-  const { spa, label, signs } = ctx;
-  const text = signs?.text ?? (spa ? "SPA-FRANCORCHAMPS" : "RED BULL RING");
-  const place = spa ? "A R D E N N E S" : "S P I E L B E R G";
-  const palette = signs?.palette(label) ?? [
+  const { track, label } = ctx;
+  // a circuit with its own scenery can bring its signs along.
+  const { text, place, region, colours, start, bridges, banner = ["#182338", "#f6f6f1"], palette: make } = ctx.signs ?? signs[track.key];
+  const palette = make?.(label) ?? [
     label(text, "#1b2534", "#f9f8f6", 10, true),
     label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
-    label(place, spa ? "#12473e" : "#172447", spa ? "#e9c872" : "#fefffa", 9),
+    label(place, colours[0], colours[1], 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
-    label(spa ? "W A L L O N I E" : "S T E I E R M A R K", spa ? "#142f54" : "#18523d", "#faf6df", 9),
+    label(region, colours[2], "#faf6df", 9),
   ];
   const lights = startLights();
   rostrum(ctx);
-  gantry(ctx, signs?.start ?? (spa ? 149 : 148), label(text, ...(signs?.banner ?? ["#182338", "#f6f6f1"]), 8, true), lights);
-  const bridges = signs?.bridges ?? (spa
-    ? [
-        [819, 0],
-        [1518, 2],
-        [2230, 3],
-        [2862, 1],
-        [4256, 4],
-        [4822, 0],
-        [5724, 2],
-        [6482, 3],
-      ]
-    : [
-        [793, 2],
-        [1128, 3],
-        [1546, 1],
-        [2104, 4],
-        [2504, 2],
-        [3492, 3],
-        [3758, 0],
-      ]);
+  gantry(ctx, start, label(text, ...banner, 8, true), lights);
   for (const [s, i] of bridges) gantry(ctx, s, palette[i]);
   distances(ctx);
   walls(ctx, palette);

@@ -36,6 +36,39 @@ const places = {
     ],
     cuts: [0, 0, 0],
   },
+  vegas: {
+    pit: [[-90, 300]],
+    bridges: [92, 435, 545, 2573, 3148, 3563, 4453, 4568, 5128, 5283, 5733],
+    woods: [],
+    people: [
+      [-152, 270, 22], [620, 680, -48], [1470, 1530, 24], [1655, 1845, 24], [2295, 2460, -24], [3082, 3138, 24],
+      [5390, 5450, 24], [5930, 5990, 24],
+    ],
+    cuts: [0, 0, 0],
+  },
+  monaco: {
+    pit: [[-240, 90]],
+    bridges: [1400, 3048],
+    tunnel: [1510, 1875],
+    woods: [],
+    people: [
+      [-160, 90, -16], [120, 215, -30], [820, 960, 26], [1215, 1290, 22], [2120, 2330, -14], [2385, 2520, 14],
+      [2560, 2690, 16], [2740, 2890, -12], [2905, 2960, 16], [3040, 3120, -15],
+    ],
+    cuts: [0, 0, 0],
+  },
+  silverstone: {
+    // the wing on the hamilton straight, and the old pits before copse.
+    pit: [[-50, 380], [2640, 3040]],
+    bridges: [152, 1625, 2866, 3515, 4508, 5372],
+    woods: [],
+    people: [
+      [-34, 72, -45], [225, 420, -40], [583, 819, -60], [1698, 1740, 34], [1932, 1953, 45], [2196, 2262, -55],
+      [2265, 2405, -42], [2412, 2593, -46], [2657, 2752, -66], [2969, 3057, -52], [3068, 3310, -58],
+      [3470, 3700, -22], [4095, 4174, -66], [4660, 4818, -24], [5650, 5780, -52],
+    ],
+    cuts: [0, 0, 0],
+  },
   suzuka: {
     pit: [[-173, 396]],
     // the finish, the start, the road above between turns 9 and 10, three more and the bridge before the chicane.
@@ -45,6 +78,36 @@ const places = {
       [-110, 300, -34], [372, 465, -30], [496, 550, -37], [580, 680, -36], [716, 960, -52], [950, 1190, -68],
       [1300, 1620, -36], [1745, 1895, -30], [2590, 2700, 31], [2947, 3050, 32], [3070, 3105, 30],
       [4995, 5135, -36], [5527, 5580, -34], [5590, 5690, -36],
+    ],
+    cuts: [0, 0, 0],
+  },
+  interlagos: {
+    // the pits lie on the left, and the high wall of the stands stands on the right from the climb to the line.
+    pit: [[-170, 355]],
+    bridges: [325],
+    woods: [[1050, 1330], [3480, 3700]],
+    people: [
+      [-590, -40, 22], [0, 310, 22], [380, 520, 62], [3700, 3960, 22],
+    ],
+    cuts: [0, 0, 0],
+  },
+  austin: {
+    pit: [[-117, 424]],
+    // the start gantry, the light gantries and the two foot bridges.
+    bridges: [323, 763, 1139, 1583, 2413, 3383, 4497],
+    woods: [],
+    people: [
+      [-80, 480, 42], [600, 760, 52], [2080, 2230, 40], [2900, 3000, -35], [3680, 3830, 95], [4330, 4480, -48],
+      [4560, 4700, -70], [5330, 5440, 60],
+    ],
+    cuts: [0, 0, 0],
+  },
+  montreal: {
+    pit: [[-290, 80]],
+    bridges: [1930, 2556, 2855],
+    woods: [[430, 730], [860, 1230], [1420, 1900], [2150, 2540], [2900, 3860]],
+    people: [
+      [-300, 100, 16], [120, 230, 30], [260, 400, 40], [2560, 2790, -22], [2600, 2690, 22], [3960, 4060, 16],
     ],
     cuts: [0, 0, 0],
   },
@@ -64,6 +127,7 @@ export function around(track, car, out) {
   for (const [from, to] of place.pit) pit = Math.max(pit, inside(lap(from, to), from, to, 12));
   for (const [from, to] of place.woods) wood = Math.max(wood, inside(s, from, to, 60));
   for (const at of place.bridges) roof = Math.max(roof, 1 - Math.abs(lap(at, at) - at) / 9);
+  if (place.tunnel) roof = Math.max(roof, inside(s, ...place.tunnel, 10));
   // a line of people is as loud as the angle that it fills, divided by its distance.
   let left = 0, right = 0;
   for (const [from, to, side] of place.people) {
@@ -80,8 +144,8 @@ export function around(track, car, out) {
   out.wood = wood;
   out.roof = smooth(clamp(roof, 0, 1));
   // a steel rail gives back a part, the wall of the pits nearly everything.
-  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3);
-  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + 0.5 * pit;
+  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3) + (track.pits < 0 ? 0.5 * pit : 0);
+  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + (track.pits > 0 ? 0.5 * pit : 0);
   // the posts of the fence stand four metres apart.
   out.post = (s / 4) % 256;
   out.crowdL = Math.sqrt(left);

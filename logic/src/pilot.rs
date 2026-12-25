@@ -15,7 +15,8 @@ impl Car {
         let course = self.circuit();
         let road = self.road();
         let lap = course.length();
-        let margin = road.half - 1.5;
+        // beside another car, a barrier at the edge of a street asks for more room than a kerb.
+        let margin = (road.half - 1.5).min(road.left.wall.min(road.right.wall) - 2.55);
         if self.relative.abs() > 0.78
             || (self.offset.abs() > road.half - 0.4 && self.speed < 12.)
             || self.gear == 0
@@ -52,12 +53,18 @@ impl Car {
         let paired = line.paired(self.s + look);
         let mut left = f32::NEG_INFINITY;
         let mut right = f32::INFINITY;
+        let file = course.single_file(self.s, v);
         for (i, other) in others.iter().enumerate() {
             if i == id || other.finish > 0. {
                 continue;
             }
             let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
-            if !(-15.0..42.).contains(&distance) {
+            if !(-15.0..course.sight()).contains(&distance) {
+                continue;
+            }
+            // in single file the car in front keeps its line until the other one is beside it.
+            let apart = file && distance.abs() > 2. * spec.half_length;
+            if apart && distance < 0. {
                 continue;
             }
             let gap = self.offset - other.offset;
@@ -76,7 +83,7 @@ impl Car {
             } else {
                 10.
             };
-            if side.abs() > 0.75 && distance.abs() < notice {
+            if side.abs() > 0.75 && distance.abs() < notice && !apart {
                 // when braking with a faster car close behind, open the gap
                 // before its nose reaches the outside corner of the bumper.
                 let closing_from_rear = if distance < 0. && spec.production() {
@@ -111,7 +118,7 @@ impl Car {
             let range = if distance < 0. {
                 10.
             } else {
-                (17. + closing * 1.25).min(42.)
+                (17. + closing * 1.25).min(course.sight())
             };
             let clearance = ((0.91
                 - here.curve.abs() * here.speed * here.speed / spec.grip_at(here.speed))
@@ -120,7 +127,7 @@ impl Car {
             let committed = ((side.abs() - 0.9) * 0.8).clamp(0., 1.);
             let weight =
                 clearance.max(committed) * ((range - distance.abs()) / (range - 5.5)).clamp(0., 1.);
-            if weight > lane.abs() && (side.abs() > 1.0 || closing > 0.3) {
+            if weight > lane.abs() && (side.abs() > 1.0 || closing > 0.3) && !apart {
                 let pass = if side.abs() > 0.5 {
                     side.signum()
                 } else if other.offset > 0. {
@@ -141,7 +148,7 @@ impl Car {
                 0.
             };
             let behind = distance > spec.half_length
-                && gap.abs() < 2. * spec.half_width + 0.9 + 3. * approach;
+                && (apart || gap.abs() < 2. * spec.half_width + 0.9 + 3. * approach);
             if distance > 0. && (side.abs() < 2.65 || behind) {
                 // leave time to scrub off 1.5 m/s of closing speed even
                 // when the car has little downforce to help it brake.

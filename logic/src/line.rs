@@ -55,6 +55,8 @@ impl Line {
             // the gt needs steering reserve on the long loaded turns.
             let fraction = match model {
                 Model::Formula => 0.91,
+                // the barriers of a street leave it no room to run wide.
+                Model::Vector if course.street() => 0.73,
                 Model::Vector => 0.84,
                 _ => {
                     let roll = spec.grip * spec.height / (2. * 9.81 * spec.half_track);
@@ -62,6 +64,15 @@ impl Line {
                 }
             };
             let mut line = Self::profile(course, spec, offsets.to_vec(), fraction).0;
+            // a chicane between walls is quick only for a car that cuts all of it. who dares
+            // less drives a tighter turn, so hold the lower one of the two speeds.
+            if course.cut < 1. {
+                let shorter = offsets.iter().map(|d| d * course.cut).collect();
+                let careful = Self::profile(course, spec, shorter, fraction).0;
+                for (node, other) in line.nodes.iter_mut().zip(&careful.nodes) {
+                    node.speed = node.speed.min(other.speed);
+                }
+            }
             line.traffic = Self::profile(
                 course,
                 spec,
@@ -92,37 +103,50 @@ impl Line {
         fraction: f32,
     ) -> (Self, f32) {
         let n = course.rows.len();
-        let path: Vec<_> = course
-            .rows
-            .iter()
-            .zip(&offsets)
-            .map(|(road, &d)| {
-                let (sin, cos) = math::sin_cos(road.h);
+        let trace = |share: f32| -> Vec<[f32; 3]> {
+            let point = |(road, &offset): (&Station, &f32)| {
+                let (d, (sin, cos)) = (offset * share, math::sin_cos(road.h));
                 [road.x + cos * d, road.z + sin * d, road.y + road.bank * d]
-            })
-            .collect();
-        let distance = |i: usize, j: usize| {
+            };
+            course.rows.iter().zip(&offsets).map(point).collect()
+        };
+        let distance = |path: &[[f32; 3]], i: usize, j: usize| {
             let dx = path[i][0] - path[j][0];
             let dz = path[i][1] - path[j][1];
             let dy = path[i][2] - path[j][2];
             (dx * dx + dz * dz + dy * dy).sqrt()
         };
+        let bend = |path: &[[f32; 3]], i: usize, reach: usize| {
+            let (a, b) = ((i + n - reach) % n, (i + reach) % n);
+            let [x, z, _] = path[i];
+            let cross = (x - path[a][0]) * (path[b][1] - z) - (z - path[a][1]) * (path[b][0] - x);
+            2. * cross / (distance(path, i, a) * distance(path, i, b) * distance(path, a, b))
+        };
+        let path = trace(1.);
+        // people keep away from the edges and use about three quarters of the line. where a wide road
+        // straightens a bend much, theirs is far tighter, and the speed must leave them the grip for it.
+        let careful = course.wide.then(|| trace(0.75));
         let mut segments = Vec::with_capacity(n);
         let mut nodes = Vec::with_capacity(n);
         for i in 0..n {
-            segments.push(distance(i, (i + 1) % n));
-            let a = (i + n - 3) % n;
-            let b = (i + 3) % n;
-            let [x, z, _] = path[i];
-            let cross = (x - path[a][0]) * (path[b][1] - z) - (z - path[a][1]) * (path[b][0] - x);
-            let curve = 2. * cross / (distance(i, a) * distance(i, b) * distance(a, b));
+            segments.push(distance(&path, i, (i + 1) % n));
+            let curve = bend(&path, i, 3);
+            let tighter = careful.as_ref().map_or(0., |path| bend(path, i, 10));
+            // in a street hairpin the wheels stand across the road and lose a part of
+            // their force. no bend of a permanent circuit is this tight.
+            let fraction = if course.rows[i].bend.abs() > 0.09 {
+                fraction * 0.9
+            } else {
+                fraction
+            };
             let mut lo = 0.;
             let mut hi = spec.max;
             for _ in 0..12 {
                 let v = (lo + hi) * 0.5;
                 let road = course.rows[i];
-                let load = (v * v * curve + road.cross_slope()).abs();
-                if load <= spec.on_path(road, offsets[i], v, curve).grip_at(v) * fraction {
+                let load = |curve: f32| (v * v * curve + road.cross_slope()).abs();
+                let grip = spec.on_path(road, offsets[i], v, curve).grip_at(v);
+                if load(curve) <= grip * fraction && load(tighter) <= grip {
                     lo = v;
                 } else {
                     hi = v;
@@ -274,7 +298,7 @@ fn racing_path(course: &Circuit, distance_cost: f32) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::track::{SPA, SPIELBERG};
+    use crate::track::{AUSTIN, MONTREAL, SPA, SPIELBERG};
 
     #[test]
     fn class_profiles_are_distinct_closed_and_inside_the_grip_limit() {
@@ -307,6 +331,30 @@ mod tests {
     }
 
     #[test]
+    fn a_wide_road_leaves_grip_for_a_driver_who_uses_three_quarters_of_the_line() {
+        assert!(AUSTIN.wide && [&AURELIA, &SPA, &SPIELBERG].iter().all(|c| !c.wide));
+        let n = AUSTIN.rows.len();
+        for model in Model::ALL {
+            let (line, spec) = (AUSTIN.plan(model), model.spec());
+            let at = |i: usize| {
+                let (road, d) = (AUSTIN.rows[i % n], 0.75 * line.nodes[i % n].offset);
+                let (sin, cos) = math::sin_cos(road.h);
+                [road.x + cos * d, road.z + sin * d]
+            };
+            let far = |p: [f32; 2], q: [f32; 2]| ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt();
+            for i in 0..n {
+                let [a, b, c] = [at(i + n - 10), at(i), at(i + 10)];
+                let cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+                let tighter = 2. * cross / (far(a, b) * far(b, c) * far(a, c));
+                let Node { offset, speed: v, curve } = line.nodes[i];
+                let grip = spec.on_path(AUSTIN.rows[i], offset, v, curve).grip_at(v);
+                let load = (v * v * tighter + AUSTIN.rows[i].cross_slope()).abs();
+                assert!(load < 1.02 * grip, "{model:?} station {i}: {load} of {grip}");
+            }
+        }
+    }
+
+    #[test]
     fn a_plan_can_leave_brake_for_the_turn_and_the_first_circuits_keep_theirs() {
         assert!([&AURELIA, &SPA, &SPIELBERG].iter().all(|c| c.ease == 0.));
         let (road, v) = (AURELIA.rows[0], 30.);
@@ -318,5 +366,19 @@ mod tests {
             assert_eq!(brake(0., 0.3), brake(0., 0.));
             assert!(brake(0.8, 0.3) < 0.9 * brake(0.8, 0.));
         }
+    }
+
+    #[test]
+    fn a_plan_can_hold_for_a_shorter_cut_and_the_first_circuits_keep_theirs() {
+        assert!([&AURELIA, &SPA, &SPIELBERG].iter().all(|c| c.cut == 1.));
+        let c = &MONTREAL;
+        let whole = Circuit::new(c.id, c.key, c.step, c.start, c.sectors, c.paths, c.rows);
+        let whole: &'static Circuit = Box::leak(Box::new(whole));
+        let speeds = |s| [c, whole].map(|c| c.plan(Model::G63).at(s).speed);
+        // the last chicane asks for more care, and the straight before it for none.
+        let [careful, quick] = speeds(3_925.);
+        assert!((0.8..0.99).contains(&(careful / quick)), "{careful} {quick}");
+        let [careful, quick] = speeds(3_600.);
+        assert!((careful - quick).abs() < 0.01, "{careful} {quick}");
     }
 }

@@ -32,10 +32,12 @@ async function bake({ key }) {
   const update = await buildGrandPrix(scene, track, texture);
   await loaded();
   scene.getObjectByName("sky").removeFromParent();
+  // one flat sea goes on below the land, and would pass for the ground.
+  scene.getObjectByName("sea")?.removeFromParent();
 
   // the same frame as in the game, with this many texels in a metre.
   const fine = 1.65,
-    { x: west, y: south, z, w } = scene.userData.projection.atlas,
+    { atlas: { x: west, y: south, z, w }, tunnel = [0, 0] } = scene.userData.projection,
     north = south + 1 / w,
     width = Math.ceil(fine / z),
     height = Math.ceil(-fine / w),
@@ -267,10 +269,11 @@ async function bake({ key }) {
   let text = "";
   for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
   const seconds = Math.round((performance.now() - start) / 100) / 10;
-  const line = track.points.map(({ x, z, half }) => [
+  const line = track.points.map(({ x, z, half }, i) => [
     (x - west) * metre.x,
     (z - north) * metre.z,
     half * metre.x,
+    i * track.step > tunnel[0] && i * track.step < tunnel[1],
   ]);
   return { text: btoa(text), width, height, metre: metre.x, line, pictures, seconds };
 }
@@ -313,9 +316,12 @@ function finish({ text, width, height, metre, line }) {
   const mix = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
   for (let v = 0; v < height; v += cell)
     for (let u = 0; u < width; u += cell) {
-      let away = Infinity;
-      for (const [x, z, half] of line)
-        away = Math.min(away, Math.hypot(u + cell / 2 - x, v + cell / 2 - z) - half);
+      let away = Infinity,
+        lamps = false;
+      for (const [x, z, half, inside] of line) {
+        const far = Math.hypot(u + cell / 2 - x, v + cell / 2 - z) - half;
+        if (far < away) [away, lamps] = [far, inside];
+      }
       away /= metre;
       for (let j = v; j < Math.min(height, v + cell); j++)
         for (let i = u; i < Math.min(width, u + cell); i++) {
@@ -323,6 +329,8 @@ function finish({ text, width, height, metre, line }) {
           let c = mix(light[k], soft[k], (away - 30) / 15);
           c = mix(c, softer[k], (away - 60) / 30);
           c = mix(c, 1, (away - 110) / 30);
+          // the lamps of a tunnel give as much light as a third of the sky.
+          if (lamps && away < 4) c = Math.max(c, 0.3 * 0.36);
           image.data.fill(Math.round(255 * Math.sqrt(c)), k * 4, k * 4 + 3);
           image.data[k * 4 + 3] = 255;
         }

@@ -115,23 +115,6 @@ function marshalPost(ctx, ground, s, boards, slot) {
   );
 }
 
-// where the posts stand along the lap, each with its number. the sign encodes side.
-export function marshals(ctx, ground, posts) {
-  const map = panel(1024, 384, (c) => {
-    c.fillStyle = "#eee9df";
-    c.fillRect(0, 0, 1024, 384);
-    c.fillStyle = "#141e26";
-    c.font = "900 35px Archivo,Arial";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    posts.forEach(([, number], i) =>
-      c.fillText("M" + number, (i % 8) * 128 + 64, Math.floor(i / 8) * 48 + 26, 118),
-    );
-  });
-  const boards = board({ map });
-  posts.forEach(([s], i) => marshalPost(ctx, ground, s, boards, i));
-}
-
 // a low frequency update is enough for the spectator screens. share the
 // texture across both sides of the circuit and leave the rest of the scene static.
 export function screens(ctx, ground, sites) {
@@ -198,6 +181,23 @@ export function screens(ctx, ground, sites) {
     c.fillRect(22, 219, 194, 13);
     map.needsUpdate = true;
   };
+}
+
+// the posts of the marshals: how far along the lap, less than nothing on the left, and the number.
+export function marshalPosts(ctx, ground, posts) {
+  const map = panel(1024, 384, (c) => {
+    c.fillStyle = "#eee9df";
+    c.fillRect(0, 0, 1024, 384);
+    c.fillStyle = "#141e26";
+    c.font = "900 35px Archivo,Arial";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    posts.forEach(([, number], i) =>
+      c.fillText("M" + number, (i % 8) * 128 + 64, Math.floor(i / 8) * 48 + 26, 118),
+    );
+  });
+  const boards = board({ map });
+  posts.forEach(([s], i) => marshalPost(ctx, ground, s, boards, i));
 }
 
 export function support(ctx, ground) {
@@ -271,7 +271,7 @@ export function support(ctx, ground) {
         [4114, 26],
         [-4202, 27],
       ];
-  marshals(ctx, ground, posts);
+  marshalPosts(ctx, ground, posts);
   if (ctx.spa) {
     transport(ctx, ground, -20, -168, 1.03, 19);
     transport(ctx, ground, 49, -82, 1.03, 14);

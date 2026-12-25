@@ -109,10 +109,30 @@ pub struct Circuit {
     pub paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
     // the part of the brake that the plan leaves out at the full side load of a turn.
     pub ease: f32,
+    // people use less of a wide road than the line does, so the plan leaves them the grip for a tighter bend.
+    pub wide: bool,
+    // the part of the racing line that a driver surely uses. the plan also holds the speed for this shorter cut.
+    pub cut: f32,
     plans: [OnceLock<Line>; Model::ALL.len()],
 }
 
 impl Circuit {
+    // how far ahead a pilot watches the others. between the walls of a street nobody can leave the road, so there
+    // they have to see a car that stands from the end of a long straight.
+    pub fn sight(&self) -> f32 {
+        if self.key == "vegas" { 130. } else { 42. }
+    }
+
+    // most bends of montreal are ten metres wide between their walls, with room for one car. nobody tries to pass there:
+    // from the braking zone on, the pilots go in single file.
+    pub fn single_file(&self, s: f32, v: f32) -> bool {
+        self.key == "montreal"
+            && (0..12).any(|k| {
+                let r = self.at(s + 0.2 * v * k as f32);
+                r.bend.abs() > 0.012 && r.half < 5.6
+            })
+    }
+
     pub const fn new(
         id: u8,
         key: &'static str,
@@ -131,11 +151,21 @@ impl Circuit {
             paths,
             rows,
             ease: 0.,
+            wide: false,
+            cut: 1.,
             plans: [const { OnceLock::new() }; Model::ALL.len()],
         }
     }
     pub const fn easing(mut self, ease: f32) -> Self {
         self.ease = ease;
+        self
+    }
+    pub const fn wide(mut self) -> Self {
+        self.wide = true;
+        self
+    }
+    pub const fn cutting(mut self, cut: f32) -> Self {
+        self.cut = cut;
         self
     }
     pub fn named(key: &str) -> &'static Self {
@@ -144,6 +174,11 @@ impl Circuit {
             .copied()
             .find(|c| c.key == key)
             .unwrap_or(&AURELIA)
+    }
+    // a street has its barriers at the edge of the road.
+    pub fn street(&self) -> bool {
+        let beside = |r: &Station| r.left.wall.min(r.right.wall) - r.half;
+        self.rows.iter().any(|r| beside(r) < 1.)
     }
     pub(crate) fn plan(&'static self, model: impl Into<Model>) -> &'static Line {
         let model = model.into();

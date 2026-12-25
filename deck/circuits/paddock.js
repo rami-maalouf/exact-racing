@@ -5,7 +5,7 @@ const steel = 0x64707a,
   concrete = 0xbabbb8,
   white = 0xe8e7e0,
   scarlet = 0xba1e2b;
-const team = [
+export const team = [
   0x1d334d, 0x95170e, 0x435163, 0xd36d19, 0xc7c9cc, 0x243031, 0x233465, 0x166460, 0x3b3842, 0x8a2637,
 ];
 
@@ -166,11 +166,13 @@ function garages(ctx, s, span, d, index, old = false) {
 const silver = (i) => (i % 2 ? 0xa2aaae : 0x7c858a);
 const ironDoor = (i) => (i % 2 ? 0x555d62 : 0x848e94);
 
-export function pitBoxes(ctx, from, to) {
+// a pit wall can stand on a level of its own.
+export function pitBoxes(ctx, from, to, level) {
   const { track, block, random } = ctx;
   for (let i = 0, s = from; s <= to; i++, s += 22.5) {
     const p = track.at(s),
       box = anchor(p, p.right.wall + 1.67);
+    if (level) box.y = level;
     const tint = team[i % team.length];
     block(box, 0, 0, -0.46, 2, 1.35, 8.87, 0x373c42);
     block(box, 0, 0, 2.51, 2.76, 0.22, 9.03, ink);

@@ -29,7 +29,7 @@ export function kerbRise(track, bend, verge, edge) {
 
 // metres from one tooth to the next, and how deep a rolling tyre falls between two.
 // a tyre bridges the open joint of a slab, so it feels far less than its full depth.
-const teeth = { spa: [1 / 3, 0.011], spielberg: [1 / 3, 0.007], aurelia: [2, 0.008], suzuka: [1 / 3, 0.008] };
+const teeth = { spa: [1 / 3, 0.011], spielberg: [1 / 3, 0.007], aurelia: [2, 0.008], vegas: [1 / 2, 0.006], monaco: [1 / 3, 0.005], silverstone: [1 / 2, 0.009], suzuka: [1 / 3, 0.008], interlagos: [1 / 3, 0.009], austin: [1 / 2, 0.008], montreal: [1 / 3, 0.008] };
 export const kerbTeeth = (track) => teeth[track.key];
 
 // the height under a rolling tyre, from 0 in the groove to 1 on the crown. x counts
@@ -45,8 +45,16 @@ export const seams = {
   spa: [1627, 1655, 1848, 3655, 4182, 5310, 5435, 6422],
   spielberg: [803, 1149, 1361],
   aurelia: [],
+  // the joints between the new asphalt of the race and the paving of the streets at the crossings.
+  vegas: [],
+  monaco: [],
+  // the whole lap got one new surface in 2019, after the laser survey.
+  silverstone: [],
   // the new surface of 2025 begins before turn 1 and ends before turn 8. the one of 2026 goes from turn 7 to turn 17.
   suzuka: [620, 1735, 5485],
+  interlagos: [],
+  austin: [376, 1038, 2119, 2257, 2708, 3815, 4404, 5157],
+  montreal: [],
 };
 // how far along the way from a to b a tyre meets a seam, from 0 to 1, or -1.
 export function seam(track, a, b) {

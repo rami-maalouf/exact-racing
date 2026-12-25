@@ -5,9 +5,10 @@ import { createHash } from "node:crypto";
 
 // only chassis and powertrain parameters affect the dry trajectory.
 const setups = roadCars.map(({ label, short, asset, city, ...physics }) => physics);
-const survey = circuits.slice(1).map(({ key, points }) => ({
+const survey = circuits.slice(1).map(({ key, points, room }) => ({
   key,
   points,
+  room,
   fingerprint: createHash("sha256").update(JSON.stringify([points, setups])).digest("hex"),
 }));
 if (process.argv.includes("--survey")) {
@@ -54,7 +55,8 @@ const source = [
   "",
 ];
 for (const [id, course] of circuits.entries()) {
-  const { key, points, start, sectors, length, step, ease } = course;
+  // on a street circuit the barrier stands at the edge of the road.
+  const { key, points, start, sectors, length, step, ease, cut, wide } = course;
   checkBarriers(course);
   const title = key.toUpperCase();
   if (!(start >= 0 && start < sectors[0] && sectors[0] < sectors[1] && sectors[1] < length)) {
@@ -67,10 +69,11 @@ for (const [id, course] of circuits.entries()) {
   for (const p of points) {
     const { x, z, h, bend, y, grade, sag, bank, half, left, right } = p;
     const shape = [x, z, h, bend, y, grade, sag, bank, half];
-    if (shape.some((v) => !Number.isFinite(v)) || half < 4 || Math.abs(bend) > 0.1)
+    // the tightest bend is the hairpin of monaco, a half circle with a radius of ten metres.
+    if (shape.some((v) => !Number.isFinite(v)) || half < 4 || Math.abs(bend) > 0.105)
       throw Error(key + " invalid segment");
     for (const side of [left, right]) {
-      if (side.wall < half + 1.5 || side.paved > side.wall) throw Error(key + " invalid barrier");
+      if (side.wall < half + 0.5 || side.paved > side.wall) throw Error(key + " invalid barrier");
       if (!(side.rise >= 0 && side.rise <= side.kerb && side.rise <= 0.1)) {
         throw Error(key + " invalid kerb height");
       }
@@ -80,7 +83,8 @@ for (const [id, course] of circuits.entries()) {
     }
     source.push(`        station(${list(shape)}, ${edge(left)}, ${edge(right)}),`);
   }
-  source.push("    ],", ease ? `).easing(${number(ease)});` : ");", "");
+  const extra = [ease && `.easing(${number(ease)})`, cut < 1 && `.cutting(${number(cut)})`, wide && ".wide()"];
+  source.push("    ],", `)${extra.filter(Boolean).join("")};`, "");
   console.log(key, length.toFixed(2) + " m", points.length + " stations");
 }
 source.push(

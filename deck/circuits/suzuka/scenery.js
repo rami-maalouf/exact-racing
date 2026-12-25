@@ -6,7 +6,7 @@ import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { panels } from "../marshalling.js";
 import { audience } from "../people.js";
-import { marshals } from "../support.js";
+import { marshalPosts } from "../support.js";
 import { crossing, deck } from "./crossing.js";
 import { paddock } from "./paddock.js";
 import { park } from "./park.js";
@@ -33,7 +33,7 @@ const signs = {
   approaches: [[665, -1, 200], [2290, -1, 100], [2895, 1, 150], [3785, 1, 150], [4950, 1, 100], [5385, -1, 150]],
   // red and white blocks stand only around the first bends. elsewhere the tyres are wrapped in white.
   striped: (s, side) => side < 0 && s > 640 && s < 1010,
-  walls: [
+  panels: [
     [-160, 392, 1, 0], [480, 640, 1, 2], [380, 590, -1, 3], [1810, 1980, -1, 4], [2170, 2290, -1, 1],
     [2620, 2760, 1, 3], [2640, 2760, -1, 0], [3030, 3100, -1, 2], [3310, 3490, 1, 1], [3330, 3490, -1, 4],
     [4230, 4400, 1, 3], [4200, 4400, -1, 0], [4550, 4790, -1, 2], [4590, 4890, 1, 4], [5230, 5330, -1, 0],
@@ -100,7 +100,7 @@ export async function build(ctx, [land, forest, bodies]) {
     await turn();
     park(ctx, ground);
     // each light panel hangs beside a post of the marshals.
-    marshals(ctx, ground, panels.suzuka.map((s, i) => [s + 7 * Math.sign(s), i + 1]));
+    marshalPosts(ctx, ground, panels.suzuka.map((s, i) => [s + 7 * Math.sign(s), i + 1]));
     await turn();
   });
   const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
