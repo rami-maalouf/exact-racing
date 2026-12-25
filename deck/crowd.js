@@ -136,6 +136,8 @@ const going = `
   // from two seconds before a car comes until it has gone they are on their feet and wave, but only this share of them.
   float thrilled(int kind, float seed) {
     if (kinds[kind * 3 + 2].w < 0. || seed > eager) return 0.;
+    // they do not all get up at the same moment.
+    seed /= eager;
     float up = 0.;
     for (int i = 0; i < 4; i++) {
       float speed = length(windCars[i].zw);

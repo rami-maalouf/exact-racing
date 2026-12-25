@@ -35,8 +35,8 @@ SOFTWARE.
 
 Circuit data and scenery
 
-The Spa-Francorchamps, Red Bull Ring, Las Vegas and Monaco courses use adapted, reprojected
-and remeasured centre lines from Tomislav Bacinger's F1 Circuits.
+The search for the road of every Grand Prix course began with the centre lines of
+Tomislav Bacinger's F1 Circuits, reprojected, adapted and measured again.
 Copyright (c) 2019-2025 Tomislav Bacinger. See survey/geometry-license.txt.
 https://github.com/bacinger/f1-circuits
 
