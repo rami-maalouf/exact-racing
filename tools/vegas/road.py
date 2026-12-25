@@ -1,0 +1,86 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy>=2.2,<3", "scipy>=1.14,<2", "rasterio>=1.4,<2"]
+# ///
+"""Build deck/survey/vegas.js from the traced edges and the ground survey of 2022.
+
+trace.json holds the left and right edge of the track every 10 m from the timing stripe, read
+from the NAIP pictures of May 2024. The heights come from the USGS survey at 1 m. The pits were
+built after that survey, on ground up to 4 m higher. "lift" adds the difference, from the heights
+in 82 qualifying laps of 2026 (OpenF1), which agree with the survey everywhere else.
+Run tools/vegas/survey.py first."""
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+import rasterio
+from scipy.interpolate import CubicSpline
+from scipy.ndimage import gaussian_filter1d as gauss
+from scipy.ndimage import map_coordinates
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = Path(os.environ.get("VEGAS", ROOT / "artifacts/vegas"))
+LAP = 6201
+
+
+def smooth(a, metres):
+    return gauss(a, metres / 2, axis=0, mode="wrap")
+
+
+def ring(line, values, n):
+    """n even steps round the closed line, with the values that belong to it."""
+    closed = np.vstack([line, line[:1]])
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(closed, axis=0), axis=1))]
+    at = np.arange(n) * s[-1] / n
+    spline = CubicSpline(s, np.vstack([values, values[:1]]), bc_type="periodic")
+    return spline(at), s[-1]
+
+
+def sample(raster, points):
+    with rasterio.open(CACHE / raster) as src:
+        a, b, c, d, e, f = tuple(src.transform)[:6]
+        grid = src.read(1)
+    return map_coordinates(grid, [(points[..., 1] - f) / e - 0.5, (points[..., 0] - c) / a - 0.5], order=1)
+
+
+trace = json.loads((Path(__file__).parent / "trace.json").read_text())
+left, right = [np.array(trace[k]) + trace["origin"] for k in ("left", "right")]
+n = round(LAP / 2)
+edges = np.hstack([left, right])
+for _ in range(3):
+    edges, length = ring((edges[:, :2] + edges[:, 2:]) / 2, edges, n)
+edges = smooth(edges, 4)
+centre = (edges[:, :2] + edges[:, 2:]) / 2
+half = smooth(np.linalg.norm(edges[:, 2:] - edges[:, :2], axis=1) / 2, 10)
+way = np.roll(centre, -2, 0) - np.roll(centre, 2, 0)
+way /= np.linalg.norm(way, axis=1, keepdims=True)
+across = np.stack([way[:, 1], -way[:, 0]], 1)
+
+# a plane through seven heights across the road, without the odd car or sign that the survey kept.
+offsets = np.array([-5, -3.75, -2, 0, 2, 3.75, 5])
+heights = sample("ground-2022.tif", centre[:, None] + offsets[None, :, None] * across[:, None])
+middle = np.median(heights, axis=1)
+bank = np.array([np.median([(row[j] - row[i]) / (offsets[j] - offsets[i]) for i in range(7) for j in range(i + 2, 7)]) for row in heights])
+bank = smooth(np.clip(bank, -0.045, 0.045), 24)
+at = np.arange(n) * 2
+station, lift = np.array(trace["lift"]).T
+raised = np.interp(np.where(at > LAP / 2, at - 2 * n, at), station, lift, left=0, right=0)
+height = smooth(middle, 14) + smooth(raised, 14)
+
+scale = LAP / length
+plan = (centre - centre[0]) * [1, -1] * scale
+rows = np.column_stack([plan * 1000, height * 1000, half * 100, bank * 10000]).round().astype(int)
+if __name__ == "__main__":
+    old = smooth(np.median(sample("ground-2016.tif", centre[:, None] + offsets[None, :, None] * across[:, None]), axis=1), 14)
+    print(f"traced {length:.1f} m, scale {scale:.6f}, heights {height.min():.1f} to {height.max():.1f} m")
+    print(f"width {2 * half.min():.1f} to {2 * half.max():.1f} m, against 2016 {np.median(abs(old - height + raised)):.2f} m median")
+    (Path(__file__).parent / "frame.json").write_text(
+        json.dumps({"crs": 26911, "east": centre[0, 0], "north": centre[0, 1], "scale": scale}) + "\n"
+    )
+    (ROOT / "deck/survey/vegas.js").write_text(
+        "// surveyed every two metres from the timing stripe. see docs/circuits.md for sources.\n"
+        "// east, south and altitude in mm, half width in cm, rightward rise per 10000.\n"
+        "export const stations = [\n" + "".join("  " + ",".join(map(str, r)) + ",\n" for r in rows) + "];\n"
+    )
