@@ -9,7 +9,8 @@ import { turf } from "./turf.js";
 // the colour of the gravel, which comes from a quarry nearby.
 const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], austin: [0.6, 0.54, 0.45] };
 
-function surface({ track, texture, land }) {
+// a place can paint its kerbs and the ground behind them: glsl, and the pictures that it reads.
+function surface({ track, texture, land, coat = {} }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -22,6 +23,7 @@ function surface({ track, texture, land }) {
       lap: { value: track.length },
       turns: { value: Math.round(track.length / 82) },
       gravel: { value: new T.Vector3(...quarry[track.key]) },
+      ...coat.uniforms,
     },
     defines: { [track.key.toUpperCase()]: 1, PITS: track.pits.toFixed(1) },
     vertexShader: `
@@ -63,6 +65,7 @@ function surface({ track, texture, land }) {
       float across(float d,float r) { return stripe(d,r,wide); }
       float along(float s,float r) { return stripe(s,r,far); }
       float beyond(float d) { return clamp(.5+d/wide,0.,1.); }
+      ${coat.head ?? ""}
       // a bed of gravel. rakes leave furrows along the road, the ground below has soft
       // waves, and cars that came off have ploughed through it. at holds the metres along
       // the lap and from the start of the bed. lean tips the ground along and away.
@@ -284,6 +287,7 @@ function surface({ track, texture, land }) {
                 slab*=1.-.27*across((u-.36)*kerb,.012)-.64*(1.-smoothstep(.007,.021,pin));
               }
             #endif
+            ${coat.kerb ?? ""}
             lit=mix(slab,concrete,.75*chip)*(.8+.2*rock.z)*(.86+.2*block+.05*rib)*(1.-.7*joint)*(1.-.6*scuff);
             lit=mix(lit,vec3(.15,.12,.08),.55*smoothstep(.72,1.,u));
             lean.x=.2*cos(tooth)*sharp;
@@ -319,6 +323,7 @@ function surface({ track, texture, land }) {
             #else
               runoff=green;
             #endif
+            ${coat.ground ?? ""}
             if (start>0.&&d*PITS>0.&&dist<300.&&dist>-58.) runoff=colour;
             lit=mix(runoff,concrete*.6,.8*(1.-smoothstep(.35,.95,plate.z+.5*used.b-.25)))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
             polish=.3;
