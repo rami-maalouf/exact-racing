@@ -18,6 +18,8 @@ const profile = (page, name) => page.locator('[data-profile="' + name + '"]').cl
 async function open(settings = {}) {
   const page = await (await browser.newContext(settings)).newPage();
   page.on("pageerror", error => errors.push(error.message));
+  // the local copy of the hosting needs its time for all files when the machine is full.
+  page.setDefaultTimeout(60000);
   await page.goto(url);
   await page.locator("#garage").waitFor();
   return page;
