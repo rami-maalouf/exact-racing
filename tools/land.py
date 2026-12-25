@@ -55,6 +55,7 @@ LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of 
 # dried the grass of texas. its hue in photographs of that month, greyer than the dry grass of a summer in europe.
 DRY = {"suzuka": (1.16, 0.99, 0.6), "austin": (1.12, 1.03, 0.5)}
 WINTER = {"suzuka"}  # here the ferns lie brown on the ground, the bushes on the banks stay green, and the asphalt between the straw is the bluest ground
+BRIDGES = {"suzuka": (4897, 4969)}  # where the lap runs on a bridge above itself, in metres. the land goes on below it
 LOW = {"austin": (1.2, 8)}  # how high the plants of a closed wood are, and how far apart. low scrub covers the country of austin. at most places (2.2, 4)
 # whoever looks along a land with bushes sees their sides and not the grass between them. the colour of such scrub in reflectance.
 SCRUB = {"austin": (0.04, 0.051, 0.02)}
@@ -132,9 +133,10 @@ def pave(road, x0, z0, size, cell):
     return out
 
 
-def settle(ground, road, x0, z0):
-    """bring the ground to the edge of the road mesh, and below it underneath."""
-    bed = pave(road, x0, z0, len(ground), CELL)
+def settle(ground, road, x0, z0, bridge):
+    """bring the ground to the edge of the road mesh, and below it underneath. below a bridge it keeps its own slope."""
+    lid = pave(road[bridge], x0, z0, len(ground), CELL)
+    bed = pave(np.delete(road, bridge, 0), x0, z0, len(ground), CELL)
     under = np.isfinite(bed)
     away, (row, column) = nd.distance_transform_edt(~under, return_indices=True)
     # keep the shape of the banks. only the step at the barrier fades out over a few metres.
@@ -143,7 +145,11 @@ def settle(ground, road, x0, z0):
     ground = ground + step * np.exp(-((away / 9) ** 2)) - 0.12 * np.exp(-((away / 3) ** 2))
     # a steep bank starts behind the first corner of the mesh, so that it does not cut through the barrier.
     ground = np.minimum(ground, np.where(under, bed, 0)[row, column] + 1.6 * np.maximum(away - 2.9, 0))
-    return np.where(under, bed - 0.4, ground).astype(np.float32), under, away
+    ground = np.minimum(ground, lid - 0.5)
+    # the banks beside a bridge, where nobody mows.
+    bank = nd.binary_dilation(np.isfinite(lid), iterations=5) & (away < 14) & ~nd.binary_dilation(np.isfinite(lid) | under)
+    away = nd.distance_transform_edt(~under & np.isinf(lid)) * CELL
+    return np.where(under, bed - 0.4, ground).astype(np.float32), under, away, bank
 
 
 def excavate(ground, site, stands, x0, z0, spa):
@@ -611,7 +617,8 @@ class Land:
         self.tones()
         alive, _ = self.life(x, z)
         self.canopy = np.where(nd.uniform_filter(alive.astype(np.float32), 3) > 0.4, self.above, 0)
-        ground, self.under, self.away = settle(ground, self.road, self.x, self.z)
+        bridge = slice(*(v // 2 for v in BRIDGES.get(key, (0, 0))))
+        ground, self.under, self.away, self.bank = settle(ground, self.road, self.x, self.z, bridge)
         self.young = self.grown(x, z, alive)
         self.canopy = np.maximum(self.canopy, self.young * YOUNG)
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
@@ -844,17 +851,22 @@ class Land:
         return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)[stay]
 
     def thicket(self, random):
-        """bushes on the steep banks that nobody mows, where the picture from the air is green."""
-        pace = 3
-        x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
-        x, z = (v + o + random.uniform(-0.45, 0.45, len(v)) * pace for v, o in ((x, self.x), (z, self.z)))
+        """bushes on the steep banks that nobody mows. they stand in groups where the picture from the air is green, and the
+        banks beside a bridge are full of them."""
+        def spread(pace):
+            x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
+            return (v + o + random.uniform(-0.45, 0.45, len(v)) * pace for v, o in ((x, self.x), (z, self.z)))
+        x, z = spread(2.2)
         steep, away = self.at(np.hypot(*np.gradient(nd.gaussian_filter(self.ground, 1), CELL)), x, z), self.at(self.away, x, z)
         there = (steep > 0.2) & (away > 4) & (away < 100) & (self.at(self.inside, x, z) < -1.5)
         x, z = x[there], z[there]
         leaf = self.seen_by_plane(x[None], z[None], np.full((1, len(x)), 1.0))[1][0]
-        stay = random.random(len(x)) < 0.8 * leaf
-        x, z = x[stay], z[stay]
-        print("  thicket", len(x), flush=True)
+        group = nd.gaussian_filter(random.standard_normal(self.away.shape).astype(np.float32), 4)
+        stay = random.random(len(x)) < leaf * np.clip(0.7 + 0.9 * self.at(group / group.std(), x, z), 0.05, 1.5)
+        u, v = spread(1.5)
+        full = (self.at(self.bank.astype(np.float32), u, v) > 0.5) & (self.at(self.away, u, v) > 1.3)
+        x, z = np.r_[x[stay], u[full]], np.r_[z[stay], v[full]]
+        print("  thicket", stay.sum(), "beside a bridge", full.sum(), flush=True)
         return np.stack([x, self.at(self.ground, x, z), z, random.uniform(0.6, 2.6, len(x)), np.ones(len(x))], 1)
 
     def species(self, trees, near, met, random):

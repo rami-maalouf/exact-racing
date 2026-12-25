@@ -84,14 +84,15 @@ export function crossing(ctx, ground) {
         );
       }
       if (s >= first && s < last) continue;
-      // beside the opening the bank ends in a wall.
-      const foot = (at) => Math.max(board, at.y - ground(at.x, at.z) + 1.5);
+      // beside the opening the bank ends in a wall. it begins below the board.
+      const foot = (at) => Math.max(board, at.y - ground(at.x, at.z) + 1.5),
+        top = s >= from && s < to ? board : 0;
       quad(
         s % 7 ? old : concrete,
         drop(u, foot(u)),
         drop(v, foot(v)),
-        v,
-        u,
+        drop(v, top),
+        drop(u, top),
         0,
         0,
         1,
