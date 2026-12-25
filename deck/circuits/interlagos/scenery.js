@@ -107,8 +107,8 @@ export async function build(ctx, [land, houses, forest, bodies]) {
   const show = await landscape(ctx, async (ground) => {
     for (const site of stands) {
       await turn();
-      const { bank } = track.at(site.s);
-      bleacher(ctx, people, stand(track, { ...site, up: site.up - bank * site.side }));
+      const level = site.s === undefined ? site : { ...site, up: site.up - track.at(site.s).bank * site.side };
+      bleacher(ctx, people, stand(track, level));
     }
     await turn();
     pits(ctx);
