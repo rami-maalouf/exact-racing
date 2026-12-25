@@ -187,7 +187,8 @@ export function rostrum(ctx) {
 
 export function walls(ctx, sponsors, own) {
   const { track, quad } = ctx;
-  const { panels = [], fit, followWall } = ctx.signs ?? signs[track.key];
+  // a street circuit brings its boards along and has no list of signs.
+  const { panels = [], fit, followWall } = ctx.signs ?? signs[track.key] ?? {};
   // far from the road the wall has a corner at each station. a circuit can ask for boards that have theirs at the same places.
   const pace = fit ? track.step : 2;
   for (const [from, to, side, idx] of own ?? panels) {
