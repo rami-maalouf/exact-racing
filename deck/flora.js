@@ -44,7 +44,7 @@ async function picture(file, format, colorSpace) {
 const common = `
   #include <light>
   #include <wind>
-  uniform vec3 through;
+  uniform vec3 through, tone;
   // the pictures and the leaves carry a share of the light that comes from all around. most of it is the open sky. on
   // the side away from the sun a part of the sun comes through the leaves.
   vec3 around(vec3 root, vec2 eye) {
@@ -52,7 +52,7 @@ const common = `
     return ambient(vec3(0., .25, 0.)) + through * sunlight * (smoothstep(.3, .8, away) * cloudReach(root));
   }
   // no two trees of a kind have the same green.
-  vec3 own(vec3 root) { return mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
+  vec3 own(vec3 root) { return tone * mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
   // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
     float phase = root.x * .7 + root.z;
@@ -199,7 +199,8 @@ function ragged(geometry, material, order) {
 }
 
 // `sees` tells whether an eye on a stretch of road sees a plant. without it every plant is always there.
-export async function flora(scene, set, plants, turn, sees) {
+// `tone` is the green of the place: how much red, green and blue its leaves keep of the pictures.
+export async function flora(scene, set, plants, turn, sees, tone = [1, 1, 1]) {
   const names = Object.keys(set.kinds);
   const [sheet, shine] = await Promise.all([
     picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
@@ -229,6 +230,7 @@ export async function flora(scene, set, plants, turn, sees) {
     drawn: { value: new T.Vector2(Math.sin(bearing), -Math.cos(bearing)) },
     warm: { value: new T.Vector3(...set.warm) },
     through: { value: new T.Vector3(...set.through) },
+    tone: { value: new T.Vector3(...tone) },
   };
   const material = (shader, defines = {}) =>
     new T.ShaderMaterial({ ...shader, uniforms, defines, side: T.DoubleSide });
