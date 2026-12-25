@@ -35,7 +35,7 @@ SOFTWARE.
 
 Circuit data and scenery
 
-The Spa-Francorchamps and Red Bull Ring courses use adapted, reprojected
+The Spa-Francorchamps, Red Bull Ring and Las Vegas courses use adapted, reprojected
 and remeasured centre lines from Tomislav Bacinger's F1 Circuits.
 Copyright (c) 2019-2025 Tomislav Bacinger. See survey/geometry-license.txt.
 https://github.com/bacinger/f1-circuits
@@ -64,6 +64,14 @@ The organisations in charge of the Copernicus programme by law or by
 delegation do not incur any liability for any use of the Copernicus
 WorldDEM-30.
 https://doi.org/10.5270/ESA-c5d3d65
+
+Las Vegas: laser points and ground heights of 2022 from the U.S. Geological
+Survey, 3D Elevation Program (NV_ClarkCo_2_B22, NV_ClarkCounty_B22), and
+aerial pictures of 2022 and 2024 from the USDA, National Agriculture Imagery
+Program. Both are in the public domain. We cut the buildings and trees out
+of the points and made the ground colours from the pictures.
+https://www.usgs.gov/3d-elevation-program
+https://naip-usdaonline.hub.arcgis.com/
 
 Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
 under CC BY 4.0.

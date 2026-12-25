@@ -29,7 +29,7 @@ skies = {
     # the low air catches, more of it where the strip lies, and the brightest stars. what shines but is not sky, the rows
     # of lamps and the signs, only shows in the mirror of the cars: height in degrees, width, brightness and colour.
     "vegas": dict(
-        above=(0.0012, 0.0022, 0.0065), glow=(0.1, 0.064, 0.05), city=(195, 0.5), fill=(0.17, 0.173, 0.19), ground=(0.12, 0.118, 0.115),
+        above=(0.0012, 0.0022, 0.0065), glow=(0.1, 0.064, 0.05), city=(195, 0.5), fill=(0.245, 0.247, 0.262), ground=(0.12, 0.118, 0.115),
         lamps=[(52, 5, 5.0, (1, 1.02, 1.05), 10), (14, 6, 0.8, (1, 0.72, 0.42), 7), (8, 5, 0.7, (0.95, 0.3, 0.75), 5), (10, 5, 0.6, (0.25, 0.6, 1), 4)],
     ),
 }
@@ -157,7 +157,7 @@ class Night:
         up = np.degrees(np.arcsin(np.clip(ways[..., 1], 0, 1)))[..., None]
         turn = np.arctan2(ways[..., 0], -ways[..., 2])[..., None] - np.radians(toward)
         city = 1 + more * np.maximum(np.cos(turn), 0) ** 2
-        c = np.array(self.recipe["above"]) + self.dome * city * (0.7 * np.exp(-up / 6) + 0.3 * np.exp(-up / 20))
+        c = np.array(self.recipe["above"]) + self.dome * city * (0.9 * np.exp(-up / 6) + 0.1 * np.exp(-up / 20))
         if fine:
             size = ways.shape[0]
             for (x, y, z), bright in zip(self.stars, self.bright):

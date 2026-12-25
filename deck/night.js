@@ -21,7 +21,7 @@ export function lampLight(key, { pitch, fall, stray }) {
   points.forEach((p, i) => {
     // a pool of light under each mast, and less of it half way to the next.
     const from = (i * step) % pitch,
-      mast = 0.5 + 0.5 * Math.exp(-((Math.min(from, pitch - from) / (0.3 * pitch)) ** 2));
+      mast = 0.3 + 0.7 * Math.exp(-((Math.min(from, pitch - from) / (0.3 * pitch)) ** 2));
     const wide = Math.max(p.left.wall, p.right.wall) + reach;
     const cs = Math.cos(p.h),
       sn = Math.sin(p.h);

@@ -322,8 +322,10 @@ function surface({ track, texture, land, mirror }) {
                 runoff=mix(colour,white,across(d-merge,.09));
               }
             #elif defined(VEGAS)
-              // the streets are paved from wall to wall.
-              runoff=colour;
+              // the streets are paved from wall to wall. the wide places behind a kerb are painted: rays of green on blue.
+              float width=verge.x-strip.z-kerb,ray=abs(fract(s/5.)-.5)*5.;
+              vec3 flag=mix(vec3(.015,.13,.42),vec3(.03,.34,.13),clamp((1.5*outside/max(width,4.)-ray)/wide+.5,0.,1.));
+              runoff=mix(colour,flag,smoothstep(4.,4.3,width)*smoothstep(1.,1.05,outside)*(1.-.35*rubber));
             #else
               runoff=green;
             #endif
@@ -356,16 +358,17 @@ function surface({ track, texture, land, mirror }) {
           // at night the asphalt is dark, and what shines hangs in it as long streaks towards the eye: the grain spreads a
           // mirrored light up and down much more than to the sides. so the ray of the eye goes on to the row of lights
           // beyond the wall, and only then asks how high it is there.
-          lit*=mix(.5,.85,paint);
+          // each mast stands over a pool of light, and the asphalt between two of them is darker.
+          lit*=mix(.22+.56*smoothstep(.25,1.,cloud),.9,.8*paint);
           vec3 look=normalize(world-cameraPosition);
           vec2 way=vec2(dot(look.xz,right),dot(look.xz,vec2(right.y,-right.x)));
           float hand=sign(way.x),turn=max(abs(way.x),.012),high=abs(look.y),low=pow(1.-high,6.);
           float grain=(.55+.45*rock.z)*(.75+.5*rubber)*(1.-.6*paint);
-          float on=min((28.-d*hand)/turn,260.),up=high*on/26.;
+          float on=min(max(.1,28.-d*hand)/turn,260.),up=high*on/26.;
           vec3 glow=texture2D(mirror,vec2((s+way.y*on)/lap,hand<0.?.25:.75)).rgb;
           lit+=glow*glow*low*grain*exp(-up*up)*.85;
           // the masts: one each 42 metres, first on the left and then on the right, 13.7 metres high.
-          float beside=(verge.y-1.6-d*hand)/turn,at0=hand<0.?0.:42.,there=s+way.y*beside;
+          float beside=max(.1,verge.y-1.6-d*hand)/turn,at0=hand<0.?0.:42.,there=s+way.y*beside;
           float miss=(84.*floor((there-at0)/84.+.5)+at0-there)*turn;
           float wide0=.35+.012*beside,rise=log(high*beside/13.7+.001);
           lit+=vec3(1.,1.02,1.05)*low*grain*step(0.,way.y)*step(beside,420.)*exp(-miss*miss/(wide0*wide0)-rise*rise*.55)*.55;

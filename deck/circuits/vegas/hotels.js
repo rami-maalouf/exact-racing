@@ -9,11 +9,11 @@ const looks = [
   // houses without a name of their own.
   { wash: [0.1, 0.085, 0.07], rooms: [1, 0.72, 0.42, 0.6], trim: [0, 0, 0] },
   { wash: [0.34, 0.22, 0.13], rooms: [1, 0.7, 0.38, 0.8], trim: [1.6, 0.9, 0.35] },
-  { wash: [0.3, 0.29, 0.28], rooms: [1, 0.83, 0.6, 0.75], trim: [1.2, 1.2, 1.3] },
+  { wash: [0.3, 0.29, 0.28], rooms: [1, 0.76, 0.48, 0.8], trim: [1.2, 1.2, 1.3] },
   { wash: [0.07, 0.11, 0.3], rooms: [0.85, 0.9, 1, 0.8], trim: [0.2, 0.5, 2.2] },
   { wash: [0.27, 0.07, 0.17], rooms: [1, 0.72, 0.5, 0.8], trim: [2.4, 0.3, 1.1] },
   { wash: [0.2, 0.13, 0.05], rooms: [1, 0.78, 0.36, 1.1], trim: [2, 1.3, 0.3] },
-  { wash: [0.05, 0.06, 0.08], rooms: [0.95, 0.88, 0.75, 1.25], trim: [0.5, 0.9, 1.3] },
+  { wash: [0.05, 0.06, 0.08], rooms: [1, 0.8, 0.55, 1], trim: [0.5, 0.9, 1.3] },
   { wash: [0.17, 0.08, 0.3], rooms: [0.95, 0.75, 1, 0.8], trim: [1.3, 0.3, 2.4] },
 ];
 // which look belongs to which place: the middle in metres, how far it reaches, and the look.
@@ -46,7 +46,7 @@ function rooms(random) {
   for (let r = 0; r < 32; r++)
     for (let c = 0; c < 32; c++) {
       const luck = random();
-      const lit = c % 16 === 7 ? 96 : luck < 0.07 ? 165 + 90 * random() : luck < 0.55 ? 34 + 44 * random() : 7 + 8 * random();
+      const lit = c % 16 === 7 ? 60 : luck < 0.06 ? 130 + 90 * random() : luck < 0.6 ? 20 + 26 * random() : 6 + 6 * random();
       const curtain = 0.25 + 0.6 * random();
       for (let y = 6; y < 26; y++)
         for (let x = 3; x < 29; x++) {
