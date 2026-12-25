@@ -66,11 +66,29 @@ To check the finished road we compared it with positions from the [OpenF1 feed](
 
 ## Suzuka
 
+![The Formula car behind Turn 9, about to dive below its own lap](suzuka.jpg)
+
 The lap crosses over itself. Behind Turn 9 the road dives below a bridge, and two and a half kilometres later you drive over that bridge at full speed, on the way from Spoon to 130R. The two roads are about 6.2 m apart.
 
 The first corner tightens as it goes, so the braking ends in the turn. The S curves climb the hill after it. Each one sets up the next, and a car that is late in the first is late in all of them. Turn 8 comes fast, on a narrow road, with gravel right behind the kerb of its exit. Then the road turns away below the bridge. The hairpin is the slowest place of the lap. The big wheel of the park stands behind the last corner, and you see it from the chicane on.
 
-Kerbs, walls, stands and the places of the boards come from the picture from the air. The names on the boards are our own.
+![The last curve, with the wheel of the park behind the stands](suzuka-home.jpg)
+
+### Sources and accuracy in Suzuka
+
+| Part | Where it comes from |
+| --- | --- |
+| Lap length, direction, start line and sectors | Published by the FIA for the race of 2026: 5,807 m, clockwise, 18 turns |
+| Course and edges of the road, kerbs, walls, gravel and asphalt | Read on the picture from the air, 0.5 m for a pixel |
+| Height of the road and of the land | Measured by laser on a 5 m grid |
+| Upper road on the bridge, 68 m | **Estimate.** The slope of both sides, carried across |
+| Places and plans of stands, pit building and halls | Read on the picture from the air. Their heights are estimates from photographs |
+| Light panels and marshal posts | Places published by the FIA |
+| Trees | Places and heights from the open canopy map. The kinds are a guess. Bushes stand by a rule on steep green banks |
+| Wheel, railway and houses of the park | Places read on the picture. The shapes are our own |
+| Lamps, loudspeakers and fences | Estimate. Photographs show them all around the lap |
+
+The names on the boards are our own.
 
 ## Dimensions and timing
 
@@ -140,7 +158,7 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
 | Las Vegas | 1:33.893 | 1:34.76 |
 | Monaco | 1:12.051 | 1:19.475 |
-| Suzuka | [1:28.778](https://api.openf1.org/v1/laps?session_key=11249&driver_number=12&lap_number=11) | 1:33.476 |
+| Suzuka | [1:28.778](https://api.openf1.org/v1/laps?session_key=11249&driver_number=12&lap_number=11) | [1:33.476](suzuka-time.jpg) |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
 
