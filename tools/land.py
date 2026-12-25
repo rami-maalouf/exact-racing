@@ -31,26 +31,32 @@ import forest  # the kinds of trees, in the order that the game knows them
 CELL = 2  # metres between the finest corners
 NEAR = 2048  # cells along one side of the square with fine data
 STEP = 16  # fine cells between two coarse samples outside it
-REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13, "montreal": 13}  # the whole square is 2 ** n cells wide
+REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13, "montreal": 13, "austin": 13}  # the whole square is 2 ** n cells wide
 STATION = 50  # metres of road that share one list of visible land
 BLOCK = 1500  # triangles that are drawn or left out together
 GAIN = 4  # the pictures store reflectance times this
-SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330}  # metres around the circuit in the near picture
-PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25}
+SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330, "austin": 330}  # metres around the circuit in the near picture
+PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
 NARROW = {"interlagos": 4}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
 # bare ground in the picture: over how many metres its tone runs, and how dark and bright it can be. the bowl of interlagos
-# holds old asphalt with clear edges and pale car parks.
-BARE = {"interlagos": (1.2, 0.07, 0.2)}
-FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51)}  # bearing and height of the sun over the survey plane. a laser makes no shade
-SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29)}  # the same for the sun of the game, from deck/light.js
+# holds old asphalt with clear edges, and the car parks of both are pale.
+BARE = {"interlagos": (1.2, 0.07, 0.2), "austin": (5, 0.13, 0.33)}
+FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56)}  # bearing and height of the sun over the survey plane. a laser makes no shade
+SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
+SMALL = {"austin": 0.006}  # the least height of a free tree as a share of its distance. low bushes dot the open country of austin. at most places 0.012
+GROVE = {name: k for k, name in enumerate(forest.sets["aurelia"]["kinds"])}  # the plants of a warm country, for austin
 SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roofs, and it does not part one crown from the next
 STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
-DRY = {"suzuka"}  # in march the grass of japan is still the straw of the winter, with some green at its roots
-WINTER = (1.16, 0.99, 0.6)  # its hue in photographs of that month, greyer than the dry grass of a summer
-BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": []}  # white stems beside the road: from, to, side
+# in march the grass of japan is still the straw of the winter, with some green at its roots, and the heat of the summer has
+# dried the grass of texas. its hue in photographs of that month, greyer than the dry grass of a summer in europe.
+DRY = {"suzuka": (1.16, 0.99, 0.6), "austin": (1.12, 1.03, 0.5)}
+WOODS = {"austin": (0.6, 0.62, 0.72)}  # low oaks stand apart, and the shade between them makes a wood darker than its crowns
+INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
+FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
+BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": [], "austin": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
@@ -64,6 +70,7 @@ MOWN = {"silverstone": 320}
 LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
+    "austin": [],
     "silverstone": [(0, 384, 34, 146.5), (2700, 2992, 21)],
     "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
     "interlagos": [],
@@ -542,11 +549,11 @@ def lively(reflectance, leaf, fresh):
     return reflectance + 0.75 * leaf[..., None] * ((reflectance @ [0.21, 0.72, 0.07])[..., None] * hue - reflectance)
 
 
-def withered(ground):
+def withered(ground, hue):
     """grass before its first weeks of growth. forests are darker than grass, and they stay as they are."""
     light = ground @ [0.21, 0.72, 0.07]
     share = np.interp(ground[..., 1] / np.maximum(ground[..., 0], 1e-4), (0.95, 1.2), (0, 0.8)) * np.interp(light, (0.03, 0.055), (0, 1))
-    return ground + share[..., None] * (1.12 * light[..., None] * np.array(WINTER) - ground)
+    return ground + share[..., None] * (1.12 * light[..., None] * np.array(hue) - ground)
 
 
 def store(file, reflectance, quality):
@@ -560,8 +567,10 @@ class Land:
     def __init__(self, key):
         self.key, spa = key, key == "spa"
         self.photo = Photograph(survey.CACHE / key / ("summer.jpg" if spa else "summer.tif"), key)
+        if key in INFRARED:
+            self.infrared = Photograph(survey.CACHE / key / INFRARED[key][0], key)
         if spa:
-            self.infrared, self.spring = (Photograph(survey.CACHE / key / name, key) for name in ("infrared.jpg", "spring.jpg"))
+            self.spring = Photograph(survey.CACHE / key / "spring.jpg", key)
         self.dark = np.percentile(linear(self.photo.levels[0].reshape(3, -1)[:, ::7]), 0.1, axis=1) * 0.9
         self.sky = Photograph(survey.CACHE / key / "satellite.tif", key)
         self.road, site, stands = circuit(key)
@@ -617,6 +626,8 @@ class Land:
 
     def grown(self, x, z, alive):
         """ground that is dark and alive under the open sky is a forest that is younger than the laser survey."""
+        if self.key == "austin":
+            return np.zeros(x.shape, bool)  # tools/austin/country.py found these bushes one by one
         seen, _, inside = self.seen_by_plane(x, z, CELL)
         dark = nd.gaussian_filter(seen.mean(-1), 1.5) < 0.8 * self.gloom
         free = shaded(np.where(self.above > 5, self.above, 0), FLIGHT[self.key]) < 2
@@ -634,6 +645,11 @@ class Land:
             r, g = np.moveaxis(linear(self.spring.at(x, z, 1.5)[0])[..., :2], -1, 0)
             leafy = (infrared - 0.31) / 0.1 + ((r - g) / (r + g) + 0.23) / 0.08
             return infrared - red > 0.2 * (infrared + red), leafy
+        if self.key == "austin":
+            # the grass of august is dry, and the trees are not. hardly one of them has needles.
+            near, inside = self.infrared.at(x, z, 1.5)
+            infrared, red = (np.where(inside, seen, sky) for seen, sky in zip(np.moveaxis(linear(near), -1, 0), (infrared, red)))
+            return infrared - red > 0.25 * (infrared + red), np.ones(x.shape, np.float32)
         if self.key in ("silverstone", "montreal"):
             # hardly a needle tree grows there. the island of montreal has maples, poplars and willows.
             return infrared - red > 0.2 * (infrared + red), np.ones(x.shape, np.float32)
@@ -725,7 +741,7 @@ class Land:
         looks = regard(eyes, station, station.max() + 1, trees, self.near, np.maximum(self.near, tops).astype(np.float32), self.x, self.z)
         near = looks.min(0)
         # from far away the roof of the forest is enough, first for the trees behind its edge.
-        seen = near * np.where(inside < 10, 0.012, 0.028) < trees[:, 3]
+        seen = near * np.where(inside < 10, SMALL.get(self.key, 0.012), 0.028) < trees[:, 3]
         trees, near, looks, inside = trees[seen], near[seen], looks[:, seen], inside[seen]
         away, met = cKDTree(self.road[:, :2]).query(trees[:, [0, 2]])
         trees[:, 4] = self.species(trees, near, met, random)
@@ -819,6 +835,13 @@ class Land:
             field = nd.gaussian_filter(random.standard_normal(self.dense.shape).astype(np.float32), 18)
             return self.at(field / field.std(), trees[:, 0], trees[:, 2])
         high, leafy, dice = trees[:, 3], trees[:, 4] > 0, random.random(len(trees))
+        front = (near < 54) & (depth < 6)
+        if self.key == "austin":
+            # round oaks, mesquites with thin grey leaves, and bushes under both.
+            thorn = np.where(patch() > 0.3, 0.7, 0.2)
+            kind = np.where(high < 2.6, GROVE["bush"], np.where(dice < np.where(high < 6.5, thorn, thorn / 3), GROVE["olive"], GROVE["oak"]))
+            print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in GROVE.items()}, flush=True)
+            return kind * 2 + ~front
         edge, larch, bare, white = depth < 5, patch() > (1.25 if self.key == "spa" else 0.95), patch() > 0.5, patch() > 0.8
         white |= self.open_edge(trees[:, 0], trees[:, 2]) & (dice < 0.85)
         kinds = KINDS | {name: KINDS[other] for name, other in STANDS_FOR.get(self.key, {}).items()}
@@ -831,7 +854,6 @@ class Land:
         )
         if self.key == "interlagos":
             kind[kind == KINDS["birch"]] = KINDS["maple"]  # no birch grows in são paulo
-        front = (near < 54) & (depth < 6)
         print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in KINDS.items()}, flush=True)
         return kind * 2 + ~front
 
@@ -853,17 +875,17 @@ class Land:
         # open grass that is darker than this lies in the shade. then how green the driest and the freshest grass is.
         grass = calm & (leaf > 0.5) & (self.above[::5, ::5][: len(x), : len(x)] < 0.5)
         self.gloom = 0.55 * np.median(light[grass])
-        self.fresh = np.quantile((seen[..., 1] / seen[..., 0])[grass & (light > self.gloom)], (0.05, 0.7))
+        self.fresh = np.quantile((seen[..., 1] / seen[..., 0])[grass & (light > self.gloom)], FRESH.get(self.key, (0.05, 0.7))[:2])
         print("  gloom", self.gloom.round(3), flush=True)
 
     def seen_by_plane(self, x, z, pace):
         """the linear light in the survey picture and the share of leaves in it."""
         photo, inside = self.photo.at(x, z, pace)
         seen = np.maximum(linear(photo) - self.dark, 0.002)
-        if self.key == "spa":
+        if self.key in INFRARED:
             # dry meadows are as grey as a road there, but only leaves shine in the infrared.
             infrared, red = np.moveaxis(linear(self.infrared.at(x, z, pace)[0])[..., :2], -1, 0)
-            leaf = ((infrared - red) / (infrared + red) - 0.12) / 0.15
+            leaf = ((infrared - red) / np.maximum(infrared + red, 1e-3) - INFRARED[self.key][1]) / 0.15
         else:
             leaf = ((3 * seen[..., 1] / seen.sum(-1) - 1) - 0.03) / 0.1
         return seen, np.clip(leaf, 0, 1), inside
@@ -879,7 +901,7 @@ class Land:
         fresh = np.maximum(np.interp(around[..., 1] / around[..., 0], self.fresh, (0, 1)), near(self.inside) > -1)
         # the strip beside the road is mown all summer.
         reach = MOWN.get(self.key, 8)
-        fresh = np.maximum(fresh, 0.9 * np.clip((reach - near(self.away)) / reach * 4, 0, 1))
+        fresh = np.maximum(fresh, FRESH.get(self.key, (0.9,))[-1] * np.clip((reach - near(self.away)) / reach * 4, 0, 1))
         colour = seen * np.exp(bare + (green - bare) * leaf[..., None])
         painted = colour[..., 0] > 1.3 * colour[..., 1]
         colour = lively(colour, leaf, fresh)

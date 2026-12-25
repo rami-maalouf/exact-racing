@@ -25,8 +25,8 @@ const wait = (phase) =>
     phase,
   );
 // how far the formula car and the road car go straight on from the grid, before they brake. the road car needs 205 m to
-// reach 162 km/h. the first turn of las vegas comes early, the road of interlagos bends at 320 m, and at 420 m the field
-// of austin moves right for turn one. in monaco and in montreal the road bends after some metres.
+// reach 162 km/h. the first turn of las vegas comes early, the road of interlagos bends at 320 m, and the one of austin
+// at 450 m. in monaco and in montreal the road bends after some metres.
 const runs = {
   spa: [290, 324],
   spielberg: [365, 365],
@@ -35,7 +35,7 @@ const runs = {
   silverstone: [230, 330],
   suzuka: [545, 545],
   interlagos: [180, 270],
-  austin: [385, 510],
+  austin: [440, 510],
   montreal: [30, 30],
 };
 function checkWarnings(t) {

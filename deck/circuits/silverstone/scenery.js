@@ -5,7 +5,7 @@ import { landscape } from "../landscape.js";
 import { bleacher } from "../grandstands.js";
 import { eventVillage } from "../landmarks.js";
 import { pitRoad } from "../paddock.js";
-import { hall, marshalPosts, screens, transport } from "../support.js";
+import { course, hall, marshalPosts, parked, screens, transport } from "../support.js";
 import { audience } from "../people.js";
 import { local } from "../kit.js";
 import { stand, stands } from "../sites.js";
@@ -157,18 +157,6 @@ function guests(ctx) {
   }
 }
 
-const spot = (x, z) => Math.floor(x / 5) * 4096 + Math.floor(z / 5);
-// the ground between the barriers and a little more.
-function course(track) {
-  const cells = new Set();
-  for (const p of track.points)
-    for (let d = -p.left.wall - 9; d < p.right.wall + 9; d += 2.5) {
-      const { x, z } = local(p, d);
-      cells.add(spot(x, z));
-    }
-  return cells;
-}
-
 // the lanes of the pits lie on the ground behind the barriers. in front of the garages wing.js and pitRoad() draw them.
 function pitLane(ctx, ground, line, level) {
   const { track, quad, paint, clear } = ctx;
@@ -194,23 +182,6 @@ function pitLane(ctx, ground, line, level) {
     colours.forEach((colour, k) => quad(colour, p.row[k], q.row[k], q.row[k + 1], p.row[k + 1]));
     if (i % 3 === 0) clear(p.p, 10, 12);
   }
-}
-
-// cars of the people who came. a park is full to its rim, with ways between the rows.
-function parked(ctx, ground, road, [x, z, h, length, depth], share) {
-  const { block, random, built } = ctx;
-  const paints = [0xd9dbdb, 0x1c1f22, 0x7b8186, 0x9b1e22, 0x24406e, 0x3a4044, 0xb8bcbf, 0x53646b];
-  const p = { x, z, h, y: 0 };
-  for (let side = 3 - depth / 2; side < depth / 2 - 2; side += 7.6)
-    for (let a = 2 - length / 2; a < length / 2 - 1; a += 2.7) {
-      if (random() > share) continue;
-      const q = { ...local(p, side, 0, a), h };
-      if (built(q.x, q.z) || road.has(spot(q.x, q.z))) continue;
-      q.y = ground(q.x, q.z);
-      const van = random() < 0.12;
-      block(q, 0, 0, 0.25, 4.3, van ? 1.5 : 0.62, 1.78, paints[Math.floor(random() * paints.length)], 0, 360);
-      block(q, 0.2, 0, van ? 1.75 : 0.87, van ? 3.9 : 2.3, 0.5, 1.6, van ? white : 0x20272d, 0, 360);
-    }
 }
 
 export async function build(ctx, [land, forest, bodies]) {

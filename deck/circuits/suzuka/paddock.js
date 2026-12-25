@@ -1,6 +1,6 @@
 import * as T from "../../three.js";
 import { local } from "../kit.js";
-import { hall, parked, transport } from "../support.js";
+import { hall, parkedRow, transport } from "../support.js";
 
 // the paddock lies between the pits and the s curves. the straight is the ruler for all of it: metres along the lap and
 // to its right, read from the picture from the air. heights are an estimate from photographs.
@@ -36,7 +36,7 @@ export function paddock(ctx, ground) {
   }
   for (const [s, side, count, full] of rows) {
     const { x, z } = at(s, side);
-    parked(ctx, ground, x, z, line.h + Math.PI / 2, count, full);
+    parkedRow(ctx, ground, x, z, line.h + Math.PI / 2, count, full);
   }
   // a house with a round end, and the way that leads to it from the pit building.
   const drum = new T.CylinderGeometry(0.5, 0.5, 1, 40),

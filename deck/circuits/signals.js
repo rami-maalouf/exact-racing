@@ -187,21 +187,24 @@ export function rostrum(ctx) {
 
 export function walls(ctx, sponsors, own) {
   const { track, quad } = ctx;
-  const panels = own ?? (ctx.signs ?? signs[track.key]).panels;
-  for (const [from, to, side, idx] of panels) {
+  const { panels = [], fit, followWall } = ctx.signs ?? signs[track.key];
+  // far from the road the wall has a corner at each station. a circuit can ask for boards that have theirs at the same places.
+  const pace = fit ? track.step : 2;
+  for (const [from, to, side, idx] of own ?? panels) {
     const corner = (r, y) => onRoad(r, side * ((side < 0 ? r.left : r.right).wall - 0.051), y);
+    const first = fit ? Math.round(from / pace) * pace : from;
     let way = (s) => s - from;
     // outside a tight bend a wall is up to 2.5 times as long as the lap beside it. there its letters follow the wall.
-    if (ctx.signs?.followWall) {
+    if (followWall) {
       const ways = [0];
-      for (let s = from; s < to; s += 2) ways.push(ways.at(-1) + corner(track.at(s), 0).distanceTo(corner(track.at(s + 2), 0)));
-      way = (s) => ways[Math.round((s - from) / 2)];
+      for (let s = first; s < to; s += pace) ways.push(ways.at(-1) + corner(track.at(s), 0).distanceTo(corner(track.at(s + pace), 0)));
+      way = (s) => ways[Math.round((s - first) / pace)];
     }
     const count = Math.round(way(to) / 9);
     const u = (s) => (way(s) / way(to)) * count * -side;
-    for (let s = from; s < to; s += 2) {
+    for (let s = first; s < to; s += pace) {
       const p = track.at(s),
-        q = track.at(s + 2);
+        q = track.at(s + pace);
       const height = side > 0 && s < 281 ? 1.13 : 0.94;
       quad(
         sponsors[idx],
@@ -211,7 +214,7 @@ export function walls(ctx, sponsors, own) {
         corner(p, height),
         u(s),
         0,
-        u(s + 2) - u(s),
+        u(s + pace) - u(s),
         1,
       );
     }

@@ -9,8 +9,9 @@ import { turf } from "./turf.js";
 // the colour of the gravel, which comes from a quarry nearby.
 const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
 
-// a place can have a street of its own: glsl for its paint, and for the light under a roof.
-function surface({ track, texture, land, mirror, paintwork, street = { head: "", paint: "", light: "" } }) {
+// a place can have a street of its own: glsl for its paint, and for the light under a roof. and it can paint
+// its kerbs and the ground behind them: glsl, and the pictures that it reads.
+function surface({ track, texture, land, mirror, paintwork, coat = {}, street = { head: "", paint: "", light: "" } }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -23,6 +24,7 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
       lap: { value: track.length },
       turns: { value: Math.round(track.length / 82) },
       gravel: { value: new T.Vector3(...quarry[track.key]) },
+      ...coat.uniforms,
       // the lights beside a street at night, see deck/circuits/vegas/signs.js.
       ...(mirror && { mirror: { value: mirror } }),
       // the painted fields beside the bends, see deck/circuits/interlagos/paint.js.
@@ -80,6 +82,7 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
       #else
         #define FRESH .45
       #endif
+      ${coat.head ?? ""}
       ${street.head}
       // a bed of gravel. rakes leave furrows along the road, the ground below has soft
       // waves, and cars that came off have ploughed through it. at holds the metres along
@@ -312,6 +315,7 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
               slab=mix(slab,yellow,clamp(.5-(abs(mod(s,8.)-5.)-1.)/far,0.,1.));
               slab=mix(concrete,slab,step(.5,finish.y));
             #endif
+            ${coat.kerb ?? ""}
             lit=mix(slab,concrete,.75*chip)*(.8+.2*rock.z)*(.86+.2*block+.05*rib)*(1.-.7*joint)*(1.-.6*scuff);
             lit=mix(lit,vec3(.15,.12,.08),.55*smoothstep(.72,1.,u));
             lean.x=.2*cos(tooth)*sharp;
@@ -372,6 +376,7 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
             #else
               runoff=green;
             #endif
+            ${coat.ground ?? ""}
             if (start>0.&&d*PITS>0.&&dist<300.&&dist>-58.) runoff=colour;
             lit=mix(runoff,concrete*.6,.8*(1.-smoothstep(.35,.95,plate.z+.5*used.b-.25)))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
             polish=.3;
@@ -570,7 +575,12 @@ const nets = {
   // every photograph of the lap shows these posts.
   suzuka: () => true,
   interlagos: (s) => s < 700 || (s > 1290 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
-  austin: (s) => s < 1510 || s > 2080,
+  // the laser points of 2017 have them here, first on the left and then on the right.
+  austin: (s, side) =>
+    (side < 0
+      ? [[0, 608], [714, 896], [1080, 1280], [1400, 1480], [1796, 1880], [2942, 2962], [3166, 3760], [3818, 4004], [4114, 4198], [4386, 4478], [5068, 5300], [5418, 5514]]
+      : [[0, 1212], [1336, 1394], [1412, 1730], [1860, 1890], [1928, 2576], [2610, 3784], [3866, 3936], [4152, 4244], [4306, 4360], [4384, 5056], [5240, 5348], [5472, 5514]]
+    ).some(([from, to]) => s >= from && s < to),
   montreal: (s) => s < 1510 || s > 2080,
 };
 const walls = {
@@ -578,6 +588,14 @@ const walls = {
   spielberg: (s) => s < 300,
   silverstone: (s) => s < 385 || (s > 2640 && s < 3005),
   interlagos: (s) => s < 355 || s > 4140,
+  austin: (s) => s < 424 || s > 5396,
+};
+// where cushions stand before a wall that lies far from the road. a circuit without a row has them at all of these walls.
+const soft = {
+  // at the end of each straight. everywhere else photographs show bare steel.
+  austin: (s, side) =>
+    (side < 0 ? [[1560, 1652], [4900, 4960]] : [[604, 724], [2560, 2690], [3776, 3868], [4286, 4372], [5036, 5114], [5336, 5426]])
+      .some(([from, to]) => s >= from && s < to),
 };
 
 // inside its bowl interlagos has no fence, so a driver sees the rest of the lap over the rails.
@@ -630,9 +648,10 @@ export async function barriers(ctx) {
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||
-        nets[track.key]?.(s);
+        nets[track.key]?.(s, sign);
       const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
-      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[striped(s, sign) ? Math.floor(s / 6) % 2 : 0];
+      const far = !pits && (edge.gravel > 0.5 || edge.wall > 15) && (soft[track.key]?.(s, sign) ?? true),
+        cushion = far && cushions[striped(s, sign) ? Math.floor(s / 6) % 2 : 0];
       const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
