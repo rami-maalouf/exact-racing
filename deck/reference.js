@@ -1,5 +1,6 @@
 import { readFrame } from "./chassis.js";
 import { playback, recorder } from "./recording.js";
+import { fetchRoad } from "./roads.js";
 import { physics } from "./session.js";
 import { soloGame } from "./solo.js";
 import { circuit } from "./track.js";
@@ -9,11 +10,11 @@ const pause = () => new Promise((resolve) => setTimeout(resolve));
 
 // the same rust drivers that race against the player, alone on a clear track.
 // their lap carries every channel, so nothing in a comparison is ever empty.
-export function drive(module, key, model) {
+export function drive(module, road, key, model) {
   const track = circuit(key);
   const game = soloGame(module);
   const capture = recorder();
-  game.launch(key, { model, trial: true }, true);
+  game.launch(road, { model, trial: true }, true);
   let state;
   return {
     // returns the finished recording, or nothing while there is more to run.
@@ -38,7 +39,7 @@ export function reference(key, model) {
   const id = key + ":" + model;
   if (!cache.has(id)) {
     const result = (async () => {
-      const lap = drive(await physics(), key, model);
+      const lap = drive(await physics(), await fetchRoad(key), key, model);
       for (;;) {
         const done = lap.run(10);
         if (done) return done;

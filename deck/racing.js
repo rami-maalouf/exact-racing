@@ -11,6 +11,7 @@ import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
+import { fetchRoad, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
@@ -178,7 +179,7 @@ async function prepare(id, key = track.key) {
   const name = (asked = key + "/" + id);
   if (prepared !== name) prepared = undefined;
   try {
-    await (await renderer).prepare(id, key);
+    await Promise.all([renderer.then((view) => view.prepare(id, key)), fetchRoad(key)]);
     if (seq === prepareSeq) prepared = name;
   } catch (error) {
     // the loop asks again after a while.
@@ -508,13 +509,12 @@ function act(id) {
     case "watch":
       if (options.sound) engine.start();
       if (solo) {
-        solo.launch(track.key, options, id === "watch");
+        solo.launch(road(track.key), options, id === "watch");
         document.activeElement?.blur();
         break;
       }
-      const model = test("selected-car");
-      model.value = options.model;
-      model.dispatchEvent(new Event("input", { bubbles: true }));
+      give("selected-car", options.model);
+      give("road", text(road(track.key)));
       test("venue-" + track.key).click();
       send(
         (id === "watch" ? "demo-" : "") +
@@ -591,13 +591,14 @@ garage.addEventListener("pointermove", (event) => {
 garage.addEventListener("lostpointercapture", (event) => {
   if (turning?.id === event.pointerId) turning = undefined;
 });
-function analog(held) {
-  const field = test("analog");
-  const value = options.setup.packet(held);
+// a hidden field of the page carries a value into the simulation.
+function give(name, value) {
+  const field = test(name);
   if (!field || field.value === value) return;
   field.value = value;
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
+const analog = (held) => give("analog", options.setup.packet(held));
 function release() {
   online?.release();
   solo?.input.release();
@@ -699,6 +700,8 @@ function status(s) {
   if (phase !== previousPhase) {
     // a pedal held on the grid must carry through the green light.
     if (phase !== "racing" || previousPhase !== "grid") release();
+    // the simulation has read the road once the cars stand on it. so much text would slow down every frame.
+    if (phase !== "menu") give("road", "");
     $("#loading").hidden = true;
     garage.hidden = phase !== "menu";
     if (garage.hidden) {

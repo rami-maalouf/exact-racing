@@ -4,6 +4,7 @@ import { maxRunBytes, pack, unpack } from "../deck/archive.js";
 import { readFrame, tread, tyreWindow } from "../deck/chassis.js";
 import { playback, recorder } from "../deck/recording.js";
 import { drive } from "../deck/reference.js";
+import { fetchRoad, road } from "../deck/roads.js";
 import { bestRun, recordKey, sameEvent } from "../deck/runs.js";
 import { driverSetup } from "../deck/setup.js";
 import { soloGame } from "../deck/solo.js";
@@ -11,6 +12,7 @@ import { circuits } from "../deck/track.js";
 import { vehicles } from "../deck/models.js";
 
 const module = await WebAssembly.compile(await Bun.file(new URL("../deck/grid.wasm", import.meta.url)).arrayBuffer());
+await Promise.all(circuits.map(({ key }) => fetchRoad(key)));
 const store = (value) => ({
   value,
   getItem() { return this.value ?? null; },
@@ -20,7 +22,7 @@ const store = (value) => ({
 describe("lap analysis", () => {
   for (const track of circuits) {
     test(track.key + " splits into corners that add up to the lap", () => {
-      const lap = drive(module, track.key, "gt3").run(60000);
+      const lap = drive(module, road(track.key), track.key, "gt3").run(60000);
       const laps = [0, 1].map((i) => trace(lap, i, track));
       const list = segments(track, laps[1]);
       expect(list.length).toBe(corners(track).length);
@@ -55,7 +57,7 @@ describe("lap analysis", () => {
 // hold the car on the published line at a share of the target speed.
 function cruise(setup, share, seconds) {
   const game = soloGame(module, setup);
-  game.launch("aurelia", { model: "gt3", trial: true });
+  game.launch(road("aurelia"), { model: "gt3", trial: true });
   const capture = recorder();
   let state;
   for (let i = 0; i < seconds * 60; i++) {
@@ -91,7 +93,7 @@ test("the screen and the simulation agree on where each tyre works best", () => 
   const game = soloGame(module);
   for (const { id } of vehicles) {
     // tyre blankets leave the tread six degrees inside its window.
-    game.launch("aurelia", { model: id, trial: true });
+    game.launch(road("aurelia"), { model: id, trial: true });
     expect([id, tread(readFrame(game.frame).cars[0], "FL")]).toEqual([id, expect.closeTo(tyreWindow(id)[0] + 6, 1)]);
   }
 });
@@ -99,7 +101,7 @@ test("the screen and the simulation agree on where each tyre works best", () => 
 test("a manual gearbox changes only when asked", () => {
   const setup = { aids: "off", gears: true, lever: 0 };
   const game = soloGame(module, setup);
-  game.launch("spa", { model: "gt3", trial: true });
+  game.launch(road("spa"), { model: "gt3", trial: true });
   const drive = (seconds, pedal) => {
     for (let i = 0; i < seconds * 60; i++) game.advance(1 / 60 + 1e-9, [0, pedal]);
     return readFrame(game.frame);
@@ -117,7 +119,7 @@ test("a manual gearbox changes only when asked", () => {
 });
 
 test("a run keeps its tyre channels through storage and names its setup", () => {
-  const { run } = drive(module, "aurelia", "formula").run(60000);
+  const { run } = drive(module, road("aurelia"), "aurelia", "formula").run(60000);
   expect(run).toMatchObject({ physics: 3, detail: 1, manual: false, recorded: true });
   const { state, capture } = cruise({ aids: "sport", gears: false, lever: 0 }, 0.6, 4);
   const track = circuits[0];

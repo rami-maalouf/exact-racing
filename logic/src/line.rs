@@ -47,8 +47,8 @@ impl Line {
 
     pub(crate) fn plan(course: &'static Circuit, model: Model) -> Self {
         let spec = model.spec();
-        if let Some(paths) = course.paths {
-            let offsets = paths[model as usize];
+        if let Some(paths) = &course.paths {
+            let offsets = &paths[model as usize];
             // running two abreast leaves less track for each car. plan a
             // second speed profile so braking starts before a contested apex.
             assert_eq!(offsets.len(), course.rows.len());
@@ -371,10 +371,11 @@ mod tests {
     #[test]
     fn a_plan_can_hold_for_a_shorter_cut_and_the_first_circuits_keep_theirs() {
         assert!([&AURELIA, &SPA, &SPIELBERG].iter().all(|c| c.cut == 1.));
-        let c = &MONTREAL;
-        let whole = Circuit::new(c.id, c.key, c.step, c.start, c.sectors, c.paths, c.rows);
-        let whole: &'static Circuit = Box::leak(Box::new(whole));
-        let speeds = |s| [c, whole].map(|c| c.plan(Model::G63).at(s).speed);
+        let file = include_bytes!("../roads/montreal.road");
+        let whole = Box::leak(Box::new(Circuit::read(MONTREAL.id, file)));
+        whole.cut = 1.;
+        let whole: &'static Circuit = whole;
+        let speeds = |s| [*MONTREAL, whole].map(|c| c.plan(Model::G63).at(s).speed);
         // the last chicane asks for more care, and the straight before it for none.
         let [careful, quick] = speeds(3_925.);
         assert!((0.8..0.99).contains(&(careful / quick)), "{careful} {quick}");

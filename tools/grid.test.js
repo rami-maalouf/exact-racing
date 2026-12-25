@@ -9,13 +9,15 @@ import { raceBook } from "../deck/runs.js";
 import { driverInput, session } from "../deck/session.js";
 import { soloGame } from "../deck/solo.js";
 import { playback } from "../deck/recording.js";
+import { fetchRoad, lay, nameOf, road, text } from "../deck/roads.js";
 import { circuit, circuits } from "../deck/track.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
+await Promise.all(courses.map(fetchRoad));
 
 function driveTrial(track, car, pad, fixedTicks) {
   const game = soloGame(wasm);
-  game.launch(track.key, { model: car, trial: true });
+  game.launch(road(track.key), { model: car, trial: true });
   const decide = testDriver(track, { car, pace: 0.97, pad, paced: true });
   const device = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 8 }, () => ({ value: 0 })) };
   game.advance(3 + 1 / 60, [0, 1]);
@@ -61,7 +63,7 @@ describe("unassisted road car trials", () => {
     const game = soloGame(wasm);
     const speed = (car) => Math.hypot(car.speed, car.lateral) * 3.6;
     function exitSpeed(pressure) {
-      game.launch("spielberg", { model: "touring", trial: true });
+      game.launch(road("spielberg"), { model: "touring", trial: true });
       const current = () => JSON.parse(game.frame).cars[0];
       game.advance(3, [0, 1]);
       for (let tick = 0; tick < 600 && speed(current()) < 160; tick++) game.advance(1 / 60, [0, 1]);
@@ -102,8 +104,8 @@ describe("webgl without a webgpu world", () => {
     expect(read().phase).toBe("menu");
     for (const { id: model } of vehicles) {
       const formula = model === "formula";
-      const room = grid(wasm, "aurelia", formula, 2, model);
-      solo.launch("aurelia", { formula, model, trial: true });
+      const room = grid(wasm, road("aurelia"), formula, 2, model);
+      solo.launch(road("aurelia"), { formula, model, trial: true });
       expect(read().model).toBe(model);
       solo.input.key("KeyW", true);
       room.control(0, 1, 0, 1, false);
@@ -138,13 +140,13 @@ describe("webgl without a webgpu world", () => {
       const held = [0, 0];
       const read = () => JSON.parse(solo.frame);
       for (const formula of [false, true]) {
-        solo.launch(venue, { formula, trial: false }, true);
+        solo.launch(road(venue), { formula, trial: false }, true);
         expect(read().cars).toHaveLength(4);
         solo.advance(4, held);
         solo.action("auto");
         expect(read().auto).toBe(false);
         expect(read().assisted).toBe(true);
-        solo.launch(venue, { formula, trial: true }, true);
+        solo.launch(road(venue), { formula, trial: true }, true);
         solo.advance(460, held);
         expect(read().circuit).toBe(venue);
         expect(read().phase).toBe("finished");
@@ -174,7 +176,7 @@ test("keyboard controls override only the corresponding analogue input", () => {
 });
 
 test("prediction responds before acknowledgment and never awards an unconfirmed finish", () => {
-  const field = grid(wasm, "aurelia", true, 2);
+  const field = grid(wasm, road("aurelia"), true, 2);
   const requests = [];
   const round = session(wasm, { circuit: "aurelia", formula: true, roster: [{}, {}], slot: 1 },
     msg => requests.push(msg));
@@ -204,16 +206,28 @@ test("prediction responds before acknowledgment and never awards an unconfirmed 
   expect(replay.at(run.time).cars[0].finish).toBe(run.time);
 });
 
-test("a room numbers the circuits like the simulation", () => {
+test("every circuit has a road, and the page packs it as it stands in the simulation", async () => {
   expect(courses).toEqual(circuits.map((t) => t.key));
+  for (const key of courses) {
+    const file = await Bun.file(`logic/roads/${key}.road`).bytes();
+    expect(nameOf(file)).toBe(key);
+    expect(Buffer.compare(road(key), file)).toBe(0);
+    expect(text(file) === Buffer.from(file).toString("base64")).toBe(true);
+  }
+});
+
+test("a module numbers its roads in the order in which they come, after the coast", () => {
+  const sim = new WebAssembly.Instance(wasm).exports;
+  const order = ["spa", "aurelia", "monaco", "spa", "vegas", "monaco"];
+  expect(order.map((key) => lay(sim, road(key)))).toEqual([1, 0, 2, 1, 3, 2]);
 });
 
 describe("network physics", () => {
   for (const course of courses) {
     for (const formula of [true, false]) {
       test(course + (formula ? " formula" : " gt") + " restores the entire field, including contact", () => {
-        const room = grid(wasm, course, formula, 4);
-        const browser = grid(wasm, course, formula, 4);
+        const room = grid(wasm, road(course), formula, 4);
+        const browser = grid(wasm, road(course), formula, 4);
         const launch = room.snapshot();
         expect(launch[0]).toBe(-180);
         expect(ranking(launch).map(r => r.slot)).toEqual([0, 1, 2, 3]);
@@ -245,7 +259,7 @@ describe("network physics", () => {
   }
 
   test("finish order uses actual line crossings and split clocks stay independent", () => {
-    const sim = grid(wasm, "spa", true, 2);
+    const sim = grid(wasm, road("spa"), true, 2);
     const start = sim.snapshot(180);
     for (const base of [2, 2 + width]) {
       start[base] = 14008 - (base === 2 ? 4 : 2);

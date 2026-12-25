@@ -113,7 +113,7 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
-                let mut o = grand_prix(track.key, model == Model::Formula, trial);
+                let mut o = grand_prix(&track.key, model == Model::Formula, trial);
                 o.vehicle = model.id().into();
                 o.automatic = false;
                 let mut race = Race::grid(&o);
@@ -176,7 +176,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
     ] {
         for formula in [true, false] {
             for trial in [true, false] {
-                let o = grand_prix(track.key, formula, trial);
+                let o = grand_prix(&track.key, formula, trial);
                 let mut race = Race::grid(&o);
                 let start = race.cars[0];
                 assert_eq!(start.circuit().key, track.key);
@@ -238,7 +238,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
         (&AUSTIN, 10.),
         (&MONTREAL, 10.),
     ] {
-        let mut o = grand_prix(track.key, true, true);
+        let mut o = grand_prix(&track.key, true, true);
         let mut race = Race::grid(&o);
         o.automatic = false;
         race.ticks = COUNTDOWN;
@@ -304,10 +304,10 @@ fn cars_on_the_two_roads_of_a_crossing_never_meet() {
 #[test]
 fn production_grids_can_finish_without_cutting_corners_or_contact() {
     let mut failures = 0;
-    for track in crate::track::CIRCUITS {
+    for track in crate::track::CIRCUITS.iter() {
         for model in [Model::Gt3, Model::Touring, Model::M3, Model::G63] {
             for trial in [true, false] {
-                let mut o = grand_prix(track.key, false, trial);
+                let mut o = grand_prix(&track.key, false, trial);
                 o.vehicle = model.id().into();
                 let mut race = Race::grid(&o);
                 let mut max_speed = 0f32;

@@ -1,6 +1,6 @@
 use crate::line::{Line, wrap};
 use crate::models::Model;
-use crate::track::{AURELIA, CIRCUITS};
+use crate::track;
 use crate::vehicle::{Car, Spec};
 use exact_game::Vec2;
 use std::sync::OnceLock;
@@ -17,7 +17,7 @@ pub struct Verge {
 }
 
 impl Verge {
-    const fn new([wall, kerb, rise, paved, gravel, strip]: [f32; 6]) -> Self {
+    fn new([wall, kerb, rise, paved, gravel, strip]: [f32; 6]) -> Self {
         Self {
             wall,
             kerb,
@@ -54,26 +54,6 @@ pub struct Station {
     pub right: Verge,
 }
 
-pub const fn station(
-    [x, z, h, bend, y, grade, sag, bank, half]: [f32; 9],
-    left: [f32; 6],
-    right: [f32; 6],
-) -> Station {
-    Station {
-        x,
-        z,
-        h,
-        bend,
-        y,
-        grade,
-        sag,
-        bank,
-        half,
-        left: Verge::new(left),
-        right: Verge::new(right),
-    }
-}
-
 impl Station {
     pub fn side(self, offset: f32) -> Verge {
         if offset < 0. { self.left } else { self.right }
@@ -101,12 +81,12 @@ impl Station {
 
 pub struct Circuit {
     pub id: u8,
-    pub key: &'static str,
+    pub key: String,
     pub step: f32,
     pub start: f32,
     pub sectors: [f32; 2],
-    pub rows: &'static [Station],
-    pub paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
+    pub rows: Vec<Station>,
+    pub paths: Option<[Vec<f32>; Model::ALL.len()]>,
     // the part of the brake that the plan leaves out at the full side load of a turn.
     pub ease: f32,
     // people use less of a wide road than the line does, so the plan leaves them the grip for a tighter bend.
@@ -117,6 +97,56 @@ pub struct Circuit {
 }
 
 impl Circuit {
+    // a file begins with the name of its circuit, in sixteen bytes.
+    pub fn name(file: &[u8]) -> &str {
+        let name = file[..16].split(|&letter| letter == 0).next();
+        std::str::from_utf8(name.unwrap_or_default()).expect("the name of a circuit")
+    }
+
+    // after the name come numbers of four bytes: a few about the lap, then one column after the other over all stations.
+    // tools/track.mjs writes them.
+    pub fn read(id: u8, file: &[u8]) -> Self {
+        let mut numbers = file[16..]
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let mut next = || numbers.next().expect("a whole road");
+        let [count, lines, step, start, first, second, ease, cut, wide] =
+            std::array::from_fn(|_| next());
+        let mut column = || (0..count as usize).map(|_| next()).collect();
+        let columns: [Vec<f32>; 21] = std::array::from_fn(|_| column());
+        let rows = (0..count as usize).map(|i| {
+            let middle: [f32; 9] = std::array::from_fn(|c| columns[c][i]);
+            let [x, z, h, bend, y, grade, sag, bank, half] = middle;
+            let side = |from: usize| Verge::new(std::array::from_fn(|c| columns[from + c][i]));
+            Station {
+                x,
+                z,
+                h,
+                bend,
+                y,
+                grade,
+                sag,
+                bank,
+                half,
+                left: side(9),
+                right: side(15),
+            }
+        });
+        Self {
+            id,
+            key: Self::name(file).to_owned(),
+            step,
+            start,
+            sectors: [first, second],
+            rows: rows.collect(),
+            paths: (lines > 0.).then(|| std::array::from_fn(|_| column())),
+            ease,
+            wide: wide > 0.,
+            cut,
+            plans: Default::default(),
+        }
+    }
+
     // how far ahead a pilot watches the others. between the walls of a street nobody can leave the road, so there
     // they have to see a car that stands from the end of a long straight.
     pub fn sight(&self) -> f32 {
@@ -133,48 +163,6 @@ impl Circuit {
             })
     }
 
-    pub const fn new(
-        id: u8,
-        key: &'static str,
-        step: f32,
-        start: f32,
-        sectors: [f32; 2],
-        paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
-        rows: &'static [Station],
-    ) -> Self {
-        Self {
-            id,
-            key,
-            step,
-            start,
-            sectors,
-            paths,
-            rows,
-            ease: 0.,
-            wide: false,
-            cut: 1.,
-            plans: [const { OnceLock::new() }; Model::ALL.len()],
-        }
-    }
-    pub const fn easing(mut self, ease: f32) -> Self {
-        self.ease = ease;
-        self
-    }
-    pub const fn wide(mut self) -> Self {
-        self.wide = true;
-        self
-    }
-    pub const fn cutting(mut self, cut: f32) -> Self {
-        self.cut = cut;
-        self
-    }
-    pub fn named(key: &str) -> &'static Self {
-        CIRCUITS
-            .iter()
-            .copied()
-            .find(|c| c.key == key)
-            .unwrap_or(&AURELIA)
-    }
     // a street has its barriers at the edge of the road.
     pub fn street(&self) -> bool {
         let beside = |r: &Station| r.left.wall.min(r.right.wall) - r.half;
@@ -184,7 +172,7 @@ impl Circuit {
         let model = model.into();
         self.plans[model as usize].get_or_init(|| Line::plan(self, model))
     }
-    pub const fn length(&self) -> f32 {
+    pub fn length(&self) -> f32 {
         self.rows.len() as f32 * self.step
     }
     pub fn split(&self, index: usize) -> f32 {
@@ -225,7 +213,7 @@ impl Circuit {
 
 impl Car {
     pub(crate) fn circuit(&self) -> &'static Circuit {
-        CIRCUITS[self.venue as usize]
+        track::numbered(self.venue)
     }
     pub(crate) fn road(&self) -> Station {
         self.circuit().at(self.s)

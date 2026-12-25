@@ -19,6 +19,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/between.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/grid.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/chassis.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/roads.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/track.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/gp.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/spa.js"}},

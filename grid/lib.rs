@@ -30,7 +30,7 @@ struct Grid {
 
 impl Grid {
     fn new(venue: usize, model: Model, count: usize) -> Self {
-        let track = track::CIRCUITS[venue];
+        let track = track::numbered(venue as u8);
         Self {
             model,
             count,
@@ -163,6 +163,21 @@ impl Grid {
 
 thread_local! {
     static RACE: RefCell<Grid> = RefCell::new(Grid::new(0, Model::Vector, 2));
+    static FILE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+// a road arrives as a file. who brings it writes it into this place, and lay() tells the number of its circuit.
+#[no_mangle]
+pub extern "C" fn road(bytes: usize) -> *mut u8 {
+    FILE.with_borrow_mut(|file| {
+        *file = vec![0; bytes];
+        file.as_mut_ptr()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn lay() -> usize {
+    FILE.with_borrow_mut(|file| track::lay(&std::mem::take(file)).id as usize)
 }
 
 #[no_mangle]

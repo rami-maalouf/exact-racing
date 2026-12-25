@@ -182,7 +182,7 @@ Run `uv run tools/stands.py` to regenerate both buildings with Blender 5.3. Set 
 
 When the scenery or the light of a garage changes, run `bun run stills`. It takes a small, soft picture of each garage, which a player sees until the scene is ready. The glass of the stands mirrors the sky of the circuit.
 
-After changing the road or verges, run `uv run tools/apex.py`, then `bun tools/track.mjs`. The [generator](../tools/track.mjs) checks both boundaries for intersections and refuses stale paths. `bun run test` checks geometry, grip over crests, lap timing, both cars in both sessions, resets and traffic passing a stationary player.
+After changing the road or verges, run `uv run tools/apex.py`, then `bun tools/track.mjs`. The [generator](../tools/track.mjs) checks both boundaries for intersections and refuses stale paths. It writes the road of each circuit to a file of its own in `logic/roads/`, and a packed copy for the page to `deck/roads/`. The page fetches the file of the chosen circuit and [gives it to the simulation](../deck/roads.js), alone and in a room. The [reader](../logic/src/course.rs) finds the same numbers in it as the generator wrote. `bun run test` checks geometry, grip over crests, lap timing, both cars in both sessions, resets and traffic passing a stationary player.
 
 For a live check, run `FULL=1 bun run test:circuits` with the game open. This exercises the garage and both classes through the finish. The following checks use the same public keyboard and controller inputs as a player, with a test driver outside the game aiming for 97% of the guide speed. The controller run hides the guide.
 

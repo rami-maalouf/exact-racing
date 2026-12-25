@@ -1,6 +1,7 @@
 import { aidIndex } from "./chassis.js";
 import { vehicleId, vehicle } from "./models.js";
-import { courses, hz } from "./grid.js";
+import { hz } from "./grid.js";
+import { lay } from "./roads.js";
 import { driverInput } from "./session.js";
 
 // webgl draws the track on every browser. if the host cannot launch its
@@ -27,9 +28,8 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     publish();
   }
 
-  function launch(circuit, options, demo = false) {
-    venue = courses.indexOf(circuit);
-    if (venue < 0) throw Error("Unknown circuit");
+  function launch(road, options, demo = false) {
+    venue = lay(sim, road);
     modelIndex = vehicle(vehicleId(options)).index;
     trial = options.trial;
     automatic = demo;
@@ -62,6 +62,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     publish(ticks, ...input.read(held));
   }
 
+  // the coast is always in the module, as number 0.
   venue = 0;
   modelIndex = 0;
   action("menu");
