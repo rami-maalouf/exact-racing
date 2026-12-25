@@ -18,7 +18,37 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # the drivers of these cars cannot brake as hard in a turn as the point mass
 # does. with this share of its grip the line keeps braking and turning apart.
-TRAIL = {"silverstone": {"vector": 0.6, "g63": 0.6}}
+TRAIL = {
+    "silverstone": {"vector": 0.6, "g63": 0.6},
+    "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+}
+# a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
+FLOW = {
+    # at turn 8 and in 130r the cars turn in at speed, without a brake before it.
+    "suzuka": 10,
+    # turns 3 to 6 change the side four times in 450 m.
+    "austin": 10,
+}
+# a tall car rolls before it turns. this many metres more stay free at both edges of the road.
+ROOM = {
+    "suzuka": {"g63": 1.2},
+    # the bump behind turn 5 lifts the car, and it runs 0.1 m wide there.
+    "austin": {"formula": 0.3, "g63": 1.2},
+}
+# a part of the road only: from and to along the lap, and how far to the left and to the right.
+LANES = {
+    "suzuka": [
+        # the white line of the pit exit. before it the line passes left of the last place on the grid, where a car can stand.
+        (215, 610, -20, -1.6),
+        # the exits of turn 8, turn 9 and 130r. gravel or grass begins behind the kerb there, so the line keeps off the kerb.
+        (2318, 2400, -3.4, 20),
+        (2480, 2560, -3.4, 20),
+        (5020, 5175, -20, 3.4),
+    ],
+    # the line passes left of the last place on the grid, where a car can stand.
+    "austin": [(225, 305, -20, -1)],
+}
 
 
 def periodic(x, y, u):
@@ -28,10 +58,10 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, trail=1):
+def trajectory(raw, model, cars, trail=1, flow=1, room=0, lanes=()):
     formula = model == "formula"
     car = cars.get(model)
-    spacing, apex, margin = 4, 0.65, 1.25
+    spacing, apex, margin = 4, 0.65, 1.25 + room
     N = len(raw)
     n = round(N * 2 / spacing)
     xs = np.arange(N) / N
@@ -55,6 +85,9 @@ def trajectory(raw, model, cars, trail=1):
         return sample(width + apex * gauss(usable, 3, mode="wrap"))
 
     lo, hi = -bound("left"), bound("right")
+    for start, end, left, right in lanes:
+        inside = (x * N * 2 > start) & (x * N * 2 < end)
+        lo[inside], hi[inside] = np.maximum(lo[inside], left), np.minimum(hi[inside], right)
     # solve position and kinetic energy together on a closed ring. a change
     # to a single corner can affect braking far back down the previous straight.
     opt = ca.Opti()
@@ -119,9 +152,9 @@ def trajectory(raw, model, cars, trail=1):
     # discourage sudden curvature, steering and pedal changes at the limit.
     loss = (
         ca.sumsqr(1e2 * curve) * spacing * 0.00008
-        + ca.sumsqr(100 * delta(curve)) * 0.002 * (4 / spacing) ** 2
+        + ca.sumsqr(100 * delta(curve)) * 0.002 * flow * (4 / spacing) ** 2
     )
-    loss += ca.sumsqr(delta(lat)) * 0.08 * (4 / spacing) + ca.sumsqr(
+    loss += ca.sumsqr(delta(lat)) * 0.08 * min(flow, 8) * (4 / spacing) + ca.sumsqr(
         delta(accel)
     ) * 0.022 * (4 / spacing)
     opt.minimize(lap + loss)
@@ -160,7 +193,8 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            offset = trajectory(course["points"], model, cars, TRAIL.get(name, {}).get(model, 1))
+            own = {key: table.get(name, {}).get(model, usual) for key, table, usual in [("trail", TRAIL, 1), ("room", ROOM, 0)]}
+            offset = trajectory(course["points"], model, cars, flow=FLOW.get(name, 1), lanes=LANES.get(name, ()), **own)
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(

@@ -13,6 +13,11 @@ export const austin = {
   stations,
   length: 5513,
   start: 296,
+  // the plan leaves this part of the brake out at the full side load of a turn. without it the default car runs wide
+  // at turn 1 and leaves the road.
+  ease: 0.3,
+  // the line straightens the bends on this wide road far more than people do. see Line::profile.
+  wide: true,
   pits: -1,
   // the map of the fia gives 1941 m for the second sector, which ends on the back straight. its text and
   // the painted line put the end 65 m before turn 13.
