@@ -36,21 +36,21 @@ const brick = [[164, 122, 100], [154, 116, 98], [176, 136, 112]],
 
 // the house of orange brick behind turn 1, which a driver sees at the end of the start straight. a photograph shows its colour.
 const orange = [206, 134, 100],
-  school = ([x, z], height) => height > 12 && x > 110 && x < 190 && z > 430 && z < 462;
+  behindTurnOne = ([x, z], height) => height > 12 && x > 110 && x < 190 && z > 430 && z < 462;
 
 function city({ styles, parts }) {
   const small = styles.indexOf("suburb");
   return JSON.parse(new TextDecoder().decode(parts.houses)).map(([style, tone, detail, base, top, ...ring]) => {
     const plan = Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
       height = (top - base) / 10,
-      big = school(plan[0], height);
+      brickHouse = behindTurnOne(plan[0], height);
     return {
       plan,
       // the wall goes on into the ground, because the land has fewer corners than the survey.
       base: base / 10 - 1.5,
       top: top / 10,
-      style: big ? "plain" : styles[style],
-      tone: big ? orange : height > 18 ? tall[tone % tall.length] : style === small && tone % 4 === 0 ? brick[tone % 3] : low[tone % low.length],
+      style: brickHouse ? "plain" : styles[style],
+      tone: brickHouse ? orange : height > 18 ? tall[tone % tall.length] : style === small && tone % 4 === 0 ? brick[tone % 3] : low[tone % low.length],
       detail: !!detail,
     };
   });
