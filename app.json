@@ -60,7 +60,6 @@
         {"link":{"rel":"modulepreload","href":"./deck/armco.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/tubes.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/circuits/road.js"}},
-        {"link":{"rel":"modulepreload","href":"./deck/survey/apex.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/relief.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/circuits/kit.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/patches.js"}},

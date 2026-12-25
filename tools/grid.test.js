@@ -9,7 +9,7 @@ import { raceBook } from "../deck/runs.js";
 import { driverInput, session } from "../deck/session.js";
 import { soloGame } from "../deck/solo.js";
 import { playback } from "../deck/recording.js";
-import { circuit } from "../deck/track.js";
+import { circuit, circuits } from "../deck/track.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
 
@@ -202,6 +202,10 @@ test("prediction responds before acknowledgment and never awards an unconfirmed 
   const replay = playback(run, frames);
   expect(replay.at(1).cars.map(c => c.slot)).toEqual([1, 0]);
   expect(replay.at(run.time).cars[0].finish).toBe(run.time);
+});
+
+test("a room numbers the circuits like the simulation", () => {
+  expect(courses).toEqual(circuits.map((t) => t.key));
 });
 
 describe("network physics", () => {

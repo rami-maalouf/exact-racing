@@ -231,7 +231,7 @@ export function trackTextures() {
 }
 
 // the car waits on the grid. at spa the stand takes the sun from it, so there it waits beyond.
-const waits = ({ key, start }) => start + (key === "spa" ? 78 : -41);
+const waits = ({ key, start }) => start + ({ spa: 78 }[key] ?? -41);
 
 export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
@@ -322,7 +322,7 @@ export function createView(canvas, settings) {
     own.past = last ? [...last.past, ...last.pictures] : [];
     scene.add(fleetGroup);
     // keep the actual valley in view as far as the corners of each survey.
-    camera.far = track.key === "spielberg" ? 32000 : track.key === "spa" ? 11500 : 16000;
+    camera.far = { spielberg: 32000, spa: 11500 }[track.key] ?? 16000;
     daylight(scene, track.key, picture);
     const ground = layGround(warm.paint, textures);
     lighting.bind(track, picture);
