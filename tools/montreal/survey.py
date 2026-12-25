@@ -27,7 +27,7 @@ from rasterio.vrt import WarpedVRT
 from rasterio.windows import from_bounds
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from survey import CACHE, retry, session
+from survey import CACHE, centre, retry, satellite, session
 
 DATA = CACHE / "montreal"
 WEST, SOUTH, EAST, NORTH = 302000, 5039100, 303800, 5042100
@@ -152,6 +152,74 @@ def heights(folder):
             np.save(file, np.where(z < -1000, np.nan, z))
 
 
+def country(folder):
+    """what tools/land.py reads: the ground and what stands on it, one metre near the lap and sixteen to the horizon."""
+    line = centre("montreal")
+    east, north = np.round((line.min(0) + line.max(0)) / 2)
+    found = [row for row in retry(lambda: session.get(MODELS, timeout=60).json())["features"] if "CMM" in row["id"]]
+    for name, kind, reach, step in (("bare", "dtm", 2160, 1), ("tops", "dsm", 2160, 1), ("wide-bare", "dtm", 9000, 16), ("wide-high", "dsm", 9000, 16)):
+        file = folder / f"{name}.tif"
+        if file.exists():
+            continue
+        place, side = rasterio.transform.from_origin(east - reach, north + reach, step, step), 2 * reach // step
+        out = np.full((side, side), np.nan, np.float32)
+        for year in ("2023", "2024"):
+            href = next(row["assets"][kind]["href"] for row in found if row["id"][-7:-3] == year)
+            # each overview of the model halves its samples.
+            with rasterio.open("/vsicurl/" + href, **({"overview_level": 3} if step > 1 else {})) as source:
+                with WarpedVRT(source, crs="EPSG:2950", transform=place, width=side, height=side, resampling=Resampling.bilinear, nodata=-32767) as grid:
+                    z = grid.read(1).astype(np.float32)
+            out = np.where(np.isnan(out) & (z > -1000), z, out)
+        with rasterio.open(file, "w", driver="GTiff", width=side, height=side, count=1, dtype="float32", crs="EPSG:2950", transform=place, nodata=np.nan, compress="deflate", predictor=3) as target:
+            target.write(out, 1)
+        print(file.name, side, f"{np.isnan(out).mean():.1%} empty", flush=True)
+    file = folder / "summer.tif"
+    if not file.exists():
+        whole = np.load(folder / "survey/picture-2018.npy", mmap_mode="r")
+        # three pixels each way become one of 0.6 m.
+        rows, columns = (n // 3 for n in whole.shape[1:])
+        small = whole[:, : rows * 3, : columns * 3].reshape(3, rows, 3, columns, 3).mean((2, 4), dtype=np.float32)
+        with rasterio.open(file, "w", driver="GTiff", width=columns, height=rows, count=3, dtype="uint8", crs="EPSG:2950", transform=rasterio.transform.from_origin(WEST, NORTH, 0.6, 0.6), compress="deflate") as target:
+            target.write((small + 0.5).astype(np.uint8))
+    satellite(folder, "montreal")
+    for name in ("ground", "wide-ground"):
+        if not (folder / f"{name}.tif").exists():
+            water(folder, name)
+
+
+def water(folder, name):
+    """the river falls three metres along the island, and the basin has its own level. the ground goes below the water."""
+    from rasterio.warp import reproject
+    from scipy import ndimage as nd
+
+    with rasterio.open(folder / f"{name.replace('ground', 'bare')}.tif") as file, rasterio.open(folder / "satellite.tif") as space:
+        bare, form, place, step = file.read(1), file.profile, file.transform, round(file.transform.a)
+        bands = np.zeros((4, *bare.shape), np.float32)
+        for k in range(4):
+            reproject(rasterio.band(space, k + 1), bands[k], dst_transform=place, dst_crs=file.crs, resampling=Resampling.bilinear)
+    red, green, _, infrared = bands / 10000
+    # open water swallows the infrared. a bridge hides it, so the level comes from all water around.
+    sure = nd.binary_erosion((infrared < 0.07) & (infrared < green) & (green > 0.02), iterations=max(1, 14 // step))
+    side = max(1, 16 // step)
+    rows, columns = (n // side for n in bare.shape)
+    parts = np.where(sure, bare, np.nan)[: rows * side, : columns * side].reshape(rows, side, columns, side).transpose(0, 2, 1, 3).reshape(rows, columns, -1)
+    use = np.isfinite(parts).mean(-1) > 0.3
+    level = np.full(use.shape, np.nan, np.float32)
+    level[use] = np.nanmedian(parts[use], -1)
+    row, column = nd.distance_transform_edt(~use, return_distances=False, return_indices=True)
+    level = np.repeat(np.repeat(level[row, column], side, 0), side, 1)
+    level = np.pad(level, [(0, a - b) for a, b in zip(bare.shape, level.shape)], mode="edge")
+    wet = nd.binary_propagation(sure, mask=sure | (np.nan_to_num(bare, nan=0) < level + 0.15))
+    np.savez_compressed(folder / f"{name}-water.npz", wet=wet, level=level[:: max(1, 4 // step), :: max(1, 4 // step)])
+    with rasterio.open(folder / f"{name}.tif", "w", **form) as target:
+        target.write(np.where(wet, level - 2.5, bare).astype(np.float32), 1)
+    if name == "wide-ground":
+        # the towers of a city are no forest: only what is alive keeps its height.
+        with rasterio.open(folder / "wide-high.tif") as file, rasterio.open(folder / "wide-tops.tif", "w", **form) as target:
+            target.write(np.where(infrared - red > 0.35 * (infrared + red), file.read(1), bare).astype(np.float32), 1)
+    print(name, f"{wet.mean():.0%} water", flush=True)
+
+
 def sheets(folder, file):
     """the lines of the city map in metres, a list for each class of the legend."""
     import pymupdf
@@ -199,3 +267,4 @@ if __name__ == "__main__":
         sheets(DATA / "sheets", DATA / "survey/map.json")
     members(LASER, TILES, DATA / "laser")
     picture(DATA / "survey/picture-2018.npy")
+    country(DATA)
