@@ -24,6 +24,8 @@ export function fetchRoad(key) {
   return files.get(key);
 }
 
+export const loaded = (key) => here.has(key);
+
 // the road of a circuit that is already loaded.
 export function road(key) {
   if (!here.has(key)) throw Error("The road is not here yet");

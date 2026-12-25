@@ -11,7 +11,7 @@ import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
-import { fetchRoad, road, text } from "./roads.js";
+import { fetchRoad, loaded, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
@@ -190,7 +190,8 @@ async function prepare(id, key = track.key) {
 const picker = carPicker(root, options, prepare, choices);
 // a race, the account and the history need more than the page. a click on them counts as soon as that is there.
 const booted = () => ready;
-const able = () => ready && (raw || solo) && !picker.loading && prepared === track.key + "/" + options.model;
+const able = () =>
+  ready && (solo || state.circuit === track.key) && !picker.loading && prepared === track.key + "/" + options.model;
 const needs = { launch: able, watch: able, online: booted, account: booted, history: booted };
 let wish,
   failed = "";
@@ -451,6 +452,8 @@ function send(id) {
   test("world").focus({ preventScroll: true });
 }
 function act(id) {
+  // a chosen ghost waits together with its race. whoever does something else takes both back.
+  if (wish && wish !== id) pinned = undefined;
   wish = undefined;
   if (state.phase === "menu" && needs[id] && !needs[id]()) {
     // unlock web audio inside the original user gesture even when launch waits on warmup.
@@ -514,7 +517,8 @@ function act(id) {
         break;
       }
       give("selected-car", options.model);
-      give("road", text(road(track.key)));
+      // a ghost can call from the finish line of one circuit straight to the grid of another.
+      if (state.circuit !== track.key) give("road", text(road(track.key)));
       test("venue-" + track.key).click();
       send(
         (id === "watch" ? "demo-" : "") +
@@ -599,6 +603,20 @@ function give(name, value) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 const analog = (held) => give("analog", options.setup.packet(held));
+// the text of a road is long, and it would hold up the start of a race. so the simulation gets it in the garage, and it
+// stands on the chosen circuit before a race can begin.
+let going;
+function follow() {
+  if (state.circuit === track.key) {
+    if (going) give("road", "");
+    going = undefined;
+  } else if (raw && going !== track.key && loaded(track.key)) {
+    going = track.key;
+    test("venue-" + going).click();
+    give("road", text(road(going)));
+    test("menu").click();
+  }
+}
 function release() {
   online?.release();
   solo?.input.release();
@@ -686,8 +704,11 @@ function status(s) {
   }
   const phase = s.paused ? "paused" : s.phase;
   if (s.phase === "menu") {
-    if (options.model === "vector") options.model = selectedCar(new URL(location.href).searchParams.get("car"));
-    attempt = pinned = finishedRun = undefined;
+    // the simulation also speaks when it moves to another circuit, and then a chosen ghost and its car still wait.
+    if (previousPhase !== "menu") {
+      if (options.model === "vector") options.model = selectedCar(new URL(location.href).searchParams.get("car"));
+      attempt = pinned = finishedRun = undefined;
+    }
   } else if (s.online) {
     if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
   } else {
@@ -964,6 +985,7 @@ function tick(now) {
     if (solo && state.phase !== "finished") solo.advance(dt, held);
     if (!solo && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
     syncState();
+    if (!solo && state.phase === "menu") follow();
     if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
   }
   if (wish && needs[wish]()) act(wish);
