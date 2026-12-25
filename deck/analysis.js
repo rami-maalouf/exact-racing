@@ -110,7 +110,8 @@ export function measure({ columns, step, detailed }, { from, to, apex }) {
   while (gas < to && throttle[gas] < 90) gas++;
   const peak = (key) => (detailed ? columns[key].subarray(from, to + 1).reduce((a, b) => Math.max(a, b)) : 0);
   return {
-    time: time[to] - time[from],
+    // where the grid lies behind the line, the first corner also holds the way to it.
+    time: time[to] - (from && time[from]),
     slowest: speed[slow],
     exit: speed[to],
     // metres before the apex, or null when the driver never brakes here.

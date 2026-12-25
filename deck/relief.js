@@ -29,7 +29,7 @@ export function kerbRise(track, bend, verge, edge) {
 
 // metres from one tooth to the next, and how deep a rolling tyre falls between two.
 // a tyre bridges the open joint of a slab, so it feels far less than its full depth.
-const teeth = { spa: [1 / 3, 0.011], spielberg: [1 / 3, 0.007], aurelia: [2, 0.008], vegas: [1 / 2, 0.006] };
+const teeth = { spa: [1 / 3, 0.011], spielberg: [1 / 3, 0.007], aurelia: [2, 0.008], vegas: [1 / 2, 0.006], monaco: [1 / 3, 0.005] };
 export const kerbTeeth = (track) => teeth[track.key];
 
 // the height under a rolling tyre, from 0 in the groove to 1 on the crown. x counts
@@ -47,6 +47,7 @@ export const seams = {
   aurelia: [],
   // the joints between the new asphalt of the race and the paving of the streets at the crossings.
   vegas: [],
+  monaco: [],
 };
 // how far along the way from a to b a tyre meets a seam, from 0 to 1, or -1.
 export function seam(track, a, b) {

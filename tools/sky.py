@@ -32,6 +32,7 @@ skies = {
         above=(0.0012, 0.0022, 0.0065), glow=(0.058, 0.04, 0.036), city=(195, 0.5), fill=(0.245, 0.247, 0.262), ground=(0.12, 0.118, 0.115),
         lamps=[(52, 5, 5.0, (1, 1.02, 1.05), 10), (14, 6, 0.8, (1, 0.72, 0.42), 7), (8, 5, 0.7, (0.95, 0.3, 0.75), 5), (10, 5, 0.6, (0.25, 0.6, 1), 4)],
     ),
+    "monaco": dict(photo="kloofendal_43d_clear", white=(1.0, 1.0, 1.0), blue=(-0.05, 0.1, 0.4), bright=1.5, air=(1.25, 1.3, 1.35), fill=(0.2, 0.25, 0.35), ground=(0.15, 0.14, 0.12)),
 }
 PICTURE, EDGE, RANGE = 2048, 0.49, 5  # pixels, where the horizon lies, and the brightest ratio
 LOW, HIGH = 0.5, 6.5  # below this height the photographs hold no sky, only a smear

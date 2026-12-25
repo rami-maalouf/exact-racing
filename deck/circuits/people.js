@@ -16,6 +16,11 @@ const TOPS = {
     0x16171b, 0x1e2026, 0x2b2e36, 0x3a3532, 0x5c5f66, 0xe4e2dc, 0xf0eee8, 0xb5232b, 0xf28a1c, 0x1b2547, 0x6fd0c8,
     0x8a7a62,
   ],
+  // white shirts and the red of the town, and light colours for a day by the sea.
+  monaco: [
+    0xf4f2ec, 0xffffff, 0xe9e4d8, 0xc8202c, 0xb01a26, 0xd8332f, 0x24406e, 0x7fa6c9, 0xf0c24a, 0xf26a1b,
+    0x1d2027, 0xd9b8a0,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.
@@ -35,6 +40,11 @@ export function audience({ random, track, built }, set) {
     // at every moment some of them stand, and a few have a flag.
     const kinds = random() < 0.03 ? set.fans : random() < 0.12 ? stand : sit;
     rows.push([x, foot, z, p.h + Math.PI / 2 + loose(0.3), pick(kinds), bright, sky, 0]);
+  }
+
+  // a place at a fence. p looks along the road, and somebody stands there and looks to its right.
+  function wait({ x, z, h }, foot) {
+    rows.push([x, foot, z, h + Math.PI / 2 + loose(0.5), pick(random() < 0.04 ? set.fans : stand), -1, 1, 0]);
   }
 
   // the sun below a roof between `back` and `front`, for a seat this far under it.
@@ -71,5 +81,5 @@ export function audience({ random, track, built }, set) {
       }
     return places;
   }
-  return { rows, tops: TOPS[track.key], seat, under, slope };
+  return { rows, tops: TOPS[track.key], seat, wait, under, slope };
 }

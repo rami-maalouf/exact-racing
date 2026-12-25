@@ -15,6 +15,10 @@ export const panels = {
     17, 256, 514, -774, -1179, -1469, 1783, 1926, 2032, 2219, -2519, -2725, -2896, 3168, 3573, 3967, 4422, 5097, 5383,
     5705, 5978,
   ],
+  // the map of the event shows 19 of them. where each one hangs is an estimate: before the corner that it warns of.
+  monaco: [
+    -96, 262, -420, 610, -742, 866, -1040, 1196, -1300, -1392, 1500, -1690, 1880, -2040, 2230, -2470, 2640, -2830, 2985,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the

@@ -55,6 +55,8 @@ impl Line {
             // the gt needs steering reserve on the long loaded turns.
             let fraction = match model {
                 Model::Formula => 0.91,
+                // the barriers of a street leave it no room to run wide.
+                Model::Vector if course.street() => 0.73,
                 Model::Vector => 0.84,
                 _ => {
                     let roll = spec.grip * spec.height / (2. * 9.81 * spec.half_track);
@@ -116,6 +118,13 @@ impl Line {
             let [x, z, _] = path[i];
             let cross = (x - path[a][0]) * (path[b][1] - z) - (z - path[a][1]) * (path[b][0] - x);
             let curve = 2. * cross / (distance(i, a) * distance(i, b) * distance(a, b));
+            // in a street hairpin the wheels stand across the road and lose a part of
+            // their force. no bend of a permanent circuit is this tight.
+            let fraction = if course.rows[i].bend.abs() > 0.09 {
+                fraction * 0.9
+            } else {
+                fraction
+            };
             let mut lo = 0.;
             let mut hi = spec.max;
             for _ in 0..12 {

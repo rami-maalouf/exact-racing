@@ -54,7 +54,7 @@ async function ripples(size, turn) {
 }
 // the sea and the salt pans read the same tile. clear a failed or cancelled build so later loads retry.
 let tile;
-function waves(turn) {
+export function waves(turn) {
   if (!tile) {
     const task = ripples(256, turn).then((value) => ({ value }));
     tile = task;

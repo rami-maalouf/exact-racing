@@ -35,7 +35,7 @@ SOFTWARE.
 
 Circuit data and scenery
 
-The Spa-Francorchamps, Red Bull Ring and Las Vegas courses use adapted, reprojected
+The Spa-Francorchamps, Red Bull Ring, Las Vegas and Monaco courses use adapted, reprojected
 and remeasured centre lines from Tomislav Bacinger's F1 Circuits.
 Copyright (c) 2019-2025 Tomislav Bacinger. See survey/geometry-license.txt.
 https://github.com/bacinger/f1-circuits
@@ -72,6 +72,12 @@ Program. Both are in the public domain. We cut the buildings and trees out
 of the points and made the ground colours from the pictures.
 https://www.usgs.gov/3d-elevation-program
 https://naip-usdaonline.hub.arcgis.com/
+
+Monaco: IGN France, LiDAR HD, BD TOPO and BD ORTHO, under the Licence Ouverte
+2.0 (Etalab). We measured the streets, the heights, the houses and the trees,
+and took the trees and the shade out of the picture of the ground.
+https://geoservices.ign.fr/
+https://www.etalab.gouv.fr/licence-ouverte-open-licence/
 
 Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
 under CC BY 4.0.
