@@ -2,6 +2,7 @@
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { patient } from "./patient.mjs";
 import { started } from "./started.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
@@ -39,6 +40,7 @@ async function drive(car) {
     assert.equal(grid.assisted, false);
   };
   try {
+    const go = await patient(page);
     await page.goto(url);
     await page.waitForSelector("#garage", { timeout: 35000 });
     await started(page);
@@ -58,7 +60,10 @@ async function drive(car) {
         const alongside = state.formula
           ? rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5
           : rival.s - driver.s < 7.2 && rival.offset < driver.offset - 1.2;
-        return state.phase === "racing" && alongside && state;
+        if (state.phase !== "racing" || !alongside) return false;
+        // the race stands until the key is down.
+        window.hold();
+        return state;
       },
       null,
       { timeout: 15000 },
@@ -73,6 +78,7 @@ async function drive(car) {
     const { before, hit, steer } = await page.evaluate(
       () =>
         new Promise((resolve, reject) => {
+          window.hold(Infinity);
           const start = performance.now();
           let before,
             steer = 0;
@@ -80,7 +86,8 @@ async function drive(car) {
             const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
             const c = s.cars[0];
             steer = Math.max(steer, Math.abs(c.steer), Math.abs(c.wheel));
-            if (c.hits) return resolve({ before, hit: s, steer });
+            // it stands again until the key is up.
+            if (c.hits) return resolve({ before, hit: s, steer }, window.hold());
             if (performance.now() - start > 18000 || s.time > 7 || s.auto || s.assisted)
               return reject(Error("expected a manual collision from the grid"));
             before = s;
@@ -89,8 +96,7 @@ async function drive(car) {
           step();
         }),
     );
-    // the key goes up a moment later, and later still on a busy machine. so the push shows in the largest turn, not in
-    // the last one.
+    // the push shows in the largest turn, not in the last one.
     const turned = page.evaluate(
       ([heading, until]) =>
         new Promise((resolve) => {
@@ -105,6 +111,7 @@ async function drive(car) {
       [before.cars[0].h, hit.time + 0.65],
     );
     await page.keyboard.up("a");
+    await go();
     await shot("contact");
     assert.ok(steer > 0.8 && hit.cars[0].steer < 0);
     const rival = hit.cars.findIndex((c, i) => i > 0 && c.hits && c.impact > 0);

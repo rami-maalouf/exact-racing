@@ -3,6 +3,7 @@
 import { circuit, circuits } from "../deck/track.js";
 import { selectedCar } from "../deck/models.js";
 import { connectGamepad } from "./gamepad.mjs";
+import { patient } from "./patient.mjs";
 import { testDriver } from "./test-driver.mjs";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import assert from "node:assert/strict";
@@ -44,33 +45,14 @@ async function race(context, car, reference) {
     await page.waitForSelector("#garage", { timeout: 35000 });
     await page.evaluate(async () => { window.readRace = (await import("/deck/racing.js")).telemetry; });
   };
-  // the race waits for the next look of its driver. a full machine can stop this script for seconds, and whoever sees
-  // nothing leaves the road.
-  await page.addInitScript(() => {
-    const { requestAnimationFrame: ask, cancelAnimationFrame: cancel } = window;
-    const asked = new Map();
-    let last = 0;
-    window.until = Infinity;
-    window.requestAnimationFrame = (draw) => {
-      const id = ++last;
-      const wait = (now) => {
-        if (performance.now() > window.until) return asked.set(id, ask(wait));
-        asked.delete(id);
-        draw(now);
-      };
-      asked.set(id, ask(wait));
-      return id;
-    };
-    window.cancelAnimationFrame = (id) => {
-      cancel(asked.get(id));
-      asked.delete(id);
-    };
-  });
-  const read = (wait = Infinity) =>
-    page.evaluate((wait) => {
-      window.until = performance.now() + wait;
+  const finish = await patient(page, 100);
+  const read = () => page.evaluate(() => window.readRace());
+  // the race waits for the next look of its driver.
+  const look = () =>
+    page.evaluate((ms) => {
+      window.hold(ms);
       return window.readRace();
-    }, wait);
+    }, 60 + Math.max(...intervals));
   const phase = (name) =>
     page.waitForFunction(
       (name) => window.readRace()?.phase === name,
@@ -142,7 +124,7 @@ async function race(context, car, reference) {
     for (;;) {
       const sampledAt = performance.now();
       const lastTime = state?.time;
-      state = await read(60 + Math.max(...intervals));
+      state = await look();
       if (lastTime !== undefined) {
         const ms = (state.time - lastTime) * 1000;
         sampleTimes.push(ms);
@@ -212,7 +194,7 @@ async function race(context, car, reference) {
       const delay = gp && trial ? interval - (performance.now() - sampledAt) : interval;
       if (delay > 0) await page.waitForTimeout(delay);
     }
-    await read();
+    await finish();
     if (pad) {
       await gamepad(0, 0, false);
       assert.ok(trailBraking > 10 && powerExits > 10, "missing analogue input under steering");
