@@ -1,4 +1,5 @@
 """Read parts of the open surveys of the United States. A survey script of a circuit imports this.
+cloud() reads any other octree of laser points too, when its name is an address.
 
 Laser points of the USGS lie on the web as an octree, height models and the pictures of NAIP as
 tiled TIFF files, so nobody has to fetch a whole county. All of it is in the public domain."""
@@ -29,14 +30,14 @@ def get(url):
                 raise
 
 
-def nodes(name, info, box, depth):
+def nodes(root, info, box, depth):
     """walk the octree and name each block of points that touches the box."""
     x0, y0, z0, x1, *_ = info["bounds"]
     size = x1 - x0
     found, pages, seen = {}, ["0-0-0-0"], {}
     while pages:
         for page in ThreadPoolExecutor(16).map(
-            lambda k: json.loads(get(f"{BUCKET}/{name}/ept-hierarchy/{k}.json")), pages
+            lambda k: json.loads(get(f"{root}/ept-hierarchy/{k}.json")), pages
         ):
             seen.update(page)
         pages = []
@@ -58,16 +59,18 @@ def cloud(target, name, crs, box, depth):
     """the laser points of a box in a UTM zone: metres from its south west corner, class and intensity."""
     if target.exists():
         return
-    info = json.loads(get(f"{BUCKET}/{name}/ept.json"))
-    out = Transformer.from_crs(crs, 3857, always_xy=True)
-    back = Transformer.from_crs(3857, crs, always_xy=True)
+    root = name if "://" in name else f"{BUCKET}/{name}"
+    info = json.loads(get(f"{root}/ept.json"))
+    grid = int(info["srs"]["horizontal"])
+    out = Transformer.from_crs(crs, grid, always_xy=True)
+    back = Transformer.from_crs(grid, crs, always_xy=True)
     west, south = out.transform(box[0], box[1])
     east, north = out.transform(box[2], box[3])
-    keys = nodes(name, info, (west - 60, south - 60, east + 60, north + 60), depth)
+    keys = nodes(root, info, (west - 60, south - 60, east + 60, north + 60), depth)
     print(name, len(keys), "blocks", sum(keys.values()) / 1e6, "M points", flush=True)
 
     def block(key):
-        las = laspy.read(io.BytesIO(get(f"{BUCKET}/{name}/ept-data/{key}.laz")))
+        las = laspy.read(io.BytesIO(get(f"{root}/ept-data/{key}.laz")))
         x, y = back.transform(np.asarray(las.x), np.asarray(las.y))
         inside = (x > box[0]) & (x < box[2]) & (y > box[1]) & (y < box[3])
         return (
