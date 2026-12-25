@@ -3,15 +3,16 @@ import { loadFlora } from "../../flora.js";
 import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { audience } from "../people.js";
+import { horizon, loadCity } from "./horizon.js";
 import { island } from "./island.js";
 import { loadRiver, river } from "./river.js";
 import { seating } from "./stands.js";
 
 // the long island in the river: water on both sides, tall trees over the walls and the city behind the harbour.
 export const load = ({ key }, turn) =>
-  Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url)), loadRiver(), loadCrowd()]);
+  Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url)), loadRiver(), loadCrowd(), loadCity()]);
 
-export async function build(ctx, [land, forest, levels, bodies]) {
+export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   const { scene, turn } = ctx;
   Object.assign(ctx, { land, forest });
   ctx.signs = {
@@ -50,6 +51,8 @@ export async function build(ctx, [land, forest, levels, bodies]) {
     await seating(ctx, people);
     await turn();
     island(ctx);
+    await turn();
+    horizon(ctx, blocks);
     await turn();
   });
   await turn();

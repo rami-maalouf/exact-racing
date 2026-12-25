@@ -152,24 +152,38 @@ def heights(folder):
             np.save(file, np.where(z < -1000, np.nan, z))
 
 
+def model(kind, place, wide, high, **overview):
+    """one raster of the two surveys, which share the region between them."""
+    out = np.full((high, wide), np.nan, np.float32)
+    found = [row for row in retry(lambda: session.get(MODELS, timeout=60).json())["features"] if "CMM" in row["id"]]
+    for year in ("2023", "2024"):
+        href = next(row["assets"][kind]["href"] for row in found if row["id"][-7:-3] == year)
+        with rasterio.open("/vsicurl/" + href, **overview) as source:
+            with WarpedVRT(source, crs="EPSG:2950", transform=place, width=wide, height=high, resampling=Resampling.bilinear, nodata=-32767) as grid:
+                z = grid.read(1).astype(np.float32)
+        out = np.where(np.isnan(out) & (z > -1000), z, out)
+    return out
+
+
+def city(folder):
+    """what tools/montreal/city.py reads: nine by thirteen kilometres round the island, four metres a sample."""
+    for kind in ("dtm", "dsm"):
+        file = folder / f"city-{kind}.npy"
+        if not file.exists():
+            np.save(file, model(kind, rasterio.transform.from_origin(297400, 5047600, 4, 4), 2300, 3200, overview_level=1))
+
+
 def country(folder):
     """what tools/land.py reads: the ground and what stands on it, one metre near the lap and sixteen to the horizon."""
     line = centre("montreal")
     east, north = np.round((line.min(0) + line.max(0)) / 2)
-    found = [row for row in retry(lambda: session.get(MODELS, timeout=60).json())["features"] if "CMM" in row["id"]]
     for name, kind, reach, step in (("bare", "dtm", 2160, 1), ("high", "dsm", 2160, 1), ("wide-bare", "dtm", 9000, 16), ("wide-high", "dsm", 9000, 16)):
         file = folder / f"{name}.tif"
         if file.exists():
             continue
         place, side = rasterio.transform.from_origin(east - reach, north + reach, step, step), 2 * reach // step
-        out = np.full((side, side), np.nan, np.float32)
-        for year in ("2023", "2024"):
-            href = next(row["assets"][kind]["href"] for row in found if row["id"][-7:-3] == year)
-            # each overview of the model halves its samples.
-            with rasterio.open("/vsicurl/" + href, **({"overview_level": 3} if step > 1 else {})) as source:
-                with WarpedVRT(source, crs="EPSG:2950", transform=place, width=side, height=side, resampling=Resampling.bilinear, nodata=-32767) as grid:
-                    z = grid.read(1).astype(np.float32)
-            out = np.where(np.isnan(out) & (z > -1000), z, out)
+        # each overview of the model halves its samples.
+        out = model(kind, place, side, side, **({"overview_level": 3} if step > 1 else {}))
         with rasterio.open(file, "w", driver="GTiff", width=side, height=side, count=1, dtype="float32", crs="EPSG:2950", transform=place, nodata=np.nan, compress="deflate", predictor=3) as target:
             target.write(out, 1)
         print(file.name, side, f"{np.isnan(out).mean():.1%} empty", flush=True)
@@ -287,3 +301,4 @@ if __name__ == "__main__":
     members(LASER, TILES, DATA / "laser")
     picture(DATA / "survey/picture-2018.npy")
     country(DATA)
+    city(DATA / "survey")
