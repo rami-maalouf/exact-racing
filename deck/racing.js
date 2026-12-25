@@ -3,7 +3,7 @@ import { carChoices, carPicker } from "./garage.js";
 import { between } from "./between.js";
 import { circuits, circuit } from "./track.js";
 import { framing, reach } from "./framing.js";
-import { selector, showCircuit, location as trackLocation } from "./venues.js";
+import { selector, shelf, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
 import { recorder, playback } from "./recording.js";
 import { raceBook, bestRun, recordKey, savedTime } from "./runs.js";
@@ -56,13 +56,13 @@ root.innerHTML = `
   <section id="loading" role="status" hidden></section>
   <section id="garage" aria-label="Garage. Drag the car or press A and D to rotate it.">
     <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
-      <nav class="venues" aria-label="Circuit">${selector}</nav>
       <div class="garage-tools">
         <button data-action="controls" aria-label="Controls (K)" title="Controls (K)">${icon("controls")}<span>Controls</span></button>
         <button data-action="account">${icon("driver")}<span>Sign in</span></button>
         <button data-action="history" aria-label="Race history">${icon("history")} <span><span>Race </span>history</span><b></b></button>
         <button class="audio round" data-action="audio" aria-label="Toggle sound"></button>
       </div></header>
+    <nav class="venues" aria-label="Circuit">${selector}</nav>
     <div class="setup">
       <div class="eyebrow"></div>
       <h1 aria-live="polite"></h1>
@@ -82,7 +82,6 @@ root.innerHTML = `
       </div>
     </div>
     <footer><div class="keys">${controls}</div><div id="record"></div></footer>
-    <div class="inset"></div>
   </section>
   <section id="hud" hidden>
     <div id="position"><div id="place"></div><div id="lap"></div></div>
@@ -678,6 +677,7 @@ const dots = colors.map((color) => {
   return dot;
 });
 showCircuit(root, track, dots);
+shelf($(".venues"));
 function status(s) {
   if (s.phase !== "menu" && s.circuit && s.circuit !== track.key) {
     track = circuit(s.circuit);

@@ -90,9 +90,6 @@
 .pit details p { margin-bottom: 4px; font-size: 14px; }
 .pit-foot { margin-top: 14px; }
 #racing .pit-foot button { color: #c2cbd8; font-size: 13px; }
-@media (max-width: 1580px) and (min-aspect-ratio: 24/25) {
-  #racing #garage .venues { position: static; transform: none; }
-}
 @media (max-width: 1150px) and (min-aspect-ratio: 24/25), (max-width: 700px) {
   #racing .garage-tools [data-action="account"] { min-height: 40px; width: 40px; padding: 0; }
   #racing .garage-tools [data-action="account"] span { display: none; }

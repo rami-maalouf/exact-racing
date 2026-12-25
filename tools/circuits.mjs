@@ -26,7 +26,7 @@ const wait = (phase) =>
   );
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19 }[t.key] ?? 16);
+  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17 }[t.key] ?? 16);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
@@ -84,7 +84,7 @@ async function select(t) {
   assert.equal(await page.locator("#minimap circle").count(), 4);
   assert.equal(
     await page.locator("#minimap polygon").getAttribute("points"),
-    await page.locator(".inset polygon").getAttribute("points"),
+    await page.locator('.venues [aria-pressed=true] polygon').getAttribute("points"),
   );
 }
 async function checkStand(track) {
@@ -205,7 +205,7 @@ async function checkLightsOut(t, formula) {
   const run =
     t.key === "monaco"
       ? { to: 26, speed: 14 }
-      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300 }[t.key] ?? 365, speed: 45 };
+      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330 }[t.key] ?? 365, speed: 45 };
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(

@@ -8,6 +8,7 @@ import { flags } from "./flags.js";
 const places = {
   vegas: () => import("./vegas/scenery.js"),
   monaco: () => import("./monaco/scenery.js"),
+  silverstone: () => import("./silverstone/scenery.js"),
 };
 const countryside = () => import("./countryside.js");
 

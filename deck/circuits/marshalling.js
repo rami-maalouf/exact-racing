@@ -19,6 +19,9 @@ export const panels = {
   monaco: [
     -96, 262, -420, 610, -742, 866, -1040, 1196, -1300, -1392, 1500, -1690, 1880, -2040, 2230, -2470, 2640, -2830, 2985,
   ],
+  silverstone: [
+    -300, -800, 1020, 1200, 1530, 1800, -2170, -2480, -2900, -3560, 3960, -4160, 4420, -4860, 5330, -5680, -5881,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the

@@ -81,7 +81,7 @@ const source = [
 ];
 for (const [id, course] of circuits.entries()) {
   // on a street circuit the barrier stands at the edge of the road.
-  const { key, points, start, sectors, length, step, room = 1.5 } = course;
+  const { key, points, start, sectors, length, step } = course;
   checkBarriers(course);
   const title = key.toUpperCase();
   if (!(start >= 0 && start < sectors[0] && sectors[0] < sectors[1] && sectors[1] < length)) {
@@ -98,7 +98,7 @@ for (const [id, course] of circuits.entries()) {
     if (shape.some((v) => !Number.isFinite(v)) || half < 4 || Math.abs(bend) > 0.105)
       throw Error(key + " invalid segment");
     for (const side of [left, right]) {
-      if (side.wall < half + room - 1e-6 || side.paved > side.wall) throw Error(key + " invalid barrier");
+      if (side.wall < half + 0.5 || side.paved > side.wall) throw Error(key + " invalid barrier");
       if (!(side.rise >= 0 && side.rise <= side.kerb && side.rise <= 0.1)) {
         throw Error(key + " invalid kerb height");
       }

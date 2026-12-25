@@ -21,6 +21,11 @@ const TOPS = {
     0xf4f2ec, 0xffffff, 0xe9e4d8, 0xc8202c, 0xb01a26, 0xd8332f, 0x24406e, 0x7fa6c9, 0xf0c24a, 0xf26a1b,
     0x1d2027, 0xd9b8a0,
   ],
+  // july in england: the papaya and the light blue of two home teams, much red, much white, and a rain jacket.
+  silverstone: [
+    0xf28a1c, 0xe8730c, 0xff9a3c, 0x6fd0c8, 0x25304f, 0xf0eee8, 0xe4e2dc, 0xb5232b, 0xc22026, 0x2c4a8c, 0x8f979c,
+    0x1c1c20,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.
