@@ -115,15 +115,16 @@ export function screens(ctx, ground, sites) {
   });
   outline.closePath();
 
-  for (const [x, z, h] of sites) {
-    const p = { x, z, y: ground(x, z), h };
-    clear(p, 16, 7);
+  // a screen stands on the ground, or at this height on a building. it is as large as its last number says.
+  for (const [x, z, h, y = ground(x, z), k = 1] of sites) {
+    const p = { x, z, y, h };
+    clear(p, 16 * k, 7 * k);
     for (const i of [-1, 1]) {
-      block(p, 5.98 * i, 0, -4, 0.83, 17, 0.83, steel);
-      beam(local(p, 5.98 * i, 0, 4.2), local(p, 5.98 * i, 9.1, 0), 0.34, alloy);
+      block(p, 5.98 * i * k, 0, -4 * k, 0.83 * k, 17 * k, 0.83 * k, steel);
+      beam(local(p, 5.98 * i * k, 0, 4.2 * k), local(p, 5.98 * i * k, 9.1 * k, 0), 0.34 * k, alloy);
     }
-    block(p, 0, 0, 5.2, 15.5, 8.94, 0.92, black);
-    sign(p, 0, -0.475, 5.45, 15, 8.4375, screen);
+    block(p, 0, 0, 5.2 * k, 15.5 * k, 8.94 * k, 0.92 * k, black);
+    sign(p, 0, -0.475 * k, 5.45 * k, 15 * k, 8.4375 * k, screen);
   }
   let last;
   return (state) => {
@@ -181,7 +182,7 @@ export function marshalPosts(ctx, ground, posts) {
 }
 
 export function support(ctx, ground) {
-  // approximate post locations from the event diagrams. the sign encodes side.
+  // approximate post locations from the event diagrams.
   const posts = ctx.spa
     ? [
         [-292, "19C"],

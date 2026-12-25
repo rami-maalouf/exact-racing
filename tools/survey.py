@@ -27,7 +27,12 @@ CACHE = Path(os.environ.get("LAND") or ROOT / "artifacts/land")
 FRAMES = {
     "spa": {"crs": 3812, "east": 763450.0428852709, "north": 627040.8718932357, "scale": 1.0015426985},
     "spielberg": {"crs": 32633, "east": 482338.54837243113, "north": 5229672.852181156, "scale": 1.002378},
+    "silverstone": {"crs": 27700, "east": 467034.39044490847, "north": 241546.69359751075, "scale": 1.0011227},
+    # the plane of tools/suzuka/road.py.
+    "suzuka": {"crs": "+proj=tmerc +lat_0=34.8434 +lon_0=136.5403 +k=1 +ellps=GRS80 +units=m", "east": -154.07, "north": 179.11, "scale": 0.999650},
     "interlagos": {"crs": 31983, "east": 326670.26838069834, "north": 7377597.569643737, "scale": 1.0011924555},
+    "austin": {"crs": 26914, "east": 630781.9382081376, "north": 3334359.1513536125, "scale": 1.0022332},
+    "montreal": {"crs": 2950, "east": 303025.2551515759, "north": 5040019.239484254, "scale": 0.9998431},
 }
 WALLONIA = "https://geoservices.wallonie.be/arcgis/rest/services/"
 STYRIA = "https://gis.stmk.gv.at/arcgis/services/OGD/ALS%s_1m_UTM33N/MapServer/WCSServer?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCoverage&COVERAGE=%s_Gesamtmodell&CRS=EPSG:32633&RESPONSE_CRS=EPSG:32633&FORMAT=GeoTIFF"
@@ -61,9 +66,10 @@ def centre(key):
 def grid(key, name):
     """heights with the map position of the first sample and the step. the first row is the northern one."""
     folder = CACHE / key
-    if key == "interlagos":
-        with rasterio.open(folder / (name + ".tif")) as f:
-            return f.read(1), f.transform.c + f.transform.a / 2, f.transform.f - f.transform.a / 2, f.transform.a
+    if (whole := folder / (name + ".tif")).exists() and key not in ("spa", "spielberg"):
+        with rasterio.open(whole) as f:
+            grid = f.transform
+            return f.read(1), grid.c + grid.a / 2, grid.f - grid.a / 2, grid.a
     if key == "spielberg":
         if name.startswith("wide"):
             with rasterio.open(folder / (name + ".tif")) as f, rasterio.open(folder / "wide-gap.tif") as gap:

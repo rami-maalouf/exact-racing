@@ -31,7 +31,13 @@ const labels = {
   aurelia: ["Costa Aurelia", "Costa <br>Aurelia"],
   spa: ["Spa", "Spa<br><span>Francorchamps</span>"],
   spielberg: ["Red Bull Ring", "Red Bull <br>Ring"],
+  vegas: ["Las Vegas", "Las <br>Vegas"],
+  monaco: ["Monaco", "Monaco"],
+  silverstone: ["Silverstone", "Silverstone"],
+  suzuka: ["Suzuka", "Suzuka"],
   interlagos: ["Interlagos", "Interlagos"],
+  austin: ["Austin", "Austin"],
+  montreal: ["Montreal", "Montreal"],
 };
 export const selector = circuits
   .map(
@@ -39,6 +45,23 @@ export const selector = circuits
       `<button type="button" data-action="venue-${track.key}" aria-label="${track.name}">${outline(track, true)}${labels[track.key][0]}</button>`,
   )
   .join("");
+
+// a small window shows a part of the row. the chosen circuit goes to its middle.
+function middle(list, behavior = "instant") {
+  const chosen = list.querySelector('[aria-pressed="true"]');
+  if (!chosen || list.scrollWidth <= list.clientWidth) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) behavior = "instant";
+  list.scrollTo({ left: chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2, behavior });
+}
+
+// up to twelve circuits stand in one line of the shelf, and in two lines where it is narrow.
+export function shelf(list) {
+  const half = Math.ceil(circuits.length / 2);
+  list.style.setProperty("--columns", circuits.length > 12 ? half : circuits.length);
+  list.style.setProperty("--half", half);
+  new ResizeObserver(() => middle(list)).observe(list);
+  document.fonts.ready.then(() => middle(list));
+}
 
 export function showCircuit(root, track, dots) {
   const $ = (s) => root.querySelector(s);
@@ -56,8 +79,8 @@ export function showCircuit(root, track, dots) {
     const button = $('[data-action="venue-' + t.key + '"]');
     button.setAttribute("aria-pressed", String(track === t));
   }
+  middle($(".venues"), "smooth");
   const map = outline(track);
-  $(".inset").innerHTML = map;
   $("#minimap").innerHTML = map + '<small id="turn"></small>';
   const size = Math.max(...track.points.map((p) => p.x)) - Math.min(...track.points.map((p) => p.x));
   const depth = Math.max(...track.points.map((p) => p.z)) - Math.min(...track.points.map((p) => p.z));

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import laspy
 import numpy as np
-from scipy.ndimage import binary_dilation, median_filter
+from scipy.ndimage import binary_dilation, median_filter, uniform_filter1d
 from scipy.signal import savgol_filter
 from scipy.spatial import cKDTree
 
@@ -44,7 +44,15 @@ def cloud(folder):
     return np.load(kept)
 
 
-def edges(line, points, bright, whole):
+def standing(line, things):
+    """where something stands beside the road for at least 25 metres, on the grid of edges()."""
+    kept, s, d = unroll(line, things, WIDE)
+    hit = np.zeros((len(line), round(2 * WIDE / 0.5)))
+    hit[np.rint(s).astype(int) % len(line), np.clip((d + WIDE) / 0.5, 0, hit.shape[1] - 1).astype(int)] = 1
+    return np.repeat(uniform_filter1d(hit, 25, axis=0, mode="wrap") > 0.4, round(0.5 / STEP), axis=1)
+
+
+def edges(line, points, bright, things, whole):
     """distance of the left and right edge at each station. whole looks for the band of the road first."""
     shade = strip(line, points, bright, WIDE, STEP, (4, 1.6))
     d = np.arange(shade.shape[1]) * STEP - WIDE  # the left side of each column
@@ -60,10 +68,13 @@ def edges(line, points, bright, whole):
         paint = np.clip(mean(6.6, 8.2), 0, 1) + np.clip(mean(-8.2, -6.6), 0, 1)
         mid = path(np.where(abs(d) < 17, paint - 4 * np.clip(mean(-6, 6), 0, 1), -3), 2)
         return d[mid] - 7, d[mid] + 7
-    found = []
+    found, wall = [], standing(line, things)
     for side in (-1, 1):
         road, line_ = (mean(-1.6, -0.2), mean(0, 0.6)) if side > 0 else (mean(0.2, 1.6), mean(-0.6, 0))
         score = np.clip(line_ - road, -0.2, 1) - 1.2 * np.clip(road, 0, 1)
+        # the paint lies in front of a pit wall and not behind it.
+        beside = wall & (side * d > 4)
+        score -= 3 * np.maximum.accumulate(beside[:, ::side], axis=1)[:, ::side]
         found.append(d[path(np.where((side * d > 4.2) & (side * d < 10.5), score, -3), 2)])
     # cars stood on the road during the flight, and bridges cross it. a width that jumps is one of them.
     wide = found[1] - found[0]
@@ -72,10 +83,10 @@ def edges(line, points, bright, whole):
     return [np.interp(at, at[~jump], side[~jump], period=len(line)) for side in found]
 
 
-def trace(points, bright):
+def trace(points, bright, things):
     line, _ = even(outline(CACHE / "silverstone/outline.geojson"))
     for whole in (True, True, False, False, False):
-        left, right = (soft(side, 3) for side in edges(line, points, bright, whole))
+        left, right = (soft(side, 3) for side in edges(line, points, bright, things, whole))
         line, _ = even(savgol_filter(line + normals(line) * soft((left + right) / 2, 3)[:, None], SMOOTH, 3, axis=0, mode="wrap"))
     return line
 
@@ -114,8 +125,9 @@ if __name__ == "__main__":
     found = cloud(CACHE / "silverstone")
     ground = found[:, 4] == 2
     points, bright = found[ground, :2], np.minimum(found[ground, 3], 600)
-    line = trace(points, bright)
-    left, right = edges(line, points, bright, False)
+    things = found[~ground, :2]
+    line = trace(points, bright, things)
+    left, right = edges(line, points, bright, things, False)
     half = soft((right - left) / 2, 5)
     height, slope = heights(line, half, points, found[ground, 2])
 

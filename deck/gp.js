@@ -1,6 +1,12 @@
 import { stations as spa } from "./survey/spa.js";
 import { stations as spielberg } from "./survey/spielberg.js";
+import { nevada } from "./survey/vegas-course.js";
+import { monaco } from "./survey/monaco-course.js";
+import { britain } from "./survey/silverstone-course.js";
+import { japan } from "./survey/suzuka-course.js";
 import { interlagos } from "./survey/interlagos-course.js";
+import { austin } from "./survey/austin-course.js";
+import { montreal } from "./survey/montreal-course.js";
 
 // distances follow the centreline from the timing stripe. each side has a
 // barrier profile [station, distance from centre], kerbs measured in metres
@@ -483,4 +489,4 @@ const austria = {
   },
 };
 
-export const grandsPrix = [belgium, austria, interlagos];
+export const grandsPrix = [belgium, austria, nevada, monaco, britain, japan, interlagos, austin, montreal];
