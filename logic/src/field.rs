@@ -11,7 +11,7 @@ pub fn steering(wheel: f32) -> f32 {
 }
 
 pub fn grid_car(course: &Circuit, spec: Spec, row: usize, side: f32) -> Car {
-    let s = if course.start > 0. {
+    let s = if course.paths.is_some() {
         course.start - 3. - 8. * row as f32
     } else {
         -5. * row as f32
