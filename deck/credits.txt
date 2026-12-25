@@ -75,9 +75,7 @@ database right 2026.
 https://environment.data.gov.uk/survey
 https://osdatahub.os.uk/downloads/open
 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
-Contains modified Copernicus Sentinel data processed by us into the colours
-of the ground.
-https://sentinels.copernicus.eu/
+The colours of the ground come from the Sentinel-2 picture of ESA WorldCover.
 The hotel with its bridge, the car parks and the campsites come from
 © OpenStreetMap contributors. They stand in a file of their own,
 survey/silverstone-map.js, which is available under the Open Database License.
