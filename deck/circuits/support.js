@@ -32,6 +32,25 @@ export function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
   }
 }
 
+// a row of parked cars, side by side like the lorries above.
+export function parked(ctx, ground, x, z, h, count, full, spacing = 2.65) {
+  const { block, random } = ctx;
+  const paints = [0xe1e3e2, 0xd4d7d8, 0xb8bcbf, 0x7b8186, 0x3a4044, 0x1c1f22, 0x24406e, 0x8e1d22];
+  const p = { x, z, h, y: 0 };
+  for (let i = 0; i < count; i++) {
+    if (random() > full) continue;
+    const q = { ...local(p, (i - (count - 1) / 2) * spacing, 0, random() * 0.6 - 0.3), h };
+    q.y = ground(q.x, q.z);
+    // every sixth one is a van. the glass runs around the cabin.
+    const van = random() < 0.16,
+      color = paints[Math.floor(random() * paints.length)];
+    block(q, 0, 0, 0.08, 1.66, 0.3, 3.7, black, 0, 420);
+    block(q, 0, 0, 0.3, 1.78, 0.62, 4.3, color, 0, 420);
+    block(q, 0, -0.25, 0.9, 1.6, van ? 0.75 : 0.42, van ? 3.6 : 2.4, 0x1d262c, 0, 420);
+    block(q, 0, -0.3, van ? 1.62 : 1.31, 1.5, 0.08, van ? 3.5 : 1.7, color, 0, 420);
+  }
+}
+
 export function hall(ctx, ground, x, z, h, length, depth, height) {
   const { block, clear, facade, glass } = ctx;
   const p = { x, z, y: ground(x, z), h };
