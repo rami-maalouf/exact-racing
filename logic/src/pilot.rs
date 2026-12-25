@@ -1,6 +1,13 @@
+use crate::course::Circuit;
 use crate::line::{Line, traction, wrap};
 use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
+
+// a wide start leads far from one side of the road to the other. there a pilot looks farther back, and does not
+// return in front of a faster car that took the free way behind it.
+fn watchful(course: &Circuit) -> bool {
+    course.key == "austin"
+}
 
 impl Car {
     // opponents and demonstration runs use only the driver's pedals and rack.
@@ -46,6 +53,8 @@ impl Car {
         speed += 28. * self.chassis.tow * straight * building;
         // leave room for a car beside us. compare displacement from a narrower
         // copy of the line so a turn alone does not reverse the passing side.
+        let watchful = watchful(course);
+        let rear = if watchful { 24. } else { 15. };
         let mut lane = 0_f32;
         let mut holding = 0_f32;
         let mut traffic = 0_f32;
@@ -59,7 +68,7 @@ impl Car {
                 continue;
             }
             let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
-            if !(-15.0..course.sight()).contains(&distance) {
+            if !(-rear..course.sight()).contains(&distance) {
                 continue;
             }
             // in single file the car in front keeps its line until the other one is beside it.
@@ -79,7 +88,12 @@ impl Car {
             // use actual sideways travel here, including a neighbour moving away.
             // a car arriving quickly from behind needs that room sooner.
             let notice = if distance < 0. {
-                10. + (5. * (other.speed - v - 0.7)).clamp(0., 6.)
+                let gain = other.speed - v - 0.7;
+                10. + if watchful {
+                    (8. * gain).clamp(0., 14.)
+                } else {
+                    (5. * gain).clamp(0., 6.)
+                }
             } else {
                 10.
             };
@@ -178,6 +192,11 @@ impl Car {
         let width = 1. - lane.abs().max(traffic) * 0.45;
         let mut offset = here.offset * width + lane * 1.95;
         let mut heading = math::atan2(slope * width, length);
+        if watchful && left > right {
+            // cars come up on both sides and want more room than there is: stay in the middle between them.
+            left = 0.5 * (left + right);
+            right = left;
+        }
         let alongside = left <= right && (left.is_finite() || right.is_finite());
         if alongside {
             // the racing line can cross an occupied lane even when the target
