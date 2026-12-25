@@ -7,7 +7,7 @@
 // a house is { plan: [[x, z], ...], base, top, style, tone, shops }. the plan is a ring in metres of the game, in any
 // direction. base and top are heights. style is a key of `styles` below, tone the colour of its paint, shops true
 // when its ground floor sells something. holes: more rings, for courts. detail true gives the front real ledges, slabs and
-// awnings, for a house beside the road. night runs from 0 to 1 and lights the windows and the shops. roofs is a picture of
+// awnings, for a house beside the road. far true makes each wall one face with one kind of window. night runs from 0 to 1 and lights the windows and the shops. roofs is a picture of
 // the city from above and its frame [west, north, 1 / width, 1 / depth]. without it a roof has the colour of gravel.
 import * as T from "../three.js";
 import { layers } from "../layers.js";
@@ -138,7 +138,7 @@ const turned = (ring) => ring.reduce((sum, [x, z], i) => {
 }, 0);
 
 // lay one house. put() takes the four corners of a face with their bays, and the direction that it looks in.
-function raise({ plan, holes = [], base, top, style = "plain", tone = [232, 222, 200], shops: sells, detail }, put, seed) {
+function raise({ plan, holes = [], base, top, style = "plain", tone = [232, 222, 200], shops: sells, detail, far }, put, seed) {
   const kind = styles[style], tall = Math.max(2.4, top - base), storeys = Math.max(1, Math.round(tall / BAY));
   const rings = [plan, ...holes].map((ring, i) => (turned(ring) > 0 === (i === 0) ? ring : ring.toReversed()));
   const pick = (list, n) => cell[list[((n % list.length) + list.length) % list.length]];
@@ -154,6 +154,7 @@ function raise({ plan, holes = [], base, top, style = "plain", tone = [232, 222,
       const at = (along, away, y) => [ax + ux * along + out[0] * away, y, az + uz * along + out[2] * away];
       const face = (from, to, low, high, layer, u, v, w, h, away = 0) =>
         put([at(to, away, low), at(from, away, low), at(from, away, high), at(to, away, high)], out, layer, [u, v, w, h], tone, second);
+      if (far) return void face(0, long, base, top, narrow ? cell.plain : cell[kind.rows[seed % kind.rows.length][0]], 0, 0, count, storeys);
       // bays with the same picture beside and above each other are one face.
       for (let floor = 0; floor < storeys; floor++) {
         const low = base + floor * step, high = low + step;
@@ -191,7 +192,7 @@ function raise({ plan, holes = [], base, top, style = "plain", tone = [232, 222,
     });
   }
   // the roof, and a low wall around it.
-  const lift = detail || tall > 9 ? 0.7 : 0;
+  const lift = !far && (detail || tall > 9) ? 0.7 : 0;
   if (lift) for (const [ax, az, bx, bz] of rings[0].map((p, k) => [...p, ...rings[0][(k + 1) % rings[0].length]])) {
     const long = Math.hypot(bx - ax, bz - az);
     if (long < 0.05) continue;

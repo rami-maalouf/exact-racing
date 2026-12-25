@@ -5,14 +5,16 @@
 """Measure the streets of the Circuit de Monaco. Run COAST_DATA=<folder> uv run tools/monaco/road.py.
 
 The route is the open outline of f1-circuits. Both barriers were read by eye on the air photograph of ign france, or
-estimated where it does not show them, see SEEN and GUESSED, and the heights are its laser survey. No survey from the air sees the road in the tunnel: there the height is an
-estimate, a smooth curve that leaves both portals with their measured height and slope.
+estimated where it does not show them, see SEEN and GUESSED, and the heights are its laser survey. No survey from the air
+sees the road in the tunnel. Its middle there is the axis of bd topo, right to 2.5 m, and its height is an estimate: a
+smooth curve that leaves both portals with their measured height and slope.
 
 Writes deck/survey/monaco.js and keeps the plan in lambert 93 beside the data for the other tools."""
 
 import json
 import os
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -95,6 +97,29 @@ def outline():
     return gauss(even(line), 3, axis=0, mode="wrap")
 
 
+def through(route):
+    """the route on the axis of the map where a roof hides the road. each point keeps its number, because the readings use it."""
+    file = DATA / "roads.json"
+    if not file.exists():
+        west, south, east, north = BOX
+        query = urllib.parse.urlencode({"SERVICE": "WFS", "VERSION": "2.0.0", "REQUEST": "GetFeature", "TYPENAMES": "BDTOPO_V3:troncon_de_route", "SRSNAME": "EPSG:2154", "BBOX": f"{west},{south},{east},{north},EPSG:2154", "OUTPUTFORMAT": "application/json", "COUNT": 5000})
+        request = urllib.request.Request("https://data.geopf.fr/wfs/ows?" + query, headers={"User-Agent": "terrain-fetch/1.0"})
+        file.write_bytes(urllib.request.urlopen(request, timeout=60).read())
+    buried = [np.array(f["geometry"]["coordinates"])[:, :2] for f in json.loads(file.read_bytes())["features"] if f["properties"]["position_par_rapport_au_sol"] == "-1"]
+    axis = np.concatenate([np.stack([np.interp(np.arange(0, 1, 0.02), [0, 1], [a[k], b[k]]) for k in (0, 1)], -1) for line in buried for a, b in zip(line, line[1:])])
+    side, where, shift = right(route, 3), [], []
+    for i in range(TUNNEL[0] + 12, TUNNEL[1] - 12):
+        away = axis - route[i]
+        out = away @ side[i]
+        level = np.abs(away @ [-side[i][1], side[i][0]]) < 1.2
+        if (level & (np.abs(out) < 14)).any():
+            where.append(i)
+            shift.append(min(out[level], key=abs))
+    print(f"the map moves the tunnel by {min(shift):.1f} to {max(shift):.1f} m, at {len(where)} of {TUNNEL[1] - TUNNEL[0]} points")
+    move = np.interp(np.arange(len(route)), [TUNNEL[0], *where, TUNNEL[1]], [0, *shift, 0])
+    return route + gauss(move, 6)[:, None] * side
+
+
 def trace(route):
     """the middle between the barriers every two metres, and half of the width of the road there."""
     left, across = (gauss(np.interp(np.arange(len(route)), *np.array(EDGES, float).T[[0, k]], period=len(route)), 3, mode="wrap") for k in (1, 2))
@@ -144,7 +169,7 @@ def level(line, hidden):
 
 
 def main():
-    route = outline()
+    route = through(outline())
     line, half = trace(route)
     along = cKDTree(route).query(line)[1]
     y, fall = level(line, (along > TUNNEL[0]) & (along < TUNNEL[1]))

@@ -163,7 +163,7 @@ fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
 
 #[test]
 fn every_grand_prix_grid_can_pass_a_stalled_player() {
-    for key in ["spa", "spielberg", "vegas", "silverstone"] {
+    for key in ["spa", "spielberg", "vegas", "monaco", "silverstone"] {
         for formula in [false, true] {
             let mut options = start(formula, false, false);
             options.circuit = key.into();
