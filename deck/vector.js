@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { polish } from "./polish.js";
 import { tyre } from "./tyre.js";
 import { whirl } from "./whirl.js";
 
@@ -13,6 +14,7 @@ export function carLoader() {
 // only the diffuser between the wheels stays low.
 export function tuck(source) {
   const body = source.getObjectByName("Chassis"), axle = source.getObjectByName("RearR").position;
+  for (const name of ["Paint", "Glass"]) polish(body.getObjectByName(name).geometry);
   const { radius, widths, slicks } = body.userData;
   if (slicks) return;
   const end = axle.z - radius, inner = Math.abs(axle.x) - widths[0] / 2, point = new T.Vector3();
