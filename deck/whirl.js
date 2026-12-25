@@ -123,6 +123,7 @@ function shape(rim, brake, lettering, radius) {
 const fronts = new WeakMap(), fine = 512;
 export function front({ geometry }) {
   if (fronts.has(geometry)) return fronts.get(geometry);
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
   const { attributes: { position }, index, boundingBox } = geometry;
   const { x: face, y: lip } = boundingBox.max, data = new Uint8Array(fine * fine);
   const place = (v) => ((v / lip + 1) * fine) / 2 - 0.5;
@@ -136,7 +137,7 @@ export function front({ geometry }) {
     for (let z = Math.max(0, Math.ceil(Math.min(az, bz, cz))); z <= last; z++) {
       let low = fine, high = -1;
       for (let k = 0; k < 6; k += 2) {
-        const [y0, z0, y1, z1] = sides.slice(k, k + 4);
+        const y0 = sides[k], z0 = sides[k + 1], y1 = sides[k + 2], z1 = sides[k + 3];
         if (z0 === z1 || (z - z0) * (z - z1) > 0) continue;
         const y = y0 + ((y1 - y0) * (z - z0)) / (z1 - z0);
         low = Math.min(low, y);

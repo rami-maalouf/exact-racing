@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
-import { carLoader, motor, tuck } from "./vector.js";
+import { carLoader, dress, motor } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
 import { exhaust } from "./exhaust.js";
@@ -35,21 +35,16 @@ export function garage(lighting) {
   const plate = badge();
   const sources = new Map();
   const pending = new Map();
-  function prepare(id) {
+  function prepare(id, turn) {
     const { asset } = vehicle(id);
     if (!pending.has(asset)) {
-      const url = new URL(asset + ".glb", import.meta.url);
-      const task = loader.loadAsync(url.href).then(
-        ({ scene }) => {
-          tuck(scene);
-          sources.set(asset, scene);
-        },
-        (error) => {
-          pending.delete(asset);
-          throw error;
-        },
-      );
+      const task = (async () => {
+        const { scene } = await loader.loadAsync(new URL(asset + ".glb", import.meta.url).href);
+        await dress(scene, lamps[id]?.lens, turn);
+        sources.set(asset, scene);
+      })();
       pending.set(asset, task);
+      task.catch(() => pending.delete(asset));
     }
     return pending.get(asset);
   }

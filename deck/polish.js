@@ -1,7 +1,7 @@
 // a mirrored line runs straight over the panels of a real car. the corners of our panels lean some degrees to all sides,
 // so the line trembles. here each corner takes the mean lean of the surface within some centimetres around it. what looks
 // another way, as the far side of an edge or the inside of a panel, does not count, so an edge stays sharp.
-export function polish({ attributes: { position, normal }, index }, reach = 0.03) {
+export async function polish({ attributes: { position, normal }, index }, turn, reach = 0.03) {
   const at = position.array, lean = normal.array, corners = index.array, count = position.count;
   // a corner speaks for a third of each of its triangles.
   const area = new Float32Array(count);
@@ -12,6 +12,7 @@ export function polish({ attributes: { position, normal }, index }, reach = 0.03
     const size = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
     for (let k = t; k < t + 3; k++) area[corners[k]] += size;
   }
+  await turn();
   const cell = (v) => Math.floor(v / reach) + 512, cells = new Map();
   for (let i = 0; i < count; i++) {
     const key = (cell(at[3 * i]) * 1024 + cell(at[3 * i + 1])) * 1024 + cell(at[3 * i + 2]);
@@ -19,7 +20,9 @@ export function polish({ attributes: { position, normal }, index }, reach = 0.03
     else cells.set(key, [3 * i]);
   }
   const result = new Float32Array(lean.length);
+  let done = 0;
   for (const [key, here] of cells) {
+    if (done++ % 64 === 0) await turn();
     const around = [];
     for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) around.push(...(cells.get(key + (x * 1024 + y) * 1024 + z) ?? []));
     for (const i of here) {
