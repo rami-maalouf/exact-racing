@@ -5,7 +5,7 @@ import { picture, shape } from "../land.js";
 import { ground } from "./ground.js";
 import { sea } from "./sea.js";
 import { garages, stand } from "./stands.js";
-import { TUNNEL, street, tunnel as tube } from "./tunnel.js";
+import { TUNNEL, footing, street, tunnel as tube } from "./tunnel.js";
 export { signals } from "./signals.js";
 export { TUNNEL as tunnel, street };
 import { yachts } from "./yachts.js";
@@ -38,17 +38,22 @@ const house = (styles, road) => ([style, tone, flags, base, top, ...ring]) => ({
 });
 
 // the laser knows where a tree stands and how tall it is, but not its kind. palms line the port, and pines and oaks the hill.
-function* grove(bytes, names) {
+function* grove(bytes, names, high, points) {
   const rows = new Int16Array(bytes.slice().buffer);
   for (let i = 0; i < rows.length; i += 5) {
     const [x, z, y, tall] = [rows[i], rows[i + 1], rows[i + 2], rows[i + 3]].map((v) => v / 10);
+    let away = Infinity;
+    for (const p of points) away = Math.min(away, Math.hypot(p.x - x, p.z - z) - p.half);
+    // a low crown would hang through the fence over the road.
+    if (tall < 8 && away < 1 + 0.6 * tall) continue;
     const luck = Math.abs(Math.sin(x * 12.99 + z * 78.23) * 43758.5) % 1;
     const kind =
       tall < 2.6 ? (luck < 0.5 ? "bush" : "oleander")
       : y < 14 && tall > 4 && tall < 14 ? (luck < 0.75 ? "palm" : "umbrella-tall")
       : tall < 6 ? (luck < 0.4 ? "olive" : luck < 0.7 ? "oak" : "bush")
       : luck < 0.45 ? "oak" : luck < 0.62 ? "umbrella" : luck < 0.87 ? "umbrella-tall" : "cypress";
-    yield [x, y - 0.1, z, tall, names.indexOf(kind), luck < 0.5 ? 1 : -1, 0];
+    // beside the road the ground is known at every 3 m, and no trunk may end above it.
+    yield [x, away < 40 ? Math.min(y, high(x, z)) - 0.4 : y - 0.1, z, tall, names.indexOf(kind), luck < 0.5 ? 1 : -1, 0];
   }
 }
 
@@ -64,10 +69,11 @@ export async function build(ctx, land) {
   await turn();
   yachts(ctx);
   await turn();
-  const houses = [...text(parts.houses).map(house(styles, ctx.track.points.filter((_, i) => i % 10 === 0))), ...garages(ctx)];
-  await blocks(ctx, houses, { range: 0, roofs: { map: pictures.near, box: near } });
+  const houses = [...text(parts.houses).map(house(styles, ctx.track.points.filter((_, i) => i % 10 === 0))), ...garages(ctx), footing(ctx)];
+  // large squares, because each square that the eye sees is a draw of its own.
+  await blocks(ctx, houses, { range: 0, size: 600, roofs: { map: pictures.near, box: near } });
   await turn();
-  const grow = await flora(scene, land.plants, [...grove(parts.trees, Object.keys(land.plants.kinds))], turn);
+  const grow = await flora(scene, land.plants, [...grove(parts.trees, Object.keys(land.plants.kinds), high, ctx.track.points)], turn);
   await turn();
   const watch = await stand(ctx, land.bodies, high);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
