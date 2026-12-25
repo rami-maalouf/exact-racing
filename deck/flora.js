@@ -335,6 +335,8 @@ export async function flora(scene, set, plants, turn, sees) {
     const [first, count] = set.kinds[names[kind]].near;
     const geometry = new T.InstancedBufferGeometry();
     for (const [name, part] of Object.entries(corners)) geometry.setAttribute(name, part);
+    // all kinds share their corners, and these plants stand around the eye. nobody needs a size.
+    geometry.boundingSphere = new T.Sphere();
     const index = new Uint16Array(count * 6);
     for (let q = 0; q < count; q++)
       [0, 1, 2, 0, 2, 3].forEach((c, k) => (index[q * 6 + k] = (first + q) * 4 + c));

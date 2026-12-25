@@ -26,7 +26,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   ctx.flags = flags(ctx);
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas };
   let screens, bodies;
-  [ctx.land, , ctx.forest, bodies] = await parts;
+  [ctx.land, ctx.stand, ctx.forest, bodies] = await parts;
   await turn();
   const people = audience(ctx, bodies);
   const show = await landscape(ctx, async (ground, wood) => {

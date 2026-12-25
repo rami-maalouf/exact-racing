@@ -27,9 +27,8 @@ export async function landscape(ctx, build) {
     show = layLand(ctx, land);
   await build(land.ground, await woods(land.trees, turn));
   const grow = await vegetation(ctx, ctx.built);
-  // everything stands. the map of all corners and the list of all trees are large, and nobody asks for them again.
-  delete land.ground;
-  delete land.trees;
+  // everything stands. nobody asks for the large lists of corners and trees again. the road still wants the green of the land.
+  ctx.land = { near: land.near, pictures: land.pictures };
   // a tool that looks at the circuit from the sky needs every plant.
   return (camera) => {
     const stretch = show(camera);
