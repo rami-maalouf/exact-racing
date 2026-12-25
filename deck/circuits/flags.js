@@ -10,7 +10,7 @@ import { advisories } from "./marshalling.js";
 // uv says which part of the cloth a point is. x runs from the pole to the loose edge, and y from the lower to the
 // upper edge. y also carries twice the number of the design, and x twice the height above the ground in metres, or
 // twice the number of the marshal.
-const designs = { belgium: 0, austria: 1, holland: 2, cloth: 3, stick: 4 };
+const designs = { belgium: 0, austria: 1, holland: 2, cloth: 3, stick: 4, britain: 5 };
 const most = 48,
   finish = 3;
 
@@ -32,7 +32,7 @@ const vertexShader = `
     float design = floor(uv.y * .5), number = floor(uv.x * .5);
     float end = uv.x - 2. * number, up = uv.y - 2. * design;
     place = position;
-    if (design < 2.5) {
+    if (design < 2.5 || design > 4.5) {
       vec2 along = vec2(.776, .631), across = vec2(-.631, .776);
       // a passing car pulls at the cloth as well.
       float push = length(breeze * gust(place.xz) + .1 * wake(place.xz, 220.)) * 2.3;
@@ -70,10 +70,24 @@ const fragmentShader = `
   #include <light>
   varying vec4 cloth;
   varying vec3 place, face;
+  // two crosses over one another, the red one of saint patrick turned like a pinwheel.
+  vec3 union(vec2 uv) {
+    vec2 p = (uv - .5) * vec2(1.23, 1.);
+    float soft = max(fwidth(p.y), .004), slope = .813;
+    float one = (p.y - slope * p.x) * .776, two = (p.y + slope * p.x) * .776, turn = p.x * p.y > 0. ? one : two;
+    float diagonal = min(abs(one), abs(two)), upright = min(abs(p.x), abs(p.y));
+    float way = p.x > 0. ? -1. : 1.;
+    #define under(d, r) (1. - smoothstep((r) - soft, (r) + soft, d))
+    vec3 c = mix(vec3(.012, .03, .2), vec3(.8, .8, .76), under(diagonal, .1));
+    c = mix(c, vec3(.6, .012, .03), under(abs(turn - way * .033), .033));
+    c = mix(c, vec3(.8, .8, .76), under(upright, .167));
+    return mix(c, vec3(.6, .012, .03), under(upright, .1));
+  }
   void main() {
     vec3 red = vec3(.62, .012, .025), white = vec3(.8, .8, .76), black = vec3(.018), yellow = vec3(.86, .5, .008);
     float design = floor(cloth.z + .5);
     vec3 paint = cloth.y > .666 ? red : cloth.y > .333 ? white : design > 1.5 ? vec3(.015, .06, .27) : red;
+    if (design > 4.5 && design < 5.5) paint = union(cloth.xy);
     if (design < .5) paint = cloth.x < .333 ? black : cloth.x < .667 ? yellow : red;
     if (design > 8.5) paint = design < 9.5 ? vec3(.5) : design < 11.5 ? vec3(.01, .36, .06) : yellow;
     if (design > 12.5) {

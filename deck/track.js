@@ -83,13 +83,13 @@ function makeTrack() {
 
 // all side offsets are positive distances measured from the centre.
 function verge(profile, s, half, bend) {
-  const { walls, kerbs, runoff } = profile;
+  const { walls, kerbs, runoff, closest = 1.7 } = profile;
   const j = walls.findIndex(([station]) => station > s);
   const [start, a] = walls[j - 1],
     [end, b] = walls[j];
   const f = (s - start) / (end - start);
   // clip the inside of the tightest turns before adjacent normals intersect.
-  const wall = Math.max(half + 1.7, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
+  const wall = Math.max(half + closest, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
   const slab = kerbs.find(([from, to]) => s >= from && s < to);
   const kerb = slab ? (slab[2] ?? 1.25) : 0;
   let rise = slab ? (slab[3] ?? 0.052) : 0;

@@ -53,7 +53,7 @@ KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 3
 LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
-    "silverstone": [],
+    "silverstone": [(-40, 384, 24, 146.5), (2700, 2992, 21)],
 }
 
 
@@ -135,14 +135,14 @@ def excavate(ground, site, stands, x0, z0, spa):
         along, side = around(p)
         # under the rows, then a steep bank around them.
         beyond = np.hypot(np.maximum(abs(along) - p["length"] / 2 - 2, 0), np.maximum(np.maximum(side - 3, -side - p["depth"] - 1), 0))
-        cut = p["y"] + p["first"] - 1.6 + 0.48 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
+        cut = p["y"] + p["first"] - 1.6 + p.get("rise", 0.3888) / 0.81 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
         ground = np.where(beyond < 25, np.minimum(ground, cut), ground)
     return ground
 
 
 def sink(ground, road, lanes, x0, z0):
     """in many places the survey is higher than the lanes of the pits. the ground stays under them, and a bank rises behind."""
-    for first, last, reach in lanes:
+    for first, last, reach, *level in lanes:
         n = np.arange(first // 2, last // 2 + 1)
         line = road[n % len(road)]
         low, high = ((f(line[:, :2], 0) - [x0, z0] + rim) / CELL for f, rim in ((np.min, -60), (np.max, 60)))
@@ -156,6 +156,8 @@ def sink(ground, road, lanes, x0, z0):
         past = np.where((met == 0) | (met == len(n) - 1), np.maximum(np.abs(ahead) - 1, 0), 0)
         beyond = np.hypot(np.maximum(side - edge, 0), past)
         lane = y + bank * foot + grade * np.clip(ahead, -1, 1) - 0.07
+        if level:
+            lane = np.full_like(lane, level[0])
         ground[at] = np.where((side > foot - 1) & (beyond < 25), np.minimum(ground[at], lane - 0.4 + 0.7 * beyond), ground[at])
     return ground
 

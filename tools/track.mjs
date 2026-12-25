@@ -95,7 +95,7 @@ for (const [id, course] of circuits.entries()) {
     if (shape.some((v) => !Number.isFinite(v)) || half < 4 || Math.abs(bend) > 0.1)
       throw Error(key + " invalid segment");
     for (const side of [left, right]) {
-      if (side.wall < half + 1.5 || side.paved > side.wall) throw Error(key + " invalid barrier");
+      if (side.wall < half + 0.5 || side.paved > side.wall) throw Error(key + " invalid barrier");
       if (!(side.rise >= 0 && side.rise <= side.kerb && side.rise <= 0.1)) {
         throw Error(key + " invalid kerb height");
       }
