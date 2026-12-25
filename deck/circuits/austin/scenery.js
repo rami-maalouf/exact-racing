@@ -3,6 +3,7 @@ import { loadFlora } from "../../flora.js";
 import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { audience } from "../people.js";
+import { painting } from "./paint.js";
 import { seating } from "./stands.js";
 
 // austin: a hill with a blind top, dry grass and low trees, and wide country to the horizon.
@@ -34,7 +35,7 @@ const signs = {
 
 export async function build(ctx, [land, forest, bodies]) {
   const { scene, turn } = ctx;
-  Object.assign(ctx, { land, forest, signs });
+  Object.assign(ctx, { land, forest, signs, coat: await painting(ctx.track, turn) });
   const people = audience(ctx, bodies);
   const show = await landscape(ctx, async (ground) => {
     await seating(ctx, people, ground);
