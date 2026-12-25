@@ -11,6 +11,7 @@ import { local } from "../kit.js";
 import { stand, stands } from "../sites.js";
 import { roofs, newer } from "../../survey/silverstone-roofs.js";
 import { bridge, hotel, lanes, parks } from "../../survey/silverstone-map.js";
+import { clubhouse } from "./clubhouse.js";
 import { pits } from "./wing.js";
 
 export const load = ({ key }, turn) =>
@@ -40,7 +41,7 @@ const slopes = [
 ];
 
 // the buildings that are not stands. the survey knows their outline and height, and a map of 2026 the outline of the newer ones.
-function buildings(ctx, ground) {
+function buildings(ctx, people, ground) {
   const { block, facade, glass, clear } = ctx;
   const places = stands.silverstone.map((site) => {
     const p = stand(ctx.track, site),
@@ -86,7 +87,9 @@ function buildings(ctx, ground) {
     block(p, 0, 0, -3, depth, height + 3, length, 0xa7acac, 0, 900);
     for (const end of [-1, 1])
       for (let x = 1.5 - depth / 2; x < depth / 2; x += 3) block(p, x, (end * length) / 2, 0, 0.09, height - 0.2, 0.12, 0x7f8687, 0, 420);
+    // the roof stands three metres out. what is below it looks grey, not green like the grass that lights it.
     block(p, (side * 3) / 2, 0, height, depth + 3, 0.5, length + 1, white, 0, 900);
+    block(p, (side * 3) / 2, 0, height - 0.16, depth + 2.8, 0.18, length + 0.8, 0x8b8ba8, 0, 900);
     // rooms above the garages, behind a balcony when there is height for them.
     const rooms = Math.min(2.3, height - 5.2);
     if (rooms > 0.8) {
@@ -105,6 +108,7 @@ function buildings(ctx, ground) {
       height = Math.max(...rest.slice(0, 4)),
       s = row[10];
     if (s === 186 || seated(x, z)) return;
+    if (s === 2554) return clubhouse(ctx, people, ground, row);
     if (s === 2790 || s === 582) return garages(row, -1);
     if (length > 40 && depth > 15) return hall(ctx, ground, x, z, h, length, depth, height);
     shed(x, z, h, length, depth, height, i);
@@ -225,7 +229,7 @@ export async function build(ctx, [land, forest, bodies]) {
     pitRoad(ctx, 2700, 2992, 21);
     for (const line of lanes) pitLane(ctx, ground, line, 146.5);
     await turn();
-    buildings(ctx, ground);
+    buildings(ctx, people, ground);
     await turn();
     marshalPosts(ctx, ground, posts);
     for (const slope of slopes) {
