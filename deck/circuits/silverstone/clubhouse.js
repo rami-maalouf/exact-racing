@@ -35,13 +35,13 @@ export function clubhouse(ctx, people, ground, [x, z, h, length, depth, , ...res
     }
   // the sails: a row of humps along the building, lower at both edges.
   // light comes through the cloth.
-  const cloth = new T.MeshStandardMaterial({ color: 0xd9dbdc, emissive: 0x74767c, roughness: 0.8, side: T.DoubleSide });
+  const cloth = new T.MeshStandardMaterial({ color: 0xc9cbcc, emissive: 0x95979c, roughness: 0.8, side: T.DoubleSide });
   const humps = 6,
     wide = depth / 2 + 1.8,
     long = length / 2 + 2.2;
   const sail = (u, v) => {
     const hump = Math.abs(Math.sin(Math.PI * u * humps)) ** 0.6;
-    return local(p, wide * v, top - 1.35 + 0.75 * hump + 0.6 * (1 - v * v) - 0.35 * v ** 4 * (1 - hump), long * (2 * u - 1));
+    return local(p, wide * v, top - 1.3 + (0.7 - 0.35 * v * v) * hump + 0.6 * (1 - v * v), long * (2 * u - 1));
   };
   const steps = humps * 8;
   for (let i = 0; i < steps; i++)
