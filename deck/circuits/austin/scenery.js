@@ -8,6 +8,7 @@ import { marshalPosts, screens } from "../support.js";
 import { buildings } from "./buildings.js";
 import { painting } from "./paint.js";
 import { seating } from "./stands.js";
+import { yards } from "./yards.js";
 
 // austin: a hill with a blind top, dry grass and low trees, and wide country to the horizon.
 // the oaks, the thin grey trees and the bushes of a warm coast look like those of texas.
@@ -62,6 +63,7 @@ export async function build(ctx, [land, forest, bodies]) {
   const show = await landscape(ctx, async (ground) => {
     await seating(ctx, people);
     score = await buildings(ctx, people, ground);
+    await yards(ctx, ground);
     marshalPosts(ctx, ground, posts);
     // large screens behind the barrier, each with its face to the seats on the other side of the road.
     const beside = (s, side) => {

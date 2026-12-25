@@ -425,6 +425,12 @@ const halls = [
   [207, 200, 157, 125.5, 12, 6, 24, 0xf3f3ee],
   [255, 226, 157, 125.5, 28, 7, 60, 0xf3f3ee],
   [772, -372, 161, 12, 26, 5.5, 52, 0xeeeee9],
+  // the halls of the paddock are younger than the laser points, so their height is a guess.
+  [112, -107, 156, 127, 20, 5, 19, 0xf3f3ee],
+  [90, -85, 156, 127, 17, 5, 17, 0xf3f3ee],
+  [93, -66, 156, 127, 13, 4.4, 14, 0xeeeee9],
+  [118, -55, 156, 127, 23, 5.6, 35, 0xf3f3ee],
+  [160, -55, 156, 127, 11, 4.4, 11, 0xf1f1ec],
 ];
 
 function tents({ block, clear, quad, paint }, ground, glass) {
