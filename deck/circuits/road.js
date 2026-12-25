@@ -9,7 +9,7 @@ import { turf } from "./turf.js";
 // the colour of the gravel, which comes from a quarry nearby.
 const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], interlagos: [0.56, 0.47, 0.38] };
 
-function surface({ track, texture, land }) {
+function surface({ track, texture, land, paintwork }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -22,6 +22,8 @@ function surface({ track, texture, land }) {
       lap: { value: track.length },
       turns: { value: Math.round(track.length / 82) },
       gravel: { value: new T.Vector3(...quarry[track.key]) },
+      // the painted fields beside the bends, see deck/circuits/interlagos/paint.js.
+      ...(paintwork && { paintwork: { value: paintwork } }),
     },
     defines: { [track.key.toUpperCase()]: 1, PITS: track.pits.toFixed(1) },
     vertexShader: `
@@ -53,6 +55,9 @@ function surface({ track, texture, land }) {
       uniform sampler2D past;
       uniform float start,lap,turns;
       uniform vec3 gravel;
+      #ifdef INTERLAGOS
+        uniform sampler2D paintwork;
+      #endif
       const vec3 white=vec3(.8,.79,.75);
       const vec3 red=vec3(.47,.024,.02);
       const vec3 yellow=vec3(.75,.47,.02);
@@ -283,6 +288,11 @@ function surface({ track, texture, land }) {
                 float pin=length(vec2(abs(slot-.055),abs(abs(v-.5)-.42)));
                 slab*=1.-.27*across((u-.36)*kerb,.012)-.64*(1.-smoothstep(.007,.021,pin));
               }
+            #elif defined(INTERLAGOS)
+              // the colours of the flag, with white between them.
+              slab=mix(white,green*1.25,clamp(.5-(abs(mod(s,8.)-1.)-1.)/far,0.,1.));
+              slab=mix(slab,yellow,clamp(.5-(abs(mod(s,8.)-5.)-1.)/far,0.,1.));
+              slab=mix(concrete,slab,step(.5,finish.y));
             #endif
             lit=mix(slab,concrete,.75*chip)*(.8+.2*rock.z)*(.86+.2*block+.05*rib)*(1.-.7*joint)*(1.-.6*scuff);
             lit=mix(lit,vec3(.15,.12,.08),.55*smoothstep(.72,1.,u));
@@ -316,6 +326,10 @@ function surface({ track, texture, land }) {
                 float merge=14.-9.*smoothstep(434.,564.,s);
                 runoff=mix(colour,white,across(d-merge,.09));
               }
+            #elif defined(INTERLAGOS)
+              vec4 field=texture2D(paintwork,vec2(s/lap,d<0.?.25:.75));
+              runoff=mix(runoff,green,beyond(x-field.r)*beyond(field.g-x));
+              runoff=mix(runoff,vec3(.012,.1,.42),beyond(x-field.b)*beyond(field.a-x));
             #else
               runoff=green;
             #endif
@@ -481,6 +495,18 @@ function wallTexture(padded) {
   });
 }
 
+// where a fence stands behind the rail, and where the wall of the pit lane is. s runs along the lap.
+const nets = {
+  spa: (s) => s < 1520 || (s > 2130 && s < 3440) || s > 5960,
+  spielberg: (s) => s < 1510 || s > 2080,
+  interlagos: (s) => s < 700 || (s > 1290 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
+};
+const walls = {
+  spa: (s) => s < 300 || (s > 517 && s < 1024),
+  spielberg: (s) => s < 300,
+  interlagos: (s) => s < 355 || s > 4140,
+};
+
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn } = ctx,
     { street } = track;
@@ -523,8 +549,8 @@ export async function barriers(ctx) {
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||
-        (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
-      const pits = sign === track.pits && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
+        nets[track.key](s);
+      const pits = sign === track.pits && (s > track.length - 90 || walls[track.key](s));
       const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
       const top = cushion ? 1.12 : pits || street ? 1.17 : 0.9;
       const u = lift(q, top),

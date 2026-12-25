@@ -11,6 +11,11 @@ const TOPS = {
     0xf26a1b, 0xe8590c, 0xff8a3c, 0xf47b20, 0x1b2547, 0x202c52, 0x2a3a66, 0xf0eee8, 0xe4e2dc, 0xb5232b,
     0x8f979c, 0x1c1c20,
   ],
+  // the yellow and green of the country in a crowd of white, grey and blue shirts.
+  interlagos: [
+    0xf2cf1d, 0xe8c21a, 0xffdb2e, 0x1d8a4a, 0x176f3c, 0xf4f2ec, 0xffffff, 0xe4e2dc, 0x1c1c20, 0x24406e, 0xc22026,
+    0x8f979c,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.
