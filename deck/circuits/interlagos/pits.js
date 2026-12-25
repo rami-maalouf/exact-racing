@@ -12,7 +12,7 @@ const concrete = 0xb9b8b2,
   asphalt = 0x56575a,
   apron = 0x8f908c,
   green = 0x1f8f63,
-  bright = 0x2a9c54;
+  bright = 0x2c8a52;
 
 // before the tyres the lane is only paint on the wide asphalt beside the road: the place, and its two lines as the picture
 // of 2020 shows them.
