@@ -10,11 +10,11 @@ export async function build(ctx) {
     above = roofs(texture);
   land(ctx, above);
   await turn();
-  hotels(ctx, above);
+  const wall = screens(ctx);
+  hotels(ctx, above, wall);
   await turn();
   palms(ctx);
   await turn();
-  const wall = screens(ctx);
   strip(ctx, wall);
   landmarks(ctx, wall);
   wall.finish();

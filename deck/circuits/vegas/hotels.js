@@ -24,6 +24,8 @@ const places = [
   [-600, 150, 110, 2], [-740, 250, 90, 1], [-360, 260, 200, 6], [-50, -550, 120, 3], [-280, -730, 110, 4],
 ];
 
+const tones = [[1, 0.3, 0.2], [0.7, 0.4, 1], [0.2, 0.9, 0.8], [0.3, 0.55, 1], [1, 0.6, 0.25], [1, 0.35, 0.8]];
+
 const lookAt = (x, z) => {
   let best = 0,
     near = 1;
@@ -111,19 +113,23 @@ function facade(random, roofs) {
       flat varying vec2 luck;
       void main() {
         vec3 colour;
-        if (place.w > .5) colour = texture2D(roofs, (world.xz - frame.xy) * frame.zw).rgb * .35;
+        if (place.w > .5) colour = texture2D(roofs, (world.xz - frame.xy) * frame.zw).rgb * .2;
         else {
           float up = place.y, under = place.z - up, tall = smoothstep(18., 45., place.z);
           vec4 room = texture2D(panes, vec2(place.x / 4.1, up / 3.4) / 64. + luck);
           // lamps in the garden shine up the wall, and others down from the edge of the roof.
           float flood = .3 + 1.1 * exp(-up / 14.) + .5 * tall * exp(-under / 16.);
           colour = wash * flood * (1. - .8 * room.g);
-          colour += glow.rgb * glow.a * room.r * mix(.5, 1., tall);
+          colour += glow.rgb * glow.a * room.r * tall;
+          // a low house has a plain wall. a lamp stands at the foot of each pillar and throws a cone of light on it.
+          float pillar = pow(.5 + .5 * cos(place.x * .9), 2. + up * .25);
+          vec3 plain = wash * (.22 + 2.6 * pillar * exp(-max(0., up - 4.) / 5.));
+          colour = mix(plain, colour, max(tall, .25));
           // shops and doors fill the first floor with light.
           float shop = 1. - smoothstep(4.2, 4.8, up), bay = texture2D(panes, vec2(place.x / 9., .5) / 64. + luck).r;
           colour = mix(colour, vec3(1., .74, .45) * (.12 + 1.5 * bay), shop * step(.5, up));
           float edge = max(fwidth(up), .001);
-          colour += trim * tall * clamp((1.2 - abs(under - 1.6)) / edge + .5, 0., 1.);
+          colour += trim * max(tall, step(.6, luck.y)) * clamp((1.2 - abs(under - 1.6)) / edge + .5, 0., 1.);
         }
         gl_FragColor = vec4(colour * through + added, 1.);
         #include <colorspace_fragment>
@@ -132,8 +138,9 @@ function facade(random, roofs) {
 }
 
 // every house of the survey, in one mesh. what is low goes when it is far away, a tower stays.
-export function hotels(ctx, roofs) {
-  const { spread, random } = ctx;
+export function hotels(ctx, roofs, { screen }) {
+  const { spread, random, track } = ctx;
+  const lap = track.points.filter((_, i) => i % 8 === 0);
   const cells = new Map();
   for (const [foot, roof, ...line] of blocks) {
     const corners = [];
@@ -143,7 +150,7 @@ export function hotels(ctx, roofs) {
       z = corners.reduce((sum, p) => sum + p.y, 0) / corners.length;
     const tall = roof - foot > 250 || roof > 6900;
     const key = [Math.floor(x / 500), Math.floor(z / 500), tall].join();
-    if (!cells.has(key)) cells.set(key, { range: tall ? 0 : 900, houses: [] });
+    if (!cells.has(key)) cells.set(key, { range: tall ? 6000 : 1000, houses: [] });
     cells.get(key).houses.push({ foot: foot / 10, roof: roof / 10, corners, look: lookAt(x, z) + 0.99 * random() });
   }
   const pos = [], normal = [], wall = [], idx = [], patches = [];
@@ -168,6 +175,20 @@ export function hotels(ctx, roofs) {
         put(a.x, roof, a.y, n, [along, height, height, look]);
         idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
         along += long;
+        // a house beside the road shows a screen on each long wall that looks at it.
+        if (long < 14 || height < 8 || random() < 0.35) return;
+        const mx = (a.x + b.x) / 2,
+          mz = (a.y + b.y) / 2;
+        const p = lap.reduce((best, q) => (Math.hypot(q.x - mx, q.z - mz) < Math.hypot(best.x - mx, best.z - mz) ? q : best));
+        const away = Math.hypot(p.x - mx, p.z - mz);
+        if (away > 75 || (p.x - mx) * n[0] + (p.z - mz) * n[2] < away * 0.25) return;
+        const wide = Math.min(30, long * 0.7) / long / 2,
+          low = foot + Math.max(6.5, Math.min(12, height * 0.3)),
+          high = Math.min(roof - 1, low + (5 + 9 * random())),
+          page = Math.floor(16 * random());
+        if (high - low < 3) return;
+        const at = (t) => ({ x: a.x + (b.x - a.x) * t + n[0] * 0.5, z: a.y + (b.y - a.y) * t + n[2] * 0.5 });
+        screen(at(0.5 + wide), at(0.5 - wide), low, high, page, (page * 5 + 3) % 16, 1.5, tones[page % tones.length]);
       });
       const first = pos.length / 3;
       for (const p of corners) put(p.x, roof, p.y, [0, 1, 0], [0, 0, 0, look]);

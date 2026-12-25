@@ -107,6 +107,10 @@ export function screens(ctx) {
         return textureGrad(art, vec2(cell.x + p.x, 4. - cell.y - 1. + p.y) / 4., dx, dy).rgb;
       }
       void main() {
+        if (!gl_FrontFacing) {
+          gl_FragColor = vec4(vec3(.012, .013, .016) * through + added, 1.);
+          return;
+        }
         vec2 dx = dFdx(at) / 4., dy = dFdy(at) / 4.;
         float beat = time / 7. + plan.z, turn = fract(beat), swap = step(.5, fract(beat * .5));
         float wipe = smoothstep(0., .03, turn * 1.3 - at.x * .1 - .02);
@@ -175,7 +179,7 @@ export function strip(ctx, wall) {
     const across = wall.board(s, side, up, wide, high, a, b, tone),
       { y } = track.at(s);
     for (const d of [-wide * 0.3, wide * 0.3]) {
-      const foot = across(d).setY(y - 3);
+      const foot = local({ ...track.at(s), ...across(d), h: track.at(s).h + 0.45 * Math.sign(side) }, 0, 0, 0.8).setY(y - 3);
       beam(foot, foot.clone().setY(y + up + high), 0.7, 0x2a2c33, false, 700);
     }
   }
