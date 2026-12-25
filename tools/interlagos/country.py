@@ -12,12 +12,15 @@ the city. The picture from the air of 2020 gives the colours, and Sentinel-2 tho
 ones with an infrared band."""
 
 import importlib.util
+import json
+import re
 import sys
 from pathlib import Path
 
 import laspy
 import numpy as np
 import rasterio
+from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from scipy import ndimage as nd
 
@@ -90,6 +93,24 @@ def read(name, box, depth):
     return data["points"], data["kind"]
 
 
+def pits():
+    """the pit lane, as four corners on the map for each piece of it."""
+    text = re.sub("//.*", "", (lands.ROOT / "deck/circuits/interlagos/lane.js").read_text())
+    lane, behind, back = (np.array(json.loads(re.sub(r",\s*\]", "]", rows))) for rows in re.findall(r"= (\[.*?\]);", text, re.S))
+    line, frame = lands.centre(KEY), lands.FRAMES[KEY]
+    ahead = np.roll(line, -1, 0) - np.roll(line, 1, 0)
+    left = ahead[:, ::-1] * [-1, 1] / np.linalg.norm(ahead, axis=1)[:, None]
+    sides = []
+    for rows in (lane, back):
+        s = np.arange(rows[0, 0], rows[-1, 0], 4)
+        near, far = (np.interp(s, rows[:, 0], rows[:, k])[:, None] for k in (1, 3))
+        at = np.rint(s / 4309 * len(line)).astype(int) % len(line)
+        sides.append((line[at] + left[at] * (near - 2.5), line[at] + left[at] * (far + 1)))
+    middle, half = (behind[:, [0, 1]] + behind[:, [3, 4]]) / 2, (behind[:, [3, 4]] - behind[:, [0, 1]]) * 0.8
+    sides.append([side * [1, -1] / frame["scale"] + [frame["east"], frame["north"]] for side in (middle - half, middle + half)])
+    return [np.stack([a[i], b[i], b[i + 1], a[i + 1]]) for a, b in sides for i in range(len(a) - 1)]
+
+
 def heights():
     ground, crown = land(*read("laser-near", CLOSE, 8), CLOSE, 1)
     # one point for each square metre leaves gaps in a crown.
@@ -109,6 +130,9 @@ def heights():
         low = np.isin(kind, GROUND)
         bright = laid(np.stack([x - box[0], y - box[1], np.asarray(las.intensity)], 1)[low], box, 1, "mean")
         tarmac[at] = np.clip((DULL - nd.median_filter(np.where(np.isnan(bright), 99, bright), 3)) / 8, 0, 1)
+    # the triangles of the land are coarse, so its ground lies half a metre under the pit lane that the game draws.
+    bed = [({"type": "Polygon", "coordinates": [[*piece.tolist(), piece[0].tolist()]]}, 1) for piece in pits()]
+    ground -= 0.5 * rasterize(bed, ground.shape, transform=from_origin(CLOSE[0], CLOSE[3], 1, 1), all_touched=True)
     store("ground", ground, CLOSE, 1)
     store("tops", ground + crown, CLOSE, 1)
     store("tarmac", tarmac, CLOSE, 1)

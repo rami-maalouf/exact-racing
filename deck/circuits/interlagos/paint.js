@@ -6,6 +6,8 @@ import * as T from "../../three.js";
 const green = 0,
   blue = 1;
 const fields = [
+  [0, 344, 1, 7, 11, green],
+  [0, 250, -1, 7, 11, green],
   [396, 516, 1, 14, 24, green, 18, 38],
   [418, 470, 1, 18, 28, blue, 20, 32],
   [470, 590, -1, 8.4, 18, green],
@@ -27,6 +29,8 @@ const fields = [
   [3586, 3624, -1, 9, 18, green],
   [3664, 3964, 1, 7.4, 10.2, green],
   [3716, 3964, -1, 7.4, 10.2, green],
+  [4139, 4309, 1, 7, 11, green],
+  [4190, 4309, -1, 7, 11, green],
 ];
 
 // one row for each side: where the paint begins and ends, and what part of it is blue, and where that lies.

@@ -9,9 +9,11 @@ import { audience } from "../people.js";
 import { stand } from "../sites.js";
 import { marshalPosts, screens } from "../support.js";
 import { lake } from "./lake.js";
+import { marks } from "./marks.js";
 import { paintwork } from "./paint.js";
 import { pits } from "./pits.js";
 import { stands } from "./stands.js";
+import { tribune } from "./tribune.js";
 
 // interlagos: a bowl with two lakes, and são paulo on the hills around it.
 export const load = ({ key }, turn) =>
@@ -45,9 +47,10 @@ function city({ styles, parts }) {
   }));
 }
 
-// the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left.
+// the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left. the third one has
+// its place at 595 on the map, where the pit exit runs here.
 const posts = [
-  [406, 2], [-595, 3], [801, 3.1], [-939, 3.3], [1296, 3.9], [-1403, 4], [1626, 5], [-2069, 6], [-2193, 7],
+  [406, 2], [-490, 3], [801, 3.1], [-939, 3.3], [1296, 3.9], [-1403, 4], [1626, 5], [-2069, 6], [-2193, 7],
   [-2402, 8], [2513, 9], [-2811, 10], [2968, 11], [3284, 12], [3561, 13.5], [-3859, 14.5],
 ];
 
@@ -71,7 +74,6 @@ const signs = {
     [3250, 1, 100],
   ],
   walls: [
-    [-300, 250, 1, 0],
     [700, 850, -1, 1],
     [1050, 1280, 1, 2],
     [1680, 1800, -1, 3],
@@ -93,6 +95,8 @@ export async function build(ctx, [land, houses, forest, bodies]) {
     }
     await turn();
     pits(ctx);
+    tribune(ctx);
+    marks(ctx, ground);
     await turn();
     marshalPosts(ctx, ground, posts);
     const beside = (s, side) => {
