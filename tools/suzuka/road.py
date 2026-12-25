@@ -4,7 +4,7 @@
 # ///
 """Trace the road of Suzuka in the picture from the air and write deck/survey/suzuka.js.
 
-Run uv run tools/suzuka/survey.py first. The white lines give both edges. The heights come from
+Run uv run tools/suzuka/tiles.py first. The white lines give both edges. The heights come from
 the 5 m laser grid. It has no bridges: over three passages, and where the lap crosses itself, it holds
 the ground below. The road above is carried across from both sides."""
 
@@ -15,9 +15,10 @@ from pathlib import Path
 
 import numpy as np
 from pyproj import Transformer
+from scipy import sparse
 from scipy.interpolate import CubicSpline
-from scipy.ndimage import map_coordinates
-from scipy.signal import savgol_filter
+from scipy.ndimage import map_coordinates, maximum_filter1d
+from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -29,7 +30,7 @@ LAP = 5807  # metres, fia
 # east and north in metres, true to scale around the circuit.
 PLANE = "+proj=tmerc +lat_0=34.8434 +lon_0=136.5403 +k=1 +ellps=GRS80 +units=m"
 WORLD = 20037508.342789244
-SMOOTH = 31  # metres of road behind each point of the plan. a cubic keeps the tight corners
+HILL = 70  # waves of the height that are shorter than this many metres are noise of the 5 m grid
 STEP, WIDE = 0.125, 24
 STRIPE = (-153.85, 179.04)  # the painted control line, east and north
 # where the grid holds the ground below the road, in metres after the stripe: three passages and the lap itself.
@@ -43,7 +44,7 @@ to_web = Transformer.from_crs(PLANE, 3857, always_xy=True)
 
 
 class Mosaic:
-    """a mosaic of survey.py, read at places of the plane."""
+    """a mosaic of tiles.py, read at places of the plane."""
 
     def __init__(self, name):
         self.data = np.load(ROOT / f"{name}.npy", mmap_mode="r")
@@ -138,13 +139,44 @@ def edges(line, air, reach=0):
     return found
 
 
+def stiff(values, wave, weight):
+    """the smoothest closed curve near the values. it follows waves longer than so many metres and drops the shorter ones."""
+    n = len(values)
+    third = sparse.diags([-1.0, 3.0, -3.0, 1.0], [0, 1, 2, 3], (n, n), format="lil")
+    for row in range(n - 3, n):
+        for k, v in enumerate((-1.0, 3.0, -3.0, 1.0)):
+            third[row, (row + k) % n] = v
+    third = third.tocsc()
+    pull = sparse.diags(np.broadcast_to(wave / (2 * np.pi), n) ** 6)
+    return spsolve((sparse.diags(weight) + third.T @ pull @ third).tocsc(), weight.reshape(-1, *[1] * (values.ndim - 1)) * values)
+
+
+def waves(line, reach=15, growth=0.6):
+    """how long the shortest true wave of the plan is: 25 m in a hairpin, some hundred metres on a straight."""
+    calm = soft(line, 12)
+    a, b = calm - np.roll(calm, 1, 0), np.roll(calm, -1, 0) - calm
+    bend = np.abs(soft(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], 12))
+    wave = np.tile(4.4 / np.sqrt(np.maximum(maximum_filter1d(bend, 2 * reach + 1, mode="wrap"), 5e-5)), 3)
+    # a stiff straight would push a bend beside it away, so the length grows slowly after each bend.
+    slope = growth * np.arange(len(wave))
+    wave = np.minimum.accumulate(wave - slope) + slope
+    return (np.minimum.accumulate((wave + slope)[::-1])[::-1] - slope)[len(line) : 2 * len(line)]
+
+
 def trace(air):
     line, length = even(outline())
     for turn, reach in enumerate((9, 4, 2) + 9 * (0,)):
         left, right = (soft(side, 3) for side in edges(line, air, reach))
         middle = soft((left + right) / 2, 8 if reach else 3)
-        line, length = even(savgol_filter(line + normals(line) * middle[:, None], SMOOTH, 3, axis=0, mode="wrap"))
-        print(f"turn {turn}: {length:.1f} m, moved {np.abs(middle).max():.2f} m at most, {np.abs(middle).mean():.3f} m on average", flush=True)
+        # the picture was laid over the ground below a bridge, so it shows the road on the bridge beside its place.
+        weight = np.ones(len(line))
+        if not reach:
+            stripe = cKDTree(line).query(STRIPE)[1]
+            for a, b in BRIDGES:
+                weight[np.arange(a - 3, b + 4) + stripe - len(line)] = 1e-6
+        line, length = even(stiff(line + normals(line) * middle[:, None], waves(line), weight))
+        away = np.sort(np.abs(middle))
+        print(f"turn {turn}: {length:.1f} m, from the paint {away.mean():.3f} m on average, {away[int(0.95 * len(away))]:.2f} m at 95%, {away[-1]:.2f} m at most", flush=True)
     return line
 
 
@@ -182,7 +214,7 @@ def heights(line, half, ground, bridges=BRIDGES, reach=16):
         first, last = np.polyfit(before - a, centre[before], 1), np.polyfit(after - b, centre[after], 1)
         centre[a : b + 1] = CubicSpline([a, b], [first[1], last[1]], bc_type=((1, first[0]), (1, last[0])))(at[a : b + 1])
         slope[a : b + 1] = np.interp(at[a : b + 1], [a, b], [slope[before].mean(), slope[after].mean()])
-    return soft(centre, 5), soft(slope, 8)
+    return stiff(centre, HILL, np.ones(n)), stiff(slope, HILL, np.ones(n))
 
 
 if __name__ == "__main__":

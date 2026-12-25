@@ -172,7 +172,8 @@ export const circuits = [
         bank: values[i + 4] / 10000,
       });
     }
-    return course(data, points, 2);
+    // an odd official length needs a step beside two metres.
+    return course(data, points, data.length ? data.length / points.length : 2);
   }),
 ];
 

@@ -31,18 +31,18 @@ import forest  # the kinds of trees, in the order that the game knows them
 CELL = 2  # metres between the finest corners
 NEAR = 2048  # cells along one side of the square with fine data
 STEP = 16  # fine cells between two coarse samples outside it
-REACH = {"spa": 13, "spielberg": 15}  # the whole square is 2 ** n cells wide
+REACH = {"spa": 13, "spielberg": 15, "suzuka": 15}  # the whole square is 2 ** n cells wide
 STATION = 50  # metres of road that share one list of visible land
 BLOCK = 1500  # triangles that are drawn or left out together
 GAIN = 4  # the pictures store reflectance times this
-SITTING = {"spa": 330, "spielberg": 420}  # metres around the circuit in the near picture
-PIXEL = {"spa": 1.75, "spielberg": 1.25}
+SITTING = {"spa": 330, "spielberg": 420, "suzuka": 330}  # metres around the circuit in the near picture
+PIXEL = {"spa": 1.75, "spielberg": 1.25, "suzuka": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
-FLIGHT = {"spa": (120, 55), "spielberg": (135, 55)}  # bearing and height of the sun over the survey plane
-SUN = {"spa": (248, 27), "spielberg": (218, 48)}  # the same for the sun of the game, from deck/light.js
+FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "suzuka": (207, 40)}  # bearing and height of the sun over the survey plane
+SUN = {"spa": (248, 27), "spielberg": (218, 48), "suzuka": (236, 43)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
-BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": []}  # white stems beside the road: from, to, side
+BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "suzuka": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
@@ -53,6 +53,7 @@ KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 3
 LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
+    "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
 }
 
 
@@ -62,8 +63,9 @@ def circuit(key):
       const { circuit } = await import(process.cwd() + "/deck/track.js");
       const { sites, stand, stands } = await import(process.cwd() + "/deck/circuits/sites.js");
       const key = process.argv[1], track = circuit(key), edge = (side) => side.wall + 0.7;
+      const own = await import(process.cwd() + "/deck/circuits/" + key + "/stands.js").catch(() => ({ stands: [] }));
       const road = track.points.map((p) => [p.x, p.z, p.y, p.h, p.bank, p.grade, edge(p.left), edge(p.right)]);
-      console.log(JSON.stringify({ road, site: sites[key], stands: stands[key].map((s) => stand(track, s)) }));"""
+      console.log(JSON.stringify({ road, site: sites[key] ?? null, stands: (stands[key] ?? own.stands).map((s) => stand(track, s)) }));"""
     done = subprocess.run(["bun", "-e", code, key], cwd=survey.ROOT, check=True, capture_output=True, text=True)
     data = json.loads(done.stdout)
     return np.array(data["road"]), data["site"], data["stands"]
@@ -125,10 +127,11 @@ def excavate(ground, site, stands, x0, z0, spa):
         z, x = np.mgrid[: len(ground), : len(ground)] * CELL + np.array([z0 - p["z"], x0 - p["x"]])[:, None, None]
         return np.sin(p["h"]) * x - np.cos(p["h"]) * z, np.cos(p["h"]) * x + np.sin(p["h"]) * z
 
-    along, side = around(site)
-    inside = (abs(along - site["mid"]) < site["length"] / 2 + 3) & (side < 6) & (side > -site["width"])
-    cut = np.clip(along * 0.104 + 2.87, -2.3, 2.6) - 0.31 * side if spa else 1.57 - 0.27 * side
-    ground = np.where(inside, np.minimum(ground, site["y"] + cut), ground)
+    if site:
+        along, side = around(site)
+        inside = (abs(along - site["mid"]) < site["length"] / 2 + 3) & (side < 6) & (side > -site["width"])
+        cut = np.clip(along * 0.104 + 2.87, -2.3, 2.6) - 0.31 * side if spa else 1.57 - 0.27 * side
+        ground = np.where(inside, np.minimum(ground, site["y"] + cut), ground)
     for p in stands:
         along, side = around(p)
         # under the rows, then a steep bank around them.
@@ -879,7 +882,7 @@ class Land:
 
         # the country beyond: once around the horizon, with rows that grow with the distance.
         wide, high = 4096, 1024
-        inner, outer = 0.8 * min(self.high - self.low + 2 * SITTING[key]) / 2, 27000 if key == "spielberg" else 7900
+        inner, outer = 0.8 * min(self.high - self.low + 2 * SITTING[key]) / 2, 7900 if key == "spa" else 27000
         turn = (np.arange(wide) + 0.5) / wide * 2 * np.pi
         r = (inner * (outer / inner) ** ((np.arange(high) + 0.5) / high))[:, None]
         x, z = self.middle[0] + np.sin(turn) * r, self.middle[1] - np.cos(turn) * r

@@ -40,6 +40,18 @@ const hours = {
     exposure: 1.2,
     usual: -2.05,
   },
+  // half an hour into the race on a clear sunday at the end of march. the sun stands to the right of the grid, and the
+  // air of spring lies over the hills.
+  suzuka: {
+    bearing: 236,
+    height: 43,
+    sunlight: [1.09, 0.99, 0.85],
+    haze: [0.0001, 0.00013, 0.00018],
+    floor: 17,
+    depth: 500,
+    exposure: 1.05,
+    usual: -2.28,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the

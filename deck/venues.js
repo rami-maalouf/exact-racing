@@ -31,6 +31,7 @@ const labels = {
   aurelia: ["Costa Aurelia", "Costa <br>Aurelia"],
   spa: ["Spa", "Spa<br><span>Francorchamps</span>"],
   spielberg: ["Red Bull Ring", "Red Bull <br>Ring"],
+  suzuka: ["Suzuka", "Suzuka"],
 };
 export const selector = circuits
   .map(
