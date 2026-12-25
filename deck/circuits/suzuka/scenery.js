@@ -37,6 +37,7 @@ const signs = {
     [-160, 392, 1, 0], [480, 640, 1, 2], [380, 590, -1, 3], [1810, 1980, -1, 4], [2170, 2290, -1, 1],
     [2620, 2760, 1, 3], [2640, 2760, -1, 0], [3030, 3100, -1, 2], [3310, 3490, 1, 1], [3330, 3490, -1, 4],
     [4230, 4400, 1, 3], [4200, 4400, -1, 0], [4550, 4790, -1, 2], [4590, 4890, 1, 4], [5230, 5330, -1, 0],
+    [5368, 5400, -1, 1], [5449, 5477, 1, 1],
   ],
 };
 
@@ -58,6 +59,27 @@ function mast(ctx, ground) {
     const at = (left, y) => local(p, face * left, y, face * 0.52);
     quad(name, at(1.75, 14.6), at(1.75, 3.4), at(-1.75, 3.4), at(-1.75, 14.6), 0, 0, 1, 1, 1200);
   }
+}
+
+// two rows of tall boards stand behind the wall of the chicane. their corners are read from the picture from the air, in
+// metres along the lap, and their height from photographs.
+function boards(ctx, ground) {
+  const { track, quad, beam, label, paint } = ctx;
+  const faces = [label("EXACT  RACING", "#ab1b21", "#fffaf3", 4.4), label("SUZUKA", "#1b2534", "#f1f2ef", 4.4)],
+    back = paint(0x2a2f34);
+  for (const [k, row] of [[5449, 5454.5, 5459.5, 5465, 5470.5, 5477], [5479, 5485.5, 5492]].entries())
+    for (let i = 0; i + 1 < row.length; i++) {
+      const at = (s, away, y) => {
+        const r = track.at(s),
+          p = local(r, r.right.wall + away);
+        p.y = ground(p.x, p.z) + y;
+        return p;
+      };
+      const [a, b] = [row[i], row[i + 1] - 0.12];
+      quad(faces[(i + k) % 2], at(b, 1.4, 1.4), at(a, 1.4, 1.4), at(a, 1.4, 3.6), at(b, 1.4, 3.6), 0, 0, 1, 1, 900);
+      quad(back, at(a, 1.6, 1.4), at(b, 1.6, 1.4), at(b, 1.6, 3.6), at(a, 1.6, 3.6), 0, 0, 1, 1, 900);
+      for (const s of [a, (a + b) / 2, b]) beam(at(s, 1.7, -1), at(s, 1.7, 3.6), 0.16, 0x4b5257, false, 500);
+    }
 }
 
 // photographs show grey poles behind the walls: some carry a lamp on a bent arm, others four loudspeakers. how many there
@@ -98,6 +120,7 @@ export async function build(ctx, [land, forest, bodies]) {
     screens = pits(ctx, people, ground);
     paddock(ctx, ground);
     mast(ctx, ground);
+    boards(ctx, ground);
     poles(ctx, ground);
     await turn();
     park(ctx, ground);
