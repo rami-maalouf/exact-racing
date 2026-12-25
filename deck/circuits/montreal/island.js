@@ -1,7 +1,8 @@
 import * as T from "../../three.js";
 import { panel } from "../../armco.js";
 import { local, onRoad } from "../kit.js";
-import { frame, pairs } from "./parts.js";
+import { frame, pairs, route } from "./parts.js";
+import { brim } from "./river.js";
 
 // what stands on and beside the island. the plans are read from the open picture of 2018, and the heights from the
 // survey of 2023. how the fronts look between the ground and the roof is an estimate. nothing here carries a name.
@@ -160,6 +161,42 @@ function casino(ctx) {
   for (let i = 0; i < 8; i++) ctx.block(q, 5, 0, 6.6 + i * 1.9, 34 - i * 4.2, 1.95, 34 - i * 4.2, i % 2 ? 0x9fb0b6 : 0x8ea2aa, 0, 900);
 }
 
+// the pool beside the casino, with four sails, a row of white posts and a bent bridge. the picture of 2018 has the plan
+// and the survey the heights. how high the sails are is an estimate from a photograph. the water is in river.js.
+function pool(ctx) {
+  const { bar, finish } = frame(ctx),
+    stone = 0xc4c2b9,
+    range = 700;
+  const at = (x, z, y) => new T.Vector3(x, y, z);
+  // the wall to the lake, the bank beside the road, the low weir and the promenade.
+  bar(at(-201, -555, 8.2), at(-106, -546.4, 8.2), 0.8, 5.6, concrete);
+  bar(at(-120.7, -621, brim), at(-106.4, -546.4, brim), 0.6, 0.6, concrete);
+  bar(at(-186, -618.6, brim), at(-119.4, -612, brim), 0.7, 0.36, 0x9aa3a1);
+  bar(at(-197, -627.4, 11.2), at(-115.4, -620.4, 11.2), 0.8, 2, stone);
+  ctx.quad(ctx.paint(stone), ...[[-197, -627.4], [-115.4, -620.4], [-116.6, -629.2], [-172, -630.7]].map(([x, z]) => at(x, z, 12.16)), 0, 0, 1, 1, range);
+  const walk = route([-201, -561.5], [-184, -560], [-167, -558], [-155, -559.6], [-144, -563.4], [-133, -569.4], [-122, -578.2], [-114, -587.6], [-109, -595.6]);
+  for (let s = 0; s < 103; s += 3.5)
+    for (const [side, y, w, t, color] of [[0, 0.27, 4.8, 0.34, 0xc9cbc6], [-2.4, 0.42, 0.24, 0.62, white], [2.4, 0.42, 0.24, 0.62, white]])
+      bar(walk(s, side, brim + y), walk(s + 3.7, side, brim + y), w, t, color);
+  for (const [x, z] of [[-134.5, -620], [-135, -617], [-136, -611.5], [-137, -608], [-138, -605], [-139, -602.5], [-140.3, -599.8], [-141.5, -597], [-143, -594.2], [-144.8, -591.5], [-146.5, -589], [-148.3, -586.5], [-150.5, -584], [-152.6, -581.5], [-154.8, -579], [-157.4, -577]]) {
+    bar(at(x, z, brim - 0.1), at(x, z, brim + 0.22), 0.9, 0.9, white);
+    bar(at(x, z, brim), at(x, z, brim + 3), 0.2, 0.2, white);
+  }
+  // a sail rises in a hollow curve from its long foot to the tip above its mast.
+  const tall = 8.8;
+  for (const [ax, az, bx, bz] of [[-157.6, -620.8, -152, -622.6], [-162.4, -611.6, -155.6, -612.9], [-169, -603.9, -162.2, -603.8], [-177.4, -597.3, -171.1, -595.9]]) {
+    const foot = (u, y) => at(ax + (bx - ax) * u, az + (bz - az) * u - 0.9 * (y / tall) ** 2, brim + 0.1 + y),
+      edge = (u) => 0.35 + (tall - 0.35) * u ** 3;
+    bar(at(ax, az, brim + 0.05), at(bx, bz, brim + 0.05), 0.8, 0.5, white);
+    bar(foot(1, 0), foot(0.99, tall), 0.2, 0.2, white);
+    for (let i = 0; i < 8; i++) {
+      const [u, v] = [i / 8, (i + 1) / 8];
+      ctx.quad(ctx.paint(0xf3f4f2), foot(u, 0), foot(v, 0), foot(v, edge(v)), foot(u, edge(u)), 0, 0, 1, 1, range);
+    }
+  }
+  finish("pool of the casino", range);
+}
+
 // what goes over the road. the survey of 2023 has the place, the ends and the height of every beam and bridge.
 function crossings(ctx) {
   const light = 0xc3cacb;
@@ -227,6 +264,7 @@ export function island(ctx) {
   bridge(ctx);
   dome(ctx);
   casino(ctx);
+  pool(ctx);
   crossings(ctx);
   marmots(ctx);
 }

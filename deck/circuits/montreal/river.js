@@ -19,6 +19,10 @@ export async function loadRiver() {
 }
 
 const DRY = -32768;
+// the pool beside the casino lies above the lake. its corners are read from the picture of 2018: x and z. the water stands
+// half a metre higher than in the survey, because the survey took the bridge for ground.
+const pool = [[-199, -628], [-120.7, -620.8], [-106.6, -547], [-200, -555]];
+export const brim = 10.72;
 
 // the river falls three metres along the island, and the rowing basin lies above it. so the surface follows measured
 // levels. it runs on below the banks, and the land hides its edge.
@@ -48,6 +52,9 @@ function surface(grids) {
         index.push(p, r, q, q, r, s);
       }
   }
+  const next = place.length / 3;
+  for (const [x, z] of pool) place.push(x, brim, z);
+  index.push(...[0, 3, 1, 1, 3, 2].map((k) => next + k));
   const shape = new T.BufferGeometry();
   shape.setAttribute("position", new T.Float32BufferAttribute(place, 3));
   shape.setIndex(index);
@@ -75,6 +82,8 @@ export async function river(ctx, grids) {
         vec2 p = world.xz;
         // the level of the basin is above every other water beside the island.
         float calm = smoothstep(8.1, 8.4, world.y) * (1. - smoothstep(8.8, 9.1, world.y));
+        // and the pool of the casino has walls on all sides.
+        calm = max(calm, step(abs(p.x + 153.), 48.) * step(abs(p.y + 588.), 42.) * step(10., world.y));
         vec4 w = swell(p, mix(.12, .4, calm));
         w *= mix(vec4(.8, .8, .64, .64), vec4(.42, .42, .18, .18), calm);
         float sigma = sqrt(dot(w.zw, vec2(.5)));
