@@ -7,6 +7,8 @@ export const stands = [
   // the long climb: open rows on the bank, in blue and white, then the high steps of the last straight.
   ...rows(3736, 4111, 41.7, { side: 17.2, up: 0.6, first: 1.2, rows: 11, rise: 0.33, seats: "blue" }),
   ...rows(4113, 4262, 49.7, { side: 14.6, up: 0.4, first: 1.2, rows: 17, seats: "steel" }),
+  // this one stands on the bank below the pit entry and looks away from it, down to laranjinha.
+  { x: 22.8, z: -54.1, y: 769.9, turn: 345, first: 0.6, rows: 15, rise: 0.37, length: 29.8, seats: "steel" },
   // the long stand beside the back straight has 29,000 seats since 2025, in two tiers on the bank. a photograph of that
   // year shows its place and its form, so the numbers are estimates.
   ...rows(1072, 1392, 40, { side: 19, up: 2.2, first: 1.4, rows: 14, rise: 0.34, seats: "blue" }),
