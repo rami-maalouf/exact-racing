@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{MONACO, SPA, SPIELBERG};
+use crate::track::{MONACO, SPA, SPIELBERG, VEGAS};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -19,6 +19,7 @@ fn measured_laps_close_at_the_control_line() {
     for (track, lengths) in [
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
+        (&VEGAS, [1693., 1735., 2773.]),
         (&MONACO, [1051., 1419., 867.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
@@ -29,6 +30,7 @@ fn measured_laps_close_at_the_control_line() {
     for (c, distance, start, relief) in [
         (&SPA, 7004., 122., 102.2),
         (&SPIELBERG, 4326., 119.7, 63.4),
+        (&VEGAS, 6201., 92., 16.3),
         (&MONACO, 3337., 0., 41.8),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
@@ -139,7 +141,12 @@ fn the_line_respects_which_tyre_is_on_a_kerb() {
 #[test]
 fn both_cars_complete_each_session_with_six_correct_splits() {
     // the streets of monaco have no place for a high speed.
-    for (track, fast, slow) in [(&SPA, 80., 65.), (&SPIELBERG, 80., 65.), (&MONACO, 70., 55.)] {
+    for (track, fast, slow) in [
+        (&SPA, 80., 65.),
+        (&SPIELBERG, 80., 65.),
+        (&VEGAS, 80., 65.),
+        (&MONACO, 70., 55.),
+    ] {
         for formula in [true, false] {
             for trial in [true, false] {
                 let o = grand_prix(track.key, formula, trial);

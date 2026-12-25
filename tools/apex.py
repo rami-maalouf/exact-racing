@@ -15,6 +15,8 @@ from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d as gauss
 
 ROOT = Path(__file__).resolve().parents[1]
+# las vegas brakes in long bends, more than the other circuits.
+TRAIL = {"vegas": 0.05}
 
 
 def periodic(x, y, u):
@@ -24,7 +26,7 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, street=False):
+def trajectory(raw, model, cars, street=False, trail=0):
     formula = model == "formula"
     car = cars.get(model)
     # behind the line of a street there is a barrier and no kerb that forgives.
@@ -129,6 +131,9 @@ def trajectory(raw, model, cars, street=False):
     loss += ca.sumsqr(delta(lat)) * 0.08 * (4 / spacing) + ca.sumsqr(
         delta(accel)
     ) * 0.022 * (4 / spacing)
+    if trail:
+        # a path that turns less under the brakes leaves force for a car that must slow down behind another one.
+        loss += trail * ca.sumsqr(ca.fmin(accel, 0) * lat) * (spacing / 4)
     opt.minimize(lap + loss)
     opt.set_initial(energy, 0.25 if car else 1.0)
     opt.set_initial(d, 0)
@@ -165,7 +170,7 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            offset = trajectory(course["points"], model, cars, "room" in course)
+            offset = trajectory(course["points"], model, cars, "room" in course, TRAIL.get(name, 0))
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(

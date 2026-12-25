@@ -29,7 +29,7 @@ const shine = (time, body, options = {}) =>
 // a round hall whose whole skin is a screen of single lamps. three quiet scenes follow each other: slow
 // silk, a moon, and the sun behind the dunes.
 function hall({ add }, time) {
-  const x = 23, z = -1398, r = 78.5;
+  const x = 23, z = -1401, r = 78.5;
   const ball = new T.SphereGeometry(r, 72, 40);
   const material = shine(time, `
     float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
@@ -116,7 +116,7 @@ const neon = () => new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleS
 
 // the wheel turns once in half an hour, so it stands still for a race. only its colour moves.
 function wheel({ mesh }) {
-  const x = -524, z = -992, r = 77, hub = floor(x, z) + 88;
+  const x = -525, z = -994, r = 77, hub = floor(x, z) + 88;
   const { tube, geometry } = tubes();
   const at = (a, radius, dx = 0) => new T.Vector3(x + dx, hub + radius * Math.cos(a), z + radius * Math.sin(a));
   const steps = 84;
@@ -138,7 +138,7 @@ function wheel({ mesh }) {
 
 // the tower of iron at half the size of its model, in gold light.
 function tower({ mesh }) {
-  const x = -866, z = -405, foot = floor(x, z) - 1;
+  const x = -868, z = -406, foot = floor(x, z) - 1;
   const { tube, geometry } = tubes();
   const half = (y) => 2 + 23 * Math.exp(-y / 44);
   const gold = (y) => { const k = 0.75 + 0.7 * Math.exp(-y / 40); return [1.15 * k, 0.72 * k, 0.24 * k]; };
@@ -171,7 +171,7 @@ function tower({ mesh }) {
 
 // a lake before a hotel, with rows of fountains that dance.
 function lake({ mesh }, time) {
-  const x = -1040, z = -445, y = floor(-965, z) - 0.6;
+  const x = -1042, z = -446, y = floor(-967, z) - 0.6;
   const water = new T.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
   water.scale(68, 1, 138).translate(x, y, z);
   mesh(water, shine(time, `
@@ -322,5 +322,5 @@ export function landmarks(ctx, wall) {
   pits(ctx, wall);
   masts(ctx);
   // the big shapes light the road too.
-  wall.lights.push({ x: 23, z: -1398, tone: [0.9, 0.45, 0.7], power: 16000 }, { x: -866, z: -405, tone: [1, 0.62, 0.2], power: 3500 }, { x: -1010, z: -445, tone: [1, 0.85, 0.65], power: 3000 });
+  wall.lights.push({ x: 23, z: -1401, tone: [0.9, 0.45, 0.7], power: 16000 }, { x: -868, z: -406, tone: [1, 0.62, 0.2], power: 3500 }, { x: -1012, z: -446, tone: [1, 0.85, 0.65], power: 3000 });
 }
