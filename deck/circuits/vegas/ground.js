@@ -74,49 +74,116 @@ export function land({ mesh }, { map, frame }) {
   mesh(card, new T.MeshBasicMaterial({ map: ring, side: T.BackSide, transparent: true, depthWrite: false, fog: false }));
 }
 
-// palms with a crown of hanging fronds. every other tree is a dark ball of leaves.
-function crown() {
-  const pos = [],
-    idx = [];
-  for (let i = 0; i < 13; i++) {
-    const turn = i * 2.4,
-      rise = 0.55 - 0.085 * i;
-    const cs = Math.cos(turn),
-      sn = Math.sin(turn);
-    const first = pos.length / 3;
-    for (const [out, wide] of [[0, 0.02], [0.34, 0.12], [0.72, 0.1], [1, 0.01]]) {
-      const y = rise * out - 0.62 * out * out;
-      for (const s of [-1, 1]) pos.push(cs * out - sn * s * wide, y - 0.04 * Math.abs(s), sn * out + cs * s * wide);
+// leaves are cards with holes: the frond of a palm, and a branch of any other tree.
+function leaves(draw) {
+  const image = document.createElement("canvas");
+  image.width = image.height = 256;
+  const c = image.getContext("2d");
+  let seed = 11;
+  draw(c, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+  const map = new T.CanvasTexture(image);
+  map.colorSpace = T.SRGBColorSpace;
+  // lamps in the ground shine through the leaves from below.
+  return new T.MeshLambertMaterial({ map, alphaTest: 0.4, side: T.DoubleSide, emissive: 0x5a5230, emissiveMap: map });
+}
+const frond = (c, random) => {
+  c.lineWidth = 5;
+  for (let i = 0; i < 60; i++)
+    for (const side of [-1, 1]) {
+      const x = 4 + i * 4.1,
+        long = 118 * Math.sin(Math.PI * Math.min(1, 0.16 + (i / 60) * 0.86)) * (0.85 + 0.15 * random());
+      c.strokeStyle = `hsl(${78 + 16 * random()} 42% ${27 + 15 * random()}%)`;
+      c.beginPath();
+      c.moveTo(x, 128);
+      c.lineTo(x + 26, 128 + side * long);
+      c.stroke();
     }
-    for (let k = 0; k < 3; k++) {
-      const a = first + 2 * k;
-      idx.push(a, a + 1, a + 3, a, a + 3, a + 2, a, a + 3, a + 1, a, a + 2, a + 3);
+  c.fillStyle = "#8a8450";
+  c.fillRect(0, 124, 250, 8);
+};
+const branch = (c, random) => {
+  for (let i = 0; i < 620; i++) {
+    const a = 6.283 * random(),
+      r = 116 * Math.sqrt(random());
+    c.fillStyle = `hsl(${84 + 26 * random()} ${30 + 14 * random()}% ${15 + 22 * random()}%)`;
+    c.save();
+    c.translate(128 + r * Math.cos(a), 128 + r * Math.sin(a) * 0.9);
+    c.rotate(6.283 * random());
+    c.fillRect(-7, -3, 14, 6);
+    c.restore();
+  }
+};
+
+function cards(rows) {
+  const pos = [], uv = [], normal = [], idx = [];
+  for (const [a, b, c, d] of rows) {
+    const k = pos.length / 3;
+    for (const [p, u, v] of [[a, 0, 0], [b, 1, 0], [c, 1, 1], [d, 0, 1]]) {
+      pos.push(...p);
+      uv.push(u, v);
+      // a card has the light of the whole crown and not of its own flat side.
+      const long = Math.hypot(p[0], p[1] + 0.7, p[2]) || 1;
+      normal.push(p[0] / long, (p[1] + 0.7) / long, p[2] / long);
     }
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
   return geo;
+}
+// each frond rises, bends over and hangs. three pieces of one card.
+function crown() {
+  const rows = [];
+  for (let i = 0; i < 16; i++) {
+    const turn = i * 2.4, rise = 0.75 - 0.085 * i, cs = Math.cos(turn), sn = Math.sin(turn);
+    const at = (out, side) => [cs * out - sn * side, rise * out - 0.75 * out * out - 0.25 * Math.abs(side), sn * out + cs * side];
+    for (const [from, to] of [[0, 0.4], [0.4, 0.75], [0.75, 1.05]])
+      for (const side of [-0.27, 0.27]) rows.push([at(from, 0), at(to, 0), at(to, side), at(from, side), from, to, side]);
+  }
+  const geo = cards(rows),
+    uv = geo.attributes.uv;
+  rows.forEach(([, , , , from, to, side], i) =>
+    [[from, 0], [to, 0], [to, side], [from, side]].forEach(([u, v], k) => uv.setXY(4 * i + k, u / 1.05, 0.5 + v * 1.8)));
+  return geo;
+}
+function bush() {
+  const rows = [];
+  for (let i = 0; i < 9; i++) {
+    const turn = i * 2.4, y = -0.22 + 0.055 * i, tip = 0.5 - 0.1 * (i % 4), r = 0.34 + 0.05 * (i % 3);
+    const m = [0.2 * Math.cos(turn * 1.7), y, 0.2 * Math.sin(turn * 1.7)];
+    const u = [Math.cos(turn) * r, 0, Math.sin(turn) * r], v = [-Math.sin(turn) * tip * r, r, Math.cos(turn) * tip * r];
+    rows.push([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => m.map((n, k) => n + a * u[k] + b * v[k])));
+  }
+  return cards(rows);
 }
 
 export function palms(ctx) {
-  const { solid, random, stone } = ctx,
-    fronds = crown(),
+  const { solid, random, add } = ctx,
     trunk = new T.CylinderGeometry(0.36, 0.5, 1, 6, 1, true);
-  for (const [tx, tz, foot, height] of trees) {
+  const kinds = { palm: [crown(), leaves(frond)], tree: [bush(), leaves(branch)] };
+  const cells = new Map(),
+    axis = new T.Object3D();
+  for (const [tx, tz, , height] of trees) {
     const h = height / 10,
       at = new T.Vector3(tx / 10, 0, tz / 10);
     at.y = floor(at.x, at.z);
-    if (h > 7) {
-      solid(at.clone().setY(at.y + h / 2 - 0.3), 0.55, h, 0.55, 0x6b5238, random() * 6, 0, 0, 480, trunk);
-      const wide = 2.1 + random();
-      solid(at.clone().setY(at.y + h - 0.6), wide, wide, wide, random() < 0.5 ? 0x47602a : 0x55702f, random() * 6, 0, 0, 480, fronds);
-    } else
-      for (let i = 0; i < 4; i++) {
-        const wide = h * (0.32 + 0.2 * random()),
-          to = at.clone().add(new T.Vector3((random() - 0.5) * h * 0.55, h * (0.45 + 0.35 * random()), (random() - 0.5) * h * 0.55));
-        solid(to, wide, wide * 0.8, wide, [0x35491f, 0x425a26, 0x2c3d1b][i % 3], random() * 6, random(), 0, 300, stone);
-      }
+    const kind = h > 7 ? "palm" : "tree";
+    solid(at.clone().setY(at.y + h * (h > 7 ? 0.48 : 0.2)), h > 7 ? 0.55 : 0.3, h * (h > 7 ? 0.96 : 0.4), h > 7 ? 0.55 : 0.3, 0x7d644a, random() * 6, 0, 0, 480, trunk);
+    axis.position.copy(at).setY(at.y + h * (h > 7 ? 0.95 : 0.62));
+    axis.scale.setScalar(h > 7 ? 2.3 + random() : h * 0.95);
+    axis.rotation.set(0.1 * random(), 6.283 * random(), 0.1 * random());
+    axis.updateMatrix();
+    const key = kind + Math.floor(at.x / 250) + ":" + Math.floor(at.z / 250);
+    if (!cells.has(key)) cells.set(key, { kind, rows: [] });
+    cells.get(key).rows.push(axis.matrix.clone());
+  }
+  for (const { kind, rows } of cells.values()) {
+    const group = new T.InstancedMesh(...kinds[kind], rows.length);
+    rows.forEach((matrix, i) => group.setMatrixAt(i, matrix));
+    group.computeBoundingSphere();
+    add(group, 620, group.boundingSphere);
   }
 }

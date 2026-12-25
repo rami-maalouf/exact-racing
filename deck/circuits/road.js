@@ -353,15 +353,22 @@ function surface({ track, texture, land, mirror }) {
         float rough=polish+unseen(dx,dy,size)*relief*relief,top=mix(1.,rock.z,min(1.,relief));
         vec3 lit=groundLight(colour,normal,rough,top,max(0.,1.+(rock.w-1.)*relief),world,reach(world,cloud));
         #ifdef VEGAS
-          // signs hang in the asphalt as long streaks. the ray of the eye goes on to the row of lights beyond the wall,
-          // and the grain spreads it up and down much more than to the sides.
-          lit*=.8;
+          // at night the asphalt is dark, and what shines hangs in it as long streaks towards the eye: the grain spreads a
+          // mirrored light up and down much more than to the sides. so the ray of the eye goes on to the row of lights
+          // beyond the wall, and only then asks how high it is there.
+          lit*=mix(.5,.85,paint);
           vec3 look=normalize(world-cameraPosition);
           vec2 way=vec2(dot(look.xz,right),dot(look.xz,vec2(right.y,-right.x)));
-          float on=min((28.-d*sign(way.x))/max(abs(way.x),.04),240.);
-          vec3 glow=texture2D(mirror,vec2((s+way.y*on)/lap,way.x<0.?.25:.75)).rgb;
-          float low=pow(1.-abs(look.y),7.)*smoothstep(.015,.09,abs(way.x));
-          lit+=glow*low*(.7+.6*rubber)*(.5+.5*rock.z)*.42;
+          float hand=sign(way.x),turn=max(abs(way.x),.012),high=abs(look.y),low=pow(1.-high,6.);
+          float grain=(.55+.45*rock.z)*(.75+.5*rubber)*(1.-.6*paint);
+          float on=min((28.-d*hand)/turn,260.),up=high*on/26.;
+          vec3 glow=texture2D(mirror,vec2((s+way.y*on)/lap,hand<0.?.25:.75)).rgb;
+          lit+=glow*glow*low*grain*exp(-up*up)*.85;
+          // the masts: one each 42 metres, first on the left and then on the right, 13.7 metres high.
+          float beside=(verge.y-1.6-d*hand)/turn,at0=hand<0.?0.:42.,there=s+way.y*beside;
+          float miss=(84.*floor((there-at0)/84.+.5)+at0-there)*turn;
+          float wide0=.35+.012*beside,rise=log(high*beside/13.7+.001);
+          lit+=vec3(1.,1.02,1.05)*low*grain*step(0.,way.y)*step(beside,420.)*exp(-miss*miss/(wide0*wide0)-rise*rise*.55)*.55;
         #endif
         gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>

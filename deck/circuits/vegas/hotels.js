@@ -37,27 +37,26 @@ const lookAt = (x, z) => {
   return best;
 };
 
-// 64 by 64 rooms. red is the light behind the glass and green the glass itself, so that a wall far away gets its mean.
+// 32 by 32 rooms. red is the light behind the glass and green the glass itself, so that a wall far away gets its mean.
+// most rooms are dim behind their curtains, and only a few are bright. a corridor of glass runs up between the rooms.
 function rooms(random) {
   const wide = 1024,
-    cell = 16,
+    cell = 32,
     data = new Uint8Array(wide * wide * 4);
-  for (let r = 0; r < 64; r++) {
-    // on some floors nobody has drawn the curtains.
-    const floor = 0.13 + 0.24 * random() ** 2;
-    for (let c = 0; c < 64; c++) {
-      const on = random() < floor,
-        lit = on ? 40 + 215 * random() ** 2 : 5 * random(),
-        curtain = 0.3 + 0.7 * random();
-      for (let y = 3; y < 13; y++)
-        for (let x = 1; x < 15; x++) {
+  for (let r = 0; r < 32; r++)
+    for (let c = 0; c < 32; c++) {
+      const luck = random();
+      const lit = c % 16 === 7 ? 96 : luck < 0.07 ? 165 + 90 * random() : luck < 0.55 ? 34 + 44 * random() : 7 + 8 * random();
+      const curtain = 0.25 + 0.6 * random();
+      for (let y = 6; y < 26; y++)
+        for (let x = 3; x < 29; x++) {
           const at = 4 * ((r * cell + y) * wide + c * cell + x);
-          const open = Math.abs(x - 7.5) / 7 < curtain ? 1 : 0.45;
-          data[at] = lit * open * (0.75 + 0.03 * y);
+          const side = Math.abs(x - 15.5) / 13,
+            frame = Math.abs(x - 15.5) < 1 || y === 6 || y === 25 ? 0.35 : 1;
+          data[at] = lit * frame * (side > 1 - curtain * 0.6 ? 0.55 : 1) * (0.7 + 0.018 * y);
           data[at + 1] = 255;
         }
     }
-  }
   const map = new T.DataTexture(data, wide, wide);
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.minFilter = T.LinearMipmapLinearFilter;
@@ -95,7 +94,7 @@ function facade(random, roofs) {
         place = vec4(wall.xyz, normal.y);
         int look = int(wall.w);
         float own = fract(wall.w);
-        luck = floor(vec2(own * 64., fract(own * 17.) * 64.)) / 64.;
+        luck = floor(vec2(own * 32., fract(own * 17.) * 32.)) / 32.;
         // the walls of a house do not all get the same light.
         wash = washes[look] * (.75 + .25 * dot(normal.xz, vec2(.6, .8)));
         glow = glows[look]; trim = trims[look];
@@ -117,17 +116,24 @@ function facade(random, roofs) {
         if (place.w > .5) colour = texture2D(roofs, (world.xz - frame.xy) * frame.zw).rgb * .2;
         else {
           float up = place.y, under = place.z - up, tall = smoothstep(18., 45., place.z);
-          vec4 room = texture2D(panes, vec2(place.x / 4.1, up / 3.4) / 64. + luck);
+          vec4 room = texture2D(panes, vec2(place.x / 4.1, up / 3.4) / 32. + luck);
           // lamps in the garden shine up the wall, and others down from the edge of the roof.
           float flood = .3 + 1.1 * exp(-up / 14.) + .5 * tall * exp(-under / 16.);
           colour = wash * flood * (1. - .8 * room.g);
           colour += glow.rgb * glow.a * room.r * tall;
-          // a low house has a plain wall. a lamp stands at the foot of each pillar and throws a cone of light on it.
-          float pillar = pow(.5 + .5 * cos(place.x * .9), 2. + up * .25);
-          vec3 plain = wash * (.22 + 2.6 * pillar * exp(-max(0., up - 4.) / 5.));
-          colour = mix(plain, colour, max(tall, .25));
+          // a low house has no rooms but a row of tall niches, with light in each one and a pillar between them. a lamp at
+          // the foot of each pillar throws a cone of light on it.
+          float bays = place.x / 6.5, mid = abs(fract(bays) - .5) * 6.5, top = under - 2.6, thin = max(fwidth(place.x), .02);
+          float arch = length(vec2(mid, max(0., 2.1 - top))) - 2.1, niche = clamp(.5 - arch / thin, 0., 1.) * step(5.2, up);
+          float pillar = exp(-pow((3.25 - mid) / (.35 + .07 * max(0., up - 4.)), 2.)) * exp(-max(0., up - 4.) / 6.);
+          vec3 plain = wash * (.2 + 3. * pillar + .25 * exp(-under / 3.));
+          float inner = .25 + .9 * exp(-(up - 5.) / 4.) + .15 * step(.5, fract(place.x / 1.3));
+          plain = mix(plain, mix(glow.rgb, wash * 3., .35) * inner * .5, niche * step(.3, fract(floor(bays) * .618 + luck.x)));
+          // the cornice under the roof catches the light from below.
+          plain += wash * 1.4 * clamp((.35 - abs(under - 1.7)) / thin + .5, 0., 1.);
+          colour = mix(plain, colour, tall);
           // shops and doors fill the first floor with light.
-          float shop = 1. - smoothstep(4.2, 4.8, up), bay = texture2D(panes, vec2(place.x / 9., .5) / 64. + luck).r;
+          float shop = 1. - smoothstep(4.2, 4.8, up), bay = texture2D(panes, vec2(place.x / 9., .5) / 32. + luck).r;
           // posts between the panes, and over the door a sign of its own colour for each shop.
           float unit = floor(place.x / 9.) + luck.x * 64., pane = smoothstep(.03, .06, abs(fract(place.x / 3.) - .5));
           vec3 tint = mix(vec3(1., .85, .6), .5 + .5 * cos(6.283 * (fract(unit * .618) + vec3(0., .33, .67))), .6);

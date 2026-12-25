@@ -22,6 +22,9 @@ REPO = Path(__file__).resolve().parents[2]
 ROOT = Path(os.environ.get("VEGAS", REPO / "artifacts/vegas"))
 FRAME = json.loads((REPO / "tools/vegas/frame.json").read_text())
 WEST, NORTH = 663700, 3999900
+# what deck/circuits/vegas/landmarks.js builds with its own shape: the middle in the game, how far it reaches, and how
+# high above the ground a house may still stand there.
+OWN = [(23, -1398, 95, 0), (-866, -405, 34, 26), (-524, -992, 90, 26)]
 CELL = 25  # metres from one height of the ground to the next
 
 
@@ -152,8 +155,10 @@ def main():
                 line = cv2.approxPolyDP(line, 1.6 if near < 200 else 3, True)[:, 0]
                 if len(line) < 3 or cv2.contourArea(line) < small * 0.7:
                     continue
-                line = line + [grown[1].start + 0.5, grown[0].start + 0.5]
-                found.append((near, base, roof, line * FRAME["scale"] + [x0, z0]))
+                line = (line + [grown[1].start + 0.5, grown[0].start + 0.5]) * FRAME["scale"] + [x0, z0]
+                if any(np.hypot(*(line.mean(0) - [ox, oz])) < reach and roof - stack[0][1] > most for ox, oz, reach, most in OWN):
+                    continue
+                found.append((near, base, roof, line))
     print(len(found), "prisms", sum(len(f[3]) for f in found), "corners")
 
     picture(ground, away, solid, x0, z0)
