@@ -46,7 +46,7 @@ export function lake({ mesh, texture }) {
           // green water, and low over it the dark trees of the other bank instead of the sky.
           vec3 deep = vec3(.018, .03, .014) * (ambient(up) + sunlight * sun.y * cloudReach(world));
           vec3 bank = vec3(.03, .05, .018) * ambient(up);
-          vec3 lit = mix(deep, mix(bank, skyLight(r, .12), smoothstep(.04, .16, r.y)), mirror);
+          vec3 lit = mix(deep, mix(bank, skyLight(r, .12), smoothstep(.01, .06, r.y)), mirror);
           gl_FragColor = vec4(lit * through + added, 1.);
           #include <colorspace_fragment>
         }`,

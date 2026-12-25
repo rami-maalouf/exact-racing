@@ -9,7 +9,7 @@ const concrete = 0xb9b8b2,
   white = 0xe6e6e1,
   ink = 0x23282d,
   steel = 0x6b7379,
-  asphalt = 0x3d3f42,
+  asphalt = 0x56575a,
   apron = 0x8f908c,
   green = 0x1f8f63,
   bright = 0x2a9c54;
@@ -72,16 +72,43 @@ export function pits(ctx) {
     ...behind.map(([x, z, y, u, w, v]) => cut(new T.Vector3(x, y, z), new T.Vector3(u, v, w), 2.2, 2.2, 1.6, painted, true)),
     ...along(back, 600, 848, [plain, true]),
   ];
+  // broken stones on 6.4 m, and the grey that tyres leave along the lane.
+  let seed = 11;
+  const luck = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    size = 6.4;
+  const tar = new T.MeshLambertMaterial({
+    color: asphalt,
+    side: T.DoubleSide,
+    map: panel(512, 512, (c) => {
+      c.fillStyle = "#e2e1de";
+      c.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 24; i++) {
+        c.fillStyle = luck() < 0.5 ? "#00000009" : "#ffffff12";
+        c.fillRect(0, luck() * 512, 512, 6 + luck() * 40);
+      }
+      for (let i = 0; i < 30000; i++) {
+        c.fillStyle = luck() < 0.55 ? "#00000038" : "#ffffff48";
+        c.fillRect(luck() * 512, luck() * 512, 1 + luck() * 1.6, 1 + luck() * 1.6);
+      }
+    }),
+  });
+  let way = 0;
   cuts.slice(1).forEach(({ points, colours, rail }, i) => {
-    const last = cuts[i].points;
-    colours.forEach((colour, k) => quad(paint(colour), last[k], points[k], points[k + 1], last[k + 1], 0, 0, 1, 1, 900));
+    const last = cuts[i].points,
+      from = way;
+    way += last[3].distanceTo(points[3]) / size;
+    colours.forEach((colour, k) => {
+      const ends = [last[k], points[k], points[k + 1], last[k + 1]];
+      if (colour === asphalt) quad(tar, ...ends, from, last[0].distanceTo(last[k]) / size, way - from, last[k].distanceTo(last[k + 1]) / size, 900);
+      else quad(paint(colour), ...ends, 0, 0, 1, 1, 900);
+    });
     if (rail) {
       const [a, b] = [last[7], points[7]];
       quad(paint(steel), a, b, b.clone().setY(b.y + 0.95), a.clone().setY(a.y + 0.95));
     }
     const p = points[3].clone().lerp(points[4], 0.5),
-      way = points[4].clone().sub(points[3]);
-    clear({ x: p.x, z: p.z, h: Math.atan2(way.z, way.x) }, way.length() + 5, 14);
+      over = points[4].clone().sub(points[3]);
+    clear({ x: p.x, z: p.z, h: Math.atan2(over.z, over.x) }, over.length() + 5, 14);
   });
   // concrete in plates, bare or painted, with the weather that the other walls have.
   const plates = panel(256, 256, (c) => {

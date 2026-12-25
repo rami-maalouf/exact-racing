@@ -34,17 +34,26 @@ const brick = [[164, 122, 100], [154, 116, 98], [176, 136, 112]],
   ],
   tall = [[238, 234, 224], [228, 222, 210], [222, 210, 190], [206, 204, 200], [214, 190, 164], [198, 206, 210]];
 
+// the house of orange brick behind turn 1, which a driver sees at the end of the start straight. a photograph shows its colour.
+const orange = [206, 134, 100],
+  school = ([x, z], height) => height > 12 && x > 110 && x < 190 && z > 430 && z < 462;
+
 function city({ styles, parts }) {
   const small = styles.indexOf("suburb");
-  return JSON.parse(new TextDecoder().decode(parts.houses)).map(([style, tone, detail, base, top, ...ring]) => ({
-    plan: Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
-    // the wall goes on into the ground, because the land has fewer corners than the survey.
-    base: base / 10 - 1.5,
-    top: top / 10,
-    style: styles[style],
-    tone: top - base > 180 ? tall[tone % tall.length] : style === small && tone % 4 === 0 ? brick[tone % 3] : low[tone % low.length],
-    detail: !!detail,
-  }));
+  return JSON.parse(new TextDecoder().decode(parts.houses)).map(([style, tone, detail, base, top, ...ring]) => {
+    const plan = Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
+      height = (top - base) / 10,
+      big = school(plan[0], height);
+    return {
+      plan,
+      // the wall goes on into the ground, because the land has fewer corners than the survey.
+      base: base / 10 - 1.5,
+      top: top / 10,
+      style: big ? "plain" : styles[style],
+      tone: big ? orange : height > 18 ? tall[tone % tall.length] : style === small && tone % 4 === 0 ? brick[tone % 3] : low[tone % low.length],
+      detail: !!detail,
+    };
+  });
 }
 
 // the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left. the third one has
@@ -74,9 +83,16 @@ const signs = {
     [3250, 1, 100],
   ],
   walls: [
+    [404, 500, 1, 2],
     [700, 850, -1, 1],
     [1050, 1280, 1, 2],
+    [1452, 1560, 1, 4],
     [1680, 1800, -1, 3],
+    [2046, 2142, -1, 0],
+    [2330, 2400, -1, 1],
+    [2748, 2838, -1, 4],
+    [3060, 3150, 1, 2],
+    [3236, 3326, 1, 0],
     [3620, 3840, 1, 4],
     [3870, 3950, 1, 1],
   ],
