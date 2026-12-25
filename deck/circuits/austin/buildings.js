@@ -117,6 +117,11 @@ function main(ctx, people, glass) {
   block(p, -29.5, 0, 153, 8.6, 25.4, long, 0xa9adab, 0, 1600);
   for (const y of [163, 167, 171.5, 175.5]) block(p, -34, 0, y, 0.9, 0.5, long + 0.6, white, 0, 1200);
   for (let a = -long / 2; a <= long / 2; a += long / 36) block(p, -34.1, a, 158, 0.35, 20, 0.22, steel, 0, 700);
+  // photographs show both ends behind bright steel with thin ribs, as wide as the stairs behind them.
+  for (const end of [-1, 1]) {
+    block(p, -29.8, end * (long / 2 + 0.5), 153, 10.4, 26, 1.2, 0xe3e6e6, 0, 1800);
+    for (let d = -34.6; d < -24.7; d += 0.82) block(p, d, end * (long / 2 + 1.14), 157, 0.1, 21.6, 0.1, 0xbfc5c7, 0, 420);
+  }
   block(p, -41.5, 0, 162.4, 15, 0.7, long - 12, white, 0, 1100);
   for (let a = -long / 2 + 8; a < long / 2; a += 12) block(p, -48, a, 153, 0.35, 9.4, 0.35, steel, 0, 500);
   // the roof.
