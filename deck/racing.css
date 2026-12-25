@@ -33,6 +33,7 @@ body {
   --accent: #ff542a;
   --cream: #faf8f1;
   --gutter: clamp(32px, 6vw, 140px);
+  --setup: clamp(296px, 26vw, 430px);
   position: fixed;
   inset: 0;
   isolation: isolate;
@@ -148,7 +149,6 @@ body {
   cursor: grabbing;
 }
 #garage .setup > *,
-#garage .inset,
 #garage header,
 #garage footer {
   cursor: default;
@@ -205,7 +205,7 @@ body {
   left: var(--gutter);
   top: 51%;
   transform: translateY(-48%);
-  width: clamp(296px, 26vw, 430px);
+  width: var(--setup);
 }
 .eyebrow {
   display: flex;
@@ -301,14 +301,6 @@ body {
 #record {
   white-space: pre;
   font-size: 14px;
-}
-.inset {
-  position: absolute;
-  bottom: 10vh;
-  right: var(--gutter);
-  width: min(10vw, 15vh);
-  transform: rotate(28deg);
-  filter: drop-shadow(0 2px 6px #0006);
 }
 .route {
   display: block;
@@ -693,16 +685,16 @@ body {
   .details {
     margin: 3px 0 7px;
   }
-  .setup {
-    width: 282px;
+  #racing {
+    --setup: 282px;
   }
 }
 @media (max-width: 920px) {
   #racing {
     --gutter: 4vw;
   }
-  .setup {
-    width: 268px;
+  #racing {
+    --setup: 268px;
   }
   .keys {
     gap: 12px;
@@ -793,9 +785,6 @@ body {
     justify-self: center;
   }
   #garage footer,
-  .inset {
-    display: none;
-  }
   #position {
     display: block;
     background: none;
@@ -845,7 +834,9 @@ body {
   .setup {
     top: 55%;
     transform: translateY(-47%);
-    width: 245px;
+  }
+  #racing {
+    --setup: 245px;
   }
   #garage h1 {
     font-size: 41px;
@@ -925,9 +916,6 @@ body {
     background: none;
   }
   .timing:has(#lights:not(:empty)) :is(#clock, #split) {
-    display: none;
-  }
-  .inset {
     display: none;
   }
   #racing #takeover {
@@ -1069,37 +1057,115 @@ body {
   border-color: #ff542a;
 }
 
+/* the circuits. a wide window has a shelf below the car that shows all of them at once. */
 .venues {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: stretch;
+  left: calc(var(--gutter) + var(--setup) + 3.4vw);
+  right: var(--gutter);
+  bottom: calc(5vh + 54px);
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
   gap: 2px;
   padding: 4px;
   background: #0b101acc;
   border: 1px solid #fff3;
 }
 #racing .venues button {
-  font-size: clamp(13px, 1.04vw, 16px);
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 6px 2px;
+  font-size: clamp(11px, 0.83vw, 15px);
   font-weight: 650;
-  min-height: 43px;
-  gap: 0.68em;
-  padding: 0 1.25em;
   white-space: nowrap;
   color: #e9ebef;
+}
+#racing .venues button svg {
+  width: 40px;
+  height: 34px;
 }
 #racing .venues button[aria-pressed="true"] {
   background: #ffffff1a;
   box-shadow: inset 0 -3px var(--accent);
   color: #fff;
 }
-#racing .venues button svg {
-  width: 2.1em;
-  height: 1.7em;
-}
 #racing .venues button[aria-pressed="true"] svg {
   color: #ff6b44;
+}
+#racing .venues button:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 1240px) {
+  .venues {
+    grid-template-columns: repeat(var(--half), 1fr);
+  }
+  #racing .venues button {
+    min-height: 58px;
+    gap: 4px;
+    padding: 5px 2px;
+  }
+  #racing .venues button svg {
+    height: 25px;
+  }
+}
+@media (max-height: 720px) {
+  .venues {
+    bottom: calc(3.2vh + 46px);
+  }
+}
+/* a small window has one row to swipe. it runs to the edge of the screen, and the chosen circuit moves to its middle. */
+@media (max-height: 560px), (max-aspect-ratio: 24/25) {
+  .venues {
+    right: 0;
+    bottom: max(5vh, env(safe-area-inset-bottom));
+    display: flex;
+    padding: 3px var(--gutter) 3px 3px;
+    border-right: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    scrollbar-width: none;
+  }
+  #racing .venues button {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+  #racing .venues button svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 367px) {
+  #garage .eyebrow {
+    font-size: 10px;
+    letter-spacing: min(0.13em, 0.32vw);
+  }
+}
+@media (max-aspect-ratio: 24/25) {
+  .venues {
+    left: 0;
+    top: calc(max(3%, env(safe-area-inset-top)) + 40px + 1.35vh);
+    bottom: auto;
+    padding: 3px var(--gutter);
+    border-left: none;
+  }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  .setup {
+    top: 56%;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 24/25) {
+  #racing .venues button {
+    min-height: 52px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
 }
 #garage .eyebrow {
   white-space: nowrap;
@@ -1118,14 +1184,6 @@ body {
 #racing[data-venue="spa"] h1 {
   line-height: 1.03;
 }
-#racing:not([data-venue="aurelia"]) .inset {
-  transform: none;
-  width: min(17vw, 24vh);
-  height: min(16vw, 21vh);
-}
-.inset svg {
-  height: 100%;
-}
 #minimap .route {
   max-height: 22vh;
 }
@@ -1140,14 +1198,6 @@ body {
   top: 100%;
 }
 @media (max-width: 1010px), (max-height: 580px) {
-  .venues {
-    left: 55%;
-  }
-  #racing .venues button {
-    font-size: 12px;
-    padding: 0 0.8em;
-    min-height: 34px;
-  }
   .wordmark {
     font-size: 17px;
   }
@@ -1175,20 +1225,7 @@ body {
     left: 0;
   }
 }
-@media (max-width: 970px) {
-  .venues {
-    position: static;
-    transform: none;
-  }
-}
 @media (max-width: 760px) and (min-aspect-ratio: 24/25) {
-  #racing .venues button {
-    font-size: 11px;
-    padding: 0 0.62em;
-  }
-  #racing .venues button svg {
-    display: none;
-  }
   #garage .wordmark {
     font-size: 14px;
   }
@@ -1198,26 +1235,6 @@ body {
   }
 }
 @media (max-aspect-ratio: 24/25) {
-  .venues {
-    top: calc(100% + 1.35vh);
-    width: 100%;
-    position: absolute;
-    display: grid;
-    grid-template-columns: 1.22fr 0.81fr 1.2fr;
-    left: 0;
-    transform: none;
-    padding: 3px;
-  }
-  #racing .venues button {
-    font-size: clamp(11px, 3vw, 15px);
-    padding: 0 0.1em;
-    gap: 0.35em;
-    min-height: clamp(36px, 5.2vh, 50px);
-  }
-  #racing .venues button svg {
-    width: 1.55em;
-    height: 1.55em;
-  }
   #garage .setup {
     top: calc(max(3vh, env(safe-area-inset-top)) + 98px + 2vh);
   }
@@ -1252,9 +1269,6 @@ body {
   }
 }
 @media (max-width: 367px) and (orientation: portrait) {
-  #racing .venues button svg {
-    display: none;
-  }
   #hud:has(#takeover:not([hidden])) #dash,
   #hud:has(#takeover:not([hidden])) #minimap {
     bottom: 12vh;
@@ -1420,8 +1434,8 @@ body {
   }
 }
 @media (max-width: 590px) and (min-aspect-ratio: 24/25) {
-  #garage .setup {
-    width: 42vw;
+  #racing {
+    --setup: 42vw;
   }
   #garage .details {
     font-size: 11px;

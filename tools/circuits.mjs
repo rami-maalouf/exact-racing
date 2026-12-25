@@ -84,7 +84,7 @@ async function select(t) {
   assert.equal(await page.locator("#minimap circle").count(), 4);
   assert.equal(
     await page.locator("#minimap polygon").getAttribute("points"),
-    await page.locator(".inset polygon").getAttribute("points"),
+    await page.locator('.venues [aria-pressed=true] polygon').getAttribute("points"),
   );
 }
 async function checkStand(track) {
