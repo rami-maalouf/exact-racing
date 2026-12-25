@@ -12,13 +12,15 @@ Choose a circuit in the [garage](docs/garage.jpg) from the row of track maps or 
 
 | Open on this Mac | Lap | What to try |
 | --- | ---: | --- |
+| [Costa Aurelia](http://127.0.0.1:8794/?track=aurelia) | 2.402 km | Practise steering under braking on the original coastal circuit. |
 | [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) | 7.004 km | Try the nose camera through the compression at Eau Rouge and the blind crest at Raidillon. |
 | [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) | 4.326 km | Brake uphill for Turn 3 and compare the downhill stop into Turn 4. |
-| [Monaco](http://127.0.0.1:8794/?track=monaco) | 3.337 km | Hold the throttle in the tunnel, then brake for the chicane in the bright light of the harbour. |
 | [Las Vegas](http://127.0.0.1:8794/?track=vegas) | 6.201 km | Hold the throttle at night down the long straight to Turn 14, then brake hard between the walls. |
+| [Monaco](http://127.0.0.1:8794/?track=monaco) | 3.337 km | Hold the throttle in the tunnel, then brake for the chicane in the bright light of the harbour. |
 | [Silverstone](http://127.0.0.1:8794/?track=silverstone) | 5.891 km | Lift for Copse, then keep the car in balance through the quick bends from Maggotts to Chapel. |
+| [Suzuka](http://127.0.0.1:8794/?track=suzuka) | 5.807 km | Find one rhythm for the S curves, then dive below your own lap behind Turn 9. |
 | [Interlagos](http://127.0.0.1:8794/?track=interlagos) | 4.309 km | Brake downhill for Turn 1, then hold the throttle from Junção up the long climb to the line. |
-| [Costa Aurelia](http://127.0.0.1:8794/?track=aurelia) | 2.402 km | Practise steering under braking on the original coastal circuit. |
+| [Austin](http://127.0.0.1:8794/?track=austin) | 5.513 km | Climb to Turn 1, which you cannot see before you brake, and use the whole width of the road. |
 | [Montreal](http://127.0.0.1:8794/?track=montreal) | 4.361 km | Brake late from the long straight into the last chicane and leave room for the wall at its exit. |
 
 The Grand Prix layouts use surveyed terrain, measured road edges and original scenery. See the [circuit notes](docs/circuits.md) for data sources, accuracy and the limits of the reconstruction. The sprint races use the main course, with the pits closed.
@@ -118,9 +120,9 @@ The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It 
 
 With Standard aids all cars have braking, traction and stability assistance. The [road car tests](docs/handling.md#road-cars) cover standing starts, stopping, short steering inputs and stability on a sloping grid. When you [brake mid-corner](docs/handling.md#braking-mid-corner), the inside rear tyre can take more braking load and the outside front can ease off to keep the car turning. If the rear slides, the outside front brake helps catch it. [Steering travel](docs/handling.md#turning-as-speed-falls) increases as you slow down. [Power on exit](docs/handling.md#power-on-exit) builds gradually at low speeds, rises and falls with revs in each gear and backs off as the rear tyres slide. These systems work with the racing line visible or hidden.
 
-The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. On Costa Aurelia, kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. Spa and Spielberg have separate left and right [barrier and runoff profiles](deck/gp.js) that change along the lap.
+The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. On Costa Aurelia, kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. Each Grand Prix circuit has separate left and right [barrier and runoff profiles](deck/gp.js) that change along the lap.
 
-On Costa Aurelia the [planner](logic/src/line.rs) compares five candidate paths. At Spa and Spielberg an [offline solver](tools/apex.py) computes a dry line for each model across the entire lap. The game works backwards from bends to reserve braking distance, then forwards to account for acceleration. The road car plans reserve braking and turning grip together. On the Grand Prix circuits the lateral reserve increases with load transfer, so the G 63 brakes earlier than the Porsche. The road car profiles hold back 7.5% of available braking force. The [forecast](logic/src/advice.rs) combines this speed profile with the driver's actual speed and pedal input. The display hides markers obscured by cars. It does not re-plan an overtake. The reference is a deterministic estimate for a clear lap, without a learned model or a guarantee of a global optimum.
+On Costa Aurelia the [planner](logic/src/line.rs) compares five candidate paths. On the Grand Prix circuits an [offline solver](tools/apex.py) computes a dry line for each model across the entire lap. The game works backwards from bends to reserve braking distance, then forwards to account for acceleration. The road car plans reserve braking and turning grip together. On the Grand Prix circuits the lateral reserve increases with load transfer, so the G 63 brakes earlier than the Porsche. The road car profiles hold back 7.5% of available braking force. The [forecast](logic/src/advice.rs) combines this speed profile with the driver's actual speed and pedal input. The display hides markers obscured by cars. It does not re-plan an overtake. The reference is a deterministic estimate for a clear lap, without a learned model or a guarantee of a global optimum.
 
 ### Checks and limits
 
@@ -155,8 +157,8 @@ Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On 
 | `bun run test:laps` | On the running game, drive and open the telemetry screen, then check every view, corner zoom, comparison, playback, CSV export and four screen sizes |
 | `bun run test:garage` | Check all five selectable models, steering-wheel and road visibility, retries and small screens in the running game |
 | `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
-| `FULL=1 bun run test:circuits` | Also complete four two-lap runs across the two Grand Prix tracks and check timing, results and frame intervals |
-| `FULL=cockpit bun run test:circuits` | Measure the same four full runs from the driver’s seat with the live mirrors active |
+| `FULL=1 bun run test:circuits` | Also complete two laps in both car classes on every Grand Prix circuit and check timing, results and frame intervals |
+| `FULL=cockpit bun run test:circuits` | Measure the same full runs from the driver’s seat with the live mirrors active |
 | `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
 | `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
 | `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
