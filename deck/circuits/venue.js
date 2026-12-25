@@ -5,7 +5,7 @@ import { flags } from "./flags.js";
 
 // what stands around the road. a circuit that is not here lies in the countryside, like spa and the ring.
 // load() asks for its files, and build() puts them up and returns what each frame needs.
-const places = {};
+const places = { austin: () => import("./austin/scenery.js") };
 const countryside = () => import("./countryside.js");
 
 // a builder waits for its turn between two blocks, so that the page never stops.

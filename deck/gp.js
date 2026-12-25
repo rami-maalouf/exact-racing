@@ -1,5 +1,6 @@
 import { stations as spa } from "./survey/spa.js";
 import { stations as spielberg } from "./survey/spielberg.js";
+import { austin } from "./survey/austin-course.js";
 
 // distances follow the centreline from the timing stripe. each side has a
 // barrier profile [station, distance from centre], kerbs measured in metres
@@ -482,4 +483,4 @@ const austria = {
   },
 };
 
-export const grandsPrix = [belgium, austria];
+export const grandsPrix = [belgium, austria, austin];

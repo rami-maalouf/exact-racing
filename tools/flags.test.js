@@ -55,4 +55,5 @@ test("the panels before a blind place repeat its yellow", () => {
     return lamps.flatMap((lamp, i) => (lamp === 2 ? [i] : []));
   };
   expect([2, 3, 4, 5].map((i) => shown("spa", 7004, i))).toEqual([[2], [2, 3], [2, 3, 4], [5]]);
+  expect([15, 16, 17, 18].map((i) => shown("austin", 5513, i))).toEqual([[15], [16], [16, 17], [18]]);
 });

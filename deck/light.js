@@ -40,6 +40,18 @@ const hours = {
     exposure: 1.2,
     usual: -2.05,
   },
+  // twenty past four on the sunday of the race, some laps before the flag. the sun stands to the right of the climb to
+  // turn one and ahead on the back straight, and the dry air lets the eye go to the horizon.
+  austin: {
+    bearing: 233.5,
+    height: 28.3,
+    sunlight: [1.13, 0.985, 0.79],
+    haze: [0.00006, 0.000085, 0.00012],
+    floor: 150,
+    depth: 700,
+    exposure: 1.12,
+    usual: -2.3,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the
