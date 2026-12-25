@@ -172,7 +172,7 @@ export const circuits = [
         bank: values[i + 4] / 10000,
       });
     }
-    return course(data, points, 2);
+    return course(data, points, data.length ? data.length / points.length : 2);
   }),
 ];
 
