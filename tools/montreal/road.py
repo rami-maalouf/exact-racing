@@ -138,7 +138,9 @@ if __name__ == "__main__":
     first, _ = even(np.array(list(Transformer.from_crs(4326, 2950, always_xy=True).itransform(route[:-1]))))
     line = trace(picture, roads, first)
     (left, sure_left, rim_left), (right, sure_right, rim_right) = edges(line, picture, roads)
-    half = soft((right - left) / 2, 4)
+    # the game takes no road below eight metres. the measured one is 0.16 m narrower on ten metres below the bridge, where
+    # the picture does not show the lines.
+    half = np.maximum(soft((right - left) / 2, 4), 4)
     points, z = ground()
     near = cKDTree(line[::5]).query(points, distance_upper_bound=20)[0] < 20
     height, slope = silverstone.heights(line, half, points[near], z[near])
