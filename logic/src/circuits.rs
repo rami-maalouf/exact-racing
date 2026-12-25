@@ -89,7 +89,8 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     for (track, alone, chasing) in [
         (&SPA, 325., 280.),
         (&SPIELBERG, 380., 280.),
-        (&INTERLAGOS, 280., 280.),
+        // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
+        (&INTERLAGOS, 280., 140.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {

@@ -16,6 +16,9 @@ export const interlagos = {
   start: 60,
   pits: -1,
   sectors: [1236, 3179],
+  // the plan leaves this part of the brake out at the full side load of a turn. without it, a car that brakes deep into
+  // turn 1 runs wide at its exit, and the heavy one leaves the road after bico de pato.
+  ease: 0.3,
   corners: [
     [384, "Turn 1"],
     [452, "Turn 2"],
