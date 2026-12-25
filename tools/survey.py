@@ -61,6 +61,10 @@ def centre(key):
 def grid(key, name):
     """heights with the map position of the first sample and the step. the first row is the northern one."""
     folder = CACHE / key
+    if (whole := folder / (name + ".tif")).exists() and key not in ("spa", "spielberg"):
+        with rasterio.open(whole) as f:
+            grid = f.transform
+            return f.read(1), grid.c + grid.a / 2, grid.f - grid.a / 2, grid.a
     if key == "spielberg":
         if name.startswith("wide"):
             with rasterio.open(folder / (name + ".tif")) as f, rasterio.open(folder / "wide-gap.tif") as gap:
