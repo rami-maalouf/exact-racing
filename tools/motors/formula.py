@@ -17,6 +17,7 @@ from geometry import (
     samples,
     signed,
     spline,
+    through,
 )
 
 DARK = 0x10141D
@@ -616,9 +617,12 @@ def driver(parts):
         (0.429, 0.105, 0.932),
         (0.463, 0, 0.919),
     ]
-    with parts.pair():
-        trim.tube([(x, y, z) for z, x, y in refine(rail, 4)], (0.028, 0.036), CARBON, 10)
-        blade.tube([(x, y + 0.025, z) for z, x, y in refine(rail[2:], 5)], 0.005, SILVER, 6)
+    # it goes from shoulder to shoulder in one piece. two halves would show a crease in front of the driver.
+    around = lambda keys, up: through(
+        [(x, y + up, z) for z, x, y in keys] + [(-x, y + up, z) for z, x, y in reversed(keys[:-1])], 4
+    )
+    trim.tube(around(rail, 0), (0.028, 0.036), CARBON, 10)
+    blade.tube(around(rail[2:], 0.025), 0.005, SILVER, 6)
     # swap the near pillar with the helmet and wheel in the driver's view.
     cabin.loft(
         [
