@@ -9,7 +9,7 @@ Half grey is the usual tone of that lap. The lap is folded into rows of 1360 m w
 road and four across. The road shader in deck/circuits/road.js reads it back. Costa Aurelia is not a real place, so its
 cars wear the road where the shortest bends and the braking zones are.
 
-uv run tools/tarmac.py <folder for the photographs>
+uv run tools/tarmac.py <folder for the photographs> [spa austin ...]     without a name it makes all
 """
 
 import json
@@ -43,6 +43,22 @@ PLACES = {
         "scale": 0.680858929325,
         "move": (-1127245.709241, 4068031.513417),
         "shade": [],
+    },
+    # the frame of tools/survey.py. the picture has a hole at turn eleven.
+    "austin": {
+        "turn": 0,
+        "scale": 1.002868,
+        "move": (-632591.020807, 3343922.093400),
+        "shade": [(2560, 2660)],
+    },
+    # two weeks after the race of 2018, with leaves on the trees. tone is the range that tarmac can have: deep shade is
+    # darker, a kerb or paint is brighter, and the new tarmac of the hairpin has 0.38.
+    "montreal": {
+        "turn": 0,
+        "scale": 0.9998431,
+        "move": (-302977.710489, 5039228.460466),
+        "shade": [],
+        "tone": (0.3, 1.5),
     },
 }
 
@@ -78,8 +94,30 @@ def austria(low, high):
     return places, lambda at: fetch(f"{url}/{level}/{round((at[1] + world) / side)}/{round((at[0] + world) / side)}.jpeg"), 256, side / 256, a * side - world
 
 
+def texas(low, high):
+    """the picture of the state of january 2021 at 0.15 m, cc0."""
+    size, step = 2000, 0.15
+    tiles = [(x, y) for x in np.arange(low[0], high[0], size * step) for y in np.arange(low[1], high[1], size * step)]
+    url = "https://imagery.geographic.texas.gov/server/rest/services/StratMap/StratMap21_NCCIR_CapArea_Brazos_Kerr/ImageServer/exportImage"
+
+    def tile(at):
+        x, y = at
+        box = f"{x},{-y - size * step},{x + size * step},{-y}"
+        return fetch(f"{url}?bbox={box}&bboxSR=26914&imageSR=26914&size={size},{size}&bandIds=0,1,2&format=png&f=image")
+
+    return tiles, tile, size, step, low
+
+
+def quebec(folder):
+    """the picture of the province of june 2018 at 0.2 m, cc by 4.0. tools/montreal/survey.py keeps it as an array."""
+    sheet = np.load(folder / "picture-2018.npy", mmap_mode="r")
+    return np.moveaxis(sheet, 0, -1), np.array([302000, -5042100]), 0.2
+
+
 def photograph(key, low, high, folder):
-    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria}[key](low, high)
+    if key == "montreal":
+        return quebec(folder)
+    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "austin": texas}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():
         at = np.rint((np.array(places) - corner) / step).astype(int)
@@ -120,10 +158,13 @@ def photographed(key, points, folder):
     """the tone of the road along the lap, on a grid of ALONG by ACROSS texels per metre, from the real circuit."""
     place = PLACES[key]
     n = len(points)
-    s = np.arange(n * 2 * ALONG) / ALONG
+    # two metres from one station to the next, or a little more where the lap has an odd length.
+    way = np.diff([[points[k % n][name] for name in "xyz"] for k in range(n + 1)], axis=0)
+    lap = round(float(np.sqrt((way**2).sum(1)).sum()))
+    s = np.arange(lap * ALONG) / ALONG
     i = np.arange(-2, n + 2)
-    at = lambda name: np.interp(s, i * 2, [points[k % n][name] for k in i])
-    h = np.interp(s, np.arange(n + 1) * 2, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
+    at = lambda name: np.interp(s, i * lap / n, [points[k % n][name] for k in i])
+    h = np.interp(s, np.arange(n + 1) * lap / n, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
     half = at("half")
     cs, sn = np.cos(place["turn"]), np.sin(place["turn"])
     real = lambda x, z: np.stack(
@@ -155,6 +196,8 @@ def photographed(key, points, folder):
     odd = (light > 1.2 * usual) | (light < 0.7 * usual)
     for a, b in place["shade"]:
         odd[(s > a) & (s < b)] = True
+    dark, bright = np.median(light[inside]) * np.array(place.get("tone", (0, np.inf)))
+    odd |= (light < dark) | (light > bright)
     good = ~maximum_filter(odd, (7, 5), mode=("wrap", "nearest"))
     print(f"{good[inside].mean():.0%} of the road at {key} is visible")
     return fill(light / np.median(light[good & inside]), good)
@@ -205,11 +248,14 @@ def save(key, tone):
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1])
+    folder, names = Path(sys.argv[1]), sys.argv[2:]
     folder.mkdir(parents=True, exist_ok=True)
     survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
     for track in survey:
-        save(track["key"], photographed(track["key"], track["points"], folder))
+        if not names or track["key"] in names:
+            save(track["key"], photographed(track["key"], track["points"], folder))
+    if names and "aurelia" not in names:
+        sys.exit()
     code = """import { track } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js";
       await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
     save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))

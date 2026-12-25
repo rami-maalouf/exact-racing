@@ -7,7 +7,7 @@ import { wind } from "./wind.js";
 // four cars and the road.
 const most = 5;
 // how much the road shimmers. it still dries in the ardennes, and the evening at the coast is mild.
-const noon = { spa: 0, spielberg: 1, aurelia: 0.5 };
+const noon = { spa: 0, spielberg: 1, aurelia: 0.5, montreal: 0.6 };
 
 const warm = { value: Array.from({ length: most }, () => new T.Vector4()) };
 const bends = { value: new Float32Array(most) };
