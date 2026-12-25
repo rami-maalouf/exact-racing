@@ -98,7 +98,7 @@ function marshalPost(ctx, ground, s, boards, slot) {
 
 // a low frequency update is enough for the spectator screens. share the
 // texture across both sides of the circuit and leave the rest of the scene static.
-function screens(ctx, ground, sites) {
+export function screens(ctx, ground, sites) {
   const { track, block, clear, sign, beam } = ctx;
   const map = panel(512, 288, () => {});
   const screen = new T.MeshBasicMaterial({ map, side: T.DoubleSide });
