@@ -46,7 +46,7 @@ const hours = {
   vegas: {
     bearing: 200,
     height: 58,
-    sunlight: [0.98, 1, 1.02],
+    sunlight: [0.86, 0.88, 0.9],
     haze: [0.00009, 0.0001, 0.00012],
     floor: 600,
     depth: 500,

@@ -29,7 +29,7 @@ skies = {
     # the low air catches, more of it where the strip lies, and the brightest stars. what shines but is not sky, the rows
     # of lamps and the signs, only shows in the mirror of the cars: height in degrees, width, brightness and colour.
     "vegas": dict(
-        above=(0.0035, 0.0048, 0.0095), glow=(0.085, 0.066, 0.07), city=(195, 0.8), fill=(0.05, 0.052, 0.064), ground=(0.035, 0.034, 0.034),
+        above=(0.0022, 0.003, 0.0068), glow=(0.046, 0.034, 0.035), city=(195, 0.8), fill=(0.17, 0.173, 0.19), ground=(0.12, 0.118, 0.115),
         lamps=[(52, 5, 5.0, (1, 1.02, 1.05), 10), (14, 6, 0.8, (1, 0.72, 0.42), 7), (8, 5, 0.7, (0.95, 0.3, 0.75), 5), (10, 5, 0.6, (0.25, 0.6, 1), 4)],
     ),
 }

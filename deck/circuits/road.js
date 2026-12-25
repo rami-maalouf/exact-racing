@@ -9,7 +9,7 @@ import { turf } from "./turf.js";
 // the colour of the gravel, which comes from a quarry nearby.
 const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38] };
 
-function surface({ track, texture, land }) {
+function surface({ track, texture, land, mirror }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -22,6 +22,8 @@ function surface({ track, texture, land }) {
       lap: { value: track.length },
       turns: { value: Math.round(track.length / 82) },
       gravel: { value: new T.Vector3(...quarry[track.key]) },
+      // the lights beside a street at night, see deck/circuits/vegas/signs.js.
+      ...(mirror && { mirror: { value: mirror } }),
     },
     defines: { [track.key.toUpperCase()]: 1, PITS: track.pits.toFixed(1) },
     vertexShader: `
@@ -53,6 +55,9 @@ function surface({ track, texture, land }) {
       uniform sampler2D past;
       uniform float start,lap,turns;
       uniform vec3 gravel;
+      #ifdef VEGAS
+        uniform sampler2D mirror;
+      #endif
       const vec3 white=vec3(.8,.79,.75);
       const vec3 red=vec3(.47,.024,.02);
       const vec3 yellow=vec3(.75,.47,.02);
@@ -347,6 +352,16 @@ function surface({ track, texture, land }) {
         vec3 normal=normalize(up-vec3(tip.x,0.,tip.y));
         float rough=polish+unseen(dx,dy,size)*relief*relief,top=mix(1.,rock.z,min(1.,relief));
         vec3 lit=groundLight(colour,normal,rough,top,max(0.,1.+(rock.w-1.)*relief),world,reach(world,cloud));
+        #ifdef VEGAS
+          // signs hang in the asphalt as long streaks. the ray of the eye goes on to the row of lights beyond the wall,
+          // and the grain spreads it up and down much more than to the sides.
+          vec3 look=normalize(world-cameraPosition);
+          vec2 way=vec2(dot(look.xz,right),dot(look.xz,vec2(right.y,-right.x)));
+          float on=min((28.-d*sign(way.x))/max(abs(way.x),.04),240.);
+          vec3 glow=texture2D(mirror,vec2((s+way.y*on)/lap,way.x<0.?.25:.75)).rgb;
+          float low=pow(1.-abs(look.y),7.)*smoothstep(.015,.09,abs(way.x));
+          lit+=glow*glow*low*(.10+.5*polish)*(.75+.5*rubber)*(.6+.4*rock.z)*1.6;
+        #endif
         gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>
       }`,

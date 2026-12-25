@@ -281,6 +281,7 @@ export function kit(scene, track, texture) {
     glass,
     clear,
     built,
+    add,
     mesh,
     spread,
     solid,
