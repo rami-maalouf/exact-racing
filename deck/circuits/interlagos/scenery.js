@@ -128,6 +128,9 @@ export async function build(ctx, [land, houses, forest, bodies]) {
     { width, height } = pictures.near.image;
   await blocks(ctx, city(houses), {
     range: 0,
+    // the houses lie kilometres apart. in small squares each few of them are a draw of their own, and that took a third of
+    // the time of a picture.
+    size: 600,
     roofs: { map: pictures.near, box: [near[0], near[1], 1 / width / near[2], 1 / height / near[2]] },
   });
   const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);

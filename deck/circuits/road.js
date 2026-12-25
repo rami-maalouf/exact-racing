@@ -607,7 +607,7 @@ const nets = {
   silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
   // every photograph of the lap shows these posts.
   suzuka: () => true,
-  interlagos: (s) => s < 700 || (s > 1290 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
+  interlagos: (s) => s < 700 || (s > 1040 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
   // the laser points of 2017 have them here, first on the left and then on the right.
   austin: (s, side) =>
     (side < 0
