@@ -972,8 +972,10 @@ class Land:
             light = ground @ [0.21, 0.72, 0.07]
             wet = 0.85 * np.clip((0.8 - ground[..., 2] / ground[..., 1]) / 0.12, 0, 1)[..., None]
             # nobody mows between the paddock and the back straight, and long grass lies in its own shade.
-            wild = np.clip(away / 6, 0, 1) * ((x > 185) & (x < 560) & (z > -330) & (z < 300))
-            ground += (np.clip(light, 0.03 - 0.008 * wild, 0.06 - 0.024 * wild)[..., None] * LAWN - ground) * wet
+            edge = np.minimum(np.minimum(x - 185, 560 - x), np.minimum(z + 330, 300 - z))
+            wild = np.clip(away / 6, 0, 1) * np.clip(edge / 45, 0, 1)
+            # where the winter was dry, the new grass is thin and pale.
+            ground += (np.interp(light, (0.035, 0.13), (0.034, 0.066))[..., None] * (1 - 0.38 * wild[..., None]) * LAWN - ground) * wet
             # old asphalt and dry soil have one hue there, but the laser survey knows them apart.
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
