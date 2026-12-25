@@ -558,7 +558,9 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
   // who asks for less motion sees them stand still.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   // somebody who walks counts from the middle of the way.
-  const middle = rows.map(([x, , z, facing, , , , walk]) => [x + Math.sin(facing) * walk * 0.5, z - Math.cos(facing) * walk * 0.5]);
+  const middle = new Float64Array(rows.length * 2);
+  rows.forEach(([x, , z, facing, , , , walk], i) =>
+    middle.set([x + Math.sin(facing) * walk * 0.5, z - Math.cos(facing) * walk * 0.5], i * 2));
   const chosen = uniforms.chosen.value;
   return (seconds, eye) => {
     uniforms.clock.value = calm.matches ? 0 : seconds;
@@ -573,7 +575,7 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
       if (gap > NEAR) continue;
       const first = drawRange.start / 6;
       for (let i = first; i < first + drawRange.count / 6; i++) {
-        const far = Math.hypot(middle[i][0] - eye.x, middle[i][1] - eye.z);
+        const far = Math.hypot(middle[i * 2] - eye.x, middle[i * 2 + 1] - eye.z);
         if (far < NEAR) reach.push([far, i]);
       }
     }
@@ -582,8 +584,8 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     chosen.set(eye.x, eye.z, reach.length > room ? reach[room][0] : NEAR);
     reach.length = Math.min(reach.length, room);
     reach.forEach(([, i], n) => {
-      place.array.set(rows[i].slice(0, 4), n * 4);
-      who.array.set(rows[i].slice(4, 8), n * 4);
+      place.array.set(places.subarray(i * 16, i * 16 + 4), n * 4);
+      who.array.set(whos.subarray(i * 16, i * 16 + 4), n * 4);
     });
     bodies.instanceCount = reach.length;
     if (reach.length) place.needsUpdate = who.needsUpdate = true;

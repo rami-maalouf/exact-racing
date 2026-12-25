@@ -138,6 +138,13 @@ root.innerHTML = `
 document.body.append(root);
 const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
+// what every picture needs from the page. a search for each of them, sixty times in a second, takes its time.
+const kept = new Map();
+function keep(name, find = $) {
+  let node = kept.get(name);
+  if (!node?.isConnected) kept.set(name, (node = find(name)));
+  return node;
+}
 const guest = raceBook(circuits);
 const signedIn = profile();
 let book = guest;
@@ -197,11 +204,11 @@ let wish,
 
 // a page that writes the same again has to be laid out again.
 const set = (selector, value) => {
-  const node = $(selector);
+  const node = keep(selector);
   if (node.textContent !== String(value)) node.textContent = value;
 };
 const hide = (selector, value) => {
-  const node = $(selector);
+  const node = keep(selector);
   if (node.hidden !== value) node.hidden = value;
 };
 function record() {
@@ -593,7 +600,7 @@ garage.addEventListener("lostpointercapture", (event) => {
   if (turning?.id === event.pointerId) turning = undefined;
 });
 function analog(held) {
-  const field = test("analog");
+  const field = keep("analog", test);
   const value = options.setup.packet(held);
   if (!field || field.value === value) return;
   field.value = value;
@@ -714,7 +721,7 @@ function status(s) {
     previousPhase = phase;
     choices();
   }
-  if ($("#hud").hidden) return;
+  if (keep("#hud").hidden) return;
   const c = s.cars[0];
   set("#turn", trackLocation(track, c.s));
   hide("#takeover", !s.auto);
@@ -744,16 +751,16 @@ function status(s) {
   hide("#target", !showTarget);
   if (showTarget) {
     set("#target", "Target  " + Math.round(point[2] * 3.6) + " km/h");
-    $("#target").classList.toggle("over", c.speed > point[2] + 1);
+    keep("#target").classList.toggle("over", c.speed > point[2] + 1);
   }
   set("#speed", Math.round(Math.hypot(c.speed, c.lateral) * 3.6));
   set("#gear", c.gear === 0 ? "R" : c.gear);
   hide("#direction", s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5);
   set("#direction", c.gear === 0 ? "Drive" : "Reverse");
-  $(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
+  keep(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
   if (options.setup.live) live(c, vehicleId(s), performance.now());
-  $(".pedals i").style.transform = "scaleX(" + c.brake + ")";
-  $(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
+  keep(".pedals i").style.transform = "scaleX(" + c.brake + ")";
+  keep(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
   set("#lights", s.countdown || (s.time < 0.85 ? "Go" : ""));
   dots.forEach((dot, i) => {
     const car = s.cars[i];
@@ -770,7 +777,7 @@ function status(s) {
 let raw;
 function syncState() {
   if (online?.playing) return;
-  const incoming = solo?.frame ?? test("race-state")?.textContent;
+  const incoming = solo?.frame ?? keep("race-state", test)?.textContent;
   if (incoming && incoming !== raw) {
     previous = state;
     state = readFrame(incoming);
@@ -936,7 +943,7 @@ function queue(now) {
 
 // a lamp lights at the moment at which you hear the electronics and feel them in the triggers.
 function lamps(car) {
-  if (!car?.ride || $("#hud").hidden) return;
+  if (!car?.ride || keep("#hud").hidden) return;
   const { brake, gas } = car.ride.help, work = [brake, gas, 5 * car.esc];
   $(".lamps").childNodes.forEach((lamp, i) => lamp.classList.toggle("on", work[i] > 0.2));
 }

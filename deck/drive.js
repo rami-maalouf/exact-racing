@@ -247,7 +247,10 @@ export function createView(canvas, settings) {
   // rest, and what the light goes through goes last to first. a device without such a buffer gets the usual one.
   if (renderer.capabilities.reversedDepthBuffer) {
     const order = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder;
-    const shader = (a, b) => a.material.id - b.material.id || a.materialVariant - b.materialVariant;
+    // the warm-up gives the materials of one shader the same place.
+    const place = ({ place, id }) => (place ? place.id : id);
+    const shader = (a, b) =>
+      place(a.material) - place(b.material) || a.material.id - b.material.id || a.materialVariant - b.materialVariant;
     renderer.setOpaqueSort((a, b) => order(a, b) || shader(a, b) || b.z - a.z || a.id - b.id);
     renderer.setTransparentSort((a, b) => order(a, b) || a.z - b.z || a.id - b.id);
   }
@@ -334,6 +337,9 @@ export function createView(canvas, settings) {
         await warm.turn();
         still(own);
       });
+      // what moves on a circuit moves in its shaders. so its parts keep their matrices, and no frame makes them again.
+      for (const part of scenery(own)) part.traverse(hold);
+      hold(scene);
       bindShade(scene.userData.projection);
       scene.userData.projection.shade.onUpdate = forgetPicture;
       // first what stands in the picture of the garage, then the rest of the circuit.
@@ -356,6 +362,10 @@ export function createView(canvas, settings) {
     return own;
   }
   const scenery = ({ scene }) => scene.children.filter((part) => part !== fleetGroup);
+  function hold(part) {
+    if (part.matrixAutoUpdate) part.updateMatrix();
+    part.matrixAutoUpdate = false;
+  }
   // in the garage the camera goes slowly from side to side in front of the car.
   function lookAtCar(eye, track, distance) {
     const pos = position(track, waits(track), -1.1);
