@@ -41,12 +41,15 @@ YOUNG = 6  # metres that a forest has grown since the laser survey
 FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56)}  # bearing and height of the sun over the survey plane. a laser makes no shade
 SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
+SMALL = {"austin": 0.006}  # the least height of a free tree as a share of its distance. low bushes dot the open country of austin. at most places 0.012
 GROVE = {name: k for k, name in enumerate(forest.sets["aurelia"]["kinds"])}  # the plants of a warm country, for austin
 SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roofs, and it does not part one crown from the next
 STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
-DRY = {"suzuka"}  # in march the grass of japan is still the straw of the winter, with some green at its roots
-WINTER = (1.16, 0.99, 0.6)  # its hue in photographs of that month, greyer than the dry grass of a summer
+# in march the grass of japan is still the straw of the winter, with some green at its roots, and the heat of the summer has
+# dried the grass of texas. its hue in photographs of that month, greyer than the dry grass of a summer in europe.
+DRY = {"suzuka": (1.16, 0.99, 0.6), "austin": (1.12, 1.03, 0.5)}
+WOODS = {"austin": (0.6, 0.62, 0.72)}  # low oaks stand apart, and the shade between them makes a wood darker than its crowns
 INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
 FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
 BARE = {"austin": (0.13, 0.33)}  # how dark and how light bare ground may be. the car parks of austin are pale. at most places (0.075, 0.12)
@@ -539,11 +542,11 @@ def lively(reflectance, leaf, fresh):
     return reflectance + 0.75 * leaf[..., None] * ((reflectance @ [0.21, 0.72, 0.07])[..., None] * hue - reflectance)
 
 
-def withered(ground):
+def withered(ground, hue):
     """grass before its first weeks of growth. forests are darker than grass, and they stay as they are."""
     light = ground @ [0.21, 0.72, 0.07]
     share = np.interp(ground[..., 1] / np.maximum(ground[..., 0], 1e-4), (0.95, 1.2), (0, 0.8)) * np.interp(light, (0.03, 0.055), (0, 1))
-    return ground + share[..., None] * (1.12 * light[..., None] * np.array(WINTER) - ground)
+    return ground + share[..., None] * (1.12 * light[..., None] * np.array(hue) - ground)
 
 
 def store(file, reflectance, quality):
@@ -728,7 +731,7 @@ class Land:
         looks = regard(eyes, station, station.max() + 1, trees, self.near, np.maximum(self.near, tops).astype(np.float32), self.x, self.z)
         near = looks.min(0)
         # from far away the roof of the forest is enough, first for the trees behind its edge.
-        seen = near * np.where(inside < 10, 0.012, 0.028) < trees[:, 3]
+        seen = near * np.where(inside < 10, SMALL.get(self.key, 0.012), 0.028) < trees[:, 3]
         trees, near, looks, inside = trees[seen], near[seen], looks[:, seen], inside[seen]
         away, met = cKDTree(self.road[:, :2]).query(trees[:, [0, 2]])
         trees[:, 4] = self.species(trees, near, met, random)
@@ -900,7 +903,11 @@ class Land:
         ground += (crowns - ground) * np.clip((within - 6) / 3, 0, 1)
         if self.key == "spa":
             self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
-        return withered(ground) if self.key in DRY else ground, inside
+        if self.key in DRY:
+            ground = withered(ground, DRY[self.key])
+        if self.key in WOODS:
+            ground *= 1 - (1 - np.array(WOODS[self.key])) * np.clip(within / 4, 0, 1)
+        return ground, inside
 
     def kemmel(self, ground, light, fresh, scale, x, z):
         """the survey camera flew over the slope beside kemmel in its brown week. here it gets the tones that a driver sees."""
