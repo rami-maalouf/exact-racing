@@ -65,7 +65,7 @@ export function bleacher(ctx, people, p) {
   }
   const incline = -Math.atan(rise / tread);
   const width = depth / Math.cos(incline);
-  block(p, -depth / 2, 0, (height + level) * 0.5 - 0.98, width, 0.49, length + 0.17, 0x767c80, incline, 930);
+  block(p, -depth / 2, 0, (height + level) * 0.5 - 0.98, width, 0.49, length + 0.17, p.below ?? 0x767c80, incline, 930);
   block(p, -depth, 0, level - 0.35, 0.17, 1.61, length, silver);
   block(p, 0.04, 0, height - 0.78, 0.24, 0.68, length, silver);
   for (const y of [0.41, 1.05]) block(p, 0, 0, height + y, 0.065, 0.07, length, iron);

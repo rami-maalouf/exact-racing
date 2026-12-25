@@ -1,6 +1,6 @@
 // draws the quiet picture that stands in the garage until the scene is there: the same view, small and soft.
-// run it after a change of what the garage shows.
-import { writeFile } from "node:fs/promises";
+// run it after a change of what the garage shows, with the names of the circuits that changed. the others keep theirs.
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { circuits } from "../deck/track.js";
@@ -38,10 +38,15 @@ async function capture({ key, width, height }) {
   return small.toDataURL("image/webp", 0.7);
 }
 
+const file = new URL("../deck/stills.css", import.meta.url),
+  names = process.argv.slice(2);
+const made = new Map(
+  [...(await readFile(file, "utf8")).matchAll(/^\[data-venue="(\w+)"\] #still \{[^}]*\}/gm)].map(([rule, key]) => [key, rule]),
+);
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 try {
-  const rules = [];
   for (const { key } of circuits) {
+    if (names.length && !names.includes(key)) continue;
     const page = await browser.newPage();
     await page.route("**/*", (route) => {
       const { origin, pathname } = new URL(route.request().url());
@@ -56,14 +61,12 @@ try {
     await page.goto("https://race.invalid/deck/credits.txt");
     const data = await page.evaluate(capture, { key, width, height });
     if (data.length < 400) throw Error("empty picture for " + key);
-    rules.push(`[data-venue="${key}"] #still {\n  background-image: url("${data}");\n}`);
+    made.set(key, `[data-venue="${key}"] #still {\n  background-image: url("${data}");\n}`);
     console.log(key, data.length, "characters");
     await page.close();
   }
-  await writeFile(
-    new URL("../deck/stills.css", import.meta.url),
-    "/* made by tools/stills.mjs. the garage before its scene is there. */\n" + rules.join("\n") + "\n",
-  );
+  const rules = circuits.flatMap(({ key }) => made.get(key) ?? []);
+  await writeFile(file, "/* made by tools/stills.mjs. the garage before its scene is there. */\n" + rules.join("\n") + "\n");
 } finally {
   await browser.close();
 }

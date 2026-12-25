@@ -1,5 +1,8 @@
+import * as T from "../../three.js";
+import { panel } from "../../armco.js";
 import { bleacher } from "../grandstands.js";
-import { stand } from "../sites.js";
+import { local } from "../kit.js";
+import { rise, stand, tread } from "../sites.js";
 
 // the stands are read from the picture of 2018, taken twelve days after the race of that year. some of them were half
 // taken down, but their feet show where they stood. each one is the middle of its front edge and looks at the road.
@@ -43,9 +46,52 @@ export const stands = [
   { x: -88.3, z: -442.3, y: 10.4, turn: 29.7, length: 42, rows: 7, first: 2.0, seats: "steel" },
 ];
 
+// one bay of the frame below a stand: uprights, two ledgers and a brace of light steel tubes.
+const bay = 2.57,
+  storey = 4;
+function tubes(c) {
+  const { width, height } = c.canvas;
+  const line = (a, b, d, e, thick, color) => {
+    c.strokeStyle = color;
+    c.lineWidth = thick;
+    c.beginPath();
+    c.moveTo(a * width, b * height);
+    c.lineTo(d * width, e * height);
+    c.stroke();
+  };
+  line(0, 0, 1, 0.5, 5, "#a9b0b3");
+  line(1, 0.5, 0, 1, 5, "#a9b0b3");
+  for (const y of [0.25, 0.5, 0.75]) line(0, y, 1, y, y === 0.5 ? 7 : 4, "#c6cccd");
+  for (const x of [0, 1]) line(x, 0, x, 1, 15, "#d6dadb");
+  for (const y of [0, 1]) line(0, y, 1, y, 13, "#c6cccd");
+}
+
+// the stands of this lap are put up for one week. behind and beside the seats the frame stands in the open.
+function frame(ctx, p, material) {
+  const { depth, length, rows, first } = p,
+    foot = -2.5;
+  const under = (t) => first + rows * rise * t - 1.35;
+  const wall = (a, b, top) =>
+    ctx.quad(material, a(foot), b(foot), b(top), a(top), 0, 0, Math.hypot(a(0).x - b(0).x, a(0).z - b(0).z) / bay, (top - foot) / storey, 900);
+  for (const t of [0.36, 0.68, 1]) {
+    const side = -t * depth + 0.12;
+    wall((y) => local(p, side, y, -length / 2), (y) => local(p, side, y, length / 2), under(t));
+  }
+  const bays = Math.floor(depth / tread / 3);
+  for (const end of [-length / 2 - 0.02, length / 2 + 0.02])
+    for (let i = 0; i < bays; i++) {
+      const [from, to] = [i / bays, (i + 1) / bays];
+      if (under(from) > foot + 1) wall((y) => local(p, -from * depth, y, end), (y) => local(p, -to * depth, y, end), under(from));
+    }
+}
+
 export async function seating(ctx, people) {
+  const map = panel(256, 398, tubes);
+  const material = new T.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.01, side: T.DoubleSide, depthWrite: false, forceSinglePass: true });
   for (const site of stands) {
     await ctx.turn();
-    bleacher(ctx, people, stand(ctx.track, site));
+    const p = { ...stand(ctx.track, site), below: 0xe8ecec };
+    bleacher(ctx, people, p);
+    frame(ctx, p, material);
   }
 }
