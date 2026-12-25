@@ -8,9 +8,9 @@ const dark = 0x202835,
 
 // distances in metres along each approach. the reference is the end of the
 // straight, ahead of the apex. the boards stay outside the collision rail.
-function distances(ctx) {
+export function distances(ctx, own) {
   const { track, spa, block, sign, label } = ctx;
-  const approaches = ctx.signs?.approaches ?? (spa
+  const approaches = own ?? ctx.signs?.approaches ?? (spa
     ? [
         [363, -1, 150],
         [1041, 1, 100],
@@ -46,7 +46,7 @@ function distances(ctx) {
   }
 }
 
-function gantry(ctx, s, banner, start) {
+export function gantry(ctx, s, banner, start) {
   const { track, block, beam, sign } = ctx;
   const p = track.at(s);
   const lo = -p.left.wall - 0.89,
@@ -88,7 +88,7 @@ function gantry(ctx, s, banner, start) {
 }
 
 // just before the line somebody stands over the pit wall and waves the winner home.
-function rostrum(ctx) {
+export function rostrum(ctx) {
   const { track, block, solid, stone } = ctx;
   const line = track.at(-14),
     left = track.pits < 0,
@@ -109,9 +109,9 @@ function rostrum(ctx) {
   ctx.flags.hold(p, 0.72, floor + 1.38, -0.06);
 }
 
-function walls(ctx, sponsors) {
+export function walls(ctx, sponsors, own) {
   const { track, spa, signs, quad } = ctx;
-  const panels = signs?.walls ?? (spa
+  const panels = own ?? signs?.walls ?? (spa
     ? [
         [-50, 280, 1, 0],
         [24, 166, -1, 1],

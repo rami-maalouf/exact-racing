@@ -144,6 +144,11 @@ impl Circuit {
             .find(|c| c.key == key)
             .unwrap_or(&AURELIA)
     }
+    // a street has its barriers at the edge of the road.
+    pub fn street(&self) -> bool {
+        let beside = |r: &Station| r.left.wall.min(r.right.wall) - r.half;
+        self.rows.iter().any(|r| beside(r) < 1.)
+    }
     pub(crate) fn plan(&'static self, model: impl Into<Model>) -> &'static Line {
         let model = model.into();
         self.plans[model as usize].get_or_init(|| Line::plan(self, model))

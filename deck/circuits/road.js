@@ -7,9 +7,10 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45] };
 
-function surface({ track, texture, land, mirror }) {
+// a place can have a street of its own: glsl for its paint, and for the light under a roof.
+function surface({ track, texture, land, mirror, street = { head: "", paint: "", light: "" } }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -68,6 +69,7 @@ function surface({ track, texture, land, mirror }) {
       float across(float d,float r) { return stripe(d,r,wide); }
       float along(float s,float r) { return stripe(s,r,far); }
       float beyond(float d) { return clamp(.5+d/wide,0.,1.); }
+      ${street.head}
       // a bed of gravel. rakes leave furrows along the road, the ground below has soft
       // waves, and cars that came off have ploughed through it. at holds the metres along
       // the lap and from the start of the bed. lean tips the ground along and away.
@@ -240,6 +242,7 @@ function surface({ track, texture, land, mirror }) {
             colour=mix(colour,drain,beyond(edge+.6));
           }
         #endif
+        ${street.paint}
         // paint fills the gaps between the stones and wears off where tyres cross it.
         vec3 chalk=white*(.88+.12*rock.z)*(1.12-.22*used.b*used.b)*(1.-.5*rubber);
         colour=mix(colour,chalk,paint);
@@ -326,6 +329,9 @@ function surface({ track, texture, land, mirror }) {
               float width=verge.x-strip.z-kerb,ray=abs(fract(s/5.)-.5)*5.;
               vec3 flag=mix(vec3(.015,.13,.42),vec3(.03,.34,.13),clamp((1.5*outside/max(width,4.)-ray)/wide+.5,0.,1.));
               runoff=mix(colour,flag,smoothstep(4.,4.3,width)*smoothstep(1.,1.05,outside)*(1.-.35*rubber));
+            #elif defined(MONACO)
+              // the street goes on to the foot of the barrier.
+              runoff=colour;
             #else
               runoff=green;
             #endif
@@ -376,6 +382,7 @@ function surface({ track, texture, land, mirror }) {
           float wide0=.35+.012*beside,rise=log(high*beside/13.7+.001);
           lit+=vec3(1.,1.02,1.05)*low*grain*step(0.,way.y)*step(beside,420.)*exp(-miss*miss/(wide0*wide0)-rise*rise*.55)*.55;
         #endif
+        ${street.light}
         gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>
       }`,
@@ -514,8 +521,10 @@ function wallTexture(padded) {
 }
 
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, texture, turn } = ctx,
-    { street } = track;
+  const { track, spa, beam, quad, paint, texture, turn } = ctx;
+  // concrete stands round the lap of some street circuits, and a fence on the walls of all of them.
+  const concrete = track.street,
+    fenced = concrete || !!ctx.street;
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -543,6 +552,8 @@ export async function barriers(ctx) {
     const a = p[i],
       b = p[(i + 1) % p.length],
       s = i * track.step;
+    // a tunnel has walls of its own.
+    if (ctx.tunnel && s >= ctx.tunnel[0] && s < ctx.tunnel[1]) continue;
     for (const sign of [-1, 1]) {
       const left = sign < 0;
       const edge = left ? a.left : a.right,
@@ -551,19 +562,19 @@ export async function barriers(ctx) {
         r = onRoad(b, sign * next.wall);
       const lift = (origin, y) => origin.clone().addScaledVector(up, y);
       const high =
-        street ||
+        fenced ||
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||
         (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
       const pits = sign === track.pits && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
       const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
-      const top = cushion ? 1.12 : pits || street ? 1.17 : 0.9;
+      const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
       // continue the face down below the cut in the coarser terrain.
       quad(base, lift(q, -4), lift(r, -4), r, q);
-      const finish = cushion ? cushion.face : pits || street ? pit : steel;
+      const finish = cushion ? cushion.face : pits || concrete ? pit : steel;
       const length = finish === steel ? 5.4 : 6;
       quad(finish, q, r, v, u, s / length, 0, track.step / length, 1);
       quad(

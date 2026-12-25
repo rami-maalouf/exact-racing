@@ -1,0 +1,31 @@
+import { startLights } from "../../circuit.js";
+import { distances, gantry, rostrum, walls } from "../signals.js";
+import { lightPanels } from "../marshalling.js";
+
+// the start, the bridges and the boards of a street circuit. the names are those of the place and of our own races.
+export function signals(ctx) {
+  const { label } = ctx;
+  const palette = [
+    label("MONACO", "#b3141f", "#ffffff", 9),
+    label("EXACT  RACING", "#14213c", "#fffaf3", 9),
+    label("P O R T   H E R C U L E", "#0d4a63", "#f4f1e4", 9),
+    label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
+    label("M O N T E - C A R L O", "#f6f4ee", "#a5121d", 9),
+  ];
+  const lights = startLights();
+  rostrum(ctx);
+  gantry(ctx, 30, label("MONACO", "#b3141f", "#ffffff", 8), lights);
+  for (const [s, i] of [[3225, 1], [2482, 4], [2010, 2]]) gantry(ctx, s, palette[i]);
+  distances(ctx, [[176, -1, 100], [1096, 1, 100], [2076, -1, 150], [2352, 1, 100], [2684, -1, 50], [2902, 1, 100]]);
+  walls(ctx, palette, [
+    [-120, 150, 1, 0], [-140, 120, -1, 1], [214, 330, 1, 3], [420, 560, -1, 4], [600, 730, 1, 2], [760, 860, -1, 0],
+    [905, 1070, -1, 3], [1000, 1080, 1, 1], [1130, 1225, 1, 4], [1262, 1330, -1, 2], [1360, 1402, -1, 0], [1880, 2060, 1, 1],
+    [1890, 2050, -1, 0], [2130, 2340, 1, 4], [2130, 2330, -1, 3], [2390, 2520, 1, 2], [2400, 2520, -1, 1], [2590, 2680, -1, 0],
+    [2740, 2850, 1, 3], [2740, 2850, -1, 4], [3020, 3190, 1, 2],
+  ]);
+  const panels = lightPanels(ctx);
+  return (state) => {
+    lights.update(state);
+    panels(state);
+  };
+}

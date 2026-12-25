@@ -15,7 +15,8 @@ impl Car {
         let course = self.circuit();
         let road = self.road();
         let lap = course.length();
-        let margin = road.half - 1.5;
+        // beside another car, a barrier at the edge of a street asks for more room than a kerb.
+        let margin = (road.half - 1.5).min(road.left.wall.min(road.right.wall) - 2.55);
         if self.relative.abs() > 0.78
             || (self.offset.abs() > road.half - 0.4 && self.speed < 12.)
             || self.gear == 0

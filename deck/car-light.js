@@ -127,11 +127,12 @@ const lights = `
   // the direct light has crossed the clouds already.
   cloud = directLight.color.r / directionalLight.color.r;
   float solar = seen * cloud;
-  irradiance *= open;
+  vec3 roomy = skyReach(vAirWorld);
+  irradiance *= open * roomy;
   // the sun outshines a glowing brake.
   totalEmissiveRadiance += glow * (1. - .7 * solar);
   vec3 look = inverseTransformDirection(reflect(-geometryViewDir, normalize(geometryNormal + bent)), viewMatrix);
-  radiance += open * about(look, material.roughness, solar);
+  radiance += open * roomy * about(look, material.roughness, solar);
   #ifdef USE_CLEARCOAT
     clearcoatSpecularDirect *= seen;
     look = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);

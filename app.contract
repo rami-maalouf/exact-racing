@@ -74,6 +74,8 @@ component ExactRacing
           text "Red Bull Ring"
         button testId="venue-vegas" press=choose("vegas")
           text "Las Vegas"
+        button testId="venue-monaco" press=choose("monaco")
+          text "Monaco"
         button testId="start-gt" press=start(false, false, false)
           text "Race GT"
         button testId="start-formula" press=start(true, false, false)

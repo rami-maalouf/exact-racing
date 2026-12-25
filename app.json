@@ -25,6 +25,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/survey/spielberg.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/vegas-course.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/vegas.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/monaco-course.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/monaco.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/framing.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/venues.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/sound.js"}},

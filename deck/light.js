@@ -54,6 +54,18 @@ const hours = {
     usual: -2.4,
     lamps: { pitch: 42, fall: 12, stray: 0.05 },
   },
+  // eleven in the morning in late may. the sun stands over the sea, so the harbour glitters and the fronts of the town
+  // are bright.
+  monaco: {
+    bearing: 113,
+    height: 50,
+    sunlight: [1.1, 1.01, 0.88],
+    haze: [0.00007, 0.0001, 0.00014],
+    floor: 0,
+    depth: 900,
+    exposure: 1,
+    usual: -2.2,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the
@@ -68,6 +80,8 @@ export const light = {
   sunShade: { value: null },
   sunAtlas: { value: new T.Vector4() },
   skyPart: { value: new T.Vector2() },
+  // one where the road goes under a roof. only there a car asks how much of the sky it sees.
+  underRoof: { value: 0 },
   skySoft: { value: null },
   skyPicture: { value: null },
   // what the sun adds to the sky far around it, and close to its disc.
@@ -105,6 +119,7 @@ T.ShaderChunk.light = `
   uniform vec4 sunAtlas, skyTurn, airLayer;
   uniform vec2 skyPart;
   uniform vec3 cloudTile;
+  uniform float underRoof;
   uniform mat3 skyShapeA, skyShapeB, skyShapeC, lightFrame;
   #ifdef gl_FragDepthEXT
     uniform float lodShift;
@@ -140,6 +155,12 @@ T.ShaderChunk.light = `
     return vec2(max(0., all - skyPart.x) / (1. - skyPart.x) * cloud, 1. - max(0., skyPart.x - all) * skyPart.y);
   }
   vec2 reach(vec3 world) { return reach(world, cloudReach(world)); }
+  // the light of the sky at a car. under a roof it is the light of lamps, which is warmer.
+  vec3 skyReach(vec3 world) {
+    if (underRoof < .5) return vec3(1.);
+    float open = reach(world, 1.).y;
+    return open * mix(vec3(1.35, 1., .66), vec3(1.), smoothstep(.45, .9, open));
+  }
   // the share of the sun that gets past the trees and the stands, for a point above the ground.
   float shadeReach(vec3 world, float height) { return reach(world - sun * (height / sun.y), 1.).x; }
   // the share of the sun that reaches a point on the ground, or a point that
@@ -381,7 +402,8 @@ export function moveSky(seconds) {
 }
 
 // the circuit's own picture of where the sun reaches the ground.
-export function bindShade({ shade, atlas }) {
+export function bindShade({ shade, atlas, tunnel }) {
+  light.underRoof.value = tunnel ? 1 : 0;
   light.sunShade.value = shade;
   light.sunAtlas.value.copy(atlas);
 }

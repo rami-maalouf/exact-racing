@@ -1,8 +1,8 @@
 # The Grand Prix circuits
 
-Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) or [Las Vegas](http://127.0.0.1:8794/?track=vegas) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
+Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas) or [Monaco](http://127.0.0.1:8794/?track=monaco) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
 
-In a four-car race, hold your starting lane until there is space to move across. Both circuits open with a right-hand turn, so the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
+In a four-car race, hold your starting lane until there is space to move across. Every circuit except Las Vegas opens with a right-hand turn, so there the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
 
 ## Spa-Francorchamps
 
@@ -38,6 +38,32 @@ The Strip runs at night, between concrete walls. There is no gravel and no grass
 
 The lamps are part of the light of the circuit. A [picture of the lap from above](../deck/night.js) holds how much of their light reaches each place, so a night costs the same as a day. Signs and lamps hang in the asphalt as long streaks towards the eye. The skin of the hall, the screens and the names on them are our own. No sponsor, hotel or casino appears.
 
+## Monaco
+
+![The Vector GT at Tabac, between the harbour and the town](monaco.jpg)
+
+The barriers stand beside the white lines for the whole lap, so a small mistake ends at the steel. The road climbs from Sainte Dévote to the square in front of the casino, 43 m above the sea. It then falls through the hairpin to Portier. Use the chase camera first, because the walls hide the next corner from the nose camera. In this game the Grand Hotel hairpin is the slowest corner: the Formula car passes it at about 47 km/h.
+
+The tunnel bends to the right at full throttle. Your eyes come out of the dark into the braking zone of the chicane, so choose the braking point before you see the harbour.
+
+![The end of the tunnel, with the chicane ahead](monaco-tunnel.jpg)
+
+### Sources and accuracy in Monaco
+
+The route is Tomislav Bacinger's [Monaco outline](https://github.com/bacinger/f1-circuits/blob/master/circuits/mc-1929.geojson), scaled to the published lap of 3,337 m. The [laser survey, the air photograph and the building plans of IGN France](https://geoservices.ign.fr/) cover the principality. They are open under the Licence Ouverte 2.0. The laser grid has a step of 0.5 m and the photograph a step of 0.2 m. [The road tool](../tools/monaco/road.py) keeps each reading of a barrier in two lists: what the photograph shows, and what trees or roofs hide. [The land tool](../tools/monaco/land.py) takes the ground, the houses and the trees from the same survey.
+
+| Part | Where it comes from |
+| --- | --- |
+| Lap length and direction | Published: 3,337 m, clockwise, 19 corners |
+| Height of the road outside the tunnel | Measured by laser. The range in the game is 41.8 m |
+| Barriers | Read by eye on the air photograph where it shows them, otherwise estimated |
+| Plan and height of each house | Measured. Windows, balconies and shops are drawn by [rules for each kind of house](../deck/circuits/blocks.js) |
+| Places of trees and yachts | Trees measured by laser, berths read on the photograph. The shapes of the yachts are our own |
+| Tunnel | **Estimate.** Only both ends are measured. A smooth curve joins their heights and slopes |
+| Kerbs, crossings, lids, stands, fences, lamps and light panels | Estimate |
+
+To check the finished road we compared it with positions from the [OpenF1 feed](https://openf1.org/docs/#location). Nothing in the game comes from that feed, and nothing was corrected with it. Outside the tunnel the heights differ by 0.09 m at the median and by 0.47 m at the 95th percentile. In the tunnel they differ by 0.20 m at the median and by 0.40 m at most. Sideways the feed leaves our road at nine places. At eight of them the difference is 0.2 to 2.1 m. In the tunnel, between 1,659 and 1,783 m, it is up to 7.7 m. Our curve in the tunnel is therefore wider or tighter than the real one there.
+
 ## Dimensions and timing
 
 The 2026 FIA competition documents set the lap lengths and start offsets. Distance runs from the timing stripe, with the start line further along the lap. The first lap begins at the grid box. The second is a full lap between timing crossings. Sector lengths come directly from the 2026 FIA drawings for [Spa](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2) and [Spielberg](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2).
@@ -47,6 +73,7 @@ The 2026 FIA competition documents set the lap lengths and start offsets. Distan
 | [Spa, Belgium](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_visa.pdf#page=4) | 7,004 m | 122 m | 2,254 m, 5,074 m, 7,004 m | 366.6 to 468.8 m |
 | [Spielberg, Austria](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_visa.pdf#page=4) | 4,326 m | 119.7 m | 1,215 m, 2,912 m, 4,326 m | 677.5 to 741.0 m |
 | Las Vegas, United States | 6,201 m | 92 m | 1,693 m, 3,428 m, 6,201 m | 628.4 to 644.7 m |
+| [Monaco](https://www.fia.com/system/files/decision-document/2026_monaco_grand_prix_-_competition_visa.pdf) | 3,337 m | 0 m | 1,051 m, 2,470 m, 3,337 m | 1.2 to 43.0 m |
 
 ### How the road was measured
 
@@ -96,6 +123,9 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | Spa | [1:44.361](https://www.formula1.com/en/results/2026/races/1290/belgium/qualifying) | [1:46.667](spa-time.jpg) |
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
 | Las Vegas | 1:33.893 | 1:34.76 |
+| Monaco | 1:12.051 | 1:19.475 |
+
+The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
 
 The simulated lap follows the game's own grip, power and braking limits. The qualifying data never supplies steering, throttle or braking inputs. Similar overall times can still hide differences in individual corners.
 
