@@ -22,7 +22,7 @@ const white = 0xe0e2e0,
 
 // the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left.
 const posts = [
-  [420, 1], [-520, 1.5], [680, 2.4], [850, 3], [-930, 3.5], [1085, 4.5], [1290, 5.2], [-1560, 5.6], [1810, 5.8],
+  [445, 1], [-520, 1.5], [680, 2.4], [850, 3], [-930, 3.5], [1085, 4.5], [1290, 5.2], [-1560, 5.6], [1810, 5.8],
   [1990, 6], [2200, 7], [-2370, 7.4], [-2480, 7.8], [-2680, 8.2], [2880, 8.6], [3040, 8.9], [-3130, 9], [-3350, 9.7],
   [-3600, 9.9], [-3740, 10], [3930, 10.5], [4010, 12], [-4190, 13.7], [4290, 14.2], [-4620, 14.5], [-5010, 14.9],
   [-5190, 15.2], [-5510, 15.7], [-5660, 17.4], [-5790, 18.1], [-190, 18.7],
@@ -83,7 +83,9 @@ function buildings(ctx, ground) {
     const height = Math.max(...rest.slice(0, 4)),
       p = { x, z, h, y: rest.at(-1) };
     clear(p, depth, length);
-    block(p, 0, 0, -3, depth, height + 3, length, 0xc3c6c4, 0, 900);
+    block(p, 0, 0, -3, depth, height + 3, length, 0xa7acac, 0, 900);
+    for (const end of [-1, 1])
+      for (let x = 1.5 - depth / 2; x < depth / 2; x += 3) block(p, x, (end * length) / 2, 0, 0.09, height - 0.2, 0.12, 0x7f8687, 0, 420);
     block(p, (side * 3) / 2, 0, height, depth + 3, 0.5, length + 1, white, 0, 900);
     // rooms above the garages, behind a balcony when there is height for them.
     const rooms = Math.min(2.3, height - 5.2);
