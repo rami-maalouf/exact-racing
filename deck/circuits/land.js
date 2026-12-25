@@ -254,7 +254,7 @@ const fragmentShader = `
         colour = mix(colour, colour * light * vec3(.94, 1.17, .4) / tone, smoothstep(.42, .55, grey));
         #ifdef PAVED
           float worn = textureLod(lawn, p.yx / 61., level).g * 2.;
-          colour = mix(colour, light * vec3(1.02, 1., .97) * (.6 + .2 * stones + .2 * worn), smoothstep(.52, .6, grey));
+          colour = mix(colour, light * vec3(1.02, 1., .97) * (.6 + .2 * stones + .2 * worn), smoothstep(.52, .6, grey) * smoothstep(.93, .97, n.y));
         #else
           colour = mix(colour, light * vec3(1.08, 1., .85) * (.24 + .3 * stones), smoothstep(.56, .66, grey + .4 * (stones - 1.)));
         #endif
@@ -283,7 +283,7 @@ export function layLand(ctx, land) {
       far: { value: pictures.far },
       farRing: { value: new T.Vector4(far[0], far[1], far[2], 1 / Math.log(far[3] / far[2])) },
     },
-    // an old airfield is paved where the survey is grey, and nothing grows in there.
+    // an old airfield is paved where the survey is grey and level, and nothing grows in there.
     defines: ctx.track.key === "silverstone" ? { PAVED: 1 } : {},
     vertexShader,
     fragmentShader,
