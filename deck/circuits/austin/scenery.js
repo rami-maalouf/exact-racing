@@ -43,16 +43,17 @@ const signs = {
   ],
 };
 
-// where the large screens stand: metres after the line, and metres behind the barrier. their places are a guess. they look to
-// the seats over the road, or as far as the third number to the drivers. none stands behind the car of the garage.
-const sights = [[596, 9, 0.45], [1800, -10], [3830, -10], [4330, -12], [4880, 12], [5300, -9]];
+// where the large screens stand: metres after the line, and metres behind the barrier. their places are a guess. they look away
+// from the road to seats farther off, or to the drivers that come. less than nothing turns them from there to the other side
+// of the road. none stands behind the car of the garage.
+const sights = [[596, 10.5, -0.1], [1800, -10], [3830, -10], [4435, -10, -0.7], [4880, 12], [5300, -11, -0.2]];
 
 // the posts of the marshals from the circuit map of the race of 2026: metres after the line, negative on the left.
 const posts = [
   [166, "20B"], [425, "A"], [634, 1], [715, "1A"], [-880, 2], [-1061, "2A"], [1197, 3], [1340, 4], [-1460, 5], [-1549, "5A"], [1586, 6],
   [1714, 7], [1831, 8], [-2070, 9], [2176, 10], [-2439, "10A"], [2566, 11], [2729, "11A"], [-2983, "11B"], [3194, "11C"], [-3595, "11D"],
-  [3772, 12], [3951, "12A"], [-4003, 13], [-4210, 14], [4325, 15], [-4527, 16], [-4605, 17], [4828, 18], [-4895, "18A"], [5023, 19],
-  [5351, 20], [5456, "20A"],
+  [3772, 12], [3951, "12A"], [-3997, 13], [-4210, 14], [4325, 15], [-4527, 16], [-4605, 17], [4828, 18], [-4895, "18A"], [5023, 19],
+  [5333, 20], [5456, "20A"],
 ];
 
 export async function build(ctx, [land, forest, bodies]) {
@@ -66,7 +67,7 @@ export async function build(ctx, [land, forest, bodies]) {
     score = await buildings(ctx, people, ground);
     await yards(ctx, ground);
     marshalPosts(ctx, ground, posts);
-    // large screens behind the barrier, each with its face to the seats on the other side of the road.
+    // large screens behind the barrier. the kit puts the picture on the side against their heading.
     const beside = (s, side, turned = Math.PI / 2) => {
       const p = ctx.track.at(s),
         { x, z } = local(p, side < 0 ? side - p.left.wall : side + p.right.wall);
