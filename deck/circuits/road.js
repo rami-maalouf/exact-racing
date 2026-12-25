@@ -596,13 +596,19 @@ const walls = {
   interlagos: (s) => s < 355 || s > 4140,
 };
 
+// how the fence and the walls of a street circuit look: the colour of the posts, how many metres from one to the next,
+// how long a block of the tyres has one colour, and how much rubber and dirt the concrete wears.
+const fences = { montreal: { post: 0xa7afb2, arm: 0x9da6aa, every: 2, block: 2, wall: 0xc6c5bf, wear: 0.35 } };
+const plain = { post: 0x47505a, arm: 0x404b58, every: 3, block: 6, wall: 0xb7b6b0, wear: 1 };
+
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn, decks = [] } = ctx;
   // concrete stands round the lap of some street circuits, and a fence on the walls of all of them.
   const concrete = track.street,
-    fenced = concrete || !!ctx.street;
+    fenced = concrete || !!ctx.street,
+    look = fences[track.key] ?? plain;
   const worn = (map, color = 0xffffff) =>
-    weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
+    weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"), look.wear);
   const steel = worn(panel(864, 144, zinc));
   const net = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
@@ -620,7 +626,7 @@ export async function barriers(ctx) {
   }));
   const base = paint(0x444a43),
     cap = paint(0x9c9fa3),
-    pit = worn(wallTexture(false), 0xb7b6b0);
+    pit = worn(wallTexture(false), look.wall);
   const p = track.points;
   const up = new T.Vector3(0, 1, 0);
   for (let i = 0; i < p.length; i++) {
@@ -644,7 +650,7 @@ export async function barriers(ctx) {
         edge.wall > 15 ||
         nets[track.key]?.(s);
       const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
-      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
+      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / look.block) % 2];
       const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
@@ -666,14 +672,14 @@ export async function barriers(ctx) {
         const end = onRoad(b, sign * (next.wall + 0.48), top);
         const height = pits ? 1.72 : 2.98;
         quad(net, foot, end, lift(end, height), lift(foot, height), s / 6, 0, track.step / 6, 1, 410);
-        if (i % 3 === 0) {
-          beam(foot, lift(foot, height + 0.07), 0.105, 0x47505a, false, 390);
+        if (i % look.every === 0) {
+          beam(foot, lift(foot, height + 0.07), 0.105, look.post, false, 390);
           if (!pits)
             beam(
               lift(foot, height),
               onRoad(a, sign * edge.wall, top + height + 0.67),
               0.08,
-              0x404b58,
+              look.arm,
               false,
               270,
             );

@@ -124,6 +124,7 @@ const shared = (count) => `
 const going = `
   #include <wind>
   attribute vec4 place, who;
+  uniform float eager;
   float seedOf(vec3 p) { return fract(sin(dot(p.xz, vec2(12.9898, 78.233))) * 43758.5453); }
   // somebody who walks goes ahead, turns round and comes back.
   vec4 standing(float speed, float seed) {
@@ -132,9 +133,9 @@ const going = `
     float turn = place.w + PI * (smoothstep(who.w - .5, who.w + .5, d) + smoothstep(2. * who.w - 1., 2. * who.w, d));
     return vec4(place.xyz + vec3(sin(place.w), 0., -cos(place.w)) * along, turn);
   }
-  // from two seconds before a car comes until it has gone they are on their feet and wave. a few never do.
+  // from two seconds before a car comes until it has gone they are on their feet and wave, but only this share of them.
   float thrilled(int kind, float seed) {
-    if (kinds[kind * 3 + 2].w < 0. || seed > .84) return 0.;
+    if (kinds[kind * 3 + 2].w < 0. || seed > eager) return 0.;
     float up = 0.;
     for (int i = 0; i < 4; i++) {
       float speed = length(windCars[i].zw);
@@ -485,7 +486,8 @@ export async function portraits(paint) {
 }
 
 // tops: twelve colours for what they wear above the waist, when a place cheers in its own.
-export async function crowd(scene, set, people, turn, tops = TOPS) {
+// eager: how many of them get up and wave when a car comes. the others stay as they are and watch.
+export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.84) {
   set.busy = true;
   set.views ??= views(set);
   const uniforms = {
@@ -494,6 +496,7 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     ways: { value: set.views.textures[1] },
     clock: { value: 0 },
     tops: { value: tops.map((colour) => new T.Color(colour)) },
+    eager: { value: eager },
     // where the eye was when the bodies were chosen, and how far they reach from there.
     chosen: { value: new T.Vector3(Infinity, Infinity, 0) },
   };

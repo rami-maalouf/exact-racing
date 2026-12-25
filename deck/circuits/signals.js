@@ -188,14 +188,14 @@ export function rostrum(ctx) {
 export function walls(ctx, sponsors, own) {
   const { track, quad } = ctx;
   const panels = own ?? (ctx.signs ?? signs[track.key]).panels;
-  for (const [from, to, side, idx] of panels) {
+  for (const [from, to, side, idx, tall] of panels) {
     const count = Math.round((to - from) / 9);
     const u = (s) => ((s - from) / (to - from)) * count * -side;
     for (let s = from; s < to; s += 2) {
       const p = track.at(s),
         q = track.at(s + 2);
       const corner = (r, y) => onRoad(r, side * ((side < 0 ? r.left : r.right).wall - 0.051), y);
-      const height = side > 0 && s < 281 ? 1.13 : 0.94;
+      const height = tall ?? (side > 0 && s < 281 ? 1.13 : 0.94);
       quad(
         sponsors[idx],
         corner(p, 0.073),
