@@ -45,6 +45,7 @@ SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roo
 STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
 DRY = {"suzuka"}  # in march the grass of japan is still the straw of the winter, with some green at its roots
+WINTER = (1.16, 0.99, 0.6)  # its hue in photographs of that month, greyer than the dry grass of a summer
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "suzuka": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
@@ -532,7 +533,7 @@ def withered(ground):
     """grass before its first weeks of growth. forests are darker than grass, and they stay as they are."""
     light = ground @ [0.21, 0.72, 0.07]
     share = np.interp(ground[..., 1] / np.maximum(ground[..., 0], 1e-4), (0.95, 1.2), (0, 0.8)) * np.interp(light, (0.03, 0.055), (0, 1))
-    return ground + share[..., None] * (1.12 * light[..., None] * np.array(STRAW) - ground)
+    return ground + share[..., None] * (1.12 * light[..., None] * np.array(WINTER) - ground)
 
 
 def store(file, reflectance, quality):
@@ -915,7 +916,7 @@ class Land:
         pace = r * 2 * np.pi / wide
         bands = self.sky.at(x, z, pace * 1.3)[0] / 10000
         alive = (bands[..., 3] - bands[..., 0]) / np.maximum(bands[..., 3] + bands[..., 0], 0.01)
-        fresh = np.maximum(np.interp(bands[..., 1] / bands[..., 0], (0.9, 1.35), (0, 1)), bands[..., 1] < 0.055)
+        fresh = np.maximum(np.interp(bands[..., 1] / np.maximum(bands[..., 0], 1e-4), (0.9, 1.35), (0, 1)), bands[..., 1] < 0.055)
         colour = lively(bands[..., :3], np.clip((alive - 0.35) / 0.25, 0, 1), fresh)
         # take the slopes out of the picture: the satellite came in the morning, and here the sun stands elsewhere.
         spot = [(z - self.z0) / (STEP * CELL / 2), (x - self.x0) / (STEP * CELL / 2)]

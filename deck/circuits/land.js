@@ -216,6 +216,8 @@ const fragmentShader = `
   #include <turf>
   uniform sampler2D far;
   uniform vec4 farRing;
+  // the hue of pale grass, and how much greyer than a lawn the grass of this season is.
+  uniform vec4 pale;
   varying vec3 world;
   varying vec3 facing;
   varying float roof;
@@ -248,10 +250,10 @@ const fragmentShader = `
       }
       colour = sward(grass * .52 * blades(p, u, v), world);
       // where the survey is grey the ground is bare. it has one colour for some metres, so stones and tufts break the edge.
-      float grey = tone.b / tone.g;
+      float grey = tone.b / tone.g - pale.a;
       if (grey > .42) {
         float light = dot(tone, vec3(.21, .72, .07)), stones = textureLod(lawn, p / 9.7, max(1., level + 2.7)).g / .514;
-        colour = mix(colour, colour * light * vec3(.94, 1.17, .4) / tone, smoothstep(.42, .55, grey));
+        colour = mix(colour, colour * light * pale.rgb / tone, smoothstep(.42, .55, grey));
         colour = mix(colour, light * vec3(1.08, 1., .85) * (.24 + .3 * stones), smoothstep(.56, .66, grey + .4 * (stones - 1.)));
       }
       colour *= 1. - wood;
@@ -277,6 +279,7 @@ export function layLand(ctx, land) {
       cell: { value: cell },
       far: { value: pictures.far },
       farRing: { value: new T.Vector4(far[0], far[1], far[2], 1 / Math.log(far[3] / far[2])) },
+      pale: { value: new T.Vector4(...(ctx.pale ?? [0.94, 1.17, 0.4, 0])) },
     },
     vertexShader,
     fragmentShader,
