@@ -1,5 +1,6 @@
-import { team } from "../paddock.js";
+import * as T from "../../three.js";
 import { local } from "../kit.js";
+import { team } from "../paddock.js";
 
 const concrete = 0xb9b8b2,
   white = 0xe6e6e1,
@@ -9,24 +10,33 @@ const concrete = 0xb9b8b2,
   apron = 0x8f908c,
   green = 0x1f8f63;
 
-// the pit lane, from the nose of tyres in the last bend to the back straight: the distance from the timing line, how far
-// its two edges and the end of the asphalt lie to the left of the middle of the road, and how high it lies over it.
-// the places are from the picture of 2020, the heights from the laser points.
+// the pit lane: the distance from the timing line, how far its two edges and the end of the asphalt lie to the left of
+// the middle of the road, and how high it lies over it. the places are from the picture of 2020, the heights from the
+// laser points. it begins at a nose of tyres in the last bend.
 const lane = [
   [-176, 25.4, 31.2, 36.5, -1.35], [-149, 23.7, 30, 36.5, -0.9], [-129, 17, 25, 36.5, -0.6], [-119, 14.5, 21.8, 36, -0.5],
   [-109, 12.5, 19, 31, -0.4], [-89, 12.5, 18, 24, -0.3], [-59, 12.5, 18, 21.2, 0], [-39, 12.5, 18, 21.2, 0.45],
   [-19, 12.5, 18, 21.2, 1.1], [1, 12.5, 18, 21.2, 1.7], [20, 12.5, 18, 21.2, 2.35], [36, 12.5, 18, 21.4, 2.55],
   [42, 12.5, 16.4, 25.4, 2.4], [70, 12.5, 16.4, 25.4, 1.5], [90, 12.5, 16.4, 25.4, 0.85], [120, 12.5, 16.4, 25.4, 0],
-  [160, 12.5, 16.4, 25.4, -0.95], [200, 12.5, 16.4, 25.4, -1.45], [240, 12.5, 16.4, 25.4, -1.7], [310, 12.5, 16.4, 25.4, -2],
-  [331, 12.5, 20, 25.4, -2.05], [345, 14, 27, 30, -2.65], [360, 19, 34, 37, -3.6], [371, 25, 37.5, 40, -3.85],
-  [391, 26.5, 36, 39, -2.15], [411, 27.5, 35.6, 39, 0.25], [431, 23.4, 33, 36, 0.95], [451, 18.8, 26.6, 29, 1],
-  [471, 16.9, 25.6, 28, 0.4], [481, 22.5, 32.5, 35, -0.4], [491, 32.5, 43, 45.5, -1.3], [511, 35.6, 43.7, 46, -1.65],
-  [551, 36, 42.5, 44, -1.25], [591, 32.5, 37.5, 39, -1], [671, 22, 27, 28.5, -0.95], [711, 17.8, 22.5, 24, -0.9],
-  [751, 14.7, 20, 21.5, -0.8], [791, 13, 18.4, 20, -0.6], [831, 11.3, 16.3, 18, -0.3], [851, 10.8, 15.8, 17, -0.3],
+  [160, 12.5, 16.4, 25.4, -0.95], [200, 12.5, 16.4, 25.4, -1.45], [240, 12.5, 16.4, 25.4, -1.7], [328, 12.5, 16.4, 25.4, -2.05],
 ];
-function measured(s) {
-  const i = Math.max(1, lane.findIndex(([at]) => at >= s)),
-    [a, b] = [lane[i - 1], lane[i]];
+// behind turns 1 and 2 the road bends too tightly to measure from it. there these are the two edges on the map: x, z, y.
+const behind = [
+  [94.2, 306.7, 780.8, 101.7, 303.3, 780.7], [97, 316.7, 781.5, 110, 306.7, 780.6], [101.7, 323.7, 781.4, 113, 314.7, 780.2],
+  [109.2, 329.7, 780.9, 117.5, 318.8, 779.6], [118.3, 332.5, 780, 122.5, 320.3, 779], [130, 329.2, 778.6, 131.7, 317.5, 777.8],
+  [146.7, 318.7, 776.2, 145, 308, 775.7], [163.7, 308, 773.7, 160, 299.7, 773.6], [176.7, 296.7, 771.7, 171.3, 288.7, 771.8],
+  [190, 283.3, 770.2, 182.5, 275.3, 770.3], [202.5, 268.7, 768.7, 194.2, 264.7, 769.2], [213.3, 264.2, 767.9, 204.2, 258.7, 768.5],
+  [224.2, 264.2, 767.3, 215.8, 256.3, 767.9], [240, 273.3, 766.6, 236.7, 263.3, 767], [260, 286.7, 766.2, 260, 276.7, 766],
+  [280, 297.5, 765.4, 280, 287.8, 765.3], [300, 304.7, 764.9, 300, 298.3, 764.8],
+];
+// and this is the way back to the road along the straight behind them.
+const back = [
+  [600, 31.5, 36.4, 38, -1], [671, 22, 27, 28.5, -0.95], [711, 17.8, 22.5, 24, -0.9], [751, 14.7, 20, 21.5, -0.8],
+  [791, 13, 18.4, 20, -0.6], [831, 11.3, 16.3, 18, -0.3], [851, 10.8, 15.8, 17, -0.3],
+];
+function measured(table, s) {
+  const i = Math.max(1, table.findIndex(([at]) => at >= s)),
+    [a, b] = [table[i - 1], table[i]];
   return a.map((v, k) => v + ((b[k] - v) * (s - a[0])) / (b[0] - a[0]));
 }
 
@@ -48,35 +58,51 @@ function storeys({ block, clear }, p, side, along, width, length, count, height,
 export function pits(ctx) {
   const { track, block, beam, quad, paint, facade, glass, clear } = ctx;
   // the road seen from its other end: its left side is then the right one of the kit.
-  const from = (s, up = measured(s)[4]) => {
+  const from = (s, up = measured(lane, s)[4]) => {
     const p = track.at(s);
     return { ...p, h: p.h + Math.PI, y: p.y + up };
   };
 
-  // the lane between its walls and lines. the asphalt before the tyres falls away from the road, the rest is level.
-  const edges = (s) => {
-    const [, a, b, end, up] = measured(s),
-      p = from(s, 0),
-      wall = track.at(s).left.wall + 0.4,
-      high = (d) => (s < -90 ? (up * d) / ((a + b) / 2) : up) + 0.03;
-    return [wall, Math.max(wall, a - 2), Math.max(wall, a - 0.15), a, b, b + 0.15, Math.min(end, b + 2), end]
-      .map((d) => local(p, d, high(d)))
-      .concat(local(p, end + 0.1, s < -94 ? -11 : up - 1.6));
-  };
+  // one cut across the lane: the ground before its right line, the lane between its lines, the ground behind, a skirt.
   const step = 4;
-  let last = edges(-176);
-  for (let s = -176 + step; s <= 848; s += step) {
-    const next = edges(s),
-      box = s > 40 && s < 332,
-      strip = s < 40 || (s > 344 && s < 500) ? green : box ? apron : asphalt;
-    const colours = [asphalt, box ? asphalt : strip, white, asphalt, white, strip, box ? apron : asphalt, concrete];
-    colours.forEach((colour, i) => quad(paint(colour), last[i], next[i], next[i + 1], last[i + 1], 0, 0, 1, 1, 900));
-    last = next;
-    if (s % 20 === 0) {
-      const [, a, b] = measured(s);
-      clear({ ...local(from(s), (a + b) / 2), h: track.at(s).h }, b - a + 6, 24);
+  const cut = (a, b, before, after, deep, colours, rail) => {
+    const way = b.clone().sub(a),
+      width = way.length(),
+      at = (d) => a.clone().addScaledVector(way, d / width),
+      end = at(width + after);
+    const points = [at(-before), at(-Math.min(before, 2)), at(-0.15), a, b, at(width + 0.15), at(width + Math.min(after, 2)), end];
+    for (const p of points) p.y += 0.04;
+    return { points: [...points, end.clone().setY(end.y - deep)], colours, rail };
+  };
+  const beside = (table, s, kind) => {
+    const [, a, b, end, up] = measured(table, s),
+      p = from(s, 0),
+      // the asphalt before the tyres falls away from the road, the rest is level.
+      high = (d) => (s < -90 ? (up * d) / ((a + b) / 2) : up);
+    return cut(local(p, a, high(a)), local(p, b, high(b)), Math.max(0.2, a - track.at(s).left.wall - 0.4), end - b, s < -94 ? 9 : 1.6, ...kind);
+  };
+  const plain = [asphalt, asphalt, white, asphalt, white, asphalt, asphalt, concrete],
+    painted = [asphalt, green, white, asphalt, white, green, asphalt, concrete],
+    boxes = [asphalt, asphalt, white, asphalt, white, apron, apron, concrete];
+  const along = (table, first, last, kind) =>
+    Array.from({ length: Math.round((last - first) / step) + 1 }, (_, i) => beside(table, first + i * step, kind));
+  const cuts = [
+    ...along(lane, -176, 36, [painted]),
+    ...along(lane, 40, 328, [boxes]),
+    ...behind.map(([x, z, y, u, w, v]) => cut(new T.Vector3(x, y, z), new T.Vector3(u, v, w), 2.2, 2.2, 1.6, painted, true)),
+    ...along(back, 600, 848, [plain, true]),
+  ];
+  cuts.slice(1).forEach(({ points, colours, rail }, i) => {
+    const last = cuts[i].points;
+    colours.forEach((colour, k) => quad(paint(colour), last[k], points[k], points[k + 1], last[k + 1], 0, 0, 1, 1, 900));
+    if (rail) {
+      const [a, b] = [last[7], points[7]];
+      quad(paint(steel), a, b, b.clone().setY(b.y + 0.95), a.clone().setY(a.y + 0.95));
     }
-  }
+    const p = points[3].clone().lerp(points[4], 0.5),
+      way = points[4].clone().sub(points[3]);
+    clear({ x: p.x, z: p.z, h: Math.atan2(way.z, way.x) }, way.length() + 5, 14);
+  });
   // before the last bend the lane lies on a wall of concrete, 8 m above the tyres of laranjinha.
   for (let s = -260; s < -96; s += step) {
     const [p, q] = [from(s, 0), from(s + step, 0)];
@@ -106,10 +132,9 @@ export function pits(ctx) {
 
   // the building: garages below, two storeys of glass behind white blades, and a roof that rises towards the road.
   const front = 25.4,
-    back = 48.5,
+    depth = 23,
     span = 12,
-    middle = (front + back) / 2,
-    depth = back - front;
+    middle = front + depth / 2;
   for (let i = 0; i < 24; i++) {
     const p = from(42 + (i + 0.5) * span);
     clear({ ...local(p, middle), h: p.h }, depth, span);
