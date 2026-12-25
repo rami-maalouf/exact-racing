@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { circuits } from "../deck/track.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
+import { sites } from "../deck/circuits/sites.js";
 import { started } from "./started.mjs";
 
 const base = process.argv[2] || "http://127.0.0.1:8794/";
@@ -25,7 +26,7 @@ const wait = (phase) =>
   );
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, t.key === "spa" ? 21 : 16);
+  assert.equal(sites.length, { spa: 21, spielberg: 16, suzuka: 29 }[t.key]);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
@@ -205,7 +206,7 @@ async function checkLightsOut(t, formula) {
     (braking) =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
     // allow the road car 205 m to reach 162 km/h from its standing start.
-    t.key === "spa" ? (formula ? 290 : 324) : 365,
+    { spa: formula ? 290 : 324, spielberg: 365, suzuka: 545 }[t.key],
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
@@ -328,28 +329,30 @@ async function finish(t, formula) {
   assert.equal(await page.textContent("#record"), "");
 }
 try {
-  const [original, spa, ring] = circuits;
+  // ONLY=suzuka checks one grand prix circuit and leaves the others out.
+  const [original, ...all] = circuits,
+    places = all.filter((t) => !process.env.ONLY || t.key === process.env.ONLY);
   await page.goto(new URL("?track=unknown", base).href);
   await started(page);
   await select(original);
   await page.keyboard.press("ArrowLeft");
-  await select(ring);
+  await select(all.at(-1));
   await page.keyboard.press("ArrowRight");
   await select(original);
   await page.keyboard.press("ArrowRight");
-  await select(spa);
+  await select(all[0]);
   await page.reload();
   await started(page);
-  await select(spa);
-  for (const t of [spa, ring]) {
+  await select(all[0]);
+  for (const t of places) {
     checkWarnings(t);
     await click("venue-" + t.key);
     await select(t);
-    await checkStand(t);
+    if (sites[t.key]) await checkStand(t);
     for (const formula of [true, false]) await checkLightsOut(t, formula);
   }
   if (process.env.FULL === "1" || process.env.FULL === "cockpit")
-    for (const t of [ring, spa]) for (const formula of [true, false]) await finish(t, formula);
+    for (const t of places.toReversed()) for (const formula of [true, false]) await finish(t, formula);
   await click("venue-aurelia");
   await select(original);
   await click("launch");
