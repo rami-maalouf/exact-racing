@@ -153,11 +153,76 @@ function main(ctx, people, glass) {
   bleacher(ctx, people, stand(track, { x: 183.5, z: 174.5, y: 157.4, turn, length: 116, rows: 7, first: 1.4, rise: 0.3, seats: "steel" }));
 }
 
+// pale stone in low courses. one picture is four metres wide and high.
+function masonry() {
+  let seed = 7;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const map = panel(256, 256, (c) => {
+    c.fillStyle = "#a79a80";
+    c.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 16)
+      for (let x = -20 * random(); x < 256; ) {
+        const wide = 22 + 44 * random();
+        c.fillStyle = `hsl(${36 + 6 * random()},${17 + 8 * random()}%,${66 + 10 * random()}%)`;
+        c.fillRect(x + 1, y + 1, wide - 2, 14);
+        x += wide;
+      }
+  });
+  return new T.MeshLambertMaterial({ map, side: T.DoubleSide });
+}
+
+// a wall of this stone from one corner to the next, each given as metres to the right and ahead of p.
+function clad({ quad }, stone, p, from, to, low, high) {
+  const at = ([side, along], y) => local(p, side, y, along);
+  quad(stone, at(from, low), at(to, low), at(to, high), at(from, high), 0, low / 4, Math.hypot(to[0] - from[0], to[1] - from[1]) / 4, (high - low) / 4, 1500);
+}
+
+// the end of the pit house at the last bend, as a photograph from an airplane shows it: a grey skin over two floors with one
+// long window and a small one, the ground floor behind it, and a corner of dark glass above the lane.
+function gable({ block, quad }, p, end) {
+  const joint = 0x8b908f,
+    glass = new T.MeshStandardMaterial({ color: 0x20282c, metalness: 0.62, roughness: 0.2, side: T.DoubleSide });
+  block(p, -14.15, end - 0.2, 5, 21.9, 10.35, 0.5, 0xb6bab9, 0, 1800);
+  block(p, -14.15, end - 0.2, 15.35, 22.3, 0.3, 0.7, white, 0, 1800);
+  for (let d = -22.7; d < -4; d += 2.43) block(p, d, end - 0.46, 5, 0.05, 10.3, 0.04, joint, 0, 420);
+  block(p, -14.15, end - 0.46, 10, 21.9, 0.05, 0.04, joint, 0, 420);
+  for (const [d, y, wide, high] of [[-10.35, 8.1, 9.8, 0.85], [-22.8, 7.6, 1.8, 1]]) block(p, d, end - 0.47, y, wide, high, 0.08, pane, 0, 1200);
+  for (const d of [-24, -15.9, -6]) block(p, d, end - 0.6, 13.6, 0.4, 0.3, 0.35, 0xf0f0ea, 0, 420);
+  block(p, -12.6, end - 0.05, -0.5, 24.6, 5.5, 0.2, 0x7d7f7c, 0, 1200);
+  for (const [d, wide] of [[-20.6, 2.4], [-12.4, 5.2], [-6, 5.2]]) block(p, d, end - 0.16, 0, wide, 3.1, 0.1, 0x1c2125, 0, 800);
+  // the corner of glass, with a floor below each storey and thin bars.
+  const [near, far, back, front] = [end - 0.45, end + 6.15, -3.25, 1.1];
+  for (const [a, b] of [[[back, near], [front, near]], [[front, near], [front, far]], [[front, far], [back, far]]])
+    quad(glass, local(p, a[0], 5.6, a[1]), local(p, b[0], 5.6, b[1]), local(p, b[0], 14.9, b[1]), local(p, a[0], 14.9, a[1]), 0, 0, 1, 1, 1500);
+  const ring = (y, high, out, colour, range) => block(p, (back + front) / 2, (near + far) / 2, y, front - back + out, high, far - near + out, colour, 0, range);
+  ring(5.05, 0.6, 0.24, white, 1500);
+  ring(10, 0.3, 0.14, 0xc9ccca, 1200);
+  for (const y of [7.8, 12.5]) ring(y, 0.07, 0.07, 0x59636a, 420);
+  for (const [d, a] of [[front, near], [front, far], [front, (near + far) / 2], [(back + front) / 2, near]]) block(p, d, a, 5.6, 0.1, 9.3, 0.1, 0x9aa3a8, 0, 700);
+}
+
+// the end at the way out of the pits: two open terraces between columns, and a closed wall at the paddock.
+function terraces({ block, quad }, glass, p, end, deep) {
+  const middle = end - deep / 2;
+  block(p, -20, middle, -3, 10.2, 18.3, deep, cream, 0, 1600);
+  block(p, -7.5, end - deep, 0, 14.8, 5.2, 0.3, 0x2a2f33, 0, 1200);
+  for (const y of [5.2, 10]) {
+    block(p, -7.1, middle, y, 15.6, 0.6, deep, white, 0, 1500);
+    quad(glass, local(p, -14.9, y + 0.6, end - deep + 0.05), local(p, -0.3, y + 0.6, end - deep + 0.05), local(p, -0.3, y + 4.8, end - deep + 0.05), local(p, -14.9, y + 4.8, end - deep + 0.05), 0, 0, 2.4, 1, 1500);
+    for (const row of [0, 1]) block(p, -7.6, end - 0.8 - row, y + 0.6, 13.4, 0.5 + 0.35 * row, 0.55, 0x3f464b, 0, 620);
+    block(p, -7.1, end + 0.06, y + 1.5, 15.7, 0.08, 0.07, steel, 0, 420);
+    block(p, -7.1, end + 0.06, y + 0.7, 15.6, 0.7, 0.04, 0x9fb4ba, 0, 620);
+  }
+  for (const d of [-14.4, -10, -5.5, -1]) block(p, d, end - deep + 1.6, 5.8, 0.75, 9.1, 0.75, cream, 0, 900);
+}
+
 // the pits lie on the left: a wall, the lane, and the long house with two floors of glass over its garages.
 function pits(ctx, glass) {
   const { block, beam, quad, paint, clear } = ctx,
     long = 362,
     p = facing(161, 83, 155, 127.4),
+    // so deep are the terraces at the far end.
+    open = 4.6,
     team = [0x1d3f72, 0xb3261e, 0xd9d9d2, 0x23705a, 0xc87a1c, 0x2b2f35, 0x5b8db8, 0x7b1f3a, 0x3f6f3b, 0x8d9094, 0x1b6f86];
   const half = long / 2;
   clear({ ...local(p, -12.5), h: p.h }, 30, long);
@@ -171,7 +236,7 @@ function pits(ctx, glass) {
   }
   // the garages.
   const bays = 34,
-    span = long / bays;
+    span = (long - open) / bays;
   for (let i = 0; i < bays; i++) {
     const a = -half + (i + 0.5) * span,
       tint = team[Math.floor(i / 3.1) % team.length];
@@ -195,13 +260,14 @@ function pits(ctx, glass) {
     beam(local(p, 1.6, 10.6, a + span / 2), local(p, 3.4, 15, a + span / 2), 0.24, steel, true, 700);
   }
   // the inside is dark behind the glass, and a thin roof reaches out over all of it.
-  block(p, -14.1, 0, 5.8, 21, 9.3, long - 1, pane, 0, 1500);
-  block(p, -10.6, 0, 14.9, 30.4, 0.45, long + 5, white, 0, 2200);
-  block(p, 4.7, 0, 14.75, 0.35, 0.75, long + 5, 0xc9ccca, 0, 1800);
+  block(p, -14.1, -open / 2, 5.8, 21, 9.3, long - open - 1, pane, 0, 1500);
+  block(p, -10.6, 1, 14.9, 30.4, 0.45, long + 3, white, 0, 2200);
+  block(p, 4.7, 1, 14.75, 0.35, 0.75, long + 3, 0xc9ccca, 0, 1800);
   // the pale lane throws its light up under the roof.
   const soffit = new T.MeshLambertMaterial({ color: 0x9a9c9c, emissive: 0x6f7475 });
-  quad(soffit, local(p, -4, 14.87, half + 2), local(p, 4.6, 14.87, half + 2), local(p, 4.6, 14.87, -half - 2), local(p, -4, 14.87, -half - 2), 0, 0, 1, 1, 1500);
-  for (const end of [-1, 1]) block(p, -12.6, end * (half - 0.2), 5.2, 24.6, 9.8, 0.5, cream, 0, 1600);
+  quad(soffit, local(p, -4, 14.87, half + 2), local(p, 4.6, 14.87, half + 2), local(p, 4.6, 14.87, -half - 0.5), local(p, -4, 14.87, -half - 0.5), 0, 0, 1, 1, 1500);
+  gable(ctx, p, -half);
+  terraces(ctx, glass, p, half, open);
   // the machines for the cold air.
   for (let i = 0; i < 26; i++) {
     const [w, high, d] = [[3.4, 2.1, 5.2], [2.4, 1.5, 2.6], [5.2, 2.7, 7.5]][i % 3];
@@ -215,16 +281,31 @@ function pits(ctx, glass) {
     block(p, 19.1, a, 2.3, 0.2, 0.5, 9, team[i]);
     for (const end of [-4.2, 0, 4.2]) block(p, 20.4, a + end, 0.9, 0.2, 1.8, 0.13, steel);
   }
-  // the hall behind the last bend, a low house at the way out, and the mast of its flag.
-  const west = facing(2, -84, 155, 37.4);
+  // the hall behind the last bend. its walls at the lane and at the pit house are stone, with two long bands of windows,
+  // and the side of the last bend is grey sheets with two gates.
+  const stone = masonry(),
+    west = facing(2, -84, 155, 37.4);
   clear(west, 56, 60);
-  block(west, 0, 0, -3, 46, 10.9, 52, cream, 0, 1500);
+  block(west, 0, 0, -3, 46, 10.9, 52, 0xa9adab, 0, 1500);
   block(west, 0, 0, 7.9, 47, 0.5, 53, white, 0, 1500);
-  for (const side of [-23.1, 23.1]) for (let a = -21; a < 22; a += 7) block(west, side, a, 0.2, 0.2, a % 2 ? 4.4 : 3.2, 5.2, a % 2 ? 0x77808a : 0x56616b, 0, 700);
+  for (const [from, to] of [[[-23.1, -17], [-23.1, -26.1]], [[-23.1, -26.1], [23.1, -26.1]], [[23.1, -26.1], [23.1, 26.1]]]) clad(ctx, stone, west, from, to, 0, 7.9);
+  for (const low of [1.2, 4.9]) {
+    quad(glass, local(west, -14, low, -26.2), local(west, 18.5, low, -26.2), local(west, 18.5, low + 1.7, -26.2), local(west, -14, low + 1.7, -26.2), 0, 0, 5.4, 1, 1200);
+    for (const y of [low - 0.12, low + 1.66]) block(west, 2.25, -26.24, y, 32.9, 0.14, 0.22, 0x858b8e, 0, 620);
+  }
+  for (const side of [-14.2, 18.7]) block(west, side, -26.24, 0, 0.3, 7.9, 0.24, 0x858b8e, 0, 620);
+  for (let a = -14; a < 26; a += 3) block(west, -23.04, a, 0, 0.1, 7.8, 0.08, 0x8b908f, 0, 420);
+  for (const [a, wide, high] of [[-3, 14, 3.9], [16, 6, 4.4]]) block(west, -23.1, a, 0.1, 0.14, high, wide, 0x2a2f33, 0, 900);
+  block(west, -23.2, -21.6, 0, 0.3, 3.3, 5, 0x20282e, 0, 900);
+  block(west, -23.4, -21.6, 3.3, 0.7, 0.6, 5.6, crimson, 0, 900);
+  block(west, 23.15, -6, 0, 0.14, 2.7, 2.6, 0x23282c, 0, 620);
+  // the low house at the way out is of the same stone.
   const low = facing(357, 209, 155, 127.4);
-  block(low, 0, 0, -3, 12, 7.5, 32, cream, 0, 900);
+  block(low, 0, 0, -3, 12, 7.5, 32, 0xb3a78f, 0, 900);
   block(low, 0, 0, 4.4, 12.8, 0.4, 32.8, white, 0, 900);
-  for (let a = -13; a < 14; a += 6.5) for (const side of [-6.05, 6.05]) block(low, side, a, 0.3, 0.12, 3.1, 4.2, 0x3f5d7a, 0, 520);
+  const corners = [[-6.05, -16.05], [6.05, -16.05], [6.05, 16.05], [-6.05, 16.05]];
+  corners.forEach((from, i) => clad(ctx, stone, low, from, corners[(i + 1) % 4], 0, 4.4));
+  for (let a = -13; a < 14; a += 6.5) for (const side of [-6.1, 6.1]) block(low, side, a, 1.1, 0.12, 1.7, 3.4, 0x2b363d, 0, 520);
 }
 
 // the black pylon at the end of the pit wall. it shows the lap and the order of the cars on both of its sides.
@@ -324,7 +405,7 @@ function tower(ctx) {
 }
 
 // the open theatre at the foot of the tower: the stage below its white roof, and a bowl of red seats around it.
-function theatre(ctx) {
+function theatre(ctx, ground) {
   const { block, beam, clear, paint } = ctx,
     p = facing(385, -130, 0, 227.7);
   clear(p, 40, 62);
@@ -343,29 +424,58 @@ function theatre(ctx) {
   block(p, -14, 0, 161, 1, 9, 46, 0x25282b, 0, 1200);
   block(p, -21, 0, 159, 14, 9, 40, concrete, 0, 1200);
   for (const a of [-21, 21]) for (const side of [-8, 7]) beam(local(p, side, 160, a), local(p, side, 177, a), 0.5, dark, false, 1200);
-  // rows of seats in the arc of the bowl, in sectors with ways between them.
+  // rows of seats in the arc of the bowl, as a photograph from the tower shows them: seven sectors below, and four above a
+  // way that goes around. each row stands on the ground, higher than the one before it.
   const seats = paint(0x8f2a26),
-    way = paint(concrete);
+    way = paint(concrete),
+    pace = 5.2;
   const { quad } = ctx,
-    rows = 26;
-  const place = (r, a) => {
-    const t = (227.7 + a) * (Math.PI / 180);
-    return new T.Vector3(p.x + 12 * Math.cos(p.h) + r * Math.cos(t), 160.3 + (r - 20) * 0.088, p.z + 12 * Math.sin(p.h) + r * Math.sin(t));
+    middle = local(p, 12);
+  const place = (r, a, y) => {
+    const t = ((227.7 + a) * Math.PI) / 180;
+    return new T.Vector3(middle.x + r * Math.cos(t), y, middle.z + r * Math.sin(t));
   };
-  for (let k = 0; k < 9; k++) {
-    const from = -77 + k * 17.2;
+  const foot = (r, a) => {
+    const { x, z } = place(r, a);
+    return ground(x, z);
+  };
+  for (let k = 1; k < 8; k++) {
+    const from = -77 + k * 17.2 + 0.9;
+    // the desk for the sound stands in the middle.
+    const rows = k === 4 ? 4 : k === 1 || k === 7 ? 10 : 26;
+    const last = [0, 1, 2, 3].map((j) => foot(18.6, from + j * pace) - 0.2);
     for (let i = 0; i < rows; i++) {
-      const r = 20 + i * 2.05 + (i > 9 ? 5 : 0);
+      const r = 20 + i * 2.05 + (i > 9 ? 5 : 0),
+        front = r - 0.95,
+        back = r + 1.12;
+      const next = last.map((low, j) => {
+        const a = from + j * pace;
+        return Math.max(low + 0.04, foot(front, a) + 0.1, foot(back, a) + 0.1, foot(r, a + pace / 2) + 0.06, foot(r, a - pace / 2) + 0.06);
+      });
       for (let j = 0; j < 3; j++) {
-        const a = from + 0.9 + j * 5.2,
-          b = a + 5.2;
-        const [u, v] = [place(r, a), place(r, b)];
-        for (const q of [u, v]) q.y += 0.42;
-        quad(seats, u, v, v.clone().setY(v.y + 0.5), u.clone().setY(u.y + 0.5), 0, 0, 1, 1, 900);
-        quad(way, place(r - 0.9, a).setY(u.y - 0.32), place(r - 0.9, b).setY(v.y - 0.32), place(r + 1.2, b).setY(v.y - 0.3), place(r + 1.2, a).setY(u.y - 0.3), 0, 0, 1, 1, 1200);
+        const [a, b] = [from + j * pace, from + (j + 1) * pace],
+          [u, v] = [next[j], next[j + 1]];
+        quad(way, place(front, a, u), place(front, b, v), place(back, b, v), place(back, a, u), 0, 0, 1, 1, 1200);
+        quad(way, place(front, a, Math.min(last[j], foot(front, a)) - 0.3), place(front, b, Math.min(last[j + 1], foot(front, b)) - 0.3), place(front, b, v), place(front, a, u), 0, 0, 1, 1, 1200);
+        // two rows of seats share a step.
+        for (const d of [-0.2, 0.86]) {
+          quad(seats, place(r + d, a, u + 0.4), place(r + d, b, v + 0.4), place(r + d + 0.12, b, v + 0.88), place(r + d + 0.12, a, u + 0.88), 0, 0, 1, 1, 900);
+          quad(seats, place(r + d - 0.56, a, u + 0.42), place(r + d - 0.56, b, v + 0.42), place(r + d, b, v + 0.4), place(r + d, a, u + 0.4), 0, 0, 1, 1, 900);
+        }
+        // the end of a row is closed too.
+        for (const [at, y, open] of [[a, u, j === 0], [b, v, j === 2]]) {
+          const low = Math.min(foot(front, at), foot(back, at)) - 0.3;
+          if (open) quad(way, place(front, at, low), place(back, at, low), place(back, at, y), place(front, at, y), 0, 0, 1, 1, 900);
+        }
       }
+      next.forEach((y, j) => (last[j] = y));
     }
   }
+  const desk = facing(place(36, 0, 0).x, place(36, 0, 0).z, foot(36, 0), 227.7);
+  block(desk, 0, 0, -0.5, 9, 0.8, 9, concrete, 0, 900);
+  for (const side of [-2.6, 2.6]) for (const along of [-3, 3]) block(desk, side, along, 0.3, 0.16, 3, 0.16, dark, 0, 620);
+  block(desk, 0, 0, 3.3, 5.8, 0.25, 6.8, 0x6d757b, 0, 900);
+  block(desk, 0, 0, 0.3, 3.4, 1.1, 5.4, 0x23272b, 0, 620);
 }
 
 // the ways over the road for people: a deck between two trusses, with stairs in a tower.
@@ -508,7 +618,7 @@ export async function buildings(ctx, people, ground) {
   pits(ctx, glass);
   await ctx.turn();
   tower(ctx);
-  theatre(ctx);
+  theatre(ctx, ground);
   await ctx.turn();
   bridges(ctx);
   lights(ctx);
