@@ -215,7 +215,10 @@ async function checkLightsOut(t, formula) {
     c.speed > 45 && c.steer === 0 && c.wheel === 0,
     "straight launch at " + c.s + " m, speed " + c.speed + ", steer " + c.steer + ", rack " + c.wheel,
   );
-  assert.ok(Math.abs(c.offset - start.cars[0].offset) < 1.25, "the car drifted out of its starting lane");
+  // the car goes straight on, but a street before the first turn is never quite straight.
+  const from = t.at(start.cars[0].s), to = t.at(c.s);
+  const aside = (to.x - from.x) * Math.cos(from.h) + (to.z - from.z) * Math.sin(from.h);
+  assert.ok(Math.abs(c.offset - start.cars[0].offset + aside) < 1.25, "the car drifted out of its starting lane");
   assert.equal(c.hits, 0);
   await shot(id + "-approach");
   await page.keyboard.up("w");
