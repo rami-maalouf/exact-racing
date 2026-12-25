@@ -23,6 +23,8 @@ function thinned(survey) {
     kept = new Map(),
     gone = new Set();
   const trees = survey.filter(([x, , z, tall]) => tall < 38 && Math.hypot(x + 680.6, z + 1555.4) > 39);
+  // the ferns behind the walls stand below the trees, so the sun reaches only their tips.
+  for (const plant of trees) if (Math.floor(plant[4]) === 11) plant[6] = Math.max(plant[6], 0.85);
   for (const tree of trees.filter((t) => t[3] > 18).sort((a, b) => b[3] - a[3])) {
     const [i, j] = [Math.floor(tree[0] / cell), Math.floor(tree[2] / cell)],
       room = Math.min(0.24 * tree[3], cell);
@@ -100,7 +102,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   });
   await turn();
   const flow = await river(ctx, levels);
-  const watch = await crowd(scene, bodies, people.rows, turn, people.tops, 0.3);
+  const watch = await crowd(scene, bodies, people.rows, turn, people.tops, 0.16);
   return (time, camera, state) => {
     show(camera);
     watch(time, camera.position);
