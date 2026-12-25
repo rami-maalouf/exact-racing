@@ -17,6 +17,7 @@ Choose a circuit in the [garage](docs/garage.jpg) from the row of track maps or 
 | [Monaco](http://127.0.0.1:8794/?track=monaco) | 3.337 km | Hold the throttle in the tunnel, then brake for the chicane in the bright light of the harbour. |
 | [Las Vegas](http://127.0.0.1:8794/?track=vegas) | 6.201 km | Hold the throttle at night down the long straight to Turn 14, then brake hard between the walls. |
 | [Silverstone](http://127.0.0.1:8794/?track=silverstone) | 5.891 km | Lift for Copse, then keep the car in balance through the quick bends from Maggotts to Chapel. |
+| [Interlagos](http://127.0.0.1:8794/?track=interlagos) | 4.309 km | Brake downhill for Turn 1, then hold the throttle from Junção up the long climb to the line. |
 | [Costa Aurelia](http://127.0.0.1:8794/?track=aurelia) | 2.402 km | Practise steering under braking on the original coastal circuit. |
 
 The Grand Prix layouts use surveyed terrain, measured road edges and original scenery. See the [circuit notes](docs/circuits.md) for data sources, accuracy and the limits of the reconstruction. The sprint races use the main course, with the pits closed.
