@@ -869,7 +869,17 @@ class Land:
         ground += (crowns - ground) * np.clip((within - 6) / 3, 0, 1)
         if self.key == "spa":
             self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
-        return withered(ground) if self.key in DRY else ground, inside
+        if self.key not in DRY:
+            return ground, inside
+        ground = withered(ground)
+        # asphalt is bluer than soil and straw, and it never lies on a steep bank. deck/circuits/land.js knows it by a blue
+        # above its green.
+        asphalt = (seen[..., 2] > 0.97 * seen[..., 0]) & (leaf < 0.3) & (seen.mean(-1) < 0.5)
+        share = blurred(np.repeat(asphalt[..., None], 3, -1).astype(np.float32), good, 2.5 / scale)[0][..., :1]
+        steep = near(np.hypot(*np.gradient(nd.gaussian_filter(self.ground, 1), CELL)))[..., None]
+        share = np.clip((share - 0.35) / 0.3, 0, 1) * (within < 1) * np.clip(away - 1, 0, 1)[..., None] * np.clip((0.3 - steep) / 0.12, 0, 1)
+        light = np.clip(0.85 * ground @ [0.21, 0.72, 0.07], 0.05, 0.1)[..., None]
+        return ground + (light * [0.95, 1, 1.08] - ground) * share, inside
 
     def kemmel(self, ground, light, fresh, scale, x, z):
         """the survey camera flew over the slope beside kemmel in its brown week. here it gets the tones that a driver sees."""
