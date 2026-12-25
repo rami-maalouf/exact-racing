@@ -111,6 +111,12 @@ pub struct Circuit {
 }
 
 impl Circuit {
+    // how far ahead a pilot watches the others. between the walls of a street nobody can leave the road, so there
+    // they have to see a car that stands from the end of a long straight.
+    pub fn sight(&self) -> f32 {
+        if self.key == "vegas" { 130. } else { 42. }
+    }
+
     pub const fn new(
         id: u8,
         key: &'static str,
@@ -137,6 +143,11 @@ impl Circuit {
             .copied()
             .find(|c| c.key == key)
             .unwrap_or(&AURELIA)
+    }
+    // a street has its barriers at the edge of the road.
+    pub fn street(&self) -> bool {
+        let beside = |r: &Station| r.left.wall.min(r.right.wall) - r.half;
+        self.rows.iter().any(|r| beside(r) < 1.)
     }
     pub(crate) fn plan(&'static self, model: impl Into<Model>) -> &'static Line {
         let model = model.into();

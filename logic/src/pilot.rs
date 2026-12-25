@@ -15,7 +15,8 @@ impl Car {
         let course = self.circuit();
         let road = self.road();
         let lap = course.length();
-        let margin = road.half - 1.5;
+        // beside another car, a barrier at the edge of a street asks for more room than a kerb.
+        let margin = (road.half - 1.5).min(road.left.wall.min(road.right.wall) - 2.55);
         if self.relative.abs() > 0.78
             || (self.offset.abs() > road.half - 0.4 && self.speed < 12.)
             || self.gear == 0
@@ -57,7 +58,7 @@ impl Car {
                 continue;
             }
             let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
-            if !(-15.0..42.).contains(&distance) {
+            if !(-15.0..course.sight()).contains(&distance) {
                 continue;
             }
             let gap = self.offset - other.offset;
@@ -111,7 +112,7 @@ impl Car {
             let range = if distance < 0. {
                 10.
             } else {
-                (17. + closing * 1.25).min(42.)
+                (17. + closing * 1.25).min(course.sight())
             };
             let clearance = ((0.91
                 - here.curve.abs() * here.speed * here.speed / spec.grip_at(here.speed))

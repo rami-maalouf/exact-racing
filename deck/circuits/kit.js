@@ -66,12 +66,12 @@ export function kit(scene, track, texture) {
     crates = [];
   // from how far away something with this ball around it can still be seen.
   const reach = ({ center: { x, z }, radius }, range) => ({ x, z, r2: (radius + range) ** 2 });
-  function add(obj, cutoff = 0) {
+  function add(obj, cutoff = 0, ball = null) {
     obj.matrixAutoUpdate = false;
     obj.updateMatrix();
     if (cutoff) {
       if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
-      visible.push({ obj, ...reach(obj.geometry.boundingSphere, cutoff) });
+      visible.push({ obj, ...reach(ball ?? obj.geometry.boundingSphere, cutoff) });
     }
     scene.add(obj);
     return obj;
@@ -281,6 +281,7 @@ export function kit(scene, track, texture) {
     glass,
     clear,
     built,
+    add,
     mesh,
     spread,
     solid,

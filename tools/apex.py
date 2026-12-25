@@ -31,10 +31,11 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, trail=1, flow=1):
+def trajectory(raw, model, cars, street=False, trail=1, flow=1):
     formula = model == "formula"
     car = cars.get(model)
-    spacing, apex, margin = 4, 0.65, 1.25
+    # behind the line of a street there is a barrier and no kerb that forgives.
+    spacing, apex, margin = 4, 0.65, 1.6 if street else 1.25
     N = len(raw)
     n = round(N * 2 / spacing)
     xs = np.arange(N) / N
@@ -58,6 +59,10 @@ def trajectory(raw, model, cars, trail=1, flow=1):
         return sample(width + apex * gauss(usable, 3, mode="wrap"))
 
     lo, hi = -bound("left"), bound("right")
+    if street:
+        # with the barrier at the edge of the road, the corners of a turning car need room on the outside of each bend.
+        swing = 6 * sample(gauss(road("bend"), 6, mode="wrap"))
+        lo, hi = lo + np.maximum(swing, 0), hi + np.minimum(swing, 0)
     # solve position and kinetic energy together on a closed ring. a change
     # to a single corner can affect braking far back down the previous straight.
     opt = ca.Opti()
@@ -101,6 +106,10 @@ def trajectory(raw, model, cars, trail=1, flow=1):
     sx = dx / length
     sz = dz / length
     curve = (behind(sx) * sz - behind(sz) * sx) / (0.5 * (length + behind(length)))
+    if street:
+        # the hairpin of a street asks for most of the steering of a long car, and at its limit it runs wide.
+        axle, lock = (car["axle"], car["lock"]) if car else ((3.42, 0.43) if formula else (2.72, 0.56))
+        opt.subject_to(opt.bounded(-1, curve * axle / (0.64 * np.tan(lock)), 1))
     ax = 0.5 * delta(v2) / length + 9.81 * dy / length + 0.19 + drag * mean(v2)
     ay = curve * v2 + 9.81 * param("bank")
     load = grip * (1 - 0.5 * param("grade") ** 2 + param("sag") * v2 / 9.81) + aero * v2
@@ -163,7 +172,8 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            offset = trajectory(course["points"], model, cars, TRAIL.get(name, {}).get(model, 1), FLOW.get(name, 1))
+            calm = TRAIL.get(name, {}).get(model, 1), FLOW.get(name, 1)
+            offset = trajectory(course["points"], model, cars, "room" in course, *calm)
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(

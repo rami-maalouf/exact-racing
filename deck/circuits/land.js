@@ -10,7 +10,7 @@ async function load(name) {
   return answer;
 }
 
-async function shape(key) {
+export async function shape(key) {
   const { body } = await load(key + "-land.bin");
   const plain = new Response(body.pipeThrough(new DecompressionStream("gzip")));
   return read(new Uint8Array(await plain.arrayBuffer()));
@@ -25,7 +25,7 @@ export function read(bytes) {
   return head;
 }
 
-async function picture(name) {
+export async function picture(name) {
   const plain = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
   const image = await createImageBitmap(await (await load(name)).blob(), plain);
   const map = new T.Texture(image);

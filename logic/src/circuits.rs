@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{SILVERSTONE, SPA, SPIELBERG};
+use crate::track::{MONACO, SILVERSTONE, SPA, SPIELBERG};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -19,6 +19,7 @@ fn measured_laps_close_at_the_control_line() {
     for (track, lengths) in [
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
+        (&MONACO, [1051., 1419., 867.]),
         (&SILVERSTONE, [1823., 2464., 1604.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
@@ -29,6 +30,7 @@ fn measured_laps_close_at_the_control_line() {
     for (c, distance, start, relief) in [
         (&SPA, 7004., 122., 102.2),
         (&SPIELBERG, 4326., 119.7, 63.4),
+        (&MONACO, 3337., 0., 41.8),
         (&SILVERSTONE, 5891., 134.36, 11.35),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
@@ -38,7 +40,7 @@ fn measured_laps_close_at_the_control_line() {
             let next = c.rows[(i + 1) % c.rows.len()];
             let rise = point.y - next.y;
             let step = ((point.centre() - next.centre()).length_squared() + rise * rise).sqrt();
-            assert!((step - 2.).abs() < 0.01);
+            assert!((step - c.step).abs() < 0.01);
             measured += step;
             low = low.min(point.y);
             high = high.max(point.y);
@@ -55,8 +57,11 @@ fn measured_laps_close_at_the_control_line() {
         }
         assert!((measured - distance).abs() < 0.5);
         assert!((high - low - relief).abs() < 0.2);
-        assert_eq!(c.at(0.).centre(), c.at(c.length()).centre());
-        assert_eq!(c.at(-2.).centre(), c.at(distance - 2.).centre());
+        // a lap that is no whole number of double metres closes to a part of a millimetre.
+        for s in [0., -2.] {
+            let gap = c.at(s).centre() - c.at(s + distance).centre();
+            assert!(gap.length_squared() < 1e-6);
+        }
         assert_eq!(c.split(2), distance);
         assert_eq!(c.split(5), distance * 2.);
     }
@@ -139,14 +144,20 @@ fn the_line_respects_which_tyre_is_on_a_kerb() {
 
 #[test]
 fn both_cars_complete_each_session_with_six_correct_splits() {
-    for track in [&SPA, &SPIELBERG, &SILVERSTONE] {
+    // the streets of monaco have no place for a high speed.
+    for (track, fast, slow) in [
+        (&SPA, 80., 65.),
+        (&SPIELBERG, 80., 65.),
+        (&MONACO, 70., 55.),
+        (&SILVERSTONE, 80., 65.),
+    ] {
         for formula in [true, false] {
             for trial in [true, false] {
                 let o = grand_prix(track.key, formula, trial);
                 let mut race = Race::grid(&o);
                 let start = race.cars[0];
                 assert_eq!(start.circuit().key, track.key);
-                assert!(start.s > 0. && start.s < track.start);
+                assert!(start.s < track.start && start.s > track.start - 30.);
                 let mut peak = 0f32;
                 for _ in 0..60 * 360 {
                     let completed = race.sectors.len();
@@ -182,7 +193,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
                 assert_eq!(race.sectors.len(), 6);
                 assert!(race.sectors.iter().all(|&s| s > 0.));
                 assert!((race.sectors.iter().sum::<f32>() - player.finish).abs() < 0.001);
-                assert!(peak > if formula { 80. } else { 65. });
+                assert!(peak > if formula { fast } else { slow });
                 assert!(race.cars.iter().all(|car| car.s > track.length() * 1.65));
             }
         }
@@ -191,13 +202,19 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
 
 #[test]
 fn recovery_and_restarts_do_not_mix_venues_or_paths() {
-    for track in [&SPA, &SPIELBERG, &SILVERSTONE] {
+    // 10 m beside the middle is still in front of the barrier on a permanent circuit, and 4 m in monaco.
+    for (track, aside) in [
+        (&SPA, 10.),
+        (&SPIELBERG, 10.),
+        (&MONACO, 4.),
+        (&SILVERSTONE, 10.),
+    ] {
         let mut o = grand_prix(track.key, true, true);
         let mut race = Race::grid(&o);
         o.automatic = false;
         race.ticks = COUNTDOWN;
         race.cars[0].s = 1380.;
-        race.cars[0].offset = 10.;
+        race.cars[0].offset = aside;
         o.recovery = true;
         race.advance(&o, Controls::default());
         let c = race.cars[0];

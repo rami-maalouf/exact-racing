@@ -8,30 +8,9 @@ const dark = 0x202835,
 
 // distances in metres along each approach. the reference is the end of the
 // straight, ahead of the apex. the boards stay outside the collision rail.
-function distances(ctx) {
-  const { track, spa, block, sign, label } = ctx;
-  const approaches = spa
-    ? [
-        [363, -1, 150],
-        [1041, 1, 100],
-        [2411, -1, 200],
-        [3035, -1, 150],
-        [3292, 1, 50],
-        [3801, 1, 150],
-        [4501, -1, 150],
-        [4937, -1, 100],
-        [6171, 1, 100],
-        [6732, -1, 200],
-      ]
-    : [
-        [437, -1, 150],
-        [1371, -1, 200],
-        [2164, -1, 200],
-        [2698, 1, 150],
-        [3036, 1, 100],
-        [3752, -1, 150],
-        [3981, -1, 100],
-      ];
+export function distances(ctx, own) {
+  const { track, block, sign, label } = ctx;
+  const approaches = own ?? (ctx.signs ?? signs[track.key]).approaches;
   for (const [reference, side, first] of approaches) {
     for (let distance = first; distance > 0; distance -= 50) {
       const r = track.at(reference - distance);
@@ -54,6 +33,11 @@ const signs = {
     region: "W A L L O N I E",
     colours: ["#12473e", "#e9c872", "#142f54"],
     start: 149,
+    // distance boards before a corner: where the straight ends, side, and the first board.
+    approaches: [
+      [363, -1, 150], [1041, 1, 100], [2411, -1, 200], [3035, -1, 150], [3292, 1, 50], [3801, 1, 150], [4501, -1, 150],
+      [4937, -1, 100], [6171, 1, 100], [6732, -1, 200],
+    ],
     // gantries over the road, then boards on the barrier: from, to, side. the last number is one of the five signs.
     bridges: [[819, 0], [1518, 2], [2230, 3], [2862, 1], [4256, 4], [4822, 0], [5724, 2], [6482, 3]],
     panels: [
@@ -82,6 +66,10 @@ const signs = {
     region: "S T E I E R M A R K",
     colours: ["#172447", "#fefffa", "#18523d"],
     start: 148,
+    // distance boards before a corner: where the straight ends, side, and the first board.
+    approaches: [
+      [437, -1, 150], [1371, -1, 200], [2164, -1, 200], [2698, 1, 150], [3036, 1, 100], [3752, -1, 150], [3981, -1, 100],
+    ],
     // gantries over the road, then boards on the barrier: from, to, side. the last number is one of the five signs.
     bridges: [[793, 2], [1128, 3], [1546, 1], [2104, 4], [2504, 2], [3492, 3], [3758, 0]],
     panels: [
@@ -108,6 +96,10 @@ const signs = {
     region: "E N G L A N D",
     colours: ["#14365c", "#f4f3ea", "#8c1c24"],
     start: 152,
+    // distance boards before a corner: where the straight ends, side, and the first board.
+    approaches: [
+      [880, -1, 150], [1990, 1, 150], [3095, -1, 150], [5045, -1, 200], [5500, 1, 150],
+    ],
     // gantries over the road, then boards on the barrier: from, to, side. the last number is one of the five signs.
     bridges: [[2866, 4], [3515, 0], [5372, 2]],
     panels: [
@@ -130,7 +122,7 @@ const signs = {
   },
 };
 
-function gantry(ctx, s, banner, start) {
+export function gantry(ctx, s, banner, start) {
   const { track, block, beam, sign } = ctx;
   const p = track.at(s);
   const lo = -p.left.wall - 0.89,
@@ -172,13 +164,14 @@ function gantry(ctx, s, banner, start) {
 }
 
 // just before the line somebody stands over the pit wall and waves the winner home.
-function rostrum(ctx) {
+export function rostrum(ctx) {
   const { track, block, solid, stone } = ctx;
   const line = track.at(-14),
-    p = anchor(line, line.right.wall + 0.95),
+    left = track.pits < 0,
+    p = anchor(line, left ? -line.left.wall - 0.95 : line.right.wall + 0.95),
     floor = 2.1;
   // from here +x is the way to the road.
-  p.h += Math.PI;
+  if (!left) p.h += Math.PI;
   for (const x of [-0.66, 0.66]) {
     for (const a of [-0.9, 0.9]) block(p, x, a, -0.5, 0.07, floor + 1.56, 0.07, alloy);
     block(p, x, 0, floor + 1, 0.06, 0.06, 1.86, alloy);
@@ -192,9 +185,9 @@ function rostrum(ctx) {
   ctx.flags.hold(p, 0.72, floor + 1.38, -0.06);
 }
 
-function walls(ctx, sponsors) {
+export function walls(ctx, sponsors, own) {
   const { track, quad } = ctx;
-  const { panels } = signs[track.key];
+  const panels = own ?? (ctx.signs ?? signs[track.key]).panels;
   for (const [from, to, side, idx] of panels) {
     const count = Math.round((to - from) / 9);
     const u = (s) => ((s - from) / (to - from)) * count * -side;
@@ -220,8 +213,9 @@ function walls(ctx, sponsors) {
 
 export function signals(ctx) {
   const { track, label } = ctx;
-  const { text, place, region, colours, start, bridges } = signs[track.key];
-  const palette = [
+  // a circuit with its own scenery can bring its signs along.
+  const { text, place, region, colours, start, bridges, palette: make } = ctx.signs ?? signs[track.key];
+  const palette = make?.(label) ?? [
     label(text, "#1b2534", "#f9f8f6", 10, true),
     label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
     label(place, colours[0], colours[1], 9),

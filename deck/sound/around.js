@@ -36,6 +36,27 @@ const places = {
     ],
     cuts: [0, 0, 0],
   },
+  vegas: {
+    pit: [[-90, 300]],
+    bridges: [92, 435, 545, 2573, 3148, 3563, 4453, 4568, 5128, 5283, 5733],
+    woods: [],
+    people: [
+      [-152, 270, 22], [620, 680, -48], [1470, 1530, 24], [1655, 1845, 24], [2295, 2460, -24], [3082, 3138, 24],
+      [5390, 5450, 24], [5930, 5990, 24],
+    ],
+    cuts: [0, 0, 0],
+  },
+  monaco: {
+    pit: [[-240, 90]],
+    bridges: [1400, 3048],
+    tunnel: [1510, 1875],
+    woods: [],
+    people: [
+      [-160, 90, -16], [120, 215, -30], [820, 960, 26], [1215, 1290, 22], [2120, 2330, -14], [2385, 2520, 14],
+      [2560, 2690, 16], [2740, 2890, -12], [2905, 2960, 16], [3040, 3120, -15],
+    ],
+    cuts: [0, 0, 0],
+  },
   silverstone: {
     // the wing on the hamilton straight, and the old pits before copse.
     pit: [[-50, 380], [2640, 3040]],
@@ -64,6 +85,7 @@ export function around(track, car, out) {
   for (const [from, to] of place.pit) pit = Math.max(pit, inside(lap(from, to), from, to, 12));
   for (const [from, to] of place.woods) wood = Math.max(wood, inside(s, from, to, 60));
   for (const at of place.bridges) roof = Math.max(roof, 1 - Math.abs(lap(at, at) - at) / 9);
+  if (place.tunnel) roof = Math.max(roof, inside(s, ...place.tunnel, 10));
   // a line of people is as loud as the angle that it fills, divided by its distance.
   let left = 0, right = 0;
   for (const [from, to, side] of place.people) {
@@ -80,8 +102,8 @@ export function around(track, car, out) {
   out.wood = wood;
   out.roof = smooth(clamp(roof, 0, 1));
   // a steel rail gives back a part, the wall of the pits nearly everything.
-  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3);
-  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + 0.5 * pit;
+  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3) + (track.pits < 0 ? 0.5 * pit : 0);
+  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + (track.pits > 0 ? 0.5 * pit : 0);
   // the posts of the fence stand four metres apart.
   out.post = (s / 4) % 256;
   out.crowdL = Math.sqrt(left);

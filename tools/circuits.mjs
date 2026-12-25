@@ -26,7 +26,7 @@ const wait = (phase) =>
   );
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, { spa: 21, vegas: 21, silverstone: 17 }[t.key] ?? 16);
+  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17 }[t.key] ?? 16);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
@@ -200,19 +200,23 @@ async function checkLightsOut(t, formula) {
   assert.ok(Math.abs(start.cars[0].s - t.start + (formula ? 27 : 3)) < 0.01);
   assert.ok(!start.auto && !start.assisted);
   await shot(id + "-grid");
+  // allow the road car 205 m to reach 162 km/h from its standing start. in monaco the road bends after some metres, and
+  // the first turn of las vegas comes early.
+  const run =
+    t.key === "monaco"
+      ? { to: 26, speed: 14 }
+      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330 }[t.key] ?? 365, speed: 45 };
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(
     (braking) =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
-    // allow the road car 205 m to reach 162 km/h from its standing start.
-    // the first turn of las vegas comes early.
-    { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330 }[t.key] ?? 365,
+    run.to,
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
   assert.ok(
-    c.speed > 45 && c.steer === 0 && c.wheel === 0,
+    c.speed > run.speed && c.steer === 0 && c.wheel === 0,
     "straight launch at " + c.s + " m, speed " + c.speed + ", steer " + c.steer + ", rack " + c.wheel,
   );
   // the car goes straight on, but a street before the first turn is never quite straight.
@@ -333,15 +337,14 @@ async function finish(t, formula) {
   assert.equal(await page.textContent("#record"), "");
 }
 try {
-  const [original, spa] = circuits,
-    last = circuits.at(-1);
-  // ONLY=vegas drives on one circuit. without it every grand prix gets its turn.
-  const chosen = circuits.slice(1).filter((t) => (process.env.ONLY ?? t.key).split(",").includes(t.key));
+  const [original, ...modern] = circuits, [spa] = modern;
+  // ONLY=vegas,monaco drives on these circuits. without it every grand prix gets its turn.
+  const chosen = modern.filter((t) => (process.env.ONLY ?? t.key).split(",").includes(t.key));
   await page.goto(new URL("?track=unknown", base).href);
   await started(page);
   await select(original);
   await page.keyboard.press("ArrowLeft");
-  await select(last);
+  await select(modern.at(-1));
   await page.keyboard.press("ArrowRight");
   await select(original);
   await page.keyboard.press("ArrowRight");

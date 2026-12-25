@@ -30,9 +30,10 @@ function checkBarriers({ points, key }) {
 }
 // only chassis and powertrain parameters affect the dry trajectory.
 const setups = roadCars.map(({ label, short, asset, city, ...physics }) => physics);
-const survey = circuits.slice(1).map(({ key, points }) => ({
+const survey = circuits.slice(1).map(({ key, points, room }) => ({
   key,
   points,
+  room,
   fingerprint: createHash("sha256").update(JSON.stringify([points, setups])).digest("hex"),
 }));
 if (process.argv.includes("--survey")) {
@@ -79,6 +80,7 @@ const source = [
   "",
 ];
 for (const [id, course] of circuits.entries()) {
+  // on a street circuit the barrier stands at the edge of the road.
   const { key, points, start, sectors, length, step } = course;
   checkBarriers(course);
   const title = key.toUpperCase();
@@ -92,7 +94,8 @@ for (const [id, course] of circuits.entries()) {
   for (const p of points) {
     const { x, z, h, bend, y, grade, sag, bank, half, left, right } = p;
     const shape = [x, z, h, bend, y, grade, sag, bank, half];
-    if (shape.some((v) => !Number.isFinite(v)) || half < 4 || Math.abs(bend) > 0.1)
+    // the tightest bend is the hairpin of monaco, a half circle with a radius of ten metres.
+    if (shape.some((v) => !Number.isFinite(v)) || half < 4 || Math.abs(bend) > 0.105)
       throw Error(key + " invalid segment");
     for (const side of [left, right]) {
       if (side.wall < half + 0.5 || side.paved > side.wall) throw Error(key + " invalid barrier");

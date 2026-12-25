@@ -140,7 +140,7 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (/^lawn$|-(road|side|shade)$/.test(name)) return "./circuits/" + name + ".webp";
+  if (/^lawn$|-(road|side|shade|ground)$/.test(name)) return "./circuits/" + name + ".webp";
   return "./coast/" + name + ".jpg";
 }
 

@@ -11,10 +11,22 @@ export const panels = {
   spielberg: [
     -326, -554, -802, 1128, -1290, -1476, 1818, -2096, -2338, 2556, 2892, 3248, -3466, -3666, -3956, 4280,
   ],
+  vegas: [
+    17, 256, 514, -774, -1179, -1469, 1783, 1926, 2032, 2219, -2519, -2725, -2896, 3168, 3573, 3967, 4422, 5097, 5383,
+    5705, 5978,
+  ],
+  // the map of the event shows 19 of them. where each one hangs is an estimate: before the corner that it warns of.
+  monaco: [
+    -96, 262, -420, 610, -742, 866, -1040, 1196, -1300, -1392, 1500, -1690, 1880, -2040, 2230, -2470, 2640, -2830, 2985,
+  ],
   silverstone: [
     -300, -800, 1020, 1200, 1530, 1800, -2170, -2480, -2900, -3560, 3960, -4160, 4420, -4860, 5330, -5680, -5881,
   ],
 };
+
+// what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the
+// lists above. at spa panel 01 stands just before the control line, so 06 has place 4.
+const echoes = { spa: [[3, 4], [2, 3]], vegas: [[7, 8], [10, 11], [12, 13], [17, 18]] };
 
 // local information only. the screen before a stopped or crashing car shows
 // yellow. the next one shows clear unless there is another incident ahead.
@@ -33,12 +45,8 @@ export function advisories(track, state, lamps, sites = panels[track.key]) {
     lamps[yellow] = 2;
     if (lamps[green] === 0) lamps[green] = 1;
   }
-  if (sites === panels.spa) {
-    // warn drivers before the blind crest. panel 01 is just before the
-    // control line, so panel 06 is at index 4 in distance order.
-    if (lamps[4] === 2) lamps[3] = 2;
-    if (lamps[3] === 2) lamps[2] = 2;
-  }
+  if (sites !== panels[track.key]) return;
+  for (const [panel, next] of echoes[track.key] ?? []) if (lamps[next] === 2) lamps[panel] = 2;
 }
 
 export function lightPanels(ctx) {
