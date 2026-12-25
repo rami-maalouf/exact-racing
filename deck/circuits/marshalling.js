@@ -13,6 +13,10 @@ export const panels = {
   ],
 };
 
+// what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the
+// lists above. at spa panel 01 stands just before the control line, so 06 has place 4.
+const echoes = { spa: [[3, 4], [2, 3]] };
+
 // local information only. the screen before a stopped or crashing car shows
 // yellow. the next one shows clear unless there is another incident ahead.
 export function advisories(track, state, lamps, sites = panels[track.key]) {
@@ -30,12 +34,8 @@ export function advisories(track, state, lamps, sites = panels[track.key]) {
     lamps[yellow] = 2;
     if (lamps[green] === 0) lamps[green] = 1;
   }
-  if (sites === panels.spa) {
-    // warn drivers before the blind crest. panel 01 is just before the
-    // control line, so panel 06 is at index 4 in distance order.
-    if (lamps[4] === 2) lamps[3] = 2;
-    if (lamps[3] === 2) lamps[2] = 2;
-  }
+  if (sites !== panels[track.key]) return;
+  for (const [panel, next] of echoes[track.key] ?? []) if (lamps[next] === 2) lamps[panel] = 2;
 }
 
 export function lightPanels(ctx) {
