@@ -507,6 +507,9 @@ const walls = {
   interlagos: (s) => s < 355 || s > 4140,
 };
 
+// inside its bowl interlagos has no fence, so a driver sees the rest of the lap over the rails.
+const open = { interlagos: (s, left) => (left && s > 330 && s < 3990) || (s > 1900 && s < 3230) };
+
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn } = ctx,
     { street } = track;
@@ -523,7 +526,7 @@ export async function barriers(ctx) {
   });
   net.forceSinglePass = true;
   const map = wallTexture(true);
-  const cushions = [spa ? 0xf8c325 : 0xf6f4f0, 0xbf231f].map((color) => ({
+  const cushions = (track.key === "interlagos" ? [0x24272b, 0x2d3135] : [spa ? 0xf8c325 : 0xf6f4f0, 0xbf231f]).map((color) => ({
     face: worn(map, color),
     lid: paint(color),
   }));
@@ -567,7 +570,7 @@ export async function barriers(ctx) {
         onRoad(b, sign * (next.wall + 0.51), top),
         onRoad(a, sign * (edge.wall + 0.51), top),
       );
-      if (high) {
+      if (high && !open[track.key]?.(s, left)) {
         const foot = onRoad(a, sign * (edge.wall + 0.48), top);
         const end = onRoad(b, sign * (next.wall + 0.48), top);
         const height = pits ? 1.72 : 2.98;
