@@ -86,7 +86,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   const show = await landscape(ctx, async (ground) => {
     await seating(ctx, people);
     await turn();
-    pits(ctx);
+    pits(ctx, people);
     island(ctx);
     await turn();
     horizon(ctx, blocks);
