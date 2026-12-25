@@ -886,7 +886,7 @@ class Land:
             # the picture is from the dry winter, and the race is in the rains of november: soil and straw are grass then.
             light = ground @ [0.21, 0.72, 0.07]
             wet = 0.85 * np.clip((0.8 - ground[..., 2] / ground[..., 1]) / 0.12, 0, 1)[..., None]
-            ground += (np.clip(light, 0.03, 0.075)[..., None] * LAWN - ground) * wet
+            ground += (np.clip(light, 0.03, 0.06)[..., None] * LAWN - ground) * wet
             # old asphalt and dry soil have one hue there, but the laser survey knows them apart.
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
