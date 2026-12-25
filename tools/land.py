@@ -44,6 +44,7 @@ KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roofs, and it does not part one crown from the next
 STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
+DRY = {"suzuka"}  # in march the grass of japan is still the straw of the winter, with some green at its roots
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "suzuka": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
@@ -527,6 +528,13 @@ def lively(reflectance, leaf, fresh):
     return reflectance + 0.75 * leaf[..., None] * ((reflectance @ [0.21, 0.72, 0.07])[..., None] * hue - reflectance)
 
 
+def withered(ground):
+    """grass before its first weeks of growth. forests are darker than grass, and they stay as they are."""
+    light = ground @ [0.21, 0.72, 0.07]
+    share = np.interp(ground[..., 1] / np.maximum(ground[..., 0], 1e-4), (0.95, 1.2), (0, 0.8)) * np.interp(light, (0.03, 0.055), (0, 1))
+    return ground + share[..., None] * (1.12 * light[..., None] * np.array(STRAW) - ground)
+
+
 def store(file, reflectance, quality):
     c = reflectance * GAIN
     c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - 0.055)
@@ -860,7 +868,7 @@ class Land:
         ground += (crowns - ground) * np.clip((within - 6) / 3, 0, 1)
         if self.key == "spa":
             self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
-        return ground, inside
+        return withered(ground) if self.key in DRY else ground, inside
 
     def kemmel(self, ground, light, fresh, scale, x, z):
         """the survey camera flew over the slope beside kemmel in its brown week. here it gets the tones that a driver sees."""

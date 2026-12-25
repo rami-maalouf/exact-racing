@@ -316,6 +316,12 @@ function surface({ track, texture, land }) {
                 float merge=14.-9.*smoothstep(434.,564.,s);
                 runoff=mix(colour,white,across(d-merge,.09));
               }
+            #elif defined(SUZUKA)
+              // two metres of green paint lie behind the kerbs and beside turn 1, and all over the island of the chicane.
+              // elsewhere the tarmac goes on, for half a metre or as far as the gravel.
+              float width=verge.x-strip.z-kerb;
+              bool painted=outside<2.2&&(kerb>.2||d<0.&&width>.6)||d<0.&&s>5394.&&s<5498.;
+              runoff=painted?green:width>.6?runoff*.62:colour;
             #else
               runoff=green;
             #endif

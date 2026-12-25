@@ -1,10 +1,18 @@
+import { crowd, loadCrowd } from "../../crowd.js";
 import { loadFlora } from "../../flora.js";
 import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
+import { panels } from "../marshalling.js";
+import { audience } from "../people.js";
+import { marshals } from "../support.js";
+import { crossing, deck } from "./crossing.js";
+import { park } from "./park.js";
+import { pits } from "./pits.js";
+import { seating } from "./stands.js";
 
 // suzuka: wooded hills, the stands and the park with its wheel.
 export const load = ({ key }, turn) =>
-  Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url))]);
+  Promise.all([loadLand(key, turn), loadFlora(new URL("../../forest/", import.meta.url)), loadCrowd()]);
 
 // where the boards and gantries stand is read from the picture from the air. the names on them are those of the place.
 const signs = {
@@ -26,8 +34,26 @@ const signs = {
   ],
 };
 
-export async function build(ctx, [land, forest]) {
-  Object.assign(ctx, { land, forest, signs });
-  const show = await landscape(ctx, async () => {});
-  return (time, camera) => show(camera);
+export async function build(ctx, [land, forest, bodies]) {
+  const { scene, turn } = ctx;
+  Object.assign(ctx, { land, forest, signs, decks: [deck] });
+  const people = audience(ctx, bodies);
+  let screens;
+  const show = await landscape(ctx, async (ground) => {
+    await seating(ctx, people, ground);
+    await turn();
+    crossing(ctx, ground);
+    screens = pits(ctx, ground);
+    await turn();
+    park(ctx, ground);
+    // each light panel hangs beside a post of the marshals.
+    marshals(ctx, ground, panels.suzuka.map((s, i) => [s + 7 * Math.sign(s), i + 1]));
+    await turn();
+  });
+  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  return (time, camera, state) => {
+    show(camera);
+    watch(time, camera.position);
+    screens(state);
+  };
 }
