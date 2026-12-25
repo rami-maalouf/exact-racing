@@ -43,9 +43,10 @@ const signs = {
   ],
 };
 
-// where the large screens stand: metres after the line, and metres behind the barrier. their places are a guess. they look to
-// the seats over the road, or as far as the third number to the drivers. none stands behind the car of the garage.
-const sights = [[596, 9, 0.45], [1800, -10], [3830, -10], [4435, -10], [4880, 12], [5300, -9]];
+// where the large screens stand: metres after the line, and metres behind the barrier. their places are a guess. they look away
+// from the road to seats farther off, or to the drivers that come. less than nothing turns them from there to the other side
+// of the road. none stands behind the car of the garage.
+const sights = [[596, 10.5, -0.1], [1800, -10], [3830, -10], [4435, -10, -0.7], [4880, 12], [5300, -11, -0.2]];
 
 // the posts of the marshals from the circuit map of the race of 2026: metres after the line, negative on the left.
 const posts = [
@@ -66,7 +67,7 @@ export async function build(ctx, [land, forest, bodies]) {
     score = await buildings(ctx, people, ground);
     await yards(ctx, ground);
     marshalPosts(ctx, ground, posts);
-    // large screens behind the barrier, each with its face to the seats on the other side of the road.
+    // large screens behind the barrier. the kit puts the picture on the side against their heading.
     const beside = (s, side, turned = Math.PI / 2) => {
       const p = ctx.track.at(s),
         { x, z } = local(p, side < 0 ? side - p.left.wall : side + p.right.wall);
