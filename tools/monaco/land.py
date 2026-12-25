@@ -44,6 +44,14 @@ def game(xy):
     return (np.asarray(xy, float) - origin) * [scale, -scale]
 
 
+def lambert(xz):
+    return np.asarray(xz, float) / [scale, -scale] + origin
+
+
+# the quays between the streets of the port, in metres of the game.
+PORT = [(9, -186), (62, -190), (300, -218), (420, -254), (610, -300), (720, -180), (560, 90), (500, 170), (200, 246), (190, 284), (118, 296), (72, 214), (34, 110), (8, 12), (2, -100)]
+
+
 def read(grid, step, box, xy, order=1):
     at = [(box[3] - xy[..., 1]) / step - 0.5, (xy[..., 0] - box[0]) / step - 0.5]
     return map_coordinates(grid, at, order=order, mode="nearest")
@@ -63,6 +71,10 @@ def surface():
     size = np.bincount(parts.ravel())
     size[0] = 0
     land = size[parts] > 6000
+    # around the port the laser met tents, stands and cranes as often as the ground. the quays there are flat.
+    flat = np.zeros(ground.shape, np.uint8)
+    cv2.fillPoly(flat, [np.round((lambert(PORT) - [BOX[0], BOX[3]]) * [2, -2]).astype(np.int32)], 1)
+    ground = np.where((flat > 0) & (ground > 2.6), np.minimum(ground, 2.6 + 0.12 * gaussian_filter(ground, 24)), ground)
     return np.where(land, ground, -4), top, land
 
 
@@ -212,7 +224,9 @@ def trees(ground, top, land, town, photo, box):
     k, d = beside(xy)
     away = np.linalg.norm(xy - rows[k, :2], axis=1)
     clear = (np.abs(d) > rows[k, 3] + ROOM + 1.2) | (away > 14)
-    keep = leafy & clear & (away < 700)
+    # in the port a mast looks like a tree. the real ones there stand beside the road.
+    port = np.array([cv2.pointPolygonTest(np.float32(lambert(PORT)), (float(x), float(y)), False) > 0 for x, y in xy])
+    keep = leafy & clear & (away < 700) & (~port | (away < 20))
     xy, tall = xy[keep], tall[keep]
     return np.c_[game(xy), read(ground, 0.5, BOX, xy), tall, tree.query(xy)[0]]
 
@@ -228,7 +242,7 @@ def picture(name, kind, box, step, quality, soft=0.0):
     west, north = game([box[0], box[3]])
     east, south = game([box[2], box[1]])
     print(name, image.shape, (ROOT / "deck/survey" / name).stat().st_size // 1024, "KB")
-    return [round(float(v), 3) for v in (west, north, 1 / (east - west))] + [1 / float(south - north)]
+    return [round(float(v), 9) for v in (west, north, 1 / (east - west), 1 / (south - north))]
 
 
 def planes(values, width):
