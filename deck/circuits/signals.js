@@ -91,10 +91,11 @@ function gantry(ctx, s, banner, start) {
 function rostrum(ctx) {
   const { track, block, solid, stone } = ctx;
   const line = track.at(-14),
-    p = anchor(line, line.right.wall + 0.95),
+    left = track.pits < 0,
+    p = anchor(line, left ? -line.left.wall - 0.95 : line.right.wall + 0.95),
     floor = 2.1;
   // from here +x is the way to the road.
-  p.h += Math.PI;
+  if (!left) p.h += Math.PI;
   for (const x of [-0.66, 0.66]) {
     for (const a of [-0.9, 0.9]) block(p, x, a, -0.5, 0.07, floor + 1.56, 0.07, alloy);
     block(p, x, 0, floor + 1, 0.06, 0.06, 1.86, alloy);

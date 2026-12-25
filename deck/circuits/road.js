@@ -23,7 +23,7 @@ function surface({ track, texture, land }) {
       turns: { value: Math.round(track.length / 82) },
       gravel: { value: new T.Vector3(...quarry[track.key]) },
     },
-    defines: { [track.key.toUpperCase()]: 1 },
+    defines: { [track.key.toUpperCase()]: 1, PITS: track.pits.toFixed(1) },
     vertexShader: `
       attribute vec4 road;
       attribute vec4 shoulder;
@@ -222,7 +222,7 @@ function surface({ track, texture, land }) {
             colour*=1.-launch*.35;
             colour=mix(colour,yellow,along(back+2.04,.05)*step(side,.9));
           }
-          if(d>0.&&start>0.&&dist>start+150.) {
+          if(d*PITS>0.&&start>0.&&dist>start+150.) {
             float dash=1.-step(2.5,mod(s,6.));
             paint=max(paint,dash*across(edge+2.35,.065));
           }
@@ -319,7 +319,7 @@ function surface({ track, texture, land }) {
             #else
               runoff=green;
             #endif
-            if (start>0.&&d>0.&&dist<300.&&dist>-58.) runoff=colour;
+            if (start>0.&&d*PITS>0.&&dist<300.&&dist>-58.) runoff=colour;
             lit=mix(runoff,concrete*.6,.8*(1.-smoothstep(.35,.95,plate.z+.5*used.b-.25)))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
             polish=.3;
           } else {
@@ -482,7 +482,8 @@ function wallTexture(padded) {
 }
 
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, texture, turn } = ctx;
+  const { track, spa, beam, quad, paint, texture, turn } = ctx,
+    { street } = track;
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -518,18 +519,19 @@ export async function barriers(ctx) {
         r = onRoad(b, sign * next.wall);
       const lift = (origin, y) => origin.clone().addScaledVector(up, y);
       const high =
+        street ||
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||
         (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
-      const pits = !left && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
+      const pits = sign === track.pits && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
       const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
-      const top = cushion ? 1.12 : pits ? 1.17 : 0.9;
+      const top = cushion ? 1.12 : pits || street ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
       // continue the face down below the cut in the coarser terrain.
       quad(base, lift(q, -4), lift(r, -4), r, q);
-      const finish = cushion ? cushion.face : pits ? pit : steel;
+      const finish = cushion ? cushion.face : pits || street ? pit : steel;
       const length = finish === steel ? 5.4 : 6;
       quad(finish, q, r, v, u, s / length, 0, track.step / length, 1);
       quad(
