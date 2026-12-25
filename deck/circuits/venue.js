@@ -41,7 +41,8 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
     banks(ctx, people, ground, wood);
     await turn();
   });
-  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  // the crowd makes its own lists. a full circuit has many thousands of rows, so nobody keeps these.
+  const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);
   await turn();
   const roll = asphalt(ctx);
   await turn();

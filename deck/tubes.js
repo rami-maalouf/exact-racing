@@ -9,10 +9,11 @@ export function tubes(scene, list, still = false) {
   const shape = new T.InstancedBufferGeometry();
   shape.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
   shape.setIndex([0, 1, 2, 0, 2, 3]);
-  const put = (name, size, k) => shape.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(list.flatMap((tube) => tube[k])), size));
-  put("foot", 4, 0);
-  put("tip", 4, 1);
-  put("paint", 3, 2);
+  // no function in here may name the list, or the mesh keeps it for as long as it stands.
+  const put = (name, size, values) => shape.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(values), size));
+  put("foot", 4, list.flatMap(([foot]) => foot));
+  put("tip", 4, list.flatMap(([, tip]) => tip));
+  put("paint", 3, list.flatMap(([, , paint]) => paint));
   shape.instanceCount = list.length;
   const pixel = { value: 0.001 };
   const material = new T.ShaderMaterial({

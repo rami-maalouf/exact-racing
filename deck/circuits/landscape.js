@@ -11,18 +11,25 @@ async function vegetation({ scene, forest, land, turn }, blocked) {
   return flora(scene, forest, plants, turn, sight(land.parts));
 }
 
-export async function landscape(ctx, build) {
-  const { land, turn } = ctx,
-    show = layLand(ctx, land);
-  // people keep out of the trees.
+// people keep out of the trees.
+async function woods(trees, turn) {
   const spot = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4);
   const taken = new Set();
-  for (const [i, [x, , z]] of land.trees.entries()) {
+  for (const [i, [x, , z]] of trees.entries()) {
     if (i % 4096 === 0) await turn();
     taken.add(spot(x, z));
   }
-  await build(land.ground, (x, z) => taken.has(spot(x, z)));
+  return (x, z) => taken.has(spot(x, z));
+}
+
+export async function landscape(ctx, build) {
+  const { land, turn } = ctx,
+    show = layLand(ctx, land);
+  await build(land.ground, await woods(land.trees, turn));
   const grow = await vegetation(ctx, ctx.built);
+  // everything stands. the map of all corners and the list of all trees are large, and nobody asks for them again.
+  delete land.ground;
+  delete land.trees;
   // a tool that looks at the circuit from the sky needs every plant.
   return (camera) => {
     const stretch = show(camera);
