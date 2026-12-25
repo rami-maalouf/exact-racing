@@ -98,6 +98,7 @@ The first corner tightens as it goes, so the braking ends in the turn. The S cur
 | Trees | Places and heights from the open canopy map. The kinds are a guess. Bushes stand by a rule on steep green banks |
 | Wheel, railway and houses of the park | Places read on the picture. The shapes are our own |
 | Lamps, loudspeakers and fences | Estimate. Photographs show them all around the lap |
+| Boards at the chicane and in the last corner | Places from the picture from the air and from photographs, heights from photographs |
 
 The names on the boards are our own.
 
