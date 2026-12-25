@@ -558,7 +558,7 @@ const nets = {
   spielberg: (s) => s < 1510 || s > 2080,
   silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
   suzuka: (s) => s < 1510 || s > 2080,
-  interlagos: (s) => s < 700 || (s > 1290 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
+  interlagos: (s) => s < 700 || (s > 1040 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
   austin: (s) => s < 1510 || s > 2080,
   montreal: (s) => s < 1510 || s > 2080,
 };

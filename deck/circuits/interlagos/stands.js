@@ -7,6 +7,10 @@ export const stands = [
   // the long climb: open rows on the bank, in blue and white, then the high steps of the last straight.
   ...rows(3736, 4111, 41.7, { side: 17.2, up: 0.6, first: 1.2, rows: 11, rise: 0.33, seats: "blue" }),
   ...rows(4113, 4262, 49.7, { side: 14.6, up: 0.4, first: 1.2, rows: 17, seats: "steel" }),
+  // the long stand beside the back straight has 29,000 seats since 2025, in two tiers on the bank. a photograph of that
+  // year shows its place and its form, so the numbers are estimates.
+  ...rows(1072, 1392, 40, { side: 19, up: 2.2, first: 1.4, rows: 14, rise: 0.34, seats: "blue" }),
+  ...rows(1072, 1392, 40, { side: 32.8, up: 4, first: 4.4, rows: 20, rise: 0.34, seats: "blue" }),
   // beside the grid: the rows below the storeys of tribune.js, then two stands with roofs of their own.
   { s: 11.5, side: 13, up: 0, first: 4.1, rows: 14, rise: 0.45, length: 100.4, seats: "blue" },
   ...rows(80, 142, 31, { side: 14, up: 0, first: 2.4, rows: 22, rise: 0.36, seats: "blue", roof: "silver", room: 3.9 }),
