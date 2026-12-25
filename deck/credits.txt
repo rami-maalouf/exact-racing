@@ -65,6 +65,28 @@ delegation do not incur any liability for any use of the Copernicus
 WorldDEM-30.
 https://doi.org/10.5270/ESA-c5d3d65
 
+Silverstone: the route starts from the same F1 Circuits. Contains public
+sector information licensed under the Open Government Licence v3.0:
+Environment Agency, National LIDAR Programme 2019 (heights, brightness and
+points) and Vegetation Object Model. © Environment Agency copyright and/or
+database right 2019. All rights reserved.
+OS Terrain 50 and OS OpenMap Local. Contains OS data © Crown copyright and
+database right 2026.
+https://environment.data.gov.uk/survey
+https://osdatahub.os.uk/downloads/open
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+Contains modified Copernicus Sentinel data processed by us into the colours
+of the ground.
+https://sentinels.copernicus.eu/
+The hotel with its bridge, the car parks and the campsites come from
+© OpenStreetMap contributors. They stand in a file of their own,
+survey/silverstone-map.js, which is available under the Open Database License.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+We traced the edges of the road, the kerbs, walls, roofs and trees in the
+laser data. The rows and the inside of the stands, the storeys of the pit
+building and the size of the stand at Stowe are estimates.
+
 Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
 under CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/
