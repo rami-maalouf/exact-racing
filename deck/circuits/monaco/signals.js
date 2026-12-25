@@ -1,6 +1,7 @@
 import { startLights } from "../../circuit.js";
 import { distances, gantry, rostrum, walls } from "../signals.js";
 import { lightPanels } from "../marshalling.js";
+import { screens } from "../support.js";
 
 // the start, the bridges and the boards of a street circuit. the names are those of the place and of our own races.
 export function signals(ctx) {
@@ -24,8 +25,18 @@ export function signals(ctx) {
     [2740, 2850, 1, 3], [2740, 2850, -1, 4], [3020, 3190, 1, 2],
   ]);
   const panels = lightPanels(ctx);
+  // the screens stand on rafts and quays, across the road from the stands and half turned to the drivers.
+  const show = screens(
+    ctx,
+    () => 1,
+    [[2455, -30], [2632, -34], [2792, 34]].map(([s, side]) => {
+      const p = ctx.track.at(s);
+      return [p.x + side * Math.cos(p.h), p.z + side * Math.sin(p.h), p.h + Math.sign(side) * 1.07];
+    }),
+  );
   return (state) => {
     lights.update(state);
     panels(state);
+    show(state);
   };
 }

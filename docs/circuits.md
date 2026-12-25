@@ -59,10 +59,11 @@ The route is Tomislav Bacinger's [Monaco outline](https://github.com/bacinger/f1
 | Barriers | Read by eye on the air photograph where it shows them, otherwise estimated |
 | Plan and height of each house | Measured. Windows, balconies and shops are drawn by [rules for each kind of house](../deck/circuits/blocks.js) |
 | Places of trees and yachts | Trees measured by laser, berths read on the photograph. The shapes of the yachts are our own |
-| Tunnel | **Estimate.** Only both ends are measured. A smooth curve joins their heights and slopes |
-| Kerbs, crossings, lids, stands, fences, lamps and light panels | Estimate |
+| New district on the sea, left of Portier | **Estimate.** The survey shows a building site. Its outline is measured, the park on it is our own |
+| Tunnel | The middle follows the open road axis of IGN France (BD TOPO, stated accuracy 2.5 m). **Heights are an estimate.** A smooth curve joins the measured heights and slopes of both ends |
+| Kerbs, crossings, lids, stands, screens, fences, lamps and light panels | Estimate |
 
-To check the finished road we compared it with positions from the [OpenF1 feed](https://openf1.org/docs/#location). Nothing in the game comes from that feed, and nothing was corrected with it. Outside the tunnel the heights differ by 0.09 m at the median and by 0.47 m at the 95th percentile. In the tunnel they differ by 0.20 m at the median and by 0.40 m at most. Sideways the feed leaves our road at nine places. At eight of them the difference is 0.2 to 2.1 m. In the tunnel, between 1,659 and 1,783 m, it is up to 7.7 m. Our curve in the tunnel is therefore wider or tighter than the real one there.
+To check the finished road we compared it with positions from the [OpenF1 feed](https://openf1.org/docs/#location). Nothing in the game comes from that feed, and nothing was corrected with it. Outside the tunnel the heights differ by 0.09 m at the median and by 0.48 m at the 95th percentile. In the tunnel they differ by 0.21 m at the median and by 0.41 m at most. Sideways the difference in the tunnel is at most 1.5 m. The feed describes its own positions as approximate, so part of this difference can be its error.
 
 ## Silverstone
 

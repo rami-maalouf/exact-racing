@@ -152,6 +152,10 @@ impl Circuit {
     pub fn sight(&self) -> f32 {
         if self.key == "vegas" { 130. } else { 42. }
     }
+    // no car can leave the road here to go round another one.
+    pub fn walled(&self) -> bool {
+        matches!(self.key.as_str(), "vegas" | "monaco")
+    }
 
     // most bends of montreal are ten metres wide between their walls, with room for one car. nobody tries to pass there:
     // from the braking zone on, the pilots go in single file.
