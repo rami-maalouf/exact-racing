@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.6, 0.53, 0.43], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof.
 function surface({ track, texture, land, mirror, paintwork, street = { head: "", paint: "", light: "" } }) {
@@ -74,6 +74,12 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
       float across(float d,float r) { return stripe(d,r,wide); }
       float along(float s,float r) { return stripe(s,r,far); }
       float beyond(float d) { return clamp(.5+d/wide,0.,1.); }
+      // how many of the beds nobody drove through.
+      #ifdef SUZUKA
+        #define FRESH .85
+      #else
+        #define FRESH .45
+      #endif
       ${street.head}
       // a bed of gravel. rakes leave furrows along the road, the ground below has soft
       // waves, and cars that came off have ploughed through it. at holds the metres along
@@ -81,12 +87,16 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
       vec3 bedding(vec2 at,float tone,out vec2 lean) {
         float path=(at.x-3.*at.y)/29.,id=floor(path);
         vec2 luck=fract(sin(id*vec2(12.99,78.23))*43758.5);
-        float wheel=abs(abs((path-id-.3-.4*luck.x)*9.2)-.82),ploughed=step(.45,luck.y);
+        float wheel=abs(abs((path-id-.3-.4*luck.x)*9.2)-.82),ploughed=step(FRESH,luck.y);
         float rut=ploughed*(1.-smoothstep(.12,.24+wide,wheel));
         float heap=ploughed*(1.-smoothstep(.24,.5+wide,wheel))-rut;
         float furrow=(at.y+.3*sin(at.x*.19)+.1*sin(at.x*.7+at.y*2.))*14.;
         lean=.16*vec2(sin(at.x*.8+1.7*sin(at.y*.5)),cos(at.y*.9+1.3*sin(at.x*.27)));
         lean.y+=(.22+.16*sin(at.x*.13+at.y*.9))*cos(furrow)*(1.-smoothstep(.1,.35,wide))*(1.-rut);
+        #ifdef SUZUKA
+          // photographs show its beds level, and rolled for the race.
+          lean*=.3;
+        #endif
         return gravel*tone*(1.-.45*rut+.2*heap)*(.3+.7*smoothstep(0.,.16,at.y));
       }
       float segment(vec2 p,vec2 a,vec2 b) {
@@ -552,7 +562,8 @@ const nets = {
   spa: (s) => s < 1520 || (s > 2130 && s < 3440) || s > 5960,
   spielberg: (s) => s < 1510 || s > 2080,
   silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
-  suzuka: (s) => s < 1510 || s > 2080,
+  // every photograph of the lap shows these posts.
+  suzuka: () => true,
   interlagos: (s) => s < 700 || (s > 1290 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
   austin: (s) => s < 1510 || s > 2080,
   montreal: (s) => s < 1510 || s > 2080,
@@ -565,7 +576,8 @@ const walls = {
 };
 
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, texture, turn, decks = [] } = ctx;
+  const { track, spa, beam, quad, paint, texture, turn, decks = [], signs } = ctx;
+  const striped = signs?.striped ?? (() => true);
   // concrete stands round the lap of some street circuits, and a fence on the walls of all of them.
   const concrete = track.street,
     fenced = concrete || !!ctx.street;
@@ -612,7 +624,7 @@ export async function barriers(ctx) {
         edge.wall > 15 ||
         nets[track.key]?.(s);
       const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
-      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
+      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[striped(s, sign) ? Math.floor(s / 6) % 2 : 0];
       const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);

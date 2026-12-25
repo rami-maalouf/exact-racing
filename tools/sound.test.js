@@ -4,12 +4,13 @@ import { vehicle } from "../deck/models.js";
 import { ride } from "../deck/ride.js";
 import { engines } from "../deck/sound/engine.js";
 import { Mix } from "../deck/sound/mix.js";
+import { rivals } from "../deck/sound/row.js";
 import { score } from "../deck/sound/score.js";
 import { circuit } from "../deck/track.js";
 
 const rate = 48000;
 const axles = { front: 1.24, rear: 1.217, halfTrack: 0.79 };
-const spa = circuit("spa");
+const spa = circuit("spa"), suzuka = circuit("suzuka");
 
 // a car on rails at one speed, heard through the whole mix. late: seconds by which the
 // row of each picture misses its time. each: called after every block of 128 samples.
@@ -158,4 +159,11 @@ test("a paused game is silent, and an old recording without its springs still so
   for (let i = 0; i < rate; i += 128) mix.play(left, right);
   expect(mix.play(left, right)).toBe(false);
   expect([...left, ...right].some(Boolean)).toBe(false);
+});
+
+test("at the crossing the ear hears that the other car is on the bridge", () => {
+  const car = (s) => ({ s, offset: 0, h: suzuka.at(s).h, speed: 60, rpm: 6000, gear: 5, ride: ride(vehicle("gt3"), axles), impact: 0 });
+  const row = score()({ time: 0, model: "gt3", cars: [car(2556), car(4932)] }, { camera: "cockpit" }, suzuka, 1 / 60);
+  expect(Math.hypot(row[rivals[0].right], row[rivals[0].ahead])).toBeLessThan(0.5);
+  expect(row[rivals[0].up]).toBeGreaterThan(5.5);
 });

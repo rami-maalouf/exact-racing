@@ -22,7 +22,8 @@ export class Rival {
   }
 
   run(t, left, right, dry, amount) {
-    const distance = Math.hypot(t.right, t.ahead, 1.2);
+    // on a bridge right above it is still some metres away.
+    const distance = Math.hypot(t.right, t.ahead, t.up, 1.2);
     if (t.rpm < 1 || distance > far) {
       this.here = false;
       return;

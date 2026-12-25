@@ -528,7 +528,8 @@ def heal(colour, good):
         use = np.clip(weight * 6, 0, 1) * (1 - left)
         out += around * use[..., None]
         left += use
-    return out / np.maximum(left, 1e-3)[..., None]
+    # what lies farther from every known place than that has the mean colour of the picture.
+    return np.where(left[..., None] > 1e-3, out / np.maximum(left, 1e-3)[..., None], colour[good].mean(0))
 
 
 def lively(reflectance, leaf, fresh):
@@ -710,7 +711,8 @@ class Land:
         if self.key in SMOOTH:
             trees = np.concatenate([trees, self.between(trees, np.where(alive & (away > 3), height, 0), leafy, random)])
         print("  leafy", kind.mean().round(2), flush=True)
-        trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random)])
+        wild = [self.thicket(random)] if self.key in DRY else []
+        trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random), *wild])
         inside = self.at(self.inside, trees[:, 0], trees[:, 2])
         tops = self.ground + np.where(self.inside > 5, nd.gaussian_filter(self.canopy, 1) * 0.85, 0)
         eyes, station = self.eyes()
@@ -783,10 +785,25 @@ class Land:
     def undergrowth(self, random):
         """bushes and ferns along the edge of the forest, where its light is."""
         x, z = self.along(2.6, -1.6, 3.2, random)
-        fern = random.random(len(x)) < 0.5
+        # in march the ferns of japan are brown and lie on the ground.
+        fern = random.random(len(x)) < (0 if self.key in DRY else 0.5)
         high = np.where(fern, random.uniform(0.8, 1.5, len(x)), random.uniform(1.6, 5.0, len(x)))
         stay = ~self.open_edge(x, z) | (random.random(len(x)) < np.where(fern, 0.5, 0.12))
         return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)[stay]
+
+    def thicket(self, random):
+        """bushes on the steep banks that nobody mows, where the picture from the air is green."""
+        pace = 3
+        x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
+        x, z = (v + o + random.uniform(-0.45, 0.45, len(v)) * pace for v, o in ((x, self.x), (z, self.z)))
+        steep, away = self.at(np.hypot(*np.gradient(nd.gaussian_filter(self.ground, 1), CELL)), x, z), self.at(self.away, x, z)
+        there = (steep > 0.2) & (away > 4) & (away < 100) & (self.at(self.inside, x, z) < -1.5)
+        x, z = x[there], z[there]
+        leaf = self.seen_by_plane(x[None], z[None], np.full((1, len(x)), 1.0))[1][0]
+        stay = random.random(len(x)) < 0.8 * leaf
+        x, z = x[stay], z[stay]
+        print("  thicket", len(x), flush=True)
+        return np.stack([x, self.at(self.ground, x, z), z, random.uniform(0.6, 2.6, len(x)), np.ones(len(x))], 1)
 
     def species(self, trees, near, met, random):
         """twice the kind of each tree, and one more for a tree that no driver sees from close by."""
@@ -884,7 +901,17 @@ class Land:
         ground += (crowns - ground) * np.clip((within - 6) / 3, 0, 1)
         if self.key == "spa":
             self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
-        return withered(ground) if self.key in DRY else ground, inside
+        if self.key not in DRY:
+            return ground, inside
+        ground = withered(ground)
+        # asphalt is bluer than soil and straw, and it never lies on a steep bank. deck/circuits/land.js knows it by a blue
+        # above its green.
+        asphalt = (seen[..., 2] > 0.97 * seen[..., 0]) & (leaf < 0.3) & (seen.mean(-1) < 0.5)
+        share = blurred(np.repeat(asphalt[..., None], 3, -1).astype(np.float32), good, 2.5 / scale)[0][..., :1]
+        steep = near(np.hypot(*np.gradient(nd.gaussian_filter(self.ground, 1), CELL)))[..., None]
+        share = np.clip((share - 0.35) / 0.3, 0, 1) * (within < 1) * np.clip(away - 1, 0, 1)[..., None] * np.clip((0.3 - steep) / 0.12, 0, 1)
+        light = np.clip(0.85 * ground @ [0.21, 0.72, 0.07], 0.05, 0.1)[..., None]
+        return ground + (light * [0.95, 1, 1.08] - ground) * share, inside
 
     def kemmel(self, ground, light, fresh, scale, x, z):
         """the survey camera flew over the slope beside kemmel in its brown week. here it gets the tones that a driver sees."""

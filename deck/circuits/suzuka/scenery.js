@@ -1,3 +1,4 @@
+import * as T from "../../three.js";
 import { crowd, loadCrowd } from "../../crowd.js";
 import { loadFlora } from "../../flora.js";
 import { local } from "../kit.js";
@@ -7,6 +8,7 @@ import { panels } from "../marshalling.js";
 import { audience } from "../people.js";
 import { marshalPosts } from "../support.js";
 import { crossing, deck } from "./crossing.js";
+import { paddock } from "./paddock.js";
 import { park } from "./park.js";
 import { pits } from "./pits.js";
 import { seating } from "./stands.js";
@@ -29,8 +31,10 @@ const signs = {
   ],
   bridges: [[41, 0], [3385, 3], [4412, 2], [4526, 4], [5342, 1]],
   approaches: [[665, -1, 200], [2290, -1, 100], [2895, 1, 150], [3785, 1, 150], [4950, 1, 100], [5385, -1, 150]],
+  // red and white blocks stand only around the first bends. elsewhere the tyres are wrapped in white.
+  striped: (s, side) => side < 0 && s > 640 && s < 1010,
   panels: [
-    [-160, 392, 1, 0], [-150, 340, -1, 1], [480, 640, 1, 2], [380, 590, -1, 3], [1810, 1980, -1, 4], [2170, 2290, -1, 1],
+    [-160, 392, 1, 0], [480, 640, 1, 2], [380, 590, -1, 3], [1810, 1980, -1, 4], [2170, 2290, -1, 1],
     [2620, 2760, 1, 3], [2640, 2760, -1, 0], [3030, 3100, -1, 2], [3310, 3490, 1, 1], [3330, 3490, -1, 4],
     [4230, 4400, 1, 3], [4200, 4400, -1, 0], [4550, 4790, -1, 2], [4590, 4890, 1, 4], [5230, 5330, -1, 0],
   ],
@@ -54,18 +58,45 @@ function mast(ctx, ground) {
   }
 }
 
+// photographs show grey poles behind the walls: some carry a lamp on a bent arm, others four loudspeakers. how many there
+// are and where they stand between those places is an estimate.
+function poles(ctx, ground) {
+  const { track, block, beam, solid } = ctx;
+  const horn = new T.CylinderGeometry(0.42, 0.12, 1, 10);
+  for (let s = 90, i = 0; s < track.length - 60; s += 118, i++) {
+    const r = track.at(s),
+      side = i % 2 ? 1 : -1,
+      off = (side < 0 ? r.left : r.right).wall + 2.6;
+    if ((side > 0 && s < 420) || off > 45 || deck.some((v, k) => k < 2 && Math.abs(s - v) < 40)) continue;
+    const p = { ...local(r, side * off), h: r.h },
+      foot = Math.max(ground(p.x, p.z), r.y - 1);
+    if (ctx.built(p.x, p.z)) continue;
+    p.y = foot;
+    const at = (across, y, along = 0) => local(p, -side * across, y, along);
+    beam(at(0, -1), at(0, 8.6), 0.24, 0x8f9492, true, 700);
+    if (i % 3) {
+      beam(at(0, 8.4), at(1.6, 9.3), 0.12, 0x8f9492, true, 500);
+      block(p, -side * 2, 0, 9.22, 1.1, 0.16, 0.34, 0xc9cdca, 0, 500);
+    } else
+      for (const [across, along] of [[0.6, 0.35], [0.6, -0.35], [-0.6, 0.35], [-0.6, -0.35]]) solid(at(across, 8.3, along), 1, 0.7, 1, 0xe3e4df, p.h, 0, across * side > 0 ? 1.3 : -1.3, 500, horn);
+  }
+}
+
 export async function build(ctx, [land, forest, bodies]) {
   const { scene, turn } = ctx;
-  // the grass of march is still the straw of the winter.
-  Object.assign(ctx, { land, forest, signs, decks: [deck], pale: [1.16, 0.99, 0.6, 0.2] });
+  // the grass of march is still the straw of the winter, and the woods are brown cedars and old leaves of evergreen oaks.
+  forest.greens = "vec3(1.3, .84, .95), vec3(.7, .58, .8)";
+  Object.assign(ctx, { land, forest, signs, decks: [deck], pale: [1.16, 0.99, 0.6, 0.2], winter: true });
   const people = audience(ctx, bodies);
   let screens;
   const show = await landscape(ctx, async (ground) => {
     await seating(ctx, people, ground);
     await turn();
     crossing(ctx, ground);
-    screens = pits(ctx, ground);
+    screens = pits(ctx, people, ground);
+    paddock(ctx, ground);
     mast(ctx, ground);
+    poles(ctx, ground);
     await turn();
     park(ctx, ground);
     // each light panel hangs beside a post of the marshals.
