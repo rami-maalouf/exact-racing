@@ -40,6 +40,7 @@ PIXEL = {"spa": 1.75, "spielberg": 1.25, "montreal": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
 FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "montreal": (246, 51)}  # bearing and height of the sun over the survey plane
 SUN = {"spa": (248, 27), "spielberg": (218, 48), "montreal": (271, 29)}  # the same for the sun of the game, from deck/light.js
+THICK = {"montreal"}  # the survey saw these woods without leaves. trees between the tops close them again
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "montreal": []}  # white stems beside the road: from, to, side
@@ -567,6 +568,8 @@ class Land:
         self.young = self.grown(x, z, alive)
         self.canopy = np.maximum(self.canopy, self.young * YOUNG)
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
+        if key in THICK:
+            self.fell(stands, x, z)
         ground = sink(ground, self.road, LANES[key], self.x, self.z)
         self.canopy[self.away < 2.5] = 0
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
@@ -588,6 +591,12 @@ class Land:
         forest, _, crowns = woods(np.nan_to_num(np.clip(high - far, 0, 45)), pace / 2, 0)
         self.far = (far[row, column] - drop + nd.gaussian_filter(np.where(forest, crowns * 0.9, 0), 1)).astype(np.float32)
         self.far_kind = np.where(beyond, 3, forest).astype(np.uint8)
+
+    def fell(self, stands, x, z):
+        """no tree stands where a stand is built for the race, and none behind its last row."""
+        for p in stands:
+            along, side = np.sin(p["h"]) * (x - p["x"]) - np.cos(p["h"]) * (z - p["z"]), np.cos(p["h"]) * (x - p["x"]) + np.sin(p["h"]) * (z - p["z"])
+            self.canopy[(np.abs(along) < p["length"] / 2 + 4) & (side < 8) & (side > -p["depth"] - 6)] = 0
 
     def grown(self, x, z, alive):
         """ground that is dark and alive under the open sky is a forest that is younger than the laser survey."""
@@ -677,6 +686,9 @@ class Land:
         trees = np.stack([x[j, i], foot, z[j, i], soft[j, i], kind], 1).astype(np.float64)
         # a young forest is a close and even one. the survey has no crowns for it.
         random = np.random.default_rng(6)
+        if self.key in THICK:
+            trees = np.concatenate([trees, self.between(trees, np.where(alive & (away > 3), height, 0), leafy, random)])
+            trees = trees[self.at(self.canopy, trees[:, 0], trees[:, 2]) > 0.5]
         row, column = (np.mgrid[: NEAR * CELL : 3, : NEAR * CELL : 3] + random.uniform(-1, 1, (2, NEAR * CELL // 3 + 1, NEAR * CELL // 3 + 1))).reshape(2, -1).clip(0, NEAR * CELL - 1)
         there = self.young[(row / CELL).astype(int), (column / CELL).astype(int)]
         row, column = row[there], column[there]
@@ -709,6 +721,18 @@ class Land:
         sights |= np.roll(sights, 1, 0) | np.roll(sights, -1, 0)
         print("  trees", len(trees), "in sight of a stretch of road", sights.sum(1).mean().round(), flush=True)
         return trees[order], np.packbits(sights[:, order].T, axis=1, bitorder="little")
+
+    def between(self, trees, height, leafy, random):
+        """the trees that a smooth canopy hides between its tops, as close as they grow."""
+        pace = 3.4
+        x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
+        x, z = ((v + random.uniform(-0.4, 0.4, len(v)) * pace).clip(0, NEAR * CELL - 1) for v in (x, z))
+        high = nd.map_coordinates(height, [z, x], order=1)
+        there = (high > 2.5) & (cKDTree(trees[:, [0, 2]]).query(np.stack([x + self.x, z + self.z], 1))[0] > 2.7)
+        x, z, high = x[there], z[there], high[there]
+        kind = nd.map_coordinates(nd.gaussian_filter(leafy, 1.5), [z, x], order=0) > 0
+        print("  between the tops", len(x), flush=True)
+        return np.stack([x + self.x, self.at(self.ground, x + self.x, z + self.z), z + self.z, high * random.uniform(0.8, 1.1, len(x)), kind], 1)
 
     def beside(self, x, z):
         """how far along the circuit a place is, and how far to the right of the middle of the road."""

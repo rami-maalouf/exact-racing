@@ -12,6 +12,8 @@ export const montreal = {
   // the grid stands right behind the timing stripe, and the pits lie to the left of the road.
   start: 0,
   pits: -1,
+  // light concrete with a fence stands round the lap.
+  street: true,
   sectors: [1092, 2488],
   // the plan also holds for a driver who uses only this part of the line. without it, the cars of a driver on keys
   // run wide at the exits of the chicanes, at 293, 818 and 3,966 m.

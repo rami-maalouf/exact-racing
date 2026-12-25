@@ -157,7 +157,7 @@ def country(folder):
     line = centre("montreal")
     east, north = np.round((line.min(0) + line.max(0)) / 2)
     found = [row for row in retry(lambda: session.get(MODELS, timeout=60).json())["features"] if "CMM" in row["id"]]
-    for name, kind, reach, step in (("bare", "dtm", 2160, 1), ("tops", "dsm", 2160, 1), ("wide-bare", "dtm", 9000, 16), ("wide-high", "dsm", 9000, 16)):
+    for name, kind, reach, step in (("bare", "dtm", 2160, 1), ("high", "dsm", 2160, 1), ("wide-bare", "dtm", 9000, 16), ("wide-high", "dsm", 9000, 16)):
         file = folder / f"{name}.tif"
         if file.exists():
             continue
@@ -182,9 +182,28 @@ def country(folder):
         with rasterio.open(file, "w", driver="GTiff", width=columns, height=rows, count=3, dtype="uint8", crs="EPSG:2950", transform=rasterio.transform.from_origin(WEST, NORTH, 0.6, 0.6), compress="deflate") as target:
             target.write((small + 0.5).astype(np.uint8))
     satellite(folder, "montreal")
+    if not (folder / "tops.tif").exists():
+        crowns(folder)
     for name in ("ground", "wide-ground"):
         if not (folder / f"{name}.tif").exists():
             water(folder, name)
+
+
+def crowns(folder):
+    """both surveys saw the trees without leaves. the gaps in the crowns close here, and buildings are left out."""
+    from rasterio.features import rasterize
+    from scipy import ndimage as nd
+
+    with rasterio.open(folder / "bare.tif") as low, rasterio.open(folder / "high.tif") as high:
+        bare, tops, form, place = low.read(1), high.read(1), high.profile, high.transform
+    lines = json.loads((folder / "survey/map.json").read_text())["building"]
+    houses = [{"type": "Polygon", "coordinates": [line]} for line in lines if len(line) > 3 and line[0] == line[-1]]
+    built = nd.binary_dilation(rasterize(houses, bare.shape, transform=place).astype(bool), iterations=2)
+    disc = np.hypot(*np.mgrid[-2:3, -2:3]) < 2.3
+    above = nd.grey_closing(np.where(built, 0, np.nan_to_num(tops - bare)), footprint=disc)
+    with rasterio.open(folder / "tops.tif", "w", **form) as target:
+        target.write(np.where(np.isnan(tops), np.nan, bare + above).astype(np.float32), 1)
+    print("tops.tif", len(houses), "houses left out", flush=True)
 
 
 def water(folder, name):

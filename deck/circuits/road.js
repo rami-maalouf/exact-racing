@@ -264,6 +264,10 @@ function surface({ track, texture, land }) {
             float rib=sin(tooth)*sharp;
             float block=fract(sin(floor(s*.5+.5)*12.99)*43758.5);
             vec3 slab=mix(coat,red,clamp(.5-(abs(mod(s,4.)-3.)-1.)/far,0.,1.));
+            #ifdef MONTREAL
+              // short blocks, about a metre each.
+              slab=mix(coat,red,clamp(.5-(abs(mod(s,2.2)-1.65)-.55)/far,0.,1.));
+            #endif
             slab=mix(concrete,slab,step(.5,finish.y));
             #ifdef SPA
               // the red outside bead caps the concrete blocks at the gravel traps.
@@ -315,6 +319,17 @@ function surface({ track, texture, land }) {
               if (d>0. && s>420. && s<562.) {
                 float merge=14.-9.*smoothstep(434.,564.,s);
                 runoff=mix(colour,white,across(d-merge,.09));
+              }
+            #elif defined(MONTREAL)
+              // no paint beside the lap: the tarmac ends a hand behind the line. the wide places are older and paler,
+              // and new and nearly black at the hairpin. bright bars lie behind the kerbs of the slow corners.
+              float width=verge.x-strip.z-kerb;
+              runoff=width>.6?mix(runoff*.86,runoff*.42,step(2660.,s)*step(s,2790.)*step(d,0.)):colour;
+              if(kerb>.2) {
+                vec3 orange=vec3(.7,.3,.03);
+                bool bar=d<0.?s>2058.&&s<2080.||s>3929.&&s<3950.:s>3901.&&s<3918.;
+                if(bar) runoff=mix(runoff,orange,1.-beyond(outside-.95));
+                if(d<0.&&s>1240.&&s<1300.) runoff=mix(red*.8,runoff,smoothstep(.97,1.,outside/width));
               }
             #else
               runoff=green;
