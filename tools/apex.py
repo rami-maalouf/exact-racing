@@ -18,7 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # the drivers of these cars cannot brake as hard in a turn as the point mass
 # does. with this share of its grip the line keeps braking and turning apart.
-TRAIL = {"silverstone": {"vector": 0.6, "g63": 0.6}}
+TRAIL = {
+    "silverstone": {"vector": 0.6, "g63": 0.6},
+    "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+}
 
 
 def periodic(x, y, u):
