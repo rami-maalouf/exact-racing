@@ -48,7 +48,8 @@ function thinned(survey) {
 export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   const { scene, turn } = ctx;
   land.trees = thinned(land.trees);
-  Object.assign(ctx, { land, forest });
+  // in june the crowns of the island are a calm, deep green. the mean of photographs is (82, 100, 53).
+  Object.assign(ctx, { land, forest, leaves: [0.84, 0.88, 1.9] });
   ctx.signs = {
     text: "MONTREAL",
     start: 8,
