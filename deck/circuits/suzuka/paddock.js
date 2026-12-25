@@ -59,5 +59,12 @@ export function paddock(ctx, ground) {
     block(p, 0, 0, -3, deep, high + 3, long, white, 0, 900);
     block(p, 0, 0, high, deep + 0.8, 0.35, long + 0.8, roof, 0, 900);
     if (long > 10) for (const face of [-1, 1]) block(p, (face * deep) / 2, 0, high - 3, 0.12, 1.6, long - 2, dark, 0, 700);
+    else {
+      // two windows on each side of a small house.
+      block(p, 0, 0, 1.2, deep + 0.1, 1.2, long - 1.8, dark, 0, 500);
+      block(p, 0, 0, 1.2, deep - 1.8, 1.2, long + 0.1, dark, 0, 500);
+      block(p, 0, 0, 1.1, deep + 0.2, 1.4, 0.5, white, 0, 500);
+      block(p, 0, 0, 1.1, 0.5, 1.4, long + 0.2, white, 0, 500);
+    }
   }
 }

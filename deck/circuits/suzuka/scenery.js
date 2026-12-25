@@ -6,7 +6,7 @@ import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { panels } from "../marshalling.js";
 import { audience } from "../people.js";
-import { marshalPosts } from "../support.js";
+import { marshalPosts, parkedRow } from "../support.js";
 import { crossing, deck } from "./crossing.js";
 import { paddock } from "./paddock.js";
 import { park } from "./park.js";
@@ -50,6 +50,8 @@ function mast(ctx, ground) {
   for (const x of [-1.2, 1.2]) block(p, x, 0, -1, 0.3, 4.4, 0.3, 0xb9bdb9, 0, 1200);
   block(p, 0, 0, 3.2, 3.7, 11.6, 1, 0xf0c52c, 0, 1200);
   for (const x of [-1.2, 0, 1.2]) block(p, x, 0, 14.8, 0.7, 0.55, 1.1, 0xd9dbd7, 0, 500);
+  // a photograph shows three cars on the grass beside it.
+  parkedRow(ctx, ground, -771, -201, 1.94, 3, 1);
   // the name runs down both wide faces.
   const name = label("SUZUKA", "#f0c52c", "#1b1d1f", 3.2);
   for (const face of [-1, 1]) {
