@@ -14,6 +14,11 @@ export const stands = [
   { x: 438.5, z: -245.5, y: 159.9, turn: -35.6, length: 173, rows: 36, first: 1.7, rise: 0.33, seats: "steel" },
   // inside turn 6.
   { x: 927, z: -348, y: 162.6, turn: 90, length: 59, rows: 28, first: 1.6, rise: 0.3, seats: "blue" },
+  // the long one along the road from turn 9 to turn 10, on the slope.
+  { x: 1386.5, z: -282.5, y: 178.2, turn: -103.8, length: 172, rows: 28, first: 1.6, rise: 0.31, seats: "steel" },
+  // two low ones beside the back straight.
+  { x: 1281.5, z: -522.5, y: 164.4, turn: -98.1, length: 63, rows: 8, first: 1.3, rise: 0.3, seats: "steel" },
+  { x: 1341.5, z: -541.5, y: 162.9, turn: -109.4, length: 39, rows: 8, first: 1.3, rise: 0.3, seats: "steel" },
 ];
 
 export async function seating(ctx, people) {
