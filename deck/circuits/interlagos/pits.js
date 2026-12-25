@@ -12,7 +12,8 @@ const concrete = 0xb9b8b2,
   asphalt = 0x56575a,
   apron = 0x8f908c,
   green = 0x1f8f63,
-  bright = 0x2c8a52;
+  bright = 0x2c8a52,
+  navy = 0x26406b;
 
 // before the tyres the lane is only paint on the wide asphalt beside the road: the place, and its two lines as the picture
 // of 2020 shows them.
@@ -29,18 +30,19 @@ function measured(table, s) {
   return a.map((v, k) => v + ((b[k] - v) * (s - a[0])) / (b[0] - a[0]));
 }
 
-// a house with a band of windows round each storey.
-function storeys({ block, clear }, p, side, along, width, length, count, height, wall) {
+// a house with a band of windows round each storey. the ground falls by up to 10 m behind the lane, so its storeys go on below it.
+function storeys({ block, clear }, p, side, along, width, length, count, height, wall, edge = wall) {
+  const under = Math.ceil(12 / height),
+    tall = (count + under) * height;
   clear({ ...local(p, side, 0, along), h: p.h }, width, length);
-  block(p, side, along, 0, width - 0.7, count * height, length - 0.7, 0x2c3c48, 0, 1400);
-  // the ground falls by up to 10 m behind the lane, so the lowest band goes far down.
-  block(p, side, along, -12, width, 12.8, length, wall, 0, 1400);
-  for (let i = 1; i <= count; i++) block(p, side, along, i * height - 0.9, width, 1.5, length, wall, 0, 1400);
+  block(p, side, along, -under * height, width - 0.7, tall, length - 0.7, 0x2c3c48, 0, 1400);
+  for (let i = 1 - under; i <= count; i++)
+    block(p, side, along, i * height - 0.9, width, 1.5, length, i < count ? wall : edge, 0, 1400);
   for (let a = -length / 2 + 0.3; a <= length / 2; a += (length - 0.6) / Math.round(length / 5))
-    for (const d of [-1, 1]) block(p, side + (d * (width - 0.4)) / 2, along + a, 0, 0.45, count * height, 0.5, wall, 0, 700);
+    for (const d of [-1, 1]) block(p, side + (d * (width - 0.4)) / 2, along + a, -under * height, 0.45, tall, 0.5, wall, 0, 700);
   for (const a of [-1, 1])
     for (let d = -width / 2 + 0.3; d <= width / 2; d += (width - 0.6) / Math.round(width / 5))
-      block(p, side + d, along + (a * (length - 0.4)) / 2, 0, 0.5, count * height, 0.45, wall, 0, 700);
+      block(p, side + d, along + (a * (length - 0.4)) / 2, -under * height, 0.5, tall, 0.45, wall, 0, 700);
 }
 
 // everything here lies on the left of the road, so a place counts from the middle of the road to the left.
@@ -207,14 +209,20 @@ export function pits(ctx) {
   }
   tents(ctx, from, 42, 24, span, 4.17);
 
-  // the house of the paddock behind a yard. the laser points give its place, its roof and where it has a second storey.
+  // the house of the paddock behind a yard. the laser points give its place, its roof and where it has a second storey, the
+  // picture of 2020 its stair towers, and a photograph of 2026 its white walls below a navy edge.
   for (const [s, long, count, height] of [[60, 36, 1, 4.2], [145, 134, 2, 3.75], [244.5, 65, 2, 3.75], [306, 58, 1, 4.2]])
-    storeys(ctx, from(s), 64.7, 0, 12.6, long, count, height, 0xbfbcb3);
+    storeys(ctx, from(s), 64.7, 0, 12.6, long, count, height, 0xd6d6d0, navy);
+  for (const [s, top] of [[139, 8.1], [209, 8.1], [303, 4.8]]) block(from(s), 72, 0, -8, 2.2, top + 8, 5, navy, 0, 1400);
 
   // the race control at the line: a high house, a higher one behind it, and a lower one towards the garages.
   const wall = 0xd2d2cd;
   storeys(ctx, from(8.5), 37.5, 0, 19.5, 30, 4, 3.7, wall);
   storeys(ctx, from(8.5), 53.5, 0, 8, 30, 5, 3.5, white);
+  // two photographs of 2026 show its side to the access road: glass with one light storey, then a high wall without windows.
+  block(from(8.5), 37.5, 15, -3.7, 18.6, 18.2, 0.5, 0x3a5261, 0, 1400);
+  block(from(8.5), 37.5, 15.2, 0, 18.6, 3.7, 0.5, 0xb3b4b0, 0, 1400);
+  block(from(8.5), 53.5, 15, -12, 8, 29.6, 0.5, white, 0, 1400);
   storeys(ctx, from(33), 37.5, 0, 19.5, 17, 3, 4.1, wall);
   // this hall is in the picture of 2020 but not in the laser points of 2017, so its height is an estimate.
   storeys(ctx, from(-46), 32, 0, 15, 32, 1, 4, 0xb4b7b8);
