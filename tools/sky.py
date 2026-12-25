@@ -5,7 +5,7 @@
 # the sky of each circuit, from a photograph with the full range of light.
 # the sun comes out of the picture, because the game draws it as a light: sky,
 # shade, reflections and haze then agree to the degree.
-#   SKIES=<folder for the photographs> uv run tools/sky.py [spa spielberg ...]
+#   SKIES=<folder for the photographs> uv run tools/sky.py [spa interlagos ...]
 # writes deck/sky/<circuit>.webp, what the eye sees, and its line in deck/sky.js, the soft light. without a name it makes all.
 import base64, json, os, pathlib, re, sys, urllib.request
 import cv2
@@ -25,6 +25,7 @@ skies = {
     "spa": dict(photo="sunflowers", white=(0.97, 0.95, 1.05), blue=(-0.12, 0.0, 0.6), bright=1.2, air=(1.25, 1.35, 1.5), fill=(0.215, 0.27, 0.385), ground=(0.09, 0.1, 0.06)),
     "spielberg": dict(photo="kloofendal_48d_partly_cloudy", white=(1.0, 1.02, 0.98), blue=(-0.05, 0.13, 0.45), bright=1.5, air=(1.3, 1.35, 1.4), fill=(0.22, 0.275, 0.38), ground=(0.13, 0.15, 0.08)),
     "aurelia": dict(photo="wasteland_clouds", flip=True, halo=0.6, white=(1.0, 0.92, 0.95), blue=(-0.05, -0.1, 0.4), bright=0.024, air=(1.15, 1.15, 1.2), fill=(0.2, 0.24, 0.32), ground=(0.07, 0.07, 0.07)),
+    "interlagos": dict(photo="kloofendal_38d_partly_cloudy", white=(1.0, 1.02, 0.98), blue=(-0.05, 0.13, 0.45), bright=1.5, air=(1.0, 1.03, 1.1), fill=(0.22, 0.27, 0.37), ground=(0.12, 0.125, 0.08)),
 }
 PICTURE, EDGE, RANGE = 2048, 0.49, 5  # pixels, where the horizon lies, and the brightest ratio
 LOW, HIGH = 0.5, 6.5  # below this height the photographs hold no sky, only a smear

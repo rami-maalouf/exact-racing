@@ -1,4 +1,4 @@
-The skies of the three circuits, from photographs on Poly Haven, CC0 1.0
+The skies of the circuits, from photographs on Poly Haven, CC0 1.0
 https://polyhaven.com/license
 
 Spa: Sunflowers by Sergej Majboroda
@@ -12,3 +12,6 @@ https://polyhaven.com/a/wasteland_clouds_puresky
 
 Pure skies edited by Jarod Guest. tools/sky.py takes the sun out, turns each sky
 to the bearing of the sun in the game and changes its colours.
+
+Interlagos: Kloofendal 38d Partly Cloudy by Greg Zaal
+https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky
