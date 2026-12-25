@@ -68,8 +68,8 @@ export function around(track, car, out) {
   out.wood = wood;
   out.roof = smooth(clamp(roof, 0, 1));
   // a steel rail gives back a part, the wall of the pits nearly everything.
-  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3);
-  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + 0.5 * pit;
+  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3) + (track.pits < 0 ? 0.5 * pit : 0);
+  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + (track.pits > 0 ? 0.5 * pit : 0);
   // the posts of the fence stand four metres apart.
   out.post = (s / 4) % 256;
   out.crowdL = Math.sqrt(left);

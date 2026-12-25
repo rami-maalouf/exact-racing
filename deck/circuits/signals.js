@@ -10,7 +10,7 @@ const dark = 0x202835,
 // straight, ahead of the apex. the boards stay outside the collision rail.
 function distances(ctx) {
   const { track, spa, block, sign, label } = ctx;
-  const approaches = spa
+  const approaches = ctx.signs?.approaches ?? (spa
     ? [
         [363, -1, 150],
         [1041, 1, 100],
@@ -31,7 +31,7 @@ function distances(ctx) {
         [3036, 1, 100],
         [3752, -1, 150],
         [3981, -1, 100],
-      ];
+      ]);
   for (const [reference, side, first] of approaches) {
     for (let distance = first; distance > 0; distance -= 50) {
       const r = track.at(reference - distance);
@@ -91,10 +91,11 @@ function gantry(ctx, s, banner, start) {
 function rostrum(ctx) {
   const { track, block, solid, stone } = ctx;
   const line = track.at(-14),
-    p = anchor(line, line.right.wall + 0.95),
+    left = track.pits < 0,
+    p = anchor(line, left ? -line.left.wall - 0.95 : line.right.wall + 0.95),
     floor = 2.1;
   // from here +x is the way to the road.
-  p.h += Math.PI;
+  if (!left) p.h += Math.PI;
   for (const x of [-0.66, 0.66]) {
     for (const a of [-0.9, 0.9]) block(p, x, a, -0.5, 0.07, floor + 1.56, 0.07, alloy);
     block(p, x, 0, floor + 1, 0.06, 0.06, 1.86, alloy);
@@ -109,8 +110,8 @@ function rostrum(ctx) {
 }
 
 function walls(ctx, sponsors) {
-  const { track, spa, quad } = ctx;
-  const panels = spa
+  const { track, spa, signs, quad } = ctx;
+  const panels = signs?.walls ?? (spa
     ? [
         [-50, 280, 1, 0],
         [24, 166, -1, 1],
@@ -146,7 +147,7 @@ function walls(ctx, sponsors) {
         [3572, 3696, 1, 0],
         [3802, 3890, -1, 2],
         [3932, 4110, -1, 1],
-      ];
+      ]);
   for (const [from, to, side, idx] of panels) {
     const count = Math.round((to - from) / 9);
     const u = (s) => ((s - from) / (to - from)) * count * -side;
@@ -171,10 +172,10 @@ function walls(ctx, sponsors) {
 }
 
 export function signals(ctx) {
-  const { spa, label } = ctx;
-  const text = spa ? "SPA-FRANCORCHAMPS" : "RED BULL RING";
+  const { spa, label, signs } = ctx;
+  const text = signs?.text ?? (spa ? "SPA-FRANCORCHAMPS" : "RED BULL RING");
   const place = spa ? "A R D E N N E S" : "S P I E L B E R G";
-  const palette = [
+  const palette = signs?.palette(label) ?? [
     label(text, "#1b2534", "#f9f8f6", 10, true),
     label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
     label(place, spa ? "#12473e" : "#172447", spa ? "#e9c872" : "#fefffa", 9),
@@ -183,8 +184,8 @@ export function signals(ctx) {
   ];
   const lights = startLights();
   rostrum(ctx);
-  gantry(ctx, spa ? 149 : 148, label(text, "#182338", "#f6f6f1", 8, true), lights);
-  const bridges = spa
+  gantry(ctx, signs?.start ?? (spa ? 149 : 148), label(text, "#182338", "#f6f6f1", 8, true), lights);
+  const bridges = signs?.bridges ?? (spa
     ? [
         [819, 0],
         [1518, 2],
@@ -203,7 +204,7 @@ export function signals(ctx) {
         [2504, 2],
         [3492, 3],
         [3758, 0],
-      ];
+      ]);
   for (const [s, i] of bridges) gantry(ctx, s, palette[i]);
   distances(ctx);
   walls(ctx, palette);

@@ -153,8 +153,9 @@ function course(data, points, step) {
       right: side(a.right, b.right, t),
     };
   }
-  const { key, name, country, start, corners, sectors } = data;
-  return { points, at, step, length, key, name, country, start, corners, sectors };
+  // the pits lie to the right of the road, or to the left at -1. concrete stands round the lap of a street circuit.
+  const { key, name, country, start, corners, sectors, pits = 1, street = false } = data;
+  return { points, at, step, length, key, name, country, start, corners, sectors, pits, street };
 }
 
 export const track = makeTrack();
@@ -172,7 +173,7 @@ export const circuits = [
         bank: values[i + 4] / 10000,
       });
     }
-    return course(data, points, 2);
+    return course(data, points, data.length ? data.length / points.length : 2);
   }),
 ];
 
