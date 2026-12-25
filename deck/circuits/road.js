@@ -574,6 +574,13 @@ const walls = {
   interlagos: (s) => s < 355 || s > 4140,
   austin: (s) => s < 424 || s > 5396,
 };
+// where cushions stand before a wall that lies far from the road. a circuit without a row has them at all of these walls.
+const soft = {
+  // at the end of each straight. everywhere else photographs show bare steel.
+  austin: (s, side) =>
+    (side < 0 ? [[1560, 1652], [4900, 4960]] : [[604, 724], [2560, 2690], [3776, 3868], [4286, 4372], [5036, 5114], [5336, 5426]])
+      .some(([from, to]) => s >= from && s < to),
+};
 
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn, decks = [] } = ctx;
@@ -623,7 +630,8 @@ export async function barriers(ctx) {
         edge.wall > 15 ||
         nets[track.key]?.(s, sign);
       const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
-      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
+      const far = !pits && (edge.gravel > 0.5 || edge.wall > 15) && (soft[track.key]?.(s, sign) ?? true),
+        cushion = far && cushions[Math.floor(s / 6) % 2];
       const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
