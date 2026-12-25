@@ -124,6 +124,7 @@ const shared = (count) => `
 const going = `
   #include <wind>
   attribute vec4 place, who;
+  uniform float eager;
   float seedOf(vec3 p) { return fract(sin(dot(p.xz, vec2(12.9898, 78.233))) * 43758.5453); }
   // somebody who walks goes ahead, turns round and comes back.
   vec4 standing(float speed, float seed) {
@@ -132,9 +133,11 @@ const going = `
     float turn = place.w + PI * (smoothstep(who.w - .5, who.w + .5, d) + smoothstep(2. * who.w - 1., 2. * who.w, d));
     return vec4(place.xyz + vec3(sin(place.w), 0., -cos(place.w)) * along, turn);
   }
-  // from two seconds before a car comes until it has gone they are on their feet and wave. a few never do.
+  // from two seconds before a car comes until it has gone they are on their feet and wave, but only this share of them.
   float thrilled(int kind, float seed) {
-    if (kinds[kind * 3 + 2].w < 0. || seed > .84) return 0.;
+    if (kinds[kind * 3 + 2].w < 0. || seed > eager) return 0.;
+    // they do not all get up at the same moment.
+    seed /= eager;
     float up = 0.;
     for (int i = 0; i < 4; i++) {
       float speed = length(windCars[i].zw);
@@ -485,7 +488,8 @@ export async function portraits(paint) {
 }
 
 // tops: twelve colours for what they wear above the waist, when a place cheers in its own.
-export async function crowd(scene, set, people, turn, tops = TOPS) {
+// eager: how many of them get up and wave when a car comes. the others stay as they are and watch.
+export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.16) {
   set.busy = true;
   set.views ??= views(set);
   const uniforms = {
@@ -494,6 +498,7 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     ways: { value: set.views.textures[1] },
     clock: { value: 0 },
     tops: { value: tops.map((colour) => new T.Color(colour)) },
+    eager: { value: eager },
     // where the eye was when the bodies were chosen, and how far they reach from there.
     chosen: { value: new T.Vector3(Infinity, Infinity, 0) },
   };
@@ -504,6 +509,10 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     blocks.get(key).push([x, foot, z, facing, kind, sun, sky, walk]);
   }
   const rows = [...blocks.values()].flat();
+  // the eight numbers of each person, for those who come near.
+  const crew = new Float32Array(rows.length * 8);
+  const spot = (i) => crew.subarray(i * 8, i * 8 + 4),
+    looks = (i) => crew.subarray(i * 8 + 4, i * 8 + 8);
 
   // two triangles for each person, with their own corners: a graphics card is slow with thousands of tiny instances.
   const corner = new Int8Array(rows.length * 16),
@@ -512,12 +521,11 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     index = new Uint32Array(rows.length * 6);
   for (let i = 0; i < rows.length; i++) {
     if (i % 1000 === 0) await turn();
+    crew.set(rows[i], i * 8);
     for (let k = 0; k < 4; k++) {
       corner.set([k % 3 ? 1 : -1, k > 1 ? 1 : 0], (i * 4 + k) * 4);
-      for (let n = 0; n < 4; n++) {
-        places[(i * 4 + k) * 4 + n] = rows[i][n];
-        whos[(i * 4 + k) * 4 + n] = rows[i][n + 4];
-      }
+      places.set(spot(i), (i * 4 + k) * 4);
+      whos.set(looks(i), (i * 4 + k) * 4);
     }
     for (let k = 0; k < 6; k++) index[i * 6 + k] = i * 4 + [0, 1, 2, 0, 2, 3][k];
   }
@@ -553,12 +561,16 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
   bodies.instanceCount = 0;
   const near_ = new T.Mesh(bodies, new T.ShaderMaterial({ ...near(set.kinds.length), uniforms }));
   near_.frustumCulled = false;
+  // hidden while nobody is near: an empty one would still ask for its shader, and the page would wait for that.
+  near_.visible = false;
   scene.add(near_);
 
   // who asks for less motion sees them stand still.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   // somebody who walks counts from the middle of the way.
-  const middle = rows.map(([x, , z, facing, , , , walk]) => [x + Math.sin(facing) * walk * 0.5, z - Math.cos(facing) * walk * 0.5]);
+  const middle = new Float64Array(rows.length * 2);
+  rows.forEach(([x, , z, facing, , , , walk], i) =>
+    middle.set([x + Math.sin(facing) * walk * 0.5, z - Math.cos(facing) * walk * 0.5], i * 2));
   const chosen = uniforms.chosen.value;
   return (seconds, eye) => {
     uniforms.clock.value = calm.matches ? 0 : seconds;
@@ -573,7 +585,7 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
       if (gap > NEAR) continue;
       const first = drawRange.start / 6;
       for (let i = first; i < first + drawRange.count / 6; i++) {
-        const far = Math.hypot(middle[i][0] - eye.x, middle[i][1] - eye.z);
+        const far = Math.hypot(middle[i * 2] - eye.x, middle[i * 2 + 1] - eye.z);
         if (far < NEAR) reach.push([far, i]);
       }
     }
@@ -582,10 +594,11 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     chosen.set(eye.x, eye.z, reach.length > room ? reach[room][0] : NEAR);
     reach.length = Math.min(reach.length, room);
     reach.forEach(([, i], n) => {
-      place.array.set(rows[i].slice(0, 4), n * 4);
-      who.array.set(rows[i].slice(4, 8), n * 4);
+      place.array.set(spot(i), n * 4);
+      who.array.set(looks(i), n * 4);
     });
     bodies.instanceCount = reach.length;
+    near_.visible = reach.length > 0;
     if (reach.length) place.needsUpdate = who.needsUpdate = true;
   };
 }

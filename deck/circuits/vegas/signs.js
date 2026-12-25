@@ -61,17 +61,91 @@ function atlas() {
     c.fillText(line, x + cell / 2, y + tall * 0.74, cell - 60);
     c.restore();
   });
-  // the last row holds four pictures without words.
-  for (let i = 0; i < 4; i++) {
-    const x = i * cell,
-      y = 3 * tall;
-    for (let k = 0; k < 64; k++) {
-      const hue = [330, 200, 40, 270][i] + 40 * Math.sin(k * 0.5);
-      c.fillStyle = `hsl(${hue} 90% ${22 + 26 * (0.5 + 0.5 * Math.sin(k * 0.37 + i))}%)`;
-      if (i % 2) c.fillRect(x + k * 8, y, 8, tall);
-      else c.fillRect(x, y + k * 4, cell, 4);
-    }
-  }
+  // the last row holds four pictures without words: cards, a glass, a palm before the sun and a racing car.
+  const wash = (...tones) => {
+    const shade = c.createLinearGradient(0, 0, 0, tall);
+    tones.forEach((tone, k) => shade.addColorStop(k / (tones.length - 1), tone));
+    c.fillStyle = shade;
+    c.fillRect(0, 0, cell, tall);
+  };
+  const shape = (tone, ...path) => {
+    c.fillStyle = tone;
+    c.beginPath();
+    path.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.fill();
+  };
+  const disc = (tone, x, y, r) => {
+    c.fillStyle = tone;
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+  };
+  const pictures = [
+    () => {
+      wash("#5a0614", "#a30f22", "#3a0410");
+      for (let k = 0; k < 5; k++) {
+        c.save();
+        c.translate(256, 330);
+        c.rotate((k - 2) * 0.27);
+        c.fillStyle = "#f6f0e2";
+        c.beginPath();
+        c.roundRect(-46, -290, 92, 140, 10);
+        c.fill();
+        c.lineWidth = 4;
+        c.strokeStyle = "#5a0614";
+        c.stroke();
+        c.fillStyle = k % 2 ? "#15151a" : "#c8102a";
+        c.translate(0, -220);
+        c.rotate(Math.PI / 4);
+        c.fillRect(-19, -19, 38, 38);
+        c.restore();
+      }
+    },
+    () => {
+      wash("#0a0530", "#2b0f6e", "#0a0530");
+      disc("#3d1d94", 256, 128, 118);
+      c.strokeStyle = "#ff5fc4";
+      c.lineWidth = 9;
+      c.stroke(new Path2D("M170 48 L342 48 L256 140 L256 214 M206 216 L306 216"));
+      shape("#39e0d0", [193, 74], [319, 74], [256, 140]);
+      disc("#ffb02e", 330, 44, 21);
+    },
+    () => {
+      wash("#1b0f4a", "#c22a68", "#ff9a3c");
+      disc("#ffe08a", 330, 168, 62);
+      c.fillStyle = "#12071f";
+      c.fillRect(0, 212, cell, 44);
+      shape("#12071f", [158, 216], [180, 216], [196, 96], [186, 94]);
+      for (let k = 0; k < 7; k++) {
+        const a = -Math.PI * (0.02 + 0.16 * k), x = 191 + 92 * Math.cos(a), y = 116 + 62 * Math.sin(a) + 14 * Math.abs(k - 3);
+        shape("#12071f", [191, 88], [(191 + x) / 2, (88 + y) / 2 - 22], [x, y], [(191 + x) / 2, (88 + y) / 2 - 4]);
+      }
+    },
+    () => {
+      wash("#07131f", "#0d3a5c", "#07131f");
+      for (let k = 0; k < 9; k++) {
+        c.fillStyle = `rgb(80 190 255 / ${0.12 + 0.07 * (k % 4)})`;
+        c.fillRect(((k * 137) % 300) - 40, 34 + k * 21, 230, 5);
+      }
+      shape("#ff4a2e", [96, 168], [104, 104], [130, 104], [150, 142], [214, 132], [246, 104], [282, 108], [312, 140], [440, 158], [470, 172], [470, 180], [96, 182]);
+      shape("#ffd9c8", [250, 112], [278, 114], [300, 138], [240, 138]);
+      for (const x of [150, 392]) {
+        disc("#0b0c10", x, 172, 34);
+        disc("#8b98a8", x, 172, 14);
+      }
+      c.fillStyle = "#dfeaf5";
+      c.fillRect(448, 180, 44, 7);
+    },
+  ];
+  pictures.forEach((draw, i) => {
+    c.save();
+    c.beginPath();
+    c.rect(i * cell, 3 * tall, cell, tall);
+    c.clip();
+    c.translate(i * cell, 3 * tall);
+    draw();
+    c.restore();
+  });
   const map = new T.CanvasTexture(image);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
@@ -168,7 +242,7 @@ const boards = [
   [4170, -28, 6, 18, 16, 11, 12, pink], [4260, 34, 7, 16, 26, 0, 5, red], [4340, -28, 7, 14, 24, 1, 15, violet], [4440, 34, 6, 18, 20, 7, 3, white],
   [4520, -29, 8, 16, 24, 2, 12, pink], [4700, -30, 7, 15, 20, 5, 14, amber], [4880, -29, 8, 18, 26, 3, 13, blue], [4990, 34, 6, 18, 30, 4, 15, amber],
   [5060, -31, 7, 22, 26, 11, 12, pink], [5150, 40, 6, 26, 24, 8, 9, red], [5190, -34, 5, 30, 30, 11, 8, pink], [5350, 34, 8, 20, 14, 10, 13, blue],
-  [5520, 32, 8, 18, 14, 6, 13, green], [5700, -30, 8, 16, 18, 1, 15, violet], [5900, 32, 8, 18, 12, 9, 8, white], [6040, 38, 7, 24, 12, 8, 11, red],
+  [5520, 32, 8, 18, 14, 6, 13, green], [5700, -30, 8, 16, 18, 1, 15, violet], [5900, 32, 8, 18, 12, 9, 8, white],
 ];
 // foot bridges cross the lap here. each one is a lit hall of glass with a screen towards the cars.
 const bridges = [[2573, 12], [3148, 9], [3563, 11], [4453, 8], [4568, 13], [5128, 9], [5283, 10], [5733, 11]];

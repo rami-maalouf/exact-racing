@@ -17,7 +17,7 @@ This licence covers the adapted files, and only these:
 - deck/survey/interlagos.js and deck/survey/interlagos-course.js
 - the other files whose name begins with interlagos in deck/survey and deck/circuits
 - everything in deck/circuits/interlagos and tools/interlagos
-- the tables with the word INTERLAGOS in logic/src/track.rs and logic/src/apex.rs, which a tool writes from them
+- logic/roads/interlagos.road and its packed copy deck/roads/interlagos.road, which a tool writes from them
 No technical measure keeps anyone from the rights that the licence gives.
 
 Changes: we traced the white lines and the control line, measured heights and crossfall from the laser points, smoothed

@@ -47,7 +47,9 @@ PLACES = {
     # web mercator stretches this place a little more to the north than to the east. shade: gantries, bridges and the pit building.
     "suzuka": {
         "frame": ((1.217574, 0.000025, 15199409.138), (-0.000103, 1.223109, -4142839.137)),
-        "shade": [(36, 46), (212, 252), (302, 326), (350, 374), (3380, 3390), (4407, 4417), (4521, 4531), (5334, 5352)],
+        "shade": [(36, 46), (212, 252), (302, 326), (336, 374), (3380, 3390), (4407, 4417), (4521, 4531), (5334, 5352), (5752, 5772)],
+        # the range that tarmac can have. in the deep shade of the pit building and of trees it is darker.
+        "tone": (0.5, 1.7),
     },
     # the frame of tools/survey.py. tone is the range that tarmac can have: deep shade is darker, a kerb or paint is brighter.
     "interlagos": {
@@ -285,7 +287,11 @@ if __name__ == "__main__":
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
     survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
-    wanted = sys.argv[2:] or [track["key"] for track in survey] + ["aurelia"]
+    wanted = sys.argv[2:] or [
+        # a circuit with a tool of its own, as tools/monaco/tarmac.py, is not made here.
+        *(k for k in (track["key"] for track in survey) if not (ROOT / f"tools/{k}/tarmac.py").exists()),
+        "aurelia",
+    ]
     for track in survey:
         if track["key"] not in wanted:
             continue

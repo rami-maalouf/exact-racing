@@ -11,6 +11,7 @@ import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
+import { fetchRoad, loaded, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
@@ -137,6 +138,13 @@ root.innerHTML = `
 document.body.append(root);
 const $ = (s) => root.querySelector(s);
 const test = (id) => document.querySelector('[data-testid="' + id + '"]');
+// what every picture needs from the page. a search for each of them, sixty times in a second, takes its time.
+const kept = new Map();
+function keep(name, find = $) {
+  let node = kept.get(name);
+  if (!node?.isConnected) kept.set(name, (node = find(name)));
+  return node;
+}
 const guest = raceBook(circuits);
 const signedIn = profile();
 let book = guest;
@@ -178,7 +186,7 @@ async function prepare(id, key = track.key) {
   const name = (asked = key + "/" + id);
   if (prepared !== name) prepared = undefined;
   try {
-    await (await renderer).prepare(id, key);
+    await Promise.all([renderer.then((view) => view.prepare(id, key)), fetchRoad(key)]);
     if (seq === prepareSeq) prepared = name;
   } catch (error) {
     // the loop asks again after a while.
@@ -189,18 +197,24 @@ async function prepare(id, key = track.key) {
 const picker = carPicker(root, options, prepare, choices);
 // a race, the account and the history need more than the page. a click on them counts as soon as that is there.
 const booted = () => ready;
-const able = () => ready && (raw || solo) && !picker.loading && prepared === track.key + "/" + options.model;
+const able = () =>
+  ready && (solo || state.circuit === track.key) && !picker.loading && prepared === track.key + "/" + options.model;
 const needs = { launch: able, watch: able, online: booted, account: booted, history: booted };
+// for the checks: resolves when all that this car can show on this circuit is prepared, also its seat.
+export async function settled() {
+  while (!able()) await new Promise(requestAnimationFrame);
+  await view.settled();
+}
 let wish,
   failed = "";
 
 // a page that writes the same again has to be laid out again.
 const set = (selector, value) => {
-  const node = $(selector);
+  const node = keep(selector);
   if (node.textContent !== String(value)) node.textContent = value;
 };
 const hide = (selector, value) => {
-  const node = $(selector);
+  const node = keep(selector);
   if (node.hidden !== value) node.hidden = value;
 };
 function record() {
@@ -450,6 +464,8 @@ function send(id) {
   test("world").focus({ preventScroll: true });
 }
 function act(id) {
+  // a chosen ghost waits together with its race. whoever does something else takes both back.
+  if (wish && wish !== id) pinned = undefined;
   wish = undefined;
   if (state.phase === "menu" && needs[id] && !needs[id]()) {
     // unlock web audio inside the original user gesture even when launch waits on warmup.
@@ -508,13 +524,13 @@ function act(id) {
     case "watch":
       if (options.sound) engine.start();
       if (solo) {
-        solo.launch(track.key, options, id === "watch");
+        solo.launch(road(track.key), options, id === "watch");
         document.activeElement?.blur();
         break;
       }
-      const model = test("selected-car");
-      model.value = options.model;
-      model.dispatchEvent(new Event("input", { bubbles: true }));
+      give("selected-car", options.model);
+      // a ghost can call from the finish line of one circuit straight to the grid of another.
+      if (state.circuit !== track.key) give("road", text(road(track.key)));
       test("venue-" + track.key).click();
       send(
         (id === "watch" ? "demo-" : "") +
@@ -591,12 +607,27 @@ garage.addEventListener("pointermove", (event) => {
 garage.addEventListener("lostpointercapture", (event) => {
   if (turning?.id === event.pointerId) turning = undefined;
 });
-function analog(held) {
-  const field = test("analog");
-  const value = options.setup.packet(held);
+// a hidden field of the page carries a value into the simulation.
+function give(name, value) {
+  const field = keep(name, test);
   if (!field || field.value === value) return;
   field.value = value;
   field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+const analog = (held) => give("analog", options.setup.packet(held));
+// the text of a road is long, and it would hold up the start of a race. so the simulation gets it in the garage, and it
+// stands on the chosen circuit before a race can begin.
+let going;
+function follow() {
+  if (state.circuit === track.key) {
+    if (going) give("road", "");
+    going = undefined;
+  } else if (raw && going !== track.key && loaded(track.key)) {
+    going = track.key;
+    test("venue-" + going).click();
+    give("road", text(road(going)));
+    test("menu").click();
+  }
 }
 function release() {
   online?.release();
@@ -685,8 +716,11 @@ function status(s) {
   }
   const phase = s.paused ? "paused" : s.phase;
   if (s.phase === "menu") {
-    if (options.model === "vector") options.model = selectedCar(new URL(location.href).searchParams.get("car"));
-    attempt = pinned = finishedRun = undefined;
+    // the simulation also speaks when it moves to another circuit, and then a chosen ghost and its car still wait.
+    if (previousPhase !== "menu") {
+      if (options.model === "vector") options.model = selectedCar(new URL(location.href).searchParams.get("car"));
+      attempt = pinned = finishedRun = undefined;
+    }
   } else if (s.online) {
     if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
   } else {
@@ -699,6 +733,8 @@ function status(s) {
   if (phase !== previousPhase) {
     // a pedal held on the grid must carry through the green light.
     if (phase !== "racing" || previousPhase !== "grid") release();
+    // the simulation has read the road once the cars stand on it. so much text would slow down every frame.
+    if (phase !== "menu") give("road", "");
     $("#loading").hidden = true;
     garage.hidden = phase !== "menu";
     if (garage.hidden) {
@@ -714,7 +750,7 @@ function status(s) {
     previousPhase = phase;
     choices();
   }
-  if ($("#hud").hidden) return;
+  if (keep("#hud").hidden) return;
   const c = s.cars[0];
   set("#turn", trackLocation(track, c.s));
   hide("#takeover", !s.auto);
@@ -744,16 +780,16 @@ function status(s) {
   hide("#target", !showTarget);
   if (showTarget) {
     set("#target", "Target  " + Math.round(point[2] * 3.6) + " km/h");
-    $("#target").classList.toggle("over", c.speed > point[2] + 1);
+    keep("#target").classList.toggle("over", c.speed > point[2] + 1);
   }
   set("#speed", Math.round(Math.hypot(c.speed, c.lateral) * 3.6));
   set("#gear", c.gear === 0 ? "R" : c.gear);
   hide("#direction", s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5);
   set("#direction", c.gear === 0 ? "Drive" : "Reverse");
-  $(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
+  keep(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
   if (options.setup.live) live(c, vehicleId(s), performance.now());
-  $(".pedals i").style.transform = "scaleX(" + c.brake + ")";
-  $(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
+  keep(".pedals i").style.transform = "scaleX(" + c.brake + ")";
+  keep(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";
   set("#lights", s.countdown || (s.time < 0.85 ? "Go" : ""));
   dots.forEach((dot, i) => {
     const car = s.cars[i];
@@ -770,7 +806,7 @@ function status(s) {
 let raw;
 function syncState() {
   if (online?.playing) return;
-  const incoming = solo?.frame ?? test("race-state")?.textContent;
+  const incoming = solo?.frame ?? keep("race-state", test)?.textContent;
   if (incoming && incoming !== raw) {
     previous = state;
     state = readFrame(incoming);
@@ -936,7 +972,7 @@ function queue(now) {
 
 // a lamp lights at the moment at which you hear the electronics and feel them in the triggers.
 function lamps(car) {
-  if (!car?.ride || $("#hud").hidden) return;
+  if (!car?.ride || keep("#hud").hidden) return;
   const { brake, gas } = car.ride.help, work = [brake, gas, 5 * car.esc];
   $(".lamps").childNodes.forEach((lamp, i) => lamp.classList.toggle("on", work[i] > 0.2));
 }
@@ -961,6 +997,7 @@ function tick(now) {
     if (solo && state.phase !== "finished") solo.advance(dt, held);
     if (!solo && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
     syncState();
+    if (!solo && state.phase === "menu") follow();
     if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
   }
   if (wish && needs[wish]()) act(wish);

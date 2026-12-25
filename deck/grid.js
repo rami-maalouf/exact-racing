@@ -1,5 +1,6 @@
 import { readChassis, words as chassis } from "./chassis.js";
 import { vehicle, vehicleId } from "./models.js";
+import { lay, nameOf } from "./roads.js";
 
 // shared by the room and browser. only the room accepts controls over the
 // network. all clients receive the same compact, resumable physics snapshot.
@@ -30,12 +31,13 @@ export function acknowledged(frame, slot) {
   return frame[base(slot) + 28];
 }
 
-export function grid(module, circuit, formula, count, model = vehicleId({ formula })) {
+// the road is the file of a circuit in deck/roads, unpacked.
+export function grid(module, road, formula, count, model = vehicleId({ formula })) {
   if ((model === "formula") !== formula) throw Error("Invalid class");
-  const venue = courses.indexOf(circuit);
-  if (venue < 0 || !Number.isInteger(count) || count < 2 || count > 4) throw Error("Invalid grid");
+  if (!Number.isInteger(count) || count < 2 || count > 4) throw Error("Invalid grid");
+  const circuit = nameOf(road);
   const sim = new WebAssembly.Instance(module).exports;
-  const ptr = sim.grid(venue, vehicle(model).index, count);
+  const ptr = sim.grid(lay(sim, road), vehicle(model).index, count);
   const words = base(count);
   const frame = () => new Float32Array(sim.memory.buffer, ptr, words);
 

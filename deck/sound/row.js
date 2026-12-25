@@ -27,8 +27,8 @@ const car = [
 // one tyre: share of its grip in use, weight, what it stands on, teeth of the kerb that it
 // has passed, and one blow with its age at the end of the frame in seconds.
 const tyre = ["use", "load", "kerb", "deep", "gravel", "grass", "teeth", "blow", "ago"];
-// another car: metres to the right and ahead of the ear, and which way it points.
-const rival = ["right", "ahead", "turn", "rpm", "throttle", "gear", "speed", "use", "loose", "bang", "bangAgo"];
+// another car: metres to the right, ahead and above the ear, and which way it points.
+const rival = ["right", "ahead", "up", "turn", "rpm", "throttle", "gear", "speed", "use", "loose", "bang", "bangAgo"];
 
 export const own = index(car, 0);
 export const tyres = [0, 1, 2, 3].map((i) => index(tyre, car.length + i * tyre.length));

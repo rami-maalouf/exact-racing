@@ -120,13 +120,13 @@ export function yachts(ctx) {
   const dice = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const kinds = [sail(), motor(1), motor(2), motor(3), motor(4)].map((shape) => ({ shape, boats: [] }));
   const lay = (x, z, east, south, long) => {
-    const kind = long < 18 ? (dice() < 0.5 ? 0 : 1) : long < 27 ? 2 : long < 50 ? 3 : 4;
+    const kind = long < 18 ? (dice() < 0.5 ? 0 : 1) : long < 27 ? 2 : long < 50 ? (dice() < 0.35 ? 2 : 3) : dice() < 0.4 ? 3 : 4;
     kinds[kind].boats.push({ x, z, turn: Math.atan2(-east, -south), long });
   };
   for (const [ax, az, bx, bz, east, south, count, usual] of berths) {
     const way = Math.hypot(east, south);
     for (let i = 0; i < count; i++) {
-      const t = (i + 0.5) / count, long = usual * (0.82 + 0.36 * dice()), out = long / 2 + 1.5;
+      const t = (i + 0.5) / count, long = usual * (0.7 + 0.45 * dice()), out = long / 2 + 1.5;
       lay(ax + (bx - ax) * t + (east / way) * out, az + (bz - az) * t + (south / way) * out, east + 0.05 * (dice() - 0.5), south, long);
     }
   }
@@ -138,12 +138,13 @@ export function yachts(ctx) {
     boats.forEach(({ x, z, turn, long }, i) => {
       spot.position.set(x, SEA, z);
       spot.rotation.set(0, turn, 0);
-      spot.scale.setScalar(long);
+      // no two owners order the same ship.
+      spot.scale.set(long * (0.9 + 0.2 * dice()), long * (0.86 + 0.3 * dice()), long);
       spot.updateMatrix();
       mesh.setMatrixAt(i, spot.matrix);
       // most are white, some grey or dark blue.
       const luck = dice();
-      mesh.setColorAt(i, luck < 0.86 ? tint.setScalar(0.92 + 0.08 * dice()) : luck < 0.94 ? tint.setRGB(0.42, 0.46, 0.5) : tint.setRGB(0.1, 0.14, 0.24));
+      mesh.setColorAt(i, luck < 0.66 ? tint.setScalar(0.9 + 0.1 * dice()) : luck < 0.8 ? tint.setRGB(0.95, 0.88, 0.76) : luck < 0.91 ? tint.setRGB(0.42, 0.46, 0.5) : tint.setRGB(0.1, 0.14, 0.24));
     });
     mesh.computeBoundingSphere();
     mesh.matrixAutoUpdate = false;

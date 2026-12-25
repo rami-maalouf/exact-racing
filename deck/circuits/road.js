@@ -7,10 +7,11 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.6, 0.53, 0.43], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
 
-// a place can have a street of its own: glsl for its paint, and for the light under a roof.
-function surface({ track, texture, land, mirror, paintwork, street = { head: "", paint: "", light: "" } }) {
+// a place can have a street of its own: glsl for its paint, and for the light under a roof. and it can paint
+// its kerbs and the ground behind them: glsl, and the pictures that it reads.
+function surface({ track, texture, land, mirror, paintwork, coat = {}, street = { head: "", paint: "", light: "" } }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -23,6 +24,7 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
       lap: { value: track.length },
       turns: { value: Math.round(track.length / 82) },
       gravel: { value: new T.Vector3(...quarry[track.key]) },
+      ...coat.uniforms,
       // the lights beside a street at night, see deck/circuits/vegas/signs.js.
       ...(mirror && { mirror: { value: mirror } }),
       // the painted fields beside the bends, see deck/circuits/interlagos/paint.js.
@@ -74,6 +76,13 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
       float across(float d,float r) { return stripe(d,r,wide); }
       float along(float s,float r) { return stripe(s,r,far); }
       float beyond(float d) { return clamp(.5+d/wide,0.,1.); }
+      // how many of the beds nobody drove through.
+      #ifdef SUZUKA
+        #define FRESH .85
+      #else
+        #define FRESH .45
+      #endif
+      ${coat.head ?? ""}
       ${street.head}
       // a bed of gravel. rakes leave furrows along the road, the ground below has soft
       // waves, and cars that came off have ploughed through it. at holds the metres along
@@ -81,12 +90,16 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
       vec3 bedding(vec2 at,float tone,out vec2 lean) {
         float path=(at.x-3.*at.y)/29.,id=floor(path);
         vec2 luck=fract(sin(id*vec2(12.99,78.23))*43758.5);
-        float wheel=abs(abs((path-id-.3-.4*luck.x)*9.2)-.82),ploughed=step(.45,luck.y);
+        float wheel=abs(abs((path-id-.3-.4*luck.x)*9.2)-.82),ploughed=step(FRESH,luck.y);
         float rut=ploughed*(1.-smoothstep(.12,.24+wide,wheel));
         float heap=ploughed*(1.-smoothstep(.24,.5+wide,wheel))-rut;
         float furrow=(at.y+.3*sin(at.x*.19)+.1*sin(at.x*.7+at.y*2.))*14.;
         lean=.16*vec2(sin(at.x*.8+1.7*sin(at.y*.5)),cos(at.y*.9+1.3*sin(at.x*.27)));
         lean.y+=(.22+.16*sin(at.x*.13+at.y*.9))*cos(furrow)*(1.-smoothstep(.1,.35,wide))*(1.-rut);
+        #ifdef SUZUKA
+          // photographs show its beds level, and rolled for the race.
+          lean*=.3;
+        #endif
         return gravel*tone*(1.-.45*rut+.2*heap)*(.3+.7*smoothstep(0.,.16,at.y));
       }
       float segment(vec2 p,vec2 a,vec2 b) {
@@ -277,6 +290,10 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
             float rib=sin(tooth)*sharp;
             float block=fract(sin(floor(s*.5+.5)*12.99)*43758.5);
             vec3 slab=mix(coat,red,clamp(.5-(abs(mod(s,4.)-3.)-1.)/far,0.,1.));
+            #ifdef MONTREAL
+              // short blocks, about a metre each.
+              slab=mix(coat,red,clamp(.5-(abs(mod(s,2.2)-1.65)-.55)/far,0.,1.));
+            #endif
             slab=mix(concrete,slab,step(.5,finish.y));
             #ifdef SPA
               // the red outside bead caps the concrete blocks at the gravel traps.
@@ -302,6 +319,7 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
               slab=mix(slab,yellow,clamp(.5-(abs(mod(s,8.)-5.)-1.)/far,0.,1.));
               slab=mix(concrete,slab,step(.5,finish.y));
             #endif
+            ${coat.kerb ?? ""}
             lit=mix(slab,concrete,.75*chip)*(.8+.2*rock.z)*(.86+.2*block+.05*rib)*(1.-.7*joint)*(1.-.6*scuff);
             lit=mix(lit,vec3(.15,.12,.08),.55*smoothstep(.72,1.,u));
             lean.x=.2*cos(tooth)*sharp;
@@ -359,9 +377,35 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
               vec4 field=texture2D(paintwork,vec2(s/lap,d<0.?.25:.75));
               runoff=mix(runoff,green,beyond(x-field.r)*beyond(field.g-x));
               runoff=mix(runoff,vec3(.012,.1,.42),beyond(x-field.b)*beyond(field.a-x));
+            #elif defined(MONTREAL)
+              // no paint beside the lap: the tarmac ends a hand behind the line. the wide places are older and paler,
+              // and new and nearly black at the hairpin. bright bars lie behind the kerbs of the slow corners.
+              float width=verge.x-strip.z-kerb;
+              runoff=width>.6?mix(runoff*.86,runoff*.42,step(2660.,s)*step(s,2790.)*step(d,0.)):colour;
+              if(kerb>.2) {
+                vec3 orange=vec3(.7,.3,.03);
+                bool bar=d<0.?s>2058.&&s<2080.||s>3929.&&s<3950.:s>3901.&&s<3918.;
+                if(bar) runoff=mix(runoff,orange,1.-beyond(outside-.95));
+                if(d<0.&&s>1240.&&s<1300.) runoff=mix(red*.8,runoff,smoothstep(.97,1.,outside/width));
+              }
+              // concrete without a joint to the wall.
+              if(d<0.?s>3214.&&s<3480.:s>2110.&&s<2419.) runoff=mix(runoff,concrete*1.1,.62);
+              // new in 2026: a blue line behind the white one where turn 2 ends, and a wide pair of them after turn 14.
+              if(d<0.?s>480.&&s<556.:s>4033.&&s<4118.) {
+                float pale=d<0.?0.:.2;
+                runoff=mix(vec3(.03,.1,.42),runoff,beyond(outside-pale-.28));
+                runoff=mix(white*.85,runoff,beyond(outside-pale));
+              }
+              // a red field with white borders parts the road from the way out of the pits.
+              if(d<0.&&s>61.&&s<190.) {
+                float field=s<120.?3.1:s<140.?mix(3.1,8.,(s-120.)/20.):s<160.?mix(8.,3.7,(s-140.)/20.):mix(3.7,0.,(s-160.)/30.);
+                runoff=mix(white*.85,runoff,beyond(outside-field));
+                runoff=mix(red*.8,runoff,beyond(outside-field+.16));
+              }
             #else
               runoff=green;
             #endif
+            ${coat.ground ?? ""}
             if (start>0.&&d*PITS>0.&&dist<300.&&dist>-58.) runoff=colour;
             lit=mix(runoff,concrete*.6,.8*(1.-smoothstep(.35,.95,plate.z+.5*used.b-.25)))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
             polish=.3;
@@ -372,6 +416,10 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
             // the mower goes up and down the road, and each way lays the blades over.
             float way=sin(rim*3.14159*floor(room/1.6)/max(1.6,room));
             grass*=1.+.11*clamp(way*1.6/max(wide,.2),-1.,1.);
+            #ifdef MONTREAL
+              // the strips along the walls are thin and full of weeds and dust.
+              grass=mix(grass,vec3(.165,.145,.095)*(.55+.6*tips.g),(.25+.6*smoothstep(.35,.7,used.b))*(1.-smoothstep(2.4,7.,room)));
+            #endif
             // roots, dry stalks and soil show where the grass ends.
             grass=mix(grass,vec3(.15,.112,.06)*(.45+.55*tips.g),.85-.85*smoothstep(0.,.22,rim));
             lit=grass;relief=.5;polish=.6;
@@ -557,28 +605,48 @@ const nets = {
   spa: (s) => s < 1520 || (s > 2130 && s < 3440) || s > 5960,
   spielberg: (s) => s < 1510 || s > 2080,
   silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
-  suzuka: (s) => s < 1510 || s > 2080,
+  // every photograph of the lap shows these posts.
+  suzuka: () => true,
   interlagos: (s) => s < 700 || (s > 1040 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
-  austin: (s) => s < 1510 || s > 2080,
-  montreal: (s) => s < 1510 || s > 2080,
+  // the laser points of 2017 have them here, first on the left and then on the right.
+  austin: (s, side) =>
+    (side < 0
+      ? [[0, 608], [714, 896], [1080, 1280], [1400, 1480], [1796, 1880], [2942, 2962], [3166, 3760], [3818, 4004], [4114, 4198], [4386, 4478], [5068, 5300], [5418, 5514]]
+      : [[0, 1212], [1336, 1394], [1412, 1730], [1860, 1890], [1928, 2576], [2610, 3784], [3866, 3936], [4152, 4244], [4306, 4360], [4384, 5056], [5240, 5348], [5472, 5514]]
+    ).some(([from, to]) => s >= from && s < to),
 };
 const walls = {
   spa: (s) => s < 300 || (s > 517 && s < 1024),
   spielberg: (s) => s < 300,
   silverstone: (s) => s < 385 || (s > 2640 && s < 3005),
   interlagos: (s) => s < 355 || s > 4140,
+  austin: (s) => s < 424 || s > 5396,
+};
+// where cushions stand before a wall that lies far from the road. a circuit without a row has them at all of these walls.
+const soft = {
+  // at the end of each straight. everywhere else photographs show bare steel.
+  austin: (s, side) =>
+    (side < 0 ? [[1560, 1652], [4900, 4960]] : [[604, 724], [2560, 2690], [3776, 3868], [4286, 4372], [5036, 5114], [5336, 5426]])
+      .some(([from, to]) => s >= from && s < to),
 };
 
 // inside its bowl interlagos has no fence, so a driver sees the rest of the lap over the rails.
 const open = { interlagos: (s, left) => (left && s > 330 && s < 3990) || (s > 1900 && s < 3230) };
 
+// how the fence and the walls of a street circuit look: the colour of the posts, how many metres from one to the next,
+// how long a block of the tyres has one colour, and how much rubber and dirt the concrete wears.
+const fences = { montreal: { post: 0xa7afb2, arm: 0x9da6aa, every: 2, block: 2, wall: 0xc6c5bf, wear: 0.35 } };
+const plain = { post: 0x47505a, arm: 0x404b58, every: 3, block: 6, wall: 0xb7b6b0, wear: 1 };
+
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, texture, turn, decks = [] } = ctx;
+  const { track, spa, beam, quad, paint, texture, turn, decks = [], signs } = ctx;
+  const striped = signs?.striped ?? (() => true);
   // concrete stands round the lap of some street circuits, and a fence on the walls of all of them.
   const concrete = track.street,
-    fenced = concrete || !!ctx.street;
+    fenced = concrete || !!ctx.street,
+    look = fences[track.key] ?? plain;
   const worn = (map, color = 0xffffff) =>
-    weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
+    weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"), look.wear);
   const steel = worn(panel(864, 144, zinc));
   const net = new T.MeshBasicMaterial({
     map: panel(768, 384, wires),
@@ -596,7 +664,7 @@ export async function barriers(ctx) {
   }));
   const base = paint(0x444a43),
     cap = paint(0x9c9fa3),
-    pit = worn(wallTexture(false), 0xb7b6b0);
+    pit = worn(wallTexture(false), look.wall);
   const p = track.points;
   const up = new T.Vector3(0, 1, 0);
   for (let i = 0; i < p.length; i++) {
@@ -618,9 +686,10 @@ export async function barriers(ctx) {
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||
-        nets[track.key]?.(s);
+        nets[track.key]?.(s, sign);
       const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
-      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
+      const far = !pits && (edge.gravel > 0.5 || edge.wall > 15) && (soft[track.key]?.(s, sign) ?? true),
+        cushion = far && cushions[striped(s, sign) ? Math.floor(s / look.block) % 2 : 0];
       const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
@@ -642,14 +711,14 @@ export async function barriers(ctx) {
         const end = onRoad(b, sign * (next.wall + 0.48), top);
         const height = pits ? 1.72 : 2.98;
         quad(net, foot, end, lift(end, height), lift(foot, height), s / 6, 0, track.step / 6, 1, 410);
-        if (i % 3 === 0) {
-          beam(foot, lift(foot, height + 0.07), 0.105, 0x47505a, false, 390);
+        if (i % look.every === 0) {
+          beam(foot, lift(foot, height + 0.07), 0.105, look.post, false, 390);
           if (!pits)
             beam(
               lift(foot, height),
               onRoad(a, sign * edge.wall, top + height + 0.67),
               0.08,
-              0x404b58,
+              look.arm,
               false,
               270,
             );

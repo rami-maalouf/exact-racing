@@ -60,6 +60,9 @@ broad, fine = smooth(edges, 25), smooth(edges, 6)
 turn = np.unwrap(np.arctan2(*np.gradient((broad[:, :2] + broad[:, 2:]) / 2, axis=0).T))
 corner = np.clip(smooth(abs(np.gradient(turn)) / 2, 12) / 0.0035 - 0.4, 0, 1)[:, None]
 edges = broad + (fine - broad) * smooth(corner, 10)
+# the smoothing pulls the points of a bend together, so divide the line once more.
+for _ in range(3):
+    edges, length = ring((edges[:, :2] + edges[:, 2:]) / 2, edges, n)
 centre = (edges[:, :2] + edges[:, 2:]) / 2
 half = smooth(np.linalg.norm(edges[:, 2:] - edges[:, :2], axis=1) / 2, 10)
 way = np.roll(centre, -2, 0) - np.roll(centre, 2, 0)

@@ -130,7 +130,7 @@ export async function build(ctx, [land, houses, forest, bodies]) {
     range: 0,
     roofs: { map: pictures.near, box: [near[0], near[1], 1 / width / near[2], 1 / height / near[2]] },
   });
-  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);
   return (time, camera, state) => {
     show(camera);
     water(time);

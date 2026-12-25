@@ -26,7 +26,7 @@ const text = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
 
 // a row is [style, tone, flags, foot, top, x, z, ...] in tenths of a metre.
 const tones = [[238, 228, 206], [244, 240, 230], [234, 218, 190], [238, 220, 202], [228, 200, 178], [246, 243, 236], [222, 216, 206], [240, 232, 204]];
-const house = (styles) => ([style, tone, flags, base, top, ...ring]) => ({
+const house = (styles, road) => ([style, tone, flags, base, top, ...ring]) => ({
   plan: Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
   base: base / 10,
   top: top / 10,
@@ -34,6 +34,7 @@ const house = (styles) => ([style, tone, flags, base, top, ...ring]) => ({
   tone: tones[tone % tones.length],
   shops: !!(flags & 1),
   detail: !!(flags & 2),
+  far: !road.some((p) => Math.hypot(p.x - ring[0] / 10, p.z - ring[1] / 10) < 180),
 });
 
 // the laser knows where a tree stands and how tall it is, but not its kind. palms line the port, and pines and oaks the hill.
@@ -63,7 +64,7 @@ export async function build(ctx, land) {
   await turn();
   yachts(ctx);
   await turn();
-  const houses = [...text(parts.houses).map(house(styles)), ...garages(ctx)];
+  const houses = [...text(parts.houses).map(house(styles, ctx.track.points.filter((_, i) => i % 10 === 0))), ...garages(ctx)];
   await blocks(ctx, houses, { range: 0, roofs: { map: pictures.near, box: near } });
   await turn();
   const grow = await flora(scene, land.plants, [...grove(parts.trees, Object.keys(land.plants.kinds))], turn);

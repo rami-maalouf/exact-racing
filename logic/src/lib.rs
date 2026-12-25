@@ -2,11 +2,6 @@ use exact_game::*;
 use std::fmt::Write;
 
 mod advice;
-#[expect(
-    clippy::excessive_precision,
-    reason = "the generated lateral offsets use a uniform precision in metres"
-)]
-mod apex;
 mod chassis;
 #[cfg(test)]
 mod circuits;
@@ -23,16 +18,10 @@ mod models;
 mod pilot;
 mod road;
 mod road_data;
-#[expect(
-    clippy::excessive_precision,
-    clippy::approx_constant,
-    reason = "the generated survey preserves web geometry, including widths of 6.28 metres"
-)]
 mod track;
 mod vehicle;
 
 use chassis::Aids;
-use course::Circuit;
 use models::Model;
 use vehicle::{Car, Controls};
 
@@ -47,6 +36,9 @@ pub struct Options {
     pub restart: bool,
     pub playing: bool,
     pub circuit: String,
+    // the file of its road as text. the page gives it once, before the first race on a circuit.
+    #[live]
+    pub road: String,
     pub trial: bool,
     pub formula: bool,
     pub vehicle: String,
@@ -128,7 +120,11 @@ pub struct Race {
 
 impl Race {
     pub fn grid(o: &Options) -> Self {
-        let course = Circuit::named(&o.circuit);
+        if track::named(&o.circuit).is_none() && !o.road.is_empty() {
+            track::lay(&track::unpack(&o.road));
+        }
+        // a race on a circuit without its road is on the coast, and the page follows it there.
+        let course = track::named(&o.circuit).unwrap_or_else(track::coast);
         let spec = Model::choice(o.formula, &o.vehicle).spec();
         let slot = |row, side| field::grid_car(course, spec, row, side);
         let cars = if o.trial {

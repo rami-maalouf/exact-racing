@@ -35,6 +35,8 @@ async function open(url, mobile = false) {
   await connectGamepad(page);
   page.on("pageerror", e => errors.push(e.message));
   page.setDefaultTimeout(20000);
+  // the local copy of the hosting needs its time for all files when the machine is full.
+  page.setDefaultNavigationTimeout(60000);
   await page.goto(url.href);
   await page.waitForSelector("#garage", { timeout: 45000 });
   return page;

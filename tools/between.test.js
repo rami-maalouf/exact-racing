@@ -1,16 +1,18 @@
 import { expect, test } from "bun:test";
 import { between } from "../deck/between.js";
 import { readFrame } from "../deck/chassis.js";
+import { fetchRoad } from "../deck/roads.js";
 import { soloGame } from "../deck/solo.js";
 import { circuit, position } from "../deck/track.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
 const spa = circuit("spa");
+const road = await fetchRoad("spa");
 
 // one demonstration drive, seen by a screen of its own rate from the start to the first corner.
 function watch(hz, seconds, jitter = 0) {
   const game = soloGame(wasm), at = between(), seen = [];
-  game.launch("spa", { model: "gt3", trial: true }, true);
+  game.launch(road, { model: "gt3", trial: true }, true);
   let seed = 11;
   for (let i = 0; i < seconds * hz; i++) {
     seed = (seed * 48271) % 2147483647;

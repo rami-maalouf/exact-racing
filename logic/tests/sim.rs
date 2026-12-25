@@ -11,6 +11,20 @@ fn start(formula: bool, trial: bool, automatic: bool) -> Options {
     }
 }
 
+// the road of a circuit as the page gives it: the file as text, with three bytes in four letters.
+fn road(key: &str) -> String {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../logic/roads/");
+    let file = std::fs::read(format!("{folder}{key}.road")).unwrap_or_default();
+    let letters = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let text = file.chunks(3).flat_map(|three| {
+        let bits = (0..3).fold(0, |bits, i| {
+            bits << 8 | three.get(i).map_or(0, |&b| b as usize)
+        });
+        (0..=three.len()).map(move |i| letters[bits >> (18 - 6 * i) & 63] as char)
+    });
+    text.collect()
+}
+
 fn state(sim: &Sim<ExactRacing>) -> exact_game::Ref<'_, Race> {
     sim.world().resource::<Race>()
 }
@@ -149,6 +163,7 @@ fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
         ("unknown", 0.),
     ] {
         options.circuit = key.into();
+        options.road = road(key);
         options.restart = !options.restart;
         sim.bind(&options.values(), None).unwrap();
         assert_eq!(state(&sim).ticks, 0);
@@ -167,10 +182,21 @@ fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
 
 #[test]
 fn every_grand_prix_grid_can_pass_a_stalled_player() {
-    for key in ["spa", "spielberg", "vegas", "silverstone", "suzuka", "interlagos", "austin", "montreal"] {
+    for key in [
+        "spa",
+        "spielberg",
+        "vegas",
+        "monaco",
+        "silverstone",
+        "suzuka",
+        "interlagos",
+        "austin",
+        "montreal",
+    ] {
         for formula in [false, true] {
             let mut options = start(formula, false, false);
             options.circuit = key.into();
+            options.road = road(key);
             let mut sim = Sim::<ExactRacing>::new(options).unwrap();
             sim.run(395_000.);
             let race = state(&sim);

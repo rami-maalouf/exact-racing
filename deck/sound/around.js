@@ -103,11 +103,14 @@ const places = {
     cuts: [0, 0, 0],
   },
   montreal: {
-    pit: [[-290, 80]],
-    bridges: [1930, 2556, 2855],
-    woods: [[430, 730], [860, 1230], [1420, 1900], [2150, 2540], [2900, 3860]],
+    pit: [[-303, 61]],
+    // two foot bridges and the high road bridge. the beams of steel tubes hold no sound.
+    bridges: [483, 1930, 2240],
+    woods: [[430, 1230], [1310, 1990], [2110, 2450]],
     people: [
-      [-300, 100, 16], [120, 230, 30], [260, 400, 40], [2560, 2790, -22], [2600, 2690, 22], [3960, 4060, 16],
+      [-54, 7, 21], [8, 92, 22], [20, 262, -44], [186, 240, 24], [336, 368, -51], [378, 424, -36], [2140, 2168, -36],
+      [2483, 2515, 26], [2619, 2687, -17], [2695, 2716, -93], [2719, 2785, -26], [2725, 2821, -55], [2909, 2979, -23],
+      [2969, 3019, 22], [3885, 3930, 26],
     ],
     cuts: [0, 0, 0],
   },
@@ -143,9 +146,10 @@ export function around(track, car, out) {
   out.stone = Math.max(pit, clamp(6 * (left + right), 0, 0.6));
   out.wood = wood;
   out.roof = smooth(clamp(roof, 0, 1));
-  // a steel rail gives back a part, the wall of the pits nearly everything.
-  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3) + (track.pits < 0 ? 0.5 * pit : 0);
-  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + (track.pits > 0 ? 0.5 * pit : 0);
+  // a steel rail gives back a part, the wall of the pits nearly everything. low concrete stands between them.
+  const [rail, wall] = track.street ? [0.68, 0.24] : [0.42, 0.5];
+  out.hardL = rail - 0.2 * wood + clamp(4 * left, 0, 0.3) + (track.pits < 0 ? wall * pit : 0);
+  out.hardR = rail - 0.2 * wood + clamp(4 * right, 0, 0.3) + (track.pits > 0 ? wall * pit : 0);
   // the posts of the fence stand four metres apart.
   out.post = (s / 4) % 256;
   out.crowdL = Math.sqrt(left);

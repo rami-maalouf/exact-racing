@@ -65,7 +65,7 @@ export function bleacher(ctx, people, p) {
   }
   const incline = -Math.atan(rise / tread);
   const width = depth / Math.cos(incline);
-  block(p, -depth / 2, 0, (height + level) * 0.5 - 0.98, width, 0.49, length + 0.17, 0x767c80, incline, 930);
+  block(p, -depth / 2, 0, (height + level) * 0.5 - 0.98, width, 0.49, length + 0.17, p.below ?? 0x767c80, incline, 930);
   block(p, -depth, 0, level - 0.35, 0.17, 1.61, length, silver);
   block(p, 0.04, 0, height - 0.78, 0.24, 0.68, length, silver);
   for (const y of [0.41, 1.05]) block(p, 0, 0, height + y, 0.065, 0.07, length, iron);
@@ -96,13 +96,9 @@ export function bleacher(ctx, people, p) {
   if (p.roof) roof(ctx, p, length, depth, top, p.roof);
 }
 
-const models = new Map();
-
 export async function loadStand(key) {
-  const { name } = sites[key];
-  if (models.has(name)) return;
-  const file = new URL("./" + name + ".glb", import.meta.url).href;
-  models.set(name, (await new T.GLTFLoader().loadAsync(file)).scene);
+  const file = new URL("./" + sites[key].name + ".glb", import.meta.url).href;
+  return (await new T.GLTFLoader().loadAsync(file)).scene;
 }
 
 function featureStand(ctx, people) {
@@ -116,7 +112,7 @@ function featureStand(ctx, people) {
     const back = { ...p, h: p.h + Math.PI };
     ctx.sign(back, 14.38, -46.077, 23.07, 8.74, 1.75, title);
   }
-  const model = models.get(p.name).clone();
+  const model = ctx.stand;
   model.position.set(p.x, p.y, p.z);
   model.rotation.y = -p.h;
   model.traverse((obj) => {

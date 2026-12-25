@@ -52,7 +52,7 @@ export async function build(ctx, bodies) {
     approaches: [[290, -1, 150], [1570, -1, 150], [2230, 1, 100], [2715, -1, 150], [3970, 1, 200], [5170, 1, 200], [6000, -1, 150]],
     panels: [[-150, 262, 1, 0], [600, 690, -1, 1], [860, 1180, 1, 2], [1280, 1540, -1, 3], [2300, 2620, -1, 4], [3300, 3700, 1, 0], [4100, 4500, -1, 1], [4600, 5000, 1, 2], [5450, 5950, -1, 4]],
   };
-  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);
   return (time, camera) => {
     watch(time, camera.position);
     wall.time.value = time;

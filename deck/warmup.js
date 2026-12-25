@@ -15,6 +15,24 @@ export function warmup(renderer, target) {
   const shadersOf = (material) => [...(renderer.properties.get(material).programs?.values() ?? [])];
   const built = (material) => shadersOf(material).every((shader) => shader.isReady());
 
+  // three.js makes an empty place on the chip and then puts the picture in. with srgb colours that stops the page for
+  // 40 ms in chromium, and the chip as long in safari. a place that is made from its picture needs a tenth of it.
+  const { texStorage2D, texSubImage2D } = gl;
+  let empty;
+  gl.texStorage2D = (...ask) => {
+    if (ask[0] === gl.TEXTURE_2D && ask[2] === gl.SRGB8_ALPHA8) empty = ask;
+    else texStorage2D.apply(gl, ask);
+  };
+  gl.texSubImage2D = (...ask) => {
+    const [side, level, , , format, type, picture] = ask;
+    if (empty && ask.length === 7) gl.texImage2D(side, level, gl.SRGB8_ALPHA8, format, type, picture);
+    else {
+      if (empty) texStorage2D.apply(gl, empty);
+      texSubImage2D.apply(gl, ask);
+    }
+    empty = undefined;
+  };
+
   // the work goes in slices. a picture on the screen comes first: it opens the next slice when it is drawn. without one
   // the slices are longer and follow each other. a slice of zero holds all work back.
   let slice = 12,
@@ -145,6 +163,17 @@ export function warmup(renderer, target) {
     }
   }
 
+  // every change of the shader sends its pictures and its numbers again. so the materials of one shader share a place in
+  // the order of the draws: that of the first of them.
+  const places = new WeakMap();
+  function gather(material) {
+    const { currentProgram: shader } = renderer.properties.get(material);
+    if (!shader) return;
+    if (!places.has(shader)) places.set(shader, { id: material.id });
+    material.place = places.get(shader);
+    material.place.id = Math.min(material.place.id, material.id);
+  }
+
   function sketch({ group, some, fresh }) {
     if (!queue.includes(group)) return;
     sent ||= fresh;
@@ -168,7 +197,10 @@ export function warmup(renderer, target) {
     }
     set(renderer, "autoClear", false);
     on(target, () => renderer.render(group.scene, eye));
-    for (const object of some) object.layers.disable(spare);
+    for (const object of some) {
+      object.layers.disable(spare);
+      materialsOf(object).forEach(gather);
+    }
     for (const back of undo.reverse()) back();
   }
 

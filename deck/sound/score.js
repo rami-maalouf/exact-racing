@@ -83,6 +83,7 @@ export function score() {
       const x = there.x - here.x + sn * behind, z = there.z - here.z - cs * behind;
       row[at.right] = cs * x + sn * z;
       row[at.ahead] = sn * x - cs * z;
+      row[at.up] = there.y - here.y;
       row[at.turn] = Math.atan2(Math.sin(other.h - c.h), Math.cos(other.h - c.h));
       row[at.throttle] = clamp(other.throttle ?? 0, 0, 1);
       row[at.gear] = other.gear;

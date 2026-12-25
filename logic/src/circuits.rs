@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
+use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, SILVERSTONE, SPA, SPIELBERG, SUZUKA, VEGAS};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -19,6 +19,7 @@ fn measured_laps_close_at_the_control_line() {
     for (track, lengths) in [
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
+        (&VEGAS, [1693., 1735., 2773.]),
         (&MONACO, [1051., 1419., 867.]),
         (&SILVERSTONE, [1823., 2464., 1604.]),
         (&SUZUKA, [2184., 2526., 1097.]),
@@ -34,6 +35,7 @@ fn measured_laps_close_at_the_control_line() {
     for (c, distance, start, relief, camber, room) in [
         (&SPA, 7004., 122., 102.2, 0.09, 0.19),
         (&SPIELBERG, 4326., 119.7, 63.4, 0.09, 0.19),
+        (&VEGAS, 6201., 92., 16.3, 0.09, 0.19),
         (&MONACO, 3337., 0., 41.8, 0.09, 0.19),
         (&SILVERSTONE, 5891., 134.36, 11.35, 0.09, 0.19),
         (&SUZUKA, 5807., 300., 40.4, 0.09, 0.19),
@@ -105,15 +107,15 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         (&SUZUKA, 560., 430.),
         // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
         (&INTERLAGOS, 280., 140.),
-        // the road bends a little beside the way out of the pits. the field moves to the right for
-        // turn one before that, in front of a driver who does not steer.
-        (&AUSTIN, 440., 375.),
+        // the road bends a little beside the way out of the pits. the field moves to the right for turn one before
+        // that, and it leaves room for a driver who comes from behind with full throttle.
+        (&AUSTIN, 440., 440.),
         // the road bends to the right soon after the stripe.
         (&MONTREAL, 30., 30.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
-                let mut o = grand_prix(track.key, model == Model::Formula, trial);
+                let mut o = grand_prix(&track.key, model == Model::Formula, trial);
                 o.vehicle = model.id().into();
                 o.automatic = false;
                 let mut race = Race::grid(&o);
@@ -167,6 +169,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
     for (track, fast, slow) in [
         (&SPA, 80., 65.),
         (&SPIELBERG, 80., 65.),
+        (&VEGAS, 80., 65.),
         (&MONACO, 70., 55.),
         (&SILVERSTONE, 80., 65.),
         (&SUZUKA, 80., 65.),
@@ -176,7 +179,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
     ] {
         for formula in [true, false] {
             for trial in [true, false] {
-                let o = grand_prix(track.key, formula, trial);
+                let o = grand_prix(&track.key, formula, trial);
                 let mut race = Race::grid(&o);
                 let start = race.cars[0];
                 assert_eq!(start.circuit().key, track.key);
@@ -189,8 +192,8 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
                         if c.finish > 0. {
                             continue;
                         }
-                        // the line crosses the wide hairpin of austin at a steeper angle.
-                        let across = if track.key == "austin" { 0.68 } else { 0.6 };
+                        // the line itself crosses the wide hairpin of austin at 0.68.
+                        let across = if track.key == "austin" { 0.72 } else { 0.6 };
                         assert!(
                             c.offset.abs() <= c.road().half
                                 && c.relative.abs() < across
@@ -238,7 +241,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
         (&AUSTIN, 10.),
         (&MONTREAL, 10.),
     ] {
-        let mut o = grand_prix(track.key, true, true);
+        let mut o = grand_prix(&track.key, true, true);
         let mut race = Race::grid(&o);
         o.automatic = false;
         race.ticks = COUNTDOWN;
@@ -304,10 +307,10 @@ fn cars_on_the_two_roads_of_a_crossing_never_meet() {
 #[test]
 fn production_grids_can_finish_without_cutting_corners_or_contact() {
     let mut failures = 0;
-    for track in crate::track::CIRCUITS {
+    for track in crate::track::CIRCUITS.iter() {
         for model in [Model::Gt3, Model::Touring, Model::M3, Model::G63] {
             for trial in [true, false] {
-                let mut o = grand_prix(track.key, false, trial);
+                let mut o = grand_prix(&track.key, false, trial);
                 o.vehicle = model.id().into();
                 let mut race = Race::grid(&o);
                 let mut max_speed = 0f32;

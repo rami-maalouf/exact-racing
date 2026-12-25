@@ -19,6 +19,8 @@ async function open(phone) {
     { viewport: { width: 1360, height: 760 }, permissions: ["clipboard-read", "clipboard-write"] });
   p.on("pageerror", e => errors.push(e.message));
   p.setDefaultTimeout(14000);
+  // the local copy of the hosting needs its time for all files when the machine is full.
+  p.setDefaultNavigationTimeout(60000);
   await p.addInitScript(delay => {
     const RealSocket = window.WebSocket;
     window.WebSocket = class extends RealSocket {

@@ -1,74 +1,85 @@
-import * as T from "../../three.js";
+import { crowd, loadCrowd } from "../../crowd.js";
+import { loadFlora } from "../../flora.js";
+import { loadLand } from "../land.js";
+import { landscape } from "../landscape.js";
+import { audience } from "../people.js";
+import { local } from "../kit.js";
+import { marshalPosts, screens } from "../support.js";
+import { buildings } from "./buildings.js";
+import { painting } from "./paint.js";
+import { seating } from "./stands.js";
+import { yards } from "./yards.js";
 
-// the ground follows the nearest roads, until the survey of the land takes its place.
-export const load = async () => {};
+// austin: a hill with a blind top, dry grass and low trees, and wide country to the horizon.
+// the oaks, the thin grey trees and the bushes of a warm coast look like those of texas.
+export const load = ({ key }, turn) =>
+  Promise.all([loadLand(key, turn), loadFlora(new URL("../../aurelia/", import.meta.url)), loadCrowd()]);
 
-export async function build(ctx) {
-  const { track, turn } = ctx,
-    step = 12,
-    room = 900;
-  const xs = track.points.map((p) => p.x),
-    zs = track.points.map((p) => p.z);
-  const x0 = Math.min(...xs) - room,
-    z0 = Math.min(...zs) - room;
-  const wide = Math.ceil((Math.max(...xs) + room - x0) / step),
-    deep = Math.ceil((Math.max(...zs) + room - z0) / step);
-  const near = track.points.filter((_, i) => i % 6 === 0);
-  const pos = [],
-    idx = [];
-  for (let j = 0; j <= deep; j++) {
-    if (j % 8 === 0) await turn();
-    for (let i = 0; i <= wide; i++) {
-      const x = x0 + i * step,
-        z = z0 + j * step;
-      let sum = 0,
-        all = 0,
-        close = Infinity;
-      for (const p of near) {
-        const r2 = (p.x - x) ** 2 + (p.z - z) ** 2,
-          w = 1 / (r2 * r2 + 1);
-        sum += w * p.y;
-        all += w;
-        close = Math.min(close, r2);
-      }
-      pos.push(x, sum / all - (close < 45 ** 2 ? 1.6 : 0.4), z);
-      if (i && j) {
-        const k = j * (wide + 1) + i;
-        idx.push(k - wide - 2, k - 1, k, k - wide - 2, k, k - wide - 1);
-      }
-    }
-  }
-  const land = new T.BufferGeometry();
-  land.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  land.setIndex(idx);
-  land.computeVertexNormals();
-  ctx.mesh(land, ctx.paint(0x8f8a55));
-  // the verge beside the road takes its tone from a picture of the land: here one tone of dry grass.
-  const tone = new T.DataTexture(new Uint8Array([150, 143, 92, 255]), 1, 1);
-  tone.colorSpace = T.SRGBColorSpace;
-  tone.wrapS = tone.wrapT = T.RepeatWrapping;
-  tone.needsUpdate = true;
-  ctx.land = { near: [0, 0, 1000], pictures: { near: tone } };
-  ctx.signs = {
-    text: "AUSTIN",
-    start: 297,
-    palette: (label) => [
-      label("AUSTIN", "#1b2534", "#f9f8f6", 10),
-      label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
-      label("T   E   X   A   S", "#12305c", "#fefffa", 9),
-      label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
-      label("H I L L   C O U N T R Y", "#7a3b16", "#faf6df", 9),
-    ],
-    bridges: [],
-    approaches: [
-      [640, 1, 150],
-      [2570, 1, 150],
-      [3770, 1, 200],
-      [4280, 1, 100],
-      [5030, 1, 100],
-      [5330, 1, 100],
-    ],
-    panels: [],
+const signs = {
+  text: "AUSTIN",
+  start: 297,
+  palette: (label) => [
+    label("AUSTIN", "#1b2534", "#f9f8f6", 10),
+    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    label("T   E   X   A   S", "#12305c", "#fefffa", 9),
+    label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
+    label("H I L L   C O U N T R Y", "#0f4a35", "#f3e9c0", 9),
+  ],
+  bridges: [],
+  approaches: [
+    [640, 1, 150],
+    [2570, 1, 150],
+    [3770, 1, 200],
+    [4280, 1, 100],
+    [5030, 1, 100],
+    [5330, 1, 100],
+  ],
+  // boards on the barrier: from, to, side, and which of the five signs.
+  fit: true,
+  panels: [
+    [-90, 424, 1, 2], [-60, 372, -1, 0], [606, 724, 1, 1], [1180, 1290, -1, 3], [1410, 1540, 1, 1], [1560, 1652, -1, 0], [1910, 2060, 1, 4],
+    [2260, 2420, -1, 3], [2560, 2690, 1, 2], [2960, 3240, -1, 1], [3420, 3640, 1, 0], [3776, 3868, 1, 1], [4010, 4110, -1, 3], [4286, 4400, 1, 4],
+    [4540, 4720, -1, 2], [5036, 5114, 1, 3], [5180, 5300, -1, 0], [5336, 5426, 1, 1],
+  ],
+};
+
+// where the large screens stand: metres after the line, and metres behind the barrier. their places are a guess. they look to
+// the seats over the road, or as far as the third number to the drivers. none stands behind the car of the garage.
+const sights = [[596, 9, 0.45], [1800, -10], [3830, -10], [4330, -12], [4880, 12], [5300, -9]];
+
+// the posts of the marshals from the circuit map of the race of 2026: metres after the line, negative on the left.
+const posts = [
+  [166, "20B"], [425, "A"], [634, 1], [715, "1A"], [-880, 2], [-1061, "2A"], [1197, 3], [1340, 4], [-1460, 5], [-1549, "5A"], [1586, 6],
+  [1714, 7], [1831, 8], [-2070, 9], [2176, 10], [-2439, "10A"], [2566, 11], [2729, "11A"], [-2983, "11B"], [3194, "11C"], [-3595, "11D"],
+  [3772, 12], [3951, "12A"], [-4003, 13], [-4210, 14], [4325, 15], [-4527, 16], [-4605, 17], [4828, 18], [-4895, "18A"], [5023, 19],
+  [5351, 20], [5456, "20A"],
+];
+
+export async function build(ctx, [land, forest, bodies]) {
+  const { scene, turn } = ctx;
+  // the summer has dried the grass.
+  Object.assign(ctx, { land, forest, signs, coat: await painting(ctx.track, turn), pale: [1.1, 1.04, 0.57, 0] });
+  const people = audience(ctx, bodies);
+  let score, picture;
+  const show = await landscape(ctx, async (ground) => {
+    await seating(ctx, people);
+    score = await buildings(ctx, people, ground);
+    await yards(ctx, ground);
+    marshalPosts(ctx, ground, posts);
+    // large screens behind the barrier, each with its face to the seats on the other side of the road.
+    const beside = (s, side, turned = Math.PI / 2) => {
+      const p = ctx.track.at(s),
+        { x, z } = local(p, side < 0 ? side - p.left.wall : side + p.right.wall);
+      return [x, z, p.h - Math.sign(side) * turned];
+    };
+    picture = screens(ctx, ground, sights.map((sight) => beside(...sight)));
+    await turn();
+  });
+  const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);
+  return (time, camera, state) => {
+    show(camera);
+    watch(time, camera.position);
+    score(state);
+    picture(state);
   };
-  return () => {};
 }

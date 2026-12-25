@@ -164,6 +164,7 @@ export function kit(scene, track, texture) {
     spielberg: ["#e22631", "#fff", "#e22631"],
     suzuka: ["#fff", "#bc002d", "#fff"],
     interlagos: ["#0c8f45", "#ffd92e", "#0c8f45"],
+    austin: ["#b22234", "#fff", "#26356b"],
   };
   function label(text, bg, fg, aspect = 8, flags = false) {
     const key = [text, bg, fg, aspect, flags].join();
