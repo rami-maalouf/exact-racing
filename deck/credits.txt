@@ -148,6 +148,18 @@ https://registry.opendata.aws/pmsp-lidar/
 https://creativecommons.org/licenses/by-sa/4.0/
 The first line for the search of the road comes from the F1 Circuits above.
 
+Austin: laser points and ground heights of 2017 from the U.S. Geological Survey,
+3D Elevation Program (TX_Central_B1_2017), and aerial pictures of August 2024
+from the USDA, National Agriculture Imagery Program. Both are in the public
+domain. The aerial picture of January 2021 comes from the Texas Geographic
+Information Office (StratMap, CC0). The first line for the search of the road
+comes from the F1 Circuits above. We traced the edges of the road, the painted
+ground, the walls and the buildings, and took the trees, roofs and shade out of
+the picture of the ground.
+https://www.usgs.gov/3d-elevation-program
+https://naip-usdaonline.hub.arcgis.com/
+https://geographic.texas.gov/
+
 The trees of the circuits are grown by a script and drawn in Blender. Their
 bark comes from the pine bark in coast/credits.txt, which also names the other
 materials. The skies are named in sky/credits.txt.

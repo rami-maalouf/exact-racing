@@ -43,8 +43,9 @@ const signs = {
   ],
 };
 
-// where the large screens stand: metres after the line, and metres behind the barrier. their places are a guess.
-const sights = [[690, -9], [1800, -10], [3830, -10], [4330, -12], [4880, 12], [5300, -9]];
+// where the large screens stand: metres after the line, and metres behind the barrier. their places are a guess. they look to
+// the seats over the road, or as far as the third number to the drivers. none stands behind the car of the garage.
+const sights = [[596, 9, 0.45], [1800, -10], [3830, -10], [4330, -12], [4880, 12], [5300, -9]];
 
 // the posts of the marshals from the circuit map of the race of 2026: metres after the line, negative on the left.
 const posts = [
@@ -66,12 +67,12 @@ export async function build(ctx, [land, forest, bodies]) {
     await yards(ctx, ground);
     marshalPosts(ctx, ground, posts);
     // large screens behind the barrier, each with its face to the seats on the other side of the road.
-    const beside = (s, side) => {
+    const beside = (s, side, turned = Math.PI / 2) => {
       const p = ctx.track.at(s),
         { x, z } = local(p, side < 0 ? side - p.left.wall : side + p.right.wall);
-      return [x, z, p.h - (Math.sign(side) * Math.PI) / 2];
+      return [x, z, p.h - Math.sign(side) * turned];
     };
-    picture = screens(ctx, ground, sights.map(([s, side]) => beside(s, side)));
+    picture = screens(ctx, ground, sights.map((sight) => beside(...sight)));
     await turn();
   });
   const watch = await crowd(scene, bodies, people.rows, turn, people.tops);

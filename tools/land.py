@@ -54,7 +54,10 @@ LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of 
 # in march the grass of japan is still the straw of the winter, with some green at its roots, and the heat of the summer has
 # dried the grass of texas. its hue in photographs of that month, greyer than the dry grass of a summer in europe.
 DRY = {"suzuka": (1.16, 0.99, 0.6), "austin": (1.12, 1.03, 0.5)}
-WOODS = {"austin": (0.6, 0.62, 0.72)}  # low oaks stand apart, and the shade between them makes a wood darker than its crowns
+WINTER = {"suzuka"}  # here the ferns lie brown on the ground, the bushes on the banks stay green, and the asphalt between the straw is the bluest ground
+LOW = {"austin": (1.2, 8)}  # how high the plants of a closed wood are, and how far apart. low scrub covers the country of austin. at most places (2.2, 4)
+# whoever looks along a land with bushes sees their sides and not the grass between them. the colour of such scrub in reflectance.
+SCRUB = {"austin": (0.04, 0.051, 0.02)}
 INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
 FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": [], "austin": []}  # white stems beside the road: from, to, side
@@ -187,11 +190,11 @@ def sink(ground, road, lanes, x0, z0):
     return ground
 
 
-def woods(canopy, cell, inset):
+def woods(canopy, cell, inset, low=2.2, apart=4):
     """the closed forest without its edge, the whole of it, and the height of its crowns."""
-    tall = canopy > 2.2
+    tall = canopy > low
     ring = nd.generate_binary_structure(2, 2)
-    dense = nd.binary_closing(tall, ring, iterations=max(1, round(4 / cell)))
+    dense = nd.binary_closing(tall, ring, iterations=max(1, round(apart / cell)))
     dense = nd.binary_opening(dense, ring, iterations=max(1, round(5 / cell)))
     label, count = nd.label(dense)
     size = nd.sum_labels(dense, label, np.arange(count + 1)) * cell * cell
@@ -559,6 +562,13 @@ def withered(ground, hue):
     return ground + share[..., None] * (1.12 * light[..., None] * np.array(hue) - ground)
 
 
+def brushed(ground, cover, hue):
+    """a land with bushes as somebody sees it who does not stand above it. some light and dark of the picture stays."""
+    light = ground @ [0.21, 0.72, 0.07]
+    tone = np.array(hue) * np.clip(light / 0.08, 0.6, 1.4)[..., None] ** 0.5
+    return ground + (1 - (1 - np.clip(cover, 0, 1)) ** 3)[..., None] * (tone - ground)
+
+
 def store(file, reflectance, quality):
     c = reflectance * GAIN
     c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - 0.055)
@@ -595,6 +605,8 @@ class Land:
         dz, dx = np.gradient(nd.gaussian_filter(ground, 1), CELL)
         bearing, height = np.radians(FLIGHT[key])
         facing = np.sin(height) - np.cos(height) * (dx * np.sin(bearing) - dz * np.cos(bearing))
+        if key in SCRUB:
+            self.brush = nd.gaussian_filter((self.above > 0.9).astype(np.float32), 9 / CELL)
         self.lit = (nd.maximum_filter(shaded(self.above, FLIGHT[key]), 3) < 1.6) & (facing > 0.5)
         self.tones()
         alive, _ = self.life(x, z)
@@ -609,7 +621,7 @@ class Land:
         self.canopy[self.away < 2.5] = 0
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
         # trees stand free, because its side is made of large triangles.
-        roof, self.dense, crowns = woods(self.canopy, CELL, 14)
+        roof, self.dense, crowns = woods(self.canopy, CELL, 14, *LOW.get(key, ()))
         self.wood = roof & (self.away > 9)
         if key in NARROW:
             self.wood = nd.binary_opening(self.wood, iterations=NARROW[key])
@@ -629,7 +641,7 @@ class Land:
         row, column = nd.distance_transform_edt(beyond, return_distances=False, return_indices=True)
         # the earth falls away by forty metres before the last ridge.
         drop = ((x - self.middle[0]) ** 2 + (z - self.middle[1]) ** 2) * 0.87 / 2 / 6371000
-        forest, _, crowns = woods(np.nan_to_num(np.clip(high - far, 0, 45)), pace / 2, 0)
+        forest, _, crowns = woods(np.nan_to_num(np.clip(high - far, 0, 45)), pace / 2, 0, *LOW.get(key, ()))
         self.far = (far[row, column] - drop + nd.gaussian_filter(np.where(forest, crowns * 0.9, 0), 1)).astype(np.float32)
         self.far_kind = np.where(beyond, 3, forest).astype(np.uint8)
 
@@ -751,7 +763,7 @@ class Land:
         if self.key in SMOOTH:
             trees = np.concatenate([trees, self.between(trees, np.where(alive & (away > 3), height, 0), leafy, random)])
         print("  leafy", kind.mean().round(2), flush=True)
-        wild = [self.thicket(random)] if self.key in DRY else []
+        wild = [self.thicket(random)] if self.key in WINTER else []
         trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random), *wild])
         inside = self.at(self.inside, trees[:, 0], trees[:, 2])
         tops = self.ground + np.where(self.inside > 5, nd.gaussian_filter(self.canopy, 1) * 0.85, 0)
@@ -826,7 +838,7 @@ class Land:
         """bushes and ferns along the edge of the forest, where its light is."""
         x, z = self.along(2.6, -1.6, 3.2, random)
         # in march the ferns of japan are brown and lie on the ground.
-        fern = random.random(len(x)) < (0 if self.key in DRY else 0.5)
+        fern = random.random(len(x)) < (0 if self.key in WINTER else 0.5)
         high = np.where(fern, random.uniform(0.8, 1.5, len(x)), random.uniform(1.6, 5.0, len(x)))
         stay = ~self.open_edge(x, z) | (random.random(len(x)) < np.where(fern, 0.5, 0.12))
         return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)[stay]
@@ -966,9 +978,13 @@ class Land:
         ground += (crowns - ground) * np.clip((within - 6) / 3, 0, 1)
         if self.key == "spa":
             self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
-        if self.key not in DRY:
+        if self.key in DRY:
+            ground = withered(ground, DRY[self.key])
+        if self.key in SCRUB:
+            # near the road the bushes stand there themselves.
+            ground = brushed(ground, near(self.brush) * np.clip((away - 50) / 120, 0, 1), SCRUB[self.key])
+        if self.key not in WINTER:
             return ground, inside
-        ground = withered(ground)
         # asphalt is bluer than soil and straw, and it never lies on a steep bank. deck/circuits/land.js knows it by a blue
         # above its green.
         asphalt = (seen[..., 2] > 0.97 * seen[..., 0]) & (leaf < 0.3) & (seen.mean(-1) < 0.5)
@@ -1032,6 +1048,9 @@ class Land:
         sun = np.array([np.sin(np.radians(160)), -np.cos(np.radians(160))]) * np.cos(np.radians(47))
         lit = (np.sin(np.radians(47)) - dx * sun[0] - dz * sun[1]) / np.sqrt(1 + dx * dx + dz * dz)
         colour /= np.clip((lit + 0.45) / (np.sin(np.radians(47)) + 0.45), 0.55, 1.35)[..., None]
+        if key in SCRUB:
+            plants = sample(survey.grid(key, "wide-tops"), key, x, z) - sample(survey.grid(key, "wide-ground"), key, x, z)
+            colour = brushed(colour, np.nan_to_num(plants / 1.6, nan=0.35), SCRUB[key])
         rows = int((r[:, 0] < 1900).sum())
         close, inside = self.ground_colour(x[:rows], z[:rows], pace[:rows])
         share = np.clip(nd.distance_transform_edt(np.pad(inside, ((0, 1), (0, 0))))[:rows] / 24, 0, 1)[..., None]

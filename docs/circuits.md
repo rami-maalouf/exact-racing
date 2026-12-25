@@ -109,6 +109,14 @@ Turns 1 and 2 drop into the bowl. The wall on the left hides the first apex, so 
 
 Three things tell you where you are: the white tents over the pits, the red and white mast at the last bend, and the white tower beside the back straight. The names on the boards are our own.
 
+## Austin
+
+The lap begins with a wall. From the grid the road climbs 27 m to Turn 1, at the end with a slope of 13%, and it turns left at the top. You brake before you can see the corner. The road is up to 29 m wide there, so four cars find four different ways in. Behind the top it falls almost as steeply.
+
+Turns 3 to 6 are fast, and each one sets up the next. A car that is late in Turn 3 is late in all of them. The hairpin of Turn 11 leads onto the longest straight of the lap, more than a kilometre down to Turn 12. Turns 13 to 15 are slow and lie in front of the stands. Turns 16 to 18 are one long bend to the right around the tower, with stars and stripes on the ground outside. The last corner is wide again and leads back to the pit wall.
+
+The black pylon behind the start shows the real order of your race. The names on the boards are our own.
+
 ## Montreal
 
 The lap goes round a long, narrow island in the river. Water lies on both sides, and concrete walls stand close to the road under tall trees. Three chicanes and a hairpin end the straights, so the lap is about late braking and a clean way out.
@@ -130,6 +138,7 @@ The 2026 FIA competition documents set the lap lengths and start offsets. Distan
 | Silverstone, Great Britain | 5,891 m | 134.36 m | 1,823 m, 4,287 m, 5,891 m | 144.8 to 156.2 m |
 | [Suzuka, Japan](https://www.fia.com/system/files/decision-document/2026_japanese_grand_prix_-_competition_visa_v2.pdf) | 5,807 m | 300 m | 2,184 m, 4,710 m, 5,807 m | 17.3 to 57.7 m |
 | Interlagos, Brazil | 4,309 m | 60 m | 1,236 m, 3,179 m, 4,309 m | 739.9 to 782.9 m |
+| [Austin, United States](https://www.fia.com/system/files/decision-document/2026_united_states_grand_prix_-_competition_visa.pdf) | 5,513 m | 296 m | 1,658 m, 3,921 m, 5,513 m | 151.1 to 181.9 m |
 | [Montreal, Canada](https://www.fia.com/system/files/decision-document/2026_canadian_grand_prix_-_competition_visa.pdf) | 4,361 m | none | 1,092 m, 2,488 m, 4,361 m | 10.5 to 15.7 m |
 
 ### How the road was measured
@@ -186,6 +195,16 @@ The city of São Paulo publishes [air pictures and a laser survey](https://geosa
 
 The road, the land and the houses are made from data of the city, so they stay under [CC BY-SA 4.0](../deck/survey/interlagos-license.txt).
 
+### How Austin was measured
+
+[A script](../tools/austin/road.py) follows the painted edges in the air picture of the state from January 2021, with 0.15 m for a pixel, and lays a smooth road between them. The heights and the crossfall come from the laser survey of the [USGS](https://www.usgs.gov/3d-elevation-program) of 2017. The plan was scaled by 0.22% to the official lap. The road in the game is 12.4 to 29.5 m wide.
+
+The table of the FIA gives 1.941 km for the second sector. Its own text and drawing, and the line painted on the road, put the end of that sector at 3,921 m. The game uses 3,921 m.
+
+[A second script](../tools/austin/verges.py) reads the walls from the laser points, and the asphalt, the gravel and the grass from the [NAIP picture](https://naip-usdaonline.hub.arcgis.com/) of August 2024. The same two sources give the tower, the bridges, the light gantries, the pit building, the stands and the trees their places. What came after 2017 has a place from the picture, but its height is an estimate. The [painted ground](../deck/circuits/austin/paint.js) beside the road was traced from the picture too: the stars and stripes, the flag of Texas and the green of Turn 15.
+
+These parts are estimates: the colours and the inside of all buildings, the rows of the stands, the cushions in front of the walls (only those of Turns 1 and 6 stand in the notes of the FIA), the places of the large screens, and how many cars stand in the lots. The picture is older than the race of 2026, so some things are missing: the cable car over the road at Turn 1 and most of the park that opened behind Turn 19.
+
 ### How Montreal was measured
 
 Montreal uses the [picture of Quebec from the air of June 2018](https://www.donneesquebec.ca/recherche/dataset/imagerie-orthorectifiee-du-quebec) at 0.2 m for a pixel, taken twelve days after the race of that year, the [map of the city](https://donnees.montreal.ca/dataset/cartographie-de-base) and the federal height surveys of 2023 and 2024 at 1 m. [Its own script](../tools/montreal/road.py) reads both white lines. They are clear on 87% of the lap at the left and 92% at the right. Where trees hide them, the line follows the paved edge of the map. The traced lap is 4,362 m long, the official one 4,361 m. The walls come from the [laser points of the city](https://donnees.montreal.ca/dataset/lidar-aerien-2015) of 2015 and were checked by eye against the picture.
@@ -203,6 +222,7 @@ To check the climbs and dips, we compared the finished roads with one 2026 quali
 | Silverstone, car 12, fastest lap | 339 | 11.3 m | 11.4 m | 0.06 m | 0.18 m |
 | Suzuka, car 12, lap 11 | 348 | 40.2 m | 40.4 m | 0.12 m | 0.37 m |
 | Interlagos, car 1, lap 23 | 334 | 43.2 m | 42.9 m | 0.18 m | 0.71 m |
+| Austin, car 12, lap 14 | 349 | 30.3 m | 30.9 m | 0.09 m | 0.35 m |
 | Montreal, car 63, lap 23 | 288 | 5.2 m | 5.2 m | 0.05 m | 0.35 m |
 
 These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches one short trace for each of them. The game itself works offline.
@@ -220,11 +240,14 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | Silverstone | 1:28.111 | 1:30.861 |
 | Suzuka | [1:28.778](https://api.openf1.org/v1/laps?session_key=11249&driver_number=12&lap_number=11) | [1:33.476](suzuka-time.jpg) |
 | Interlagos | [1:27.470](https://api.openf1.org/v1/laps?session_key=11408&driver_number=1&lap_number=23) in the rain | 1:19.180 |
+| Austin | [1:34.035](https://api.openf1.org/v1/laps?session_key=11392&driver_number=12&lap_number=14) | 1:41.537 |
 | Montreal | [1:12.578](https://api.openf1.org/v1/laps?session_key=11287&driver_number=63&lap_number=23) | 1:17.854 |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
 
 It rained during the qualifying of Interlagos, so its pole lap says nothing about a dry road. The fastest dry lap of that weekend was [1:10.763](https://api.openf1.org/v1/laps?session_key=11406&driver_number=12&lap_number=13), in the second practice. The demonstration is 8.4 s slower than that. The circuit also lies about 765 m above the sea, where the standard atmosphere has 93% of its density at sea level. A real car there has less drag on the climb and less downforce in the corners. The simulation uses the same air at every circuit, and we did not change a car for this one.
+
+The demonstration in Austin is 7.5 s slower. On its wide road the plan keeps some grip for a driver who does not use the whole width.
 
 The simulated lap follows the game's own grip, power and braking limits. The qualifying data never supplies steering, throttle or braking inputs. Similar overall times can still hide differences in individual corners.
 
@@ -240,7 +263,7 @@ At Spielberg, take a look at the outside of the last two turns in the nose camer
 
 The [Austrian competition notes, section 27](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_race_directors_competition_notes.pdf) record the removal of the high inside kerbs at Turns 3 and 10. The [Belgian notes, section 30](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf) describe the eased kerb entry at Turn 19 and the asphalt behind the Turn 5 kerb. We estimated the heights and used them for the visible profile, rolling resistance, vibration and sound. Painted surfaces keep the same grip on the lower kerbs. The rain grooves on the Kemmel Straight are a visual detail in dry conditions.
 
-The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the locations marked on the FIA drawings, fitted to the barriers. There are 21 panels at Spa, 16 at Spielberg, 29 at Suzuka and 15 at Montreal. A panel turns yellow upstream of an impact or a car going the wrong way. After the opening seven seconds it also warns of cars moving slower than 4 m/s. The next panel shows green if the road ahead is clear. The [marshals](../deck/circuits/flags.js) do the same by hand: the last post before the trouble waves yellow, and the first one after it green. When the leader comes home, the chequered flag flies over the pit wall just before the line. At Spa, panel 4 repeats yellow warnings from 5 and 6, and panel 5 repeats panel 6, following [section 26.1 of the Belgian notes](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf). That gives drivers approaching Eau Rouge a warning about incidents beyond the blind crest. These warnings carry no automatic penalties.
+The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the locations marked on the FIA drawings, fitted to the barriers. There are 21 panels at Spa, 16 at Spielberg, 29 at Suzuka, 20 at Austin and 15 at Montreal. A panel turns yellow upstream of an impact or a car going the wrong way. After the opening seven seconds it also warns of cars moving slower than 4 m/s. The next panel shows green if the road ahead is clear. The [marshals](../deck/circuits/flags.js) do the same by hand: the last post before the trouble waves yellow, and the first one after it green. When the leader comes home, the chequered flag flies over the pit wall just before the line. At Spa, panel 4 repeats yellow warnings from 5 and 6, and panel 5 repeats panel 6, following [section 26.1 of the Belgian notes](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf). That gives drivers approaching Eau Rouge a warning about incidents beyond the blind crest. These warnings carry no automatic penalties.
 
 The grandstands, bridges, paddocks, marshal posts, billboards and landmarks are original approximations. Temporary event installations, sponsor positions and individual trees can differ from a given race weekend. The sprint uses the main course with closed pits. These are unofficial reconstructions, with no claim of survey certification or identical handling to a real car.
 
