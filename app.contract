@@ -72,8 +72,20 @@ component ExactRacing
           text "Spa-Francorchamps"
         button testId="venue-spielberg" press=choose("spielberg")
           text "Red Bull Ring"
+        button testId="venue-vegas" press=choose("vegas")
+          text "Las Vegas"
+        button testId="venue-monaco" press=choose("monaco")
+          text "Monaco"
+        button testId="venue-silverstone" press=choose("silverstone")
+          text "Silverstone"
+        button testId="venue-suzuka" press=choose("suzuka")
+          text "Suzuka"
+        button testId="venue-interlagos" press=choose("interlagos")
+          text "Interlagos"
         button testId="venue-austin" press=choose("austin")
           text "Austin"
+        button testId="venue-montreal" press=choose("montreal")
+          text "Montreal"
         button testId="start-gt" press=start(false, false, false)
           text "Race GT"
         button testId="start-formula" press=start(true, false, false)

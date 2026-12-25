@@ -35,7 +35,7 @@ SOFTWARE.
 
 Circuit data and scenery
 
-The Spa-Francorchamps and Red Bull Ring courses use adapted, reprojected
+The Spa-Francorchamps, Red Bull Ring, Las Vegas and Monaco courses use adapted, reprojected
 and remeasured centre lines from Tomislav Bacinger's F1 Circuits.
 Copyright (c) 2019-2025 Tomislav Bacinger. See survey/geometry-license.txt.
 https://github.com/bacinger/f1-circuits
@@ -65,19 +65,77 @@ delegation do not incur any liability for any use of the Copernicus
 WorldDEM-30.
 https://doi.org/10.5270/ESA-c5d3d65
 
-Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
-under CC BY 4.0.
+Las Vegas: laser points and ground heights of 2022 from the U.S. Geological
+Survey, 3D Elevation Program (NV_ClarkCo_2_B22, NV_ClarkCounty_B22), and
+aerial pictures of 2022 and 2024 from the USDA, National Agriculture Imagery
+Program. Both are in the public domain. We cut the buildings and trees out
+of the points and made the ground colours from the pictures.
+https://www.usgs.gov/3d-elevation-program
+https://naip-usdaonline.hub.arcgis.com/
+
+Monaco: IGN France, LiDAR HD, BD TOPO and BD ORTHO, under the Licence Ouverte
+2.0 (Etalab). We measured the streets, the heights, the houses and the trees,
+and took the trees and the shade out of the picture of the ground.
+https://geoservices.ign.fr/
+https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+Silverstone: the route starts from the same F1 Circuits. Contains public
+sector information licensed under the Open Government Licence v3.0:
+Environment Agency, National LIDAR Programme 2019 (heights, brightness and
+points) and Vegetation Object Model. © Environment Agency copyright and/or
+database right 2019. All rights reserved.
+OS Terrain 50 and OS OpenMap Local. Contains OS data © Crown copyright and
+database right 2026.
+https://environment.data.gov.uk/survey
+https://osdatahub.os.uk/downloads/open
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+The colours of the ground come from the Sentinel-2 picture of ESA WorldCover.
+The hotel with its bridge, the car parks and the campsites come from
+© OpenStreetMap contributors. They stand in a file of their own,
+survey/silverstone-map.js, which is available under the Open Database License.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+We traced the edges of the road, the kerbs, walls, roofs and trees in the
+laser data. The rows and the inside of the stands, the storeys of the pit
+building and the size of the stand at Stowe are estimates.
+
+The road and the land of Suzuka were made by processing the seamless aerial
+photograph and the elevation tiles (DEM5A, DEM10B) of the Geospatial Information
+Authority of Japan, under the Public Data License 1.0.
+https://maps.gsi.go.jp/development/ichiran.html
+https://www.digital.go.jp/resources/open_data/public_data_license_v1.0
+
+The trees of Suzuka: Meta and World Resources Institute (WRI) - 2026. Version 2
+High Resolution Canopy Height Maps (CHMv2). Source imagery for CHM © 2016
+Vantor. Accessed 25 December 2026.
+https://registry.opendata.aws/dataforgood-fb-forestsv2/
+
+Geodata from SPW, GIS Steiermark, basemap.at, ESA WorldCover and the canopy
+height maps are used under CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/
 We measured and smoothed road edges, height, slope and crossfall, corrected
 artefacts at crossings, scaled distances and resampled the terrain in
 circuit coordinates. We estimated canopy heights from surface and ground
 surveys, found single trees and their kinds, and blended the aerial and
 satellite imagery into ground colours without trees, buildings and shade.
-The tone of the tarmac at both circuits comes from the same aerial imagery.
+The tone of the tarmac at each circuit comes from the same aerial imagery.
 The artwork and race setup are interpretations. No certification or
 endorsement is implied.
 
-The trees of both circuits are grown by a script and drawn in Blender. Their
+Interlagos: adapted from open data of the city of São Paulo (GeoSampa,
+Prefeitura do Município de São Paulo): the air pictures of 2020 and 2017, the
+laser survey of 2017, and the footprints and heights of the buildings. CC BY-SA
+4.0. The registry of open data of AWS lists the same laser survey under GPLv3.
+The road, the ground, the trees and the buildings that we made from them stay
+under CC BY-SA 4.0. survey/interlagos-license.txt names the files, the changes
+and the text of the licence.
+https://geosampa.prefeitura.sp.gov.br/
+https://prefeitura.sp.gov.br/web/licenciamento/w/licen%C3%A7a-para-uso-de-dados-do-geosampa
+https://registry.opendata.aws/pmsp-lidar/
+https://creativecommons.org/licenses/by-sa/4.0/
+The first line for the search of the road comes from the F1 Circuits above.
+
+The trees of the circuits are grown by a script and drawn in Blender. Their
 bark comes from the pine bark in coast/credits.txt, which also names the other
 materials. The skies are named in sky/credits.txt.
 

@@ -30,6 +30,8 @@ const styles = {
   glass: { rows: [["curtain"]], foot: ["curtain"], ledge: 0 },
   wall: { rows: [["stone"]], foot: ["stone"], ledge: 0 },
   bare: { rows: [["plain"]], foot: ["plain"], ledge: 0 },
+  // a small house far away: each wall is one face, and only two of four have windows.
+  suburb: { rows: [["window"], ["plain"], ["closed"], ["plain"]], foot: ["plain"], ledge: 0 },
 };
 const shops = ["boutique", "cafe", "shop", "boutique", "shop", "cafe", "shutter"];
 

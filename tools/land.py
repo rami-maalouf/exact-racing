@@ -31,22 +31,26 @@ import forest  # the kinds of trees, in the order that the game knows them
 CELL = 2  # metres between the finest corners
 NEAR = 2048  # cells along one side of the square with fine data
 STEP = 16  # fine cells between two coarse samples outside it
-REACH = {"spa": 13, "spielberg": 15, "austin": 13}  # the whole square is 2 ** n cells wide
+REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13, "montreal": 13, "austin": 13}  # the whole square is 2 ** n cells wide
 STATION = 50  # metres of road that share one list of visible land
 BLOCK = 1500  # triangles that are drawn or left out together
 GAIN = 4  # the pictures store reflectance times this
-SITTING = {"spa": 330, "spielberg": 420, "austin": 330}  # metres around the circuit in the near picture
-PIXEL = {"spa": 1.75, "spielberg": 1.25, "austin": 1.25}
+SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330, "austin": 330}  # metres around the circuit in the near picture
+PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
-FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "austin": (116, 56)}  # bearing and height of the sun over the survey plane
-SUN = {"spa": (248, 27), "spielberg": (218, 48), "austin": (233.5, 28)}  # the same for the sun of the game, from deck/light.js
+FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56)}  # bearing and height of the sun over the survey plane. a laser makes no shade
+SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 GROVE = {name: k for k, name in enumerate(forest.sets["aurelia"]["kinds"])}  # the plants of a warm country, for austin
-INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
+SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roofs, and it does not part one crown from the next
+STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
+DRY = {"suzuka"}  # in march the grass of japan is still the straw of the winter, with some green at its roots
+WINTER = (1.16, 0.99, 0.6)  # its hue in photographs of that month, greyer than the dry grass of a summer
+INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
 FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
 BARE = {"austin": (0.13, 0.33)}  # how dark and how light bare ground may be. the car parks of austin are pale. at most places (0.075, 0.12)
-BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "austin": []}  # white stems beside the road: from, to, side
+BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": [], "austin": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
@@ -58,6 +62,10 @@ LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
     "austin": [],
+    "silverstone": [(-40, 384, 24, 146.5), (2700, 2992, 21)],
+    "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
+    "interlagos": [],
+    "montreal": [],
 }
 
 
@@ -140,14 +148,14 @@ def excavate(ground, site, stands, x0, z0, spa):
         along, side = around(p)
         # under the rows, then a steep bank around them.
         beyond = np.hypot(np.maximum(abs(along) - p["length"] / 2 - 2, 0), np.maximum(np.maximum(side - 3, -side - p["depth"] - 1), 0))
-        cut = p["y"] + p["first"] - 1.6 + 0.48 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
+        cut = p["y"] + p["first"] - 1.6 + p.get("rise", 0.3888) / 0.81 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
         ground = np.where(beyond < 25, np.minimum(ground, cut), ground)
     return ground
 
 
 def sink(ground, road, lanes, x0, z0):
     """in many places the survey is higher than the lanes of the pits. the ground stays under them, and a bank rises behind."""
-    for first, last, reach in lanes:
+    for first, last, reach, *level in lanes:
         n = np.arange(first // 2, last // 2 + 1)
         line = road[n % len(road)]
         low, high = ((f(line[:, :2], 0) - [x0, z0] + rim) / CELL for f, rim in ((np.min, -60), (np.max, 60)))
@@ -161,6 +169,8 @@ def sink(ground, road, lanes, x0, z0):
         past = np.where((met == 0) | (met == len(n) - 1), np.maximum(np.abs(ahead) - 1, 0), 0)
         beyond = np.hypot(np.maximum(side - edge, 0), past)
         lane = y + bank * foot + grade * np.clip(ahead, -1, 1) - 0.07
+        if level:
+            lane = np.full_like(lane, level[0])
         ground[at] = np.where((side > foot - 1) & (beyond < 25), np.minimum(ground[at], lane - 0.4 + 0.7 * beyond), ground[at])
     return ground
 
@@ -529,6 +539,13 @@ def lively(reflectance, leaf, fresh):
     return reflectance + 0.75 * leaf[..., None] * ((reflectance @ [0.21, 0.72, 0.07])[..., None] * hue - reflectance)
 
 
+def withered(ground):
+    """grass before its first weeks of growth. forests are darker than grass, and they stay as they are."""
+    light = ground @ [0.21, 0.72, 0.07]
+    share = np.interp(ground[..., 1] / np.maximum(ground[..., 0], 1e-4), (0.95, 1.2), (0, 0.8)) * np.interp(light, (0.03, 0.055), (0, 1))
+    return ground + share[..., None] * (1.12 * light[..., None] * np.array(WINTER) - ground)
+
+
 def store(file, reflectance, quality):
     c = reflectance * GAIN
     c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - 0.055)
@@ -602,7 +619,7 @@ class Land:
         seen, _, inside = self.seen_by_plane(x, z, CELL)
         dark = nd.gaussian_filter(seen.mean(-1), 1.5) < 0.8 * self.gloom
         free = shaded(np.where(self.above > 5, self.above, 0), FLIGHT[self.key]) < 2
-        close = ~np.isnan(sample(survey.grid(self.key, "tops"), self.key, x, z))
+        close = ~np.isnan(sample(survey.grid(self.key, "tops"), self.key, x, z)) & (self.key != "interlagos")
         young = nd.binary_opening(dark & alive & free & close & inside & (self.away > 6), iterations=2)
         label, _ = nd.label(nd.binary_closing(young, iterations=3))
         return (np.bincount(label.ravel()) * CELL * CELL > 600)[label] & (label > 0) & (self.above < 2.5)
@@ -621,6 +638,12 @@ class Land:
             near, inside = self.infrared.at(x, z, 1.5)
             infrared, red = (np.where(inside, seen, sky) for seen, sky in zip(np.moveaxis(linear(near), -1, 0), (infrared, red)))
             return infrared - red > 0.25 * (infrared + red), np.ones(x.shape, np.float32)
+        if self.key in ("silverstone", "montreal"):
+            # hardly a needle tree grows there. the island of montreal has maples, poplars and willows.
+            return infrared - red > 0.2 * (infrared + red), np.ones(x.shape, np.float32)
+        if self.key == "interlagos":
+            # the laser survey of the city names its plants, so the crowns in the file hold no roofs. no needle tree grows there.
+            return np.ones(x.shape, bool), np.ones(x.shape, np.float32)
         light = np.maximum(linear(self.photo.at(x, z, 1.5)[0]) - self.dark, 0.001).mean(-1)
         return infrared - red > 0.4 * (infrared + red), (np.log(light) + 3.2) / 0.4 + (infrared - 0.225) / 0.03
 
@@ -681,7 +704,8 @@ class Land:
         rough = np.sqrt(np.maximum(nd.uniform_filter((height - nd.uniform_filter(height, 3)) ** 2, 5), 0))
         alive, leafy = self.life(x, z)
         away = nd.zoom(self.away[:-1, :-1], CELL, order=1, grid_mode=True, mode="nearest")
-        j, i = np.nonzero(top & (rough > 0.4) & alive & (away > 3))
+        crown = top if self.key in SMOOTH else top & (rough > 0.4)
+        j, i = np.nonzero(crown & alive & (away > 3))
         foot = nd.map_coordinates(self.ground, [j / CELL, i / CELL], order=1)
         kind = nd.gaussian_filter(leafy, 1.5)[j, i] > 0
         trees = np.stack([x[j, i], foot, z[j, i], soft[j, i], kind], 1).astype(np.float64)
@@ -694,6 +718,8 @@ class Land:
         kind = nd.map_coordinates(leafy, [row, column], order=0) > 0
         trees = np.concatenate([trees, np.stack([column + self.x, foot, row + self.z, YOUNG * random.uniform(0.8, 1.4, len(row)), kind], 1)])
         print("  young", len(row), flush=True)
+        if self.key in SMOOTH:
+            trees = np.concatenate([trees, self.between(trees, np.where(alive & (away > 3), height, 0), leafy, random)])
         print("  leafy", kind.mean().round(2), flush=True)
         trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random)])
         inside = self.at(self.inside, trees[:, 0], trees[:, 2])
@@ -719,6 +745,18 @@ class Land:
         sights |= np.roll(sights, 1, 0) | np.roll(sights, -1, 0)
         print("  trees", len(trees), "in sight of a stretch of road", sights.sum(1).mean().round(), flush=True)
         return trees[order], np.packbits(sights[:, order].T, axis=1, bitorder="little")
+
+    def between(self, trees, height, leafy, random):
+        """the trees that a smooth canopy hides between its tops, as close as they grow."""
+        pace = 3.4
+        x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
+        x, z = ((v + random.uniform(-0.4, 0.4, len(v)) * pace).clip(0, NEAR * CELL - 1) for v in (x, z))
+        high = nd.map_coordinates(height, [z, x], order=1)
+        there = (high > 2.5) & (cKDTree(trees[:, [0, 2]]).query(np.stack([x + self.x, z + self.z], 1))[0] > 2.7)
+        x, z, high = x[there], z[there], high[there]
+        kind = nd.map_coordinates(nd.gaussian_filter(leafy, 1.5), [z, x], order=0) > 0
+        print("  between the tops", len(x), flush=True)
+        return np.stack([x + self.x, self.at(self.ground, x + self.x, z + self.z), z + self.z, high * random.uniform(0.8, 1.1, len(x)), kind], 1)
 
     def beside(self, x, z):
         """how far along the circuit a place is, and how far to the right of the middle of the road."""
@@ -778,11 +816,12 @@ class Land:
             return kind * 2 + ~front
         edge, larch, bare, white = depth < 5, patch() > (1.25 if self.key == "spa" else 0.95), patch() > 0.5, patch() > 0.8
         white |= self.open_edge(trees[:, 0], trees[:, 2]) & (dice < 0.85)
-        pick = lambda *shares: np.select([dice < share for share, _ in shares], [KINDS[name] for _, name in shares])
+        kinds = KINDS | {name: KINDS[other] for name, other in STANDS_FOR.get(self.key, {}).items()}
+        pick = lambda *shares: np.select([dice < share for share, _ in shares], [kinds[name] for _, name in shares])
         kind = np.select(
             [trees[:, 4] == 2, leafy & (high < 5.5), leafy & (high < 9), leafy & white, leafy & edge & (high < 17), leafy & edge, leafy, high < 8, larch, edge & bare, edge],
-            [KINDS["fern"], KINDS["hazel"], pick((0.4, "birch"), (0.7, "maple"), (1, "hazel")), KINDS["birch"], pick((0.25, "birch"), (0.8, "maple"), (1, "beech")), pick((0.15, "birch"), (0.6, "beech"), (1, "beech-tall")),
-             pick((0.8, "beech-tall"), (1, "beech")), KINDS["spruce-young"], KINDS["larch"], pick((0.65, "pole"), (1, "pole-thin")), pick((0.6, "spruce"), (1, "spruce-wide"))],
+            [kinds["fern"], kinds["hazel"], pick((0.4, "birch"), (0.7, "maple"), (1, "hazel")), kinds["birch"], pick((0.25, "birch"), (0.8, "maple"), (1, "beech")), pick((0.15, "birch"), (0.6, "beech"), (1, "beech-tall")),
+             pick((0.8, "beech-tall"), (1, "beech")), kinds["spruce-young"], kinds["larch"], pick((0.65, "pole"), (1, "pole-thin")), pick((0.6, "spruce"), (1, "spruce-wide"))],
             pick((0.55, "pole"), (0.8, "pole-thin"), (1, "spruce")),
         )
         print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in KINDS.items()}, flush=True)
@@ -861,7 +900,7 @@ class Land:
         ground += (crowns - ground) * np.clip((within - 6) / 3, 0, 1)
         if self.key == "spa":
             self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
-        return ground, inside
+        return withered(ground) if self.key in DRY else ground, inside
 
     def kemmel(self, ground, light, fresh, scale, x, z):
         """the survey camera flew over the slope beside kemmel in its brown week. here it gets the tones that a driver sees."""
@@ -901,14 +940,14 @@ class Land:
 
         # the country beyond: once around the horizon, with rows that grow with the distance.
         wide, high = 4096, 1024
-        inner, outer = 0.8 * min(self.high - self.low + 2 * SITTING[key]) / 2, 27000 if key == "spielberg" else 7900
+        inner, outer = 0.8 * min(self.high - self.low + 2 * SITTING[key]) / 2, 7900 if key == "spa" else 27000
         turn = (np.arange(wide) + 0.5) / wide * 2 * np.pi
         r = (inner * (outer / inner) ** ((np.arange(high) + 0.5) / high))[:, None]
         x, z = self.middle[0] + np.sin(turn) * r, self.middle[1] - np.cos(turn) * r
         pace = r * 2 * np.pi / wide
         bands = self.sky.at(x, z, pace * 1.3)[0] / 10000
         alive = (bands[..., 3] - bands[..., 0]) / np.maximum(bands[..., 3] + bands[..., 0], 0.01)
-        fresh = np.maximum(np.interp(bands[..., 1] / bands[..., 0], (0.9, 1.35), (0, 1)), bands[..., 1] < 0.055)
+        fresh = np.maximum(np.interp(bands[..., 1] / np.maximum(bands[..., 0], 1e-4), (0.9, 1.35), (0, 1)), bands[..., 1] < 0.055)
         colour = lively(bands[..., :3], np.clip((alive - 0.35) / 0.25, 0, 1), fresh)
         # take the slopes out of the picture: the satellite came in the morning, and here the sun stands elsewhere.
         spot = [(z - self.z0) / (STEP * CELL / 2), (x - self.x0) / (STEP * CELL / 2)]
@@ -925,7 +964,9 @@ class Land:
         inner_i, inner_j = (np.rint((v - o) / CELL).astype(int) for v, o in ((x, self.x), (z, self.z)))
         close = (inner_i >= 0) & (inner_j >= 0) & (inner_i <= NEAR) & (inner_j <= NEAR)
         shown = np.where(close, visible[np.clip(inner_j, 0, NEAR), np.clip(inner_i, 0, NEAR)], far_visible[j, i])
-        store(folder / f"{key}-far.webp", heal(colour, shown), 60)
+        # the satellite left some places out, and they are black.
+        known = nd.binary_erosion(bands[..., :3].max(-1) > 0.004, iterations=3, border_value=1)
+        store(folder / f"{key}-far.webp", heal(colour, shown & known), 60)
         return {"near": [*sitting, pixel], "far": [*self.middle.round(3), inner, outer]}
 
 

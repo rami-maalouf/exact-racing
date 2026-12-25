@@ -22,13 +22,18 @@ TRAIL = {
     "silverstone": {"vector": 0.6, "g63": 0.6},
     "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "montreal": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
 }
 # a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
 FLOW = {
+    # maggotts, becketts and chapel turn a car five times in 700 m. it costs 0.3 s a lap.
+    "silverstone": 12,
     # at turn 8 and in 130r the cars turn in at speed, without a brake before it.
     "suzuka": 10,
     # turns 3 to 6 change the side four times in 450 m.
     "austin": 10,
+    # the chicanes turn a car twice within 60 m.
+    "montreal": 12,
 }
 # a tall car rolls before it turns. this many metres more stay free at both edges of the road.
 ROOM = {
@@ -48,6 +53,7 @@ LANES = {
     ],
     # the line passes left of the last place on the grid, where a car can stand.
     "austin": [(225, 305, -20, -1)],
+    "montreal": [(4290, 4346, -20, -1.6)],
 }
 
 
@@ -58,10 +64,11 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, trail=1, flow=1, room=0, lanes=()):
+def trajectory(raw, model, cars, street=False, trail=1, flow=1, room=0, lanes=()):
     formula = model == "formula"
     car = cars.get(model)
-    spacing, apex, margin = 4, 0.65, 1.25 + room
+    # behind the line of a street there is a barrier and no kerb that forgives.
+    spacing, apex, margin = 4, 0.65, (1.6 if street else 1.25) + room
     N = len(raw)
     n = round(N * 2 / spacing)
     xs = np.arange(N) / N
@@ -85,6 +92,10 @@ def trajectory(raw, model, cars, trail=1, flow=1, room=0, lanes=()):
         return sample(width + apex * gauss(usable, 3, mode="wrap"))
 
     lo, hi = -bound("left"), bound("right")
+    if street:
+        # with the barrier at the edge of the road, the corners of a turning car need room on the outside of each bend.
+        swing = 6 * sample(gauss(road("bend"), 6, mode="wrap"))
+        lo, hi = lo + np.maximum(swing, 0), hi + np.minimum(swing, 0)
     for start, end, left, right in lanes:
         inside = (x * N * 2 > start) & (x * N * 2 < end)
         lo[inside], hi[inside] = np.maximum(lo[inside], left), np.minimum(hi[inside], right)
@@ -131,6 +142,10 @@ def trajectory(raw, model, cars, trail=1, flow=1, room=0, lanes=()):
     sx = dx / length
     sz = dz / length
     curve = (behind(sx) * sz - behind(sz) * sx) / (0.5 * (length + behind(length)))
+    if street:
+        # the hairpin of a street asks for most of the steering of a long car, and at its limit it runs wide.
+        axle, lock = (car["axle"], car["lock"]) if car else ((3.42, 0.43) if formula else (2.72, 0.56))
+        opt.subject_to(opt.bounded(-1, curve * axle / (0.64 * np.tan(lock)), 1))
     ax = 0.5 * delta(v2) / length + 9.81 * dy / length + 0.19 + drag * mean(v2)
     ay = curve * v2 + 9.81 * param("bank")
     load = grip * (1 - 0.5 * param("grade") ** 2 + param("sag") * v2 / 9.81) + aero * v2
@@ -194,7 +209,8 @@ def bake():
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
             own = {key: table.get(name, {}).get(model, usual) for key, table, usual in [("trail", TRAIL, 1), ("room", ROOM, 0)]}
-            offset = trajectory(course["points"], model, cars, flow=FLOW.get(name, 1), lanes=LANES.get(name, ()), **own)
+            own |= {"flow": FLOW.get(name, 1), "lanes": LANES.get(name, ())}
+            offset = trajectory(course["points"], model, cars, "room" in course, **own)
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(

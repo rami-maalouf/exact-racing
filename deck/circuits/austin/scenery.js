@@ -32,7 +32,7 @@ const signs = {
     [5030, 1, 100],
     [5330, 1, 100],
   ],
-  walls: [],
+  panels: [],
 };
 
 // the posts of the marshals from the circuit map of the race of 2026: metres after the line, negative on the left.
