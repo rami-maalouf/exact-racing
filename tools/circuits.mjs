@@ -346,7 +346,9 @@ try {
   await page.reload();
   await started(page);
   await select(spa);
-  for (const t of modern) {
+  // TRACK=<key> drives only that circuit.
+  const chosen = modern.filter((t) => !process.env.TRACK || t.key === process.env.TRACK);
+  for (const t of chosen) {
     checkWarnings(t);
     await click("venue-" + t.key);
     await select(t);
@@ -354,7 +356,7 @@ try {
     for (const formula of [true, false]) await checkLightsOut(t, formula);
   }
   if (process.env.FULL === "1" || process.env.FULL === "cockpit")
-    for (const t of modern) for (const formula of [true, false]) await finish(t, formula);
+    for (const t of chosen) for (const formula of [true, false]) await finish(t, formula);
   await click("venue-aurelia");
   await select(original);
   await click("launch");
