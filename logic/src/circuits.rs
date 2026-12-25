@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{AUSTIN, INTERLAGOS, MONACO, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
+use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -24,6 +24,7 @@ fn measured_laps_close_at_the_control_line() {
         (&SUZUKA, [2184., 2526., 1097.]),
         (&INTERLAGOS, [1236., 1943., 1130.]),
         (&AUSTIN, [1658., 2263., 1592.]),
+        (&MONTREAL, [1092., 1396., 1873.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
@@ -40,6 +41,7 @@ fn measured_laps_close_at_the_control_line() {
         (&INTERLAGOS, 4309., 60., 43., 0.161, 0.19),
         // the road is 25 m wide around the inside of turn one, so its barrier stands close to the centre of the bend.
         (&AUSTIN, 5513., 296., 30.9, 0.09, 0.13),
+        (&MONTREAL, 4361., 0., 5.2, 0.09, 0.19),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
@@ -105,6 +107,8 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         // the road bends a little beside the way out of the pits. the field moves to the right for
         // turn one before that, in front of a driver who does not steer.
         (&AUSTIN, 440., 375.),
+        // the road bends to the right soon after the stripe.
+        (&MONTREAL, 30., 30.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
@@ -167,6 +171,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
         (&SUZUKA, 80., 65.),
         (&INTERLAGOS, 80., 65.),
         (&AUSTIN, 80., 65.),
+        (&MONTREAL, 80., 65.),
     ] {
         for formula in [true, false] {
             for trial in [true, false] {
@@ -230,6 +235,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
         (&SUZUKA, 10.),
         (&INTERLAGOS, 10.),
         (&AUSTIN, 10.),
+        (&MONTREAL, 10.),
     ] {
         let mut o = grand_prix(track.key, true, true);
         let mut race = Race::grid(&o);

@@ -22,6 +22,7 @@ TRAIL = {
     "silverstone": {"vector": 0.6, "g63": 0.6},
     "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "montreal": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
 }
 # a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
 FLOW = {
@@ -31,6 +32,8 @@ FLOW = {
     "suzuka": 10,
     # turns 3 to 6 change the side four times in 450 m.
     "austin": 10,
+    # the chicanes turn a car twice within 60 m.
+    "montreal": 12,
 }
 # a tall car rolls before it turns. this many metres more stay free at both edges of the road.
 ROOM = {
@@ -50,6 +53,7 @@ LANES = {
     ],
     # the line passes left of the last place on the grid, where a car can stand.
     "austin": [(225, 305, -20, -1)],
+    "montreal": [(4290, 4346, -20, -1.6)],
 }
 
 

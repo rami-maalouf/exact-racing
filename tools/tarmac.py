@@ -64,6 +64,14 @@ PLACES = {
         "move": (-632190.600433, 3341805.442210),
         "shade": [(2560, 2660)],
     },
+    # two weeks after the race of 2018, with leaves on the trees. the new tarmac of the hairpin has a tone of 0.38.
+    "montreal": {
+        "turn": 0,
+        "scale": 0.9998431,
+        "move": (-302977.710489, 5039228.460466),
+        "shade": [],
+        "tone": (0.3, 1.5),
+    },
 }
 
 
@@ -129,9 +137,17 @@ def texas(low, high):
     return tiles, tile, size, step, low
 
 
+def quebec(folder):
+    """the picture of the province of june 2018 at 0.2 m, cc by 4.0. tools/montreal/survey.py keeps it as an array."""
+    sheet = np.load(folder / "picture-2018.npy", mmap_mode="r")
+    return np.moveaxis(sheet, 0, -1), np.array([302000, -5042100]), 0.2
+
+
 def photograph(key, low, high, folder):
     if key == "interlagos":
         return paulo(folder)
+    if key == "montreal":
+        return quebec(folder)
     places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "suzuka": japan, "austin": texas}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():

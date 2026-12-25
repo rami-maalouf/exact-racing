@@ -84,6 +84,8 @@ component ExactRacing
           text "Interlagos"
         button testId="venue-austin" press=choose("austin")
           text "Austin"
+        button testId="venue-montreal" press=choose("montreal")
+          text "Montreal"
         button testId="start-gt" press=start(false, false, false)
           text "Race GT"
         button testId="start-formula" press=start(true, false, false)

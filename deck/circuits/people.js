@@ -40,6 +40,11 @@ const TOPS = {
     0xf0eee8, 0xe4e2dc, 0xd8d4c8, 0xb5232b, 0xc22026, 0x20365f, 0x2c4a7c, 0x1c1c20, 0x23242a, 0xe8792b,
     0x8f979c, 0x5d7fa3,
   ],
+  // a warm day in may: red and white of canada, light shirts, and the colours of the teams.
+  montreal: [
+    0xf0eee8, 0xe4e2dc, 0xc22026, 0xb5232b, 0xd8dade, 0x1c1c20, 0x25304f, 0xf28a1c, 0x7a8a96, 0x3f6fa8, 0x1f5c54,
+    0xe8d9a8,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.

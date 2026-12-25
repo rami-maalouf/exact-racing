@@ -64,6 +64,15 @@ impl Line {
                 }
             };
             let mut line = Self::profile(course, spec, offsets.to_vec(), fraction).0;
+            // a chicane between walls is quick only for a car that cuts all of it. who dares
+            // less drives a tighter turn, so hold the lower one of the two speeds.
+            if course.cut < 1. {
+                let shorter = offsets.iter().map(|d| d * course.cut).collect();
+                let careful = Self::profile(course, spec, shorter, fraction).0;
+                for (node, other) in line.nodes.iter_mut().zip(&careful.nodes) {
+                    node.speed = node.speed.min(other.speed);
+                }
+            }
             line.traffic = Self::profile(
                 course,
                 spec,
@@ -289,7 +298,7 @@ fn racing_path(course: &Circuit, distance_cost: f32) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::track::{AUSTIN, SPA, SPIELBERG};
+    use crate::track::{AUSTIN, MONTREAL, SPA, SPIELBERG};
 
     #[test]
     fn class_profiles_are_distinct_closed_and_inside_the_grip_limit() {
@@ -357,5 +366,19 @@ mod tests {
             assert_eq!(brake(0., 0.3), brake(0., 0.));
             assert!(brake(0.8, 0.3) < 0.9 * brake(0.8, 0.));
         }
+    }
+
+    #[test]
+    fn a_plan_can_hold_for_a_shorter_cut_and_the_first_circuits_keep_theirs() {
+        assert!([&AURELIA, &SPA, &SPIELBERG].iter().all(|c| c.cut == 1.));
+        let c = &MONTREAL;
+        let whole = Circuit::new(c.id, c.key, c.step, c.start, c.sectors, c.paths, c.rows);
+        let whole: &'static Circuit = Box::leak(Box::new(whole));
+        let speeds = |s| [c, whole].map(|c| c.plan(Model::G63).at(s).speed);
+        // the last chicane asks for more care, and the straight before it for none.
+        let [careful, quick] = speeds(3_925.);
+        assert!((0.8..0.99).contains(&(careful / quick)), "{careful} {quick}");
+        let [careful, quick] = speeds(3_600.);
+        assert!((careful - quick).abs() < 0.01, "{careful} {quick}");
     }
 }

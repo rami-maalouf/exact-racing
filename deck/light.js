@@ -114,6 +114,18 @@ const hours = {
     exposure: 1.12,
     usual: -2.3,
   },
+  // the flag falls at almost half past five on the sunday of the race. the sun stands over the city in the west. it lights
+  // the pits and the trees along the basin, and the air over the river is clear.
+  montreal: {
+    bearing: 271,
+    height: 29,
+    sunlight: [1.14, 0.985, 0.78],
+    haze: [0.00007, 0.0001, 0.00014],
+    floor: 0,
+    depth: 800,
+    exposure: 1.12,
+    usual: -2.3,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the

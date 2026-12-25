@@ -56,7 +56,7 @@ const source = [
 ];
 for (const [id, course] of circuits.entries()) {
   // on a street circuit the barrier stands at the edge of the road.
-  const { key, points, start, sectors, length, step, ease, wide } = course;
+  const { key, points, start, sectors, length, step, ease, cut, wide } = course;
   checkBarriers(course);
   const title = key.toUpperCase();
   if (!(start >= 0 && start < sectors[0] && sectors[0] < sectors[1] && sectors[1] < length)) {
@@ -83,7 +83,8 @@ for (const [id, course] of circuits.entries()) {
     }
     source.push(`        station(${list(shape)}, ${edge(left)}, ${edge(right)}),`);
   }
-  source.push("    ],", `)${ease ? `.easing(${number(ease)})` : ""}${wide ? ".wide()" : ""};`, "");
+  const extra = [ease && `.easing(${number(ease)})`, cut < 1 && `.cutting(${number(cut)})`, wide && ".wide()"];
+  source.push("    ],", `)${extra.filter(Boolean).join("")};`, "");
   console.log(key, length.toFixed(2) + " m", points.length + " stations");
 }
 source.push(

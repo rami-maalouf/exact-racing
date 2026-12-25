@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.6, 0.53, 0.43], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.6, 0.53, 0.43], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof.
 function surface({ track, texture, land, mirror, paintwork, street = { head: "", paint: "", light: "" } }) {
@@ -555,6 +555,7 @@ const nets = {
   suzuka: (s) => s < 1510 || s > 2080,
   interlagos: (s) => s < 700 || (s > 1290 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
   austin: (s) => s < 1510 || s > 2080,
+  montreal: (s) => s < 1510 || s > 2080,
 };
 const walls = {
   spa: (s) => s < 300 || (s > 517 && s < 1024),

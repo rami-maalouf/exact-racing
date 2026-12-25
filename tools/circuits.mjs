@@ -24,9 +24,23 @@ const wait = (phase) =>
     (name) => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).phase === name,
     phase,
   );
+// how far the formula car and the road car go straight on from the grid, before they brake. the road car needs 205 m to
+// reach 162 km/h. the first turn of las vegas comes early, the road of interlagos bends at 320 m, and at 420 m the field
+// of austin moves right for turn one. in monaco and in montreal the road bends after some metres.
+const runs = {
+  spa: [290, 324],
+  spielberg: [365, 365],
+  vegas: [280, 300],
+  monaco: [26, 26],
+  silverstone: [230, 330],
+  suzuka: [545, 545],
+  interlagos: [180, 270],
+  austin: [385, 510],
+  montreal: [30, 30],
+};
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29, austin: 20 }[t.key] ?? 16);
+  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29, austin: 20, montreal: 15 }[t.key] ?? 16);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
@@ -200,12 +214,7 @@ async function checkLightsOut(t, formula) {
   assert.ok(Math.abs(start.cars[0].s - t.start + (formula ? 27 : 3)) < 0.01);
   assert.ok(!start.auto && !start.assisted);
   await shot(id + "-grid");
-  // allow the road car 205 m to reach 162 km/h from its standing start. in monaco the road bends after some metres, and
-  // the first turn of las vegas comes early.
-  const run =
-    t.key === "monaco"
-      ? { to: 26, speed: 14 }
-      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330, suzuka: 545, interlagos: formula ? 180 : 270, austin: formula ? 385 : 510 }[t.key] ?? 365, speed: 45 };
+  const run = { to: runs[t.key][formula ? 0 : 1], speed: { monaco: 14, montreal: 18 }[t.key] ?? 45 };
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(

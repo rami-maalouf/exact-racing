@@ -37,6 +37,7 @@ const labels = {
   suzuka: ["Suzuka", "Suzuka"],
   interlagos: ["Interlagos", "Interlagos"],
   austin: ["Austin", "Austin"],
+  montreal: ["Montreal", "Montreal"],
 };
 export const selector = circuits
   .map(

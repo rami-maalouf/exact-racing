@@ -12,6 +12,7 @@ const places = {
   suzuka: () => import("./suzuka/scenery.js"),
   interlagos: () => import("./interlagos/scenery.js"),
   austin: () => import("./austin/scenery.js"),
+  montreal: () => import("./montreal/scenery.js"),
 };
 const countryside = () => import("./countryside.js");
 

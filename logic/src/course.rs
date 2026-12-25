@@ -111,6 +111,8 @@ pub struct Circuit {
     pub ease: f32,
     // people use less of a wide road than the line does, so the plan leaves them the grip for a tighter bend.
     pub wide: bool,
+    // the part of the racing line that a driver surely uses. the plan also holds the speed for this shorter cut.
+    pub cut: f32,
     plans: [OnceLock<Line>; Model::ALL.len()],
 }
 
@@ -119,6 +121,16 @@ impl Circuit {
     // they have to see a car that stands from the end of a long straight.
     pub fn sight(&self) -> f32 {
         if self.key == "vegas" { 130. } else { 42. }
+    }
+
+    // most bends of montreal are ten metres wide between their walls, with room for one car. nobody tries to pass there:
+    // from the braking zone on, the pilots go in single file.
+    pub fn single_file(&self, s: f32, v: f32) -> bool {
+        self.key == "montreal"
+            && (0..12).any(|k| {
+                let r = self.at(s + 0.2 * v * k as f32);
+                r.bend.abs() > 0.012 && r.half < 5.6
+            })
     }
 
     pub const fn new(
@@ -140,6 +152,7 @@ impl Circuit {
             rows,
             ease: 0.,
             wide: false,
+            cut: 1.,
             plans: [const { OnceLock::new() }; Model::ALL.len()],
         }
     }
@@ -149,6 +162,10 @@ impl Circuit {
     }
     pub const fn wide(mut self) -> Self {
         self.wide = true;
+        self
+    }
+    pub const fn cutting(mut self, cut: f32) -> Self {
+        self.cut = cut;
         self
     }
     pub fn named(key: &str) -> &'static Self {
