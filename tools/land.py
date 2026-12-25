@@ -771,13 +771,14 @@ class Land:
     def undergrowth(self, random):
         """bushes and ferns along the edge of the forest, where its light is."""
         x, z = self.along(2.6, -1.6, 3.2, random)
-        fern = random.random(len(x)) < 0.5
+        # in march the ferns of japan are brown and lie on the ground.
+        fern = random.random(len(x)) < (0 if self.key in DRY else 0.5)
         high = np.where(fern, random.uniform(0.8, 1.5, len(x)), random.uniform(1.6, 5.0, len(x)))
         stay = ~self.open_edge(x, z) | (random.random(len(x)) < np.where(fern, 0.5, 0.12))
         return np.stack([x, self.at(self.ground, x, z), z, high, np.where(fern, 2, 1)], 1)[stay]
 
     def thicket(self, random):
-        """bushes and tall weeds on the steep banks that nobody mows, where the picture from the air is green."""
+        """bushes on the steep banks that nobody mows, where the picture from the air is green."""
         pace = 3
         x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
         x, z = (v + o + random.uniform(-0.45, 0.45, len(v)) * pace for v, o in ((x, self.x), (z, self.z)))
@@ -788,8 +789,7 @@ class Land:
         stay = random.random(len(x)) < 0.8 * leaf
         x, z = x[stay], z[stay]
         print("  thicket", len(x), flush=True)
-        fern = random.random(len(x)) < 0.45
-        return np.stack([x, self.at(self.ground, x, z), z, np.where(fern, random.uniform(0.5, 1.1, len(x)), random.uniform(0.8, 2.6, len(x))), np.where(fern, 2, 1)], 1)
+        return np.stack([x, self.at(self.ground, x, z), z, random.uniform(0.6, 2.6, len(x)), np.ones(len(x))], 1)
 
     def species(self, trees, near, met, random):
         """twice the kind of each tree, and one more for a tree that no driver sees from close by."""
