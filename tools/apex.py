@@ -22,6 +22,11 @@ TRAIL = {
     "silverstone": {"vector": 0.6, "g63": 0.6},
     "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
 }
+# where paint leaves a part of the road only: from and to along the lap, and how far to the left and to the right.
+LANES = {
+    # the white line of the pit exit. before it the line passes left of the last place on the grid, where a car can stand.
+    "suzuka": [(215, 610, -20, -1.6)],
+}
 
 
 def periodic(x, y, u):
@@ -31,7 +36,7 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, trail=1):
+def trajectory(raw, model, cars, trail=1, lanes=()):
     formula = model == "formula"
     car = cars.get(model)
     spacing, apex, margin = 4, 0.65, 1.25
@@ -58,6 +63,9 @@ def trajectory(raw, model, cars, trail=1):
         return sample(width + apex * gauss(usable, 3, mode="wrap"))
 
     lo, hi = -bound("left"), bound("right")
+    for start, end, left, right in lanes:
+        inside = (x * N * 2 > start) & (x * N * 2 < end)
+        lo[inside], hi[inside] = np.maximum(lo[inside], left), np.minimum(hi[inside], right)
     # solve position and kinetic energy together on a closed ring. a change
     # to a single corner can affect braking far back down the previous straight.
     opt = ca.Opti()
@@ -163,7 +171,7 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            offset = trajectory(course["points"], model, cars, TRAIL.get(name, {}).get(model, 1))
+            offset = trajectory(course["points"], model, cars, TRAIL.get(name, {}).get(model, 1), LANES.get(name, ()))
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(
