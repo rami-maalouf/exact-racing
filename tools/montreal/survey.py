@@ -201,6 +201,8 @@ def country(folder):
     for name in ("ground", "wide-ground"):
         if not (folder / f"{name}.tif").exists():
             water(folder, name)
+    if not (folder / "tarmac.tif").exists():
+        paved(folder)
 
 
 def crowns(folder):
@@ -218,6 +220,33 @@ def crowns(folder):
     with rasterio.open(folder / "tops.tif", "w", **form) as target:
         target.write(np.where(np.isnan(tops), np.nan, bare + above).astype(np.float32), 1)
     print("tops.tif", len(houses), "houses left out", flush=True)
+
+
+def paved(folder):
+    """how much of each metre is asphalt or concrete: grey in the open picture, under the open sky and no roof."""
+    from scipy import ndimage as nd
+
+    whole = np.load(folder / "survey/picture-2018.npy", mmap_mode="r")
+    rows, columns = (n // 5 for n in whole.shape[1:])
+    red, green, blue = whole[:, : rows * 5, : columns * 5].reshape(3, rows, 5, columns, 5).mean((2, 4), dtype=np.float32)
+    light = (red + green + blue) / 3
+    # the camera saw asphalt a little green. grass is greener, sand is redder and deep water has no red.
+    grey = (abs(green - red - 0.05 * light) < 0.075 * light) & (abs(blue - green + 0.005 * light) < 0.06 * light) & (light > 72)
+    with rasterio.open(folder / "bare.tif") as low, rasterio.open(folder / "high.tif") as high:
+        form, place = low.profile, low.transform
+        window = from_bounds(WEST, NORTH - rows, WEST + columns, NORTH, place)
+        above = high.read(1, window=window, boundless=True, fill_value=np.nan) - low.read(1, window=window, boundless=True, fill_value=np.nan)
+    # paint, cars and thin shade lie on it, and a crumb of grey in a lawn is none.
+    ring = nd.generate_binary_structure(2, 1)
+    grey = nd.binary_closing(grey | (light > 205), ring, iterations=2)
+    grey = nd.binary_opening(grey, ring, iterations=1)
+    label, _ = nd.label(grey)
+    grey &= (np.bincount(label.ravel()) > 60)[label] & (label > 0)
+    grey &= ~nd.binary_dilation(np.nan_to_num(above) > 2.5, iterations=1)
+    form = form | {"width": columns, "height": rows, "transform": rasterio.transform.from_origin(WEST, NORTH, 1, 1)}
+    with rasterio.open(folder / "tarmac.tif", "w", **form) as target:
+        target.write(grey.astype(np.float32), 1)
+    print("tarmac.tif", f"{grey.mean():.1%} paved", flush=True)
 
 
 def water(folder, name):

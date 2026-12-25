@@ -65,19 +65,32 @@ delegation do not incur any liability for any use of the Copernicus
 WorldDEM-30.
 https://doi.org/10.5270/ESA-c5d3d65
 
-Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
-under CC BY 4.0.
+The road, the land and the buildings of Montreal were made by processing
+© Gouvernement du Québec, orthophotographies aériennes 2018 (20 cm), and
+© Ville de Montréal, cartographie de base 2020 to 2024, LiDAR aérien 2015
+and bâtiments 3D 2020.
+https://www.donneesquebec.ca/recherche/dataset/imagerie-orthorectifiee-du-quebec
+https://donnees.montreal.ca/dataset/cartographie-de-base
+https://donnees.montreal.ca/dataset/lidar-aerien-2015
+
+Contains information licensed under the Open Government Licence - Canada:
+High Resolution Digital Elevation Model of Natural Resources Canada, surveys
+QC-600023_52_CMM of 2023 and 2024.
+https://open.canada.ca/en/open-government-licence-canada
+
+Geodata from SPW, GIS Steiermark, basemap.at, ESA WorldCover, the Gouvernement
+du Québec and the Ville de Montréal are used under CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/
 We measured and smoothed road edges, height, slope and crossfall, corrected
 artefacts at crossings, scaled distances and resampled the terrain in
 circuit coordinates. We estimated canopy heights from surface and ground
 surveys, found single trees and their kinds, and blended the aerial and
 satellite imagery into ground colours without trees, buildings and shade.
-The tone of the tarmac at both circuits comes from the same aerial imagery.
+The tone of the tarmac at each circuit comes from the same aerial imagery.
 The artwork and race setup are interpretations. No certification or
 endorsement is implied.
 
-The trees of both circuits are grown by a script and drawn in Blender. Their
+The trees of the circuits are grown by a script and drawn in Blender. Their
 bark comes from the pine bark in coast/credits.txt, which also names the other
 materials. The skies are named in sky/credits.txt.
 

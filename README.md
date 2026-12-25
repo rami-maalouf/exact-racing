@@ -15,6 +15,7 @@ Choose a circuit in the [garage](docs/garage.jpg) with the buttons at the top or
 | [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) | 7.004 km | Try the nose camera through the compression at Eau Rouge and the blind crest at Raidillon. |
 | [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) | 4.326 km | Brake uphill for Turn 3 and compare the downhill stop into Turn 4. |
 | [Costa Aurelia](http://127.0.0.1:8794/?track=aurelia) | 2.402 km | Practise steering under braking on the original coastal circuit. |
+| [Montreal](http://127.0.0.1:8794/?track=montreal) | 4.361 km | Brake late from the long straight into the last chicane and leave room for the wall at its exit. |
 
 The Grand Prix layouts use surveyed terrain, measured road edges and original scenery. See the [circuit notes](docs/circuits.md) for data sources, accuracy and the limits of the reconstruction. The sprint races use the main course, with the pits closed.
 

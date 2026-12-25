@@ -50,11 +50,11 @@ KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 3
           (2080, 36), (2110, 30), (2150, 27), (2180, 25), (2205, 22.5), (2235, 22), (2285, 25), (2325, 27), (2360, 28)]
 
 # the lanes of the pits as deck/circuits/paddock.js builds them: from, to, and how far the asphalt reaches from the middle of the road.
-# a lane that leads in or out is six metres wide, with a taper over a third of its length.
+# a lane that leads in or out is six metres wide, with a taper over a third of its length. less than nothing is left of the road.
 LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
-    "montreal": [],
+    "montreal": [(-303, 62, -23.4)],  # on the left
 }
 
 
@@ -151,8 +151,10 @@ def sink(ground, road, lanes, x0, z0):
         at = tuple(slice(max(int(a), 0), int(b)) for a, b in zip(low[::-1], high[::-1]))
         z, x = np.mgrid[at] * CELL + np.array([z0, x0])[:, None, None]
         met = cKDTree(line[:, :2]).query(np.stack([x, z], -1))[1]
-        px, pz, y, h, bank, grade, _, right = np.moveaxis(line[met], -1, 0)
+        px, pz, y, h, bank, grade, left, right = np.moveaxis(line[met], -1, 0)
         side, ahead = (x - px) * np.cos(h) + (z - pz) * np.sin(h), (x - px) * np.sin(h) - (z - pz) * np.cos(h)
+        if reach not in ("in", "out") and reach < 0:
+            side, bank, right, reach = -side, -bank, left, -reach
         foot, way = right - 0.36, (n[met] * 2 - first) / (last - first)
         edge = reach if reach not in ("in", "out") else foot + 6.1 * np.minimum(1, 3 * (way if reach == "in" else 1 - way))
         past = np.where((met == 0) | (met == len(n) - 1), np.maximum(np.abs(ahead) - 1, 0), 0)
@@ -862,6 +864,11 @@ class Land:
         light = np.maximum(stone @ [0.21, 0.72, 0.07], 1e-4)
         stone *= (np.clip(light, 0.075, 0.12) / light)[..., None]
         ground += (stone - ground) * bare[..., None]
+        if self.key == "montreal":
+            # grass filled the places that a roof, a shade or a car hides. the open picture knows what is asphalt.
+            tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
+            light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
+            ground += (np.clip(light, 0.075, 0.12)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(np.maximum(self.inside, 0))[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)

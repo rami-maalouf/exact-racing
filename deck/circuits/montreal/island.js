@@ -12,25 +12,6 @@ const white = 0xe2e4e2,
   steel = 0x66767a,
   concrete = 0xa7a49d;
 
-// the pit building: garages below, two storeys of glass behind wooden posts and one flat white roof.
-function pits({ track, block, clear }) {
-  const bay = 6.1;
-  for (let i = 0, s = 4066; s < 4378; i++, s += bay) {
-    const p = track.at(s);
-    if (i % 4 === 0) clear({ ...p, x: p.x - 34 * Math.cos(p.h), z: p.z - 34 * Math.sin(p.h) }, 28, 26);
-    block(p, -34.5, 0, -1, 23, 5.6, bay + 0.05, concrete, 0, 900);
-    block(p, -22.95, 0, 0, 0.12, 3.7, 5.1, i % 3 ? ink : 0x39424a, 0, 700);
-    block(p, -34, 0, 4.6, 26, 0.5, bay + 0.05, white, 0, 900);
-    block(p, -35, 0, 5.1, 22, 3.7, bay + 0.05, pane, 0, 900);
-    block(p, -34.4, 0, 8.8, 24.6, 0.45, bay + 0.05, white, 0, 900);
-    block(p, -36.5, 0, 9.25, 18, 3.9, bay + 0.05, pane, 0, 900);
-    block(p, -34, 0, 13.15, 27, 0.75, bay + 0.05, white, 0, 1300);
-    for (const a of [-bay / 2, 0]) block(p, -23.2, a, 5.1, 0.24, 8.05, 0.24, wood, 0, 700);
-    block(p, -21.2, 0, 6.1, 0.06, 0.07, bay, steel, 0, 420);
-    block(p, -22.3, 0, 10.2, 0.06, 0.07, bay, steel, 0, 420);
-  }
-}
-
 // the road bridge from the island to its neighbour crosses the lap before turn 8.
 function bridge({ track, block }) {
   const line = [[-800, -930], [-590, -885], [-530, -872], [-470, -859], [-400, -845], [-281, -827]];
@@ -208,7 +189,7 @@ function crossings(ctx) {
     for (const a of [-wide / 2, wide / 2]) {
       bar(at(from, a, floor - 0.25), at(to, a, floor - 0.25), 0.14, 0.5, edge);
       // boards close the sides, and the frame looks out above them.
-      for (let k = from; k < to - 1; k += 2.45) bar(at(k + 0.03, a, (floor + top) / 2 - 0.15), at(k + 2.42, a, (floor + top) / 2 - 0.15), 0.08, top - floor - 0.5, side);
+      for (let k = from; k < to - 1; k += 2.45) bar(at(k, a, (floor + top) / 2 - 0.15), at(k + 2.45, a, (floor + top) / 2 - 0.15), 0.08, top - floor - 0.5, side);
       lattice(at, from, to, 2.45, [a * 1.04], () => floor, () => top, 0.09, light);
       for (const [b, c] of [[from, -9.3], [9.3, to]]) lattice(at, b, c, 1.6, [a], () => -1.5, () => floor - 0.4, 0.1, light);
     }
@@ -225,7 +206,6 @@ function crossings(ctx) {
 }
 
 export function island(ctx) {
-  pits(ctx);
   bridge(ctx);
   dome(ctx);
   casino(ctx);
