@@ -243,8 +243,9 @@ async function checkLightsOut(t, formula) {
   await shot(id + "-braking");
   await page.keyboard.down("a");
   await page.waitForTimeout(225);
-  await page.keyboard.up("a");
+  // read before the key goes up: the wheel is straight again 140 ms later, and a busy machine can answer after that.
   const moved = await read();
+  await page.keyboard.up("a");
   assert.ok(moved.cars[0].steer < 0 && !moved.auto);
   assert.equal(moved.circuit, t.key);
   await page.keyboard.press("c");
