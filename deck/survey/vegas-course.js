@@ -9,6 +9,8 @@ export const nevada = {
   stations,
   length: 6201,
   start: 92,
+  pits: -1,
+  street: true,
   sectors: [1693, 3428],
   // the turns have numbers and no names.
   corners: [312, 420, 566, 722, 1596, 1880, 2070, 2110, 2258, 2744, 2998, 3248, 4010, 5202, 5248, 5322, 6050].map(

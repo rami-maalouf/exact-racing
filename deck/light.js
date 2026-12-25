@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { skies } from "./sky.js";
+import { lampLight } from "./night.js";
 
 // one hour of one day for each circuit. light is linear, and one is a white
 // matte surface that faces the sun. distances are in metres. the haze takes
@@ -40,6 +41,19 @@ const hours = {
     exposure: 1.2,
     usual: -2.05,
   },
+  // ten at night in november. the lamps stand high beside the road, white and a little cold. a mast stands every pitch
+  // metres. fall is how far behind the wall a third of the light is left, and stray is what gets everywhere.
+  vegas: {
+    bearing: 200,
+    height: 58,
+    sunlight: [0.98, 1, 1.02],
+    haze: [0.00009, 0.0001, 0.00012],
+    floor: 600,
+    depth: 500,
+    exposure: 1.1,
+    usual: -2.4,
+    lamps: { pitch: 42, fall: 9, stray: 0.05 },
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the
@@ -68,6 +82,8 @@ export const light = {
   // how far the clouds have turned, and how far their shadows have gone.
   skyTurn: { value: new T.Vector4(1, 0, 0, 0) },
   cloudCover: { value: null },
+  // one over the size of a tile of clouds, and how much of the sun they take. at night the picture holds the lamps.
+  cloudTile: { value: new T.Vector3() },
   // from the frame of the scene to the world. only the seat of the driver has its own.
   lightFrame: { value: new T.Matrix3() },
   airHaze: { value: new T.Vector3() },
@@ -88,6 +104,7 @@ T.ShaderChunk.light = `
   uniform sampler2D skyPicture, cloudCover, sunShade;
   uniform vec4 sunAtlas, skyTurn, airLayer;
   uniform vec2 skyPart;
+  uniform vec3 cloudTile;
   uniform mat3 skyShapeA, skyShapeB, skyShapeC, lightFrame;
   #ifdef gl_FragDepthEXT
     uniform float lodShift;
@@ -113,7 +130,7 @@ T.ShaderChunk.light = `
   }
 
   // the share of the sun that the clouds let through.
-  float cloudReach(vec3 world) { return 1. - .7 * texture2D(cloudCover, world.xz / 2048. + skyTurn.zw).r; }
+  float cloudReach(vec3 world) { return 1. - cloudTile.z * texture2D(cloudCover, world.xz * cloudTile.xy + skyTurn.zw).r; }
 
   // the share of the sun, and of the open sky, that gets past the trees and the stands.
   // the picture has one number for both: the sky fills its lower part, and the sun the rest.
@@ -269,9 +286,13 @@ function cover() {
   return tile;
 }
 
+const clouds = { map: cover(), scale: [1 / 2048, 1 / 2048], take: 0.7 };
+// what stands between the light and the ground: clouds that drift, or the lamps of a circuit at night.
+let above = clouds;
+
 // set the hour before the circuit is built.
 export function daylight(scene, key, texture) {
-  const { bearing, height, sunlight, haze, floor, depth, exposure, usual } = hours[key];
+  const { bearing, height, sunlight, haze, floor, depth, exposure, usual, lamps } = hours[key];
   const { air, warm, glow, shape, soft } = skies[key];
   const { degToRad } = T.MathUtils;
   sun.setFromSphericalCoords(1, degToRad(90 - height), degToRad(180 - bearing));
@@ -291,7 +312,11 @@ export function daylight(scene, key, texture) {
   light.skySoft.value?.dispose();
   light.skySoft.value = softSky(soft);
   light.skyPicture.value = texture("sky-" + key);
-  light.cloudCover.value ??= cover();
+  if (above !== clouds) above.map.dispose();
+  above = lamps ? { ...lampLight(key, lamps), take: 1 } : clouds;
+  light.cloudCover.value = above.map;
+  light.cloudTile.value.set(...above.scale, above.take);
+  moveSky(0);
 
   // the sky on a matte surface, as nine numbers for each colour. the shader
   // gets them with their constants already in place.
@@ -352,7 +377,7 @@ export function daylight(scene, key, texture) {
 export function moveSky(seconds) {
   const turn = 0.1 * Math.sin(seconds / 190),
     way = (seconds * 8) / 2048;
-  light.skyTurn.value.set(Math.cos(turn), Math.sin(turn), (-0.9 * way) % 1, (0.44 * way) % 1);
+  light.skyTurn.value.set(Math.cos(turn), Math.sin(turn), ...(above.corner ?? [(-0.9 * way) % 1, (0.44 * way) % 1]));
 }
 
 // the circuit's own picture of where the sun reaches the ground.

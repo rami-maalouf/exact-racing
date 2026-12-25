@@ -11,11 +11,15 @@ export const panels = {
   spielberg: [
     -326, -554, -802, 1128, -1290, -1476, 1818, -2096, -2338, 2556, 2892, 3248, -3466, -3666, -3956, 4280,
   ],
+  vegas: [
+    17, 256, 514, -774, -1179, -1469, 1783, 1926, 2032, 2219, -2519, -2725, -2896, 3168, 3573, 3967, 4422, 5097, 5383,
+    5705, 5978,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the
 // lists above. at spa panel 01 stands just before the control line, so 06 has place 4.
-const echoes = { spa: [[3, 4], [2, 3]] };
+const echoes = { spa: [[3, 4], [2, 3]], vegas: [[7, 8], [10, 11], [12, 13], [17, 18]] };
 
 // local information only. the screen before a stopped or crashing car shows
 // yellow. the next one shows clear unless there is another incident ahead.

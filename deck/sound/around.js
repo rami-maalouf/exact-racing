@@ -36,6 +36,16 @@ const places = {
     ],
     cuts: [0, 0, 0],
   },
+  vegas: {
+    pit: [[-90, 300]],
+    bridges: [92, 435, 545, 2573, 3148, 3563, 4453, 4568, 5128, 5283, 5733],
+    woods: [],
+    people: [
+      [-160, 330, 16], [-110, 270, -45], [600, 700, 60], [1500, 1640, 32], [1760, 1960, 30], [2300, 2560, -24],
+      [3080, 3230, 30], [3600, 3700, -20], [4080, 4300, 20], [5220, 5330, -40], [5960, 6060, 40],
+    ],
+    cuts: [0, 0, 0],
+  },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -68,8 +78,8 @@ export function around(track, car, out) {
   out.wood = wood;
   out.roof = smooth(clamp(roof, 0, 1));
   // a steel rail gives back a part, the wall of the pits nearly everything.
-  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3);
-  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + 0.5 * pit;
+  out.hardL = 0.42 - 0.2 * wood + clamp(4 * left, 0, 0.3) + (track.pits < 0 ? 0.5 * pit : 0);
+  out.hardR = 0.42 - 0.2 * wood + clamp(4 * right, 0, 0.3) + (track.pits > 0 ? 0.5 * pit : 0);
   // the posts of the fence stand four metres apart.
   out.post = (s / 4) % 256;
   out.crowdL = Math.sqrt(left);

@@ -11,6 +11,11 @@ const TOPS = {
     0xf26a1b, 0xe8590c, 0xff8a3c, 0xf47b20, 0x1b2547, 0x202c52, 0x2a3a66, 0xf0eee8, 0xe4e2dc, 0xb5232b,
     0x8f979c, 0x1c1c20,
   ],
+  // a cold night in november: dark coats, and the colours of the teams between them.
+  vegas: [
+    0x16171b, 0x1e2026, 0x2b2e36, 0x3a3532, 0x5c5f66, 0xe4e2dc, 0xf0eee8, 0xb5232b, 0xf28a1c, 0x1b2547, 0x6fd0c8,
+    0x8a7a62,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.
