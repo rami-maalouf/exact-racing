@@ -5,9 +5,9 @@
 # the sky of each circuit, from a photograph with the full range of light.
 # the sun comes out of the picture, because the game draws it as a light: sky,
 # shade, reflections and haze then agree to the degree.
-#   SKIES=<folder for the photographs> uv run tools/sky.py
-# writes deck/sky/<circuit>.webp, what the eye sees, and deck/sky.js, the soft light of all skies.
-import base64, json, os, pathlib, re, urllib.request
+#   SKIES=<folder for the photographs> uv run tools/sky.py [spa spielberg ...]
+# writes deck/sky/<circuit>.webp, what the eye sees, and its line in deck/sky.js, the soft light. without a name it makes all.
+import base64, json, os, pathlib, re, sys, urllib.request
 import cv2
 import numpy as np
 from scipy.optimize import nnls
@@ -221,5 +221,8 @@ def build(circuit):
 
 
 if __name__ == "__main__":
-    made = ",\n".join(f"  {circuit}: {json.dumps(build(circuit))}" for circuit in skies)
-    (deck / "sky.js").write_text(f"// made by tools/sky.py.\nexport const skies = {{\n{made},\n}};\n")
+    file = deck / "sky.js"
+    made = dict(re.findall(r"^  (\w+): (.*),$", file.read_text(), re.M))
+    made |= {circuit: json.dumps(build(circuit)) for circuit in sys.argv[1:] or skies}
+    rows = "".join(f"  {circuit}: {made[circuit]},\n" for circuit in skies if circuit in made)
+    file.write_text(f"// made by tools/sky.py.\nexport const skies = {{\n{rows}}};\n")
