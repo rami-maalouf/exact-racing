@@ -4,7 +4,7 @@ import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { panels } from "../marshalling.js";
 import { audience } from "../people.js";
-import { marshals, screens } from "../support.js";
+import { marshalPosts, screens } from "../support.js";
 import { horizon, loadCity } from "./horizon.js";
 import { island } from "./island.js";
 import { pits } from "./pits.js";
@@ -37,7 +37,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
       [2680, -1, 150],
       [3896, -1, 150],
     ],
-    walls: [
+    panels: [
       [-240, 80, 1, 0],
       [440, 700, -1, 1],
       [870, 1190, 1, 2],
@@ -60,7 +60,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
     horizon(ctx, blocks);
     await turn();
     // each light panel hangs beside a post of the marshals, but the first one hangs over the lane of the pits.
-    marshals(ctx, ground, panels.montreal.map((s, i) => [s + 7 * Math.sign(s), i + 1]).slice(1));
+    marshalPosts(ctx, ground, panels.montreal.map((s, i) => [s + 7 * Math.sign(s), i + 1]).slice(1));
     // the race on a screen: opposite the long stand, behind the hairpin and behind the last chicane. their places are estimates.
     watched = screens(ctx, ground, [
       [6.5, 137, 3.75],

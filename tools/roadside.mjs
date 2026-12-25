@@ -1,7 +1,7 @@
 // record what stands beside the road for the mirrors of the car paint. the game draws one thin slice of its own
 // scene for every half metre of the lap, from the left horizon over the zenith to the right one. the lap is folded
 // into rows of 2040 m. alpha is zero where the sky shows. run it again after a change of the scenery or the light.
-// usage: bun tools/roadside.mjs [spa spielberg aurelia montreal]
+// usage: bun tools/roadside.mjs [spa spielberg aurelia vegas monaco silverstone montreal]
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -141,7 +141,7 @@ function skirt(data, tall) {
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const folder = mkdtempSync(join(tmpdir(), "roadside-"));
 try {
-  for (const key of process.argv.length > 2 ? process.argv.slice(2) : ["spa", "spielberg", "aurelia", "montreal"]) {
+  for (const key of process.argv.length > 2 ? process.argv.slice(2) : ["spa", "spielberg", "aurelia", "vegas", "monaco", "silverstone", "montreal"]) {
     const page = await browser.newPage();
     page.on("console", (m) => m.type() === "error" && console.error(m.text().slice(0, 900)));
     await page.route("**/*", (route) => {

@@ -140,7 +140,7 @@ function disposeCircuit(scene, textures) {
 
 function address(name) {
   if (name.startsWith("sky-")) return "./sky/" + name.slice(4) + ".webp";
-  if (/^lawn$|-(road|side|shade)$/.test(name)) return "./circuits/" + name + ".webp";
+  if (/^lawn$|-(road|side|shade|ground)$/.test(name)) return "./circuits/" + name + ".webp";
   return "./coast/" + name + ".jpg";
 }
 
@@ -231,7 +231,21 @@ export function trackTextures() {
 }
 
 // the car waits on the grid. at spa the stand takes the sun from it, so there it waits beyond.
-const waits = ({ key, start }) => start + ({ spa: 78 }[key] ?? -41);
+// in monaco it waits beside the pool, with the harbour behind it, and in montreal before the round dome.
+const waits = ({ key, start }) => start + ({ spa: 78, monaco: 2600, montreal: 2700 }[key] ?? -41);
+// the camera looks at the car from this angle and swings a little to each side of it.
+const look = { angle: 0.84, swing: 0.085, distance: 9.25 };
+// where the car stands, and the angle that keeps the camera on this side of the barrier.
+// in a narrow street the car goes to the left, with space to turn, and the camera more to the front.
+function parking(track) {
+  const s = waits(track),
+    { left, right } = track.at(s);
+  const wide = look.distance * Math.sin(look.angle + look.swing),
+    clear = right.wall - 0.7;
+  const offset = Math.min(-1.1, Math.max(clear - wide, 3.3 - left.wall));
+  const angle = Math.asin(Math.min(wide, clear - offset) / look.distance) - look.swing;
+  return { s, offset, angle };
+}
 
 export function createView(canvas, settings) {
   const renderer = new T.WebGLRenderer({
@@ -358,20 +372,21 @@ export function createView(canvas, settings) {
   const scenery = ({ scene }) => scene.children.filter((part) => part !== fleetGroup);
   // in the garage the camera goes slowly from side to side in front of the car.
   function lookAtCar(eye, track, distance) {
-    const pos = position(track, waits(track), -1.1);
-    const angle = pos.h + 0.84 + 0.085 * Math.sin(previewTime * 0.19);
+    const place = parking(track);
+    const pos = position(track, place.s, place.offset);
+    const angle = pos.h + place.angle + look.swing * Math.sin(previewTime * 0.19);
     eye.position.set(
       pos.x + Math.sin(angle) * distance,
       pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
       pos.z - Math.cos(angle) * distance,
     );
     eye.lookAt(pos.x, pos.y + 0.62, pos.z);
-    return pos;
+    return { ...place, pos };
   }
   // tells what the garage can show, in the widest window and from all places of its camera.
   function garageView({ track, scene, update }) {
     const eye = new T.PerspectiveCamera();
-    lookAtCar(eye, track, 9.25);
+    lookAtCar(eye, track, look.distance);
     eye.projectionMatrix.makePerspective(-1.2 * reach.left, 1.2 * reach.right, 1.2 * reach.up, -1.2 * reach.down, 1, camera.far);
     scene.updateMatrixWorld();
     eye.updateMatrixWorld();
@@ -507,10 +522,10 @@ export function createView(canvas, settings) {
       const m = cars[0];
       if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
       const { distance, span, x, y } = framing(width, height, panelEdge);
-      const pos = lookAtCar(camera, track, distance);
+      const { pos, s, offset } = lookAtCar(camera, track, distance);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
-      m.stand(pos, waits(track), -1.1);
+      m.stand(pos, s, offset);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
       camera.setViewOffset(width, height, -x, -y, width, height);

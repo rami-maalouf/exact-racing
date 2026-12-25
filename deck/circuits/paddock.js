@@ -9,7 +9,7 @@ export const team = [
   0x1d334d, 0x95170e, 0x435163, 0xd36d19, 0xc7c9cc, 0x243031, 0x233465, 0x166460, 0x3b3842, 0x8a2637,
 ];
 
-function pitRoad(ctx, from, to, back) {
+export function pitRoad(ctx, from, to, back) {
   const { track, quad, paint, clear } = ctx;
   const colours = [ink, 0x45474c, white, scarlet, 0x67696b, white, 0x67696b];
   for (let s = from; s < to; s += 2) {
@@ -44,7 +44,7 @@ function pitRoad(ctx, from, to, back) {
 
 // the pit lanes are closed in sprint sessions. keep the entry and exit
 // tapers on the service side of the barrier, even around the hairpins.
-function approach(ctx, from, to, entry = false) {
+export function approach(ctx, from, to, entry = false) {
   const { track, quad, paint, clear } = ctx;
   function section(s) {
     const p = track.at(s);

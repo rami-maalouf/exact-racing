@@ -7,11 +7,20 @@ https://polyhaven.com/a/sunflowers_puresky
 Spielberg: Kloofendal 48d Partly Cloudy by Greg Zaal
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 
+Monaco: Kloofendal 43d Clear by Greg Zaal
+https://polyhaven.com/a/kloofendal_43d_clear_puresky
+
 Costa Aurelia: Wasteland Clouds by Sergej Majboroda
 https://polyhaven.com/a/wasteland_clouds_puresky
+
+Silverstone: Farm Field by Dimitrios Savva
+https://polyhaven.com/a/farm_field_puresky
 
 Montreal: Autumn Field by Sergej Majboroda
 https://polyhaven.com/a/autumn_field
 
 Pure skies edited by Jarod Guest. tools/sky.py takes the sun out, turns each sky
 to the bearing of the sun in the game and changes its colours.
+
+Interlagos: Kloofendal 38d Partly Cloudy by Greg Zaal
+https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky

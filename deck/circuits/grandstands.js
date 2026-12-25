@@ -1,6 +1,6 @@
 import * as T from "../three.js";
 import { local } from "./kit.js";
-import { rise, sites, stand, stands, tread } from "./sites.js";
+import { rise as step, sites, stand, stands, tread } from "./sites.js";
 
 const silver = 0xb5b9b9,
   white = 0xdbdcdb,
@@ -43,10 +43,10 @@ function roof(ctx, p, length, depth, level, type) {
 export function bleacher(ctx, people, p) {
   // p is the front edge of a level bank, looking into the direction of travel.
   const { block, beam, clear, random } = ctx;
-  const { length, depth, rows: count, first: height, seats: style } = p;
+  const { length, depth, rows: count, first: height, seats: style, rise = step, room = 5.1 } = p;
   const half = length / 2;
   const level = height + count * rise;
-  const top = level + 5.1;
+  const top = level + room;
   const centre = { ...local(p, -depth * 0.5), h: p.h };
   clear(centre, depth + 5, length);
   const darkSeat = 0x333b45;

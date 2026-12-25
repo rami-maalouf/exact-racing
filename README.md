@@ -8,12 +8,15 @@ Guests get a random name that stays in this browser. Open the driver icon to use
 
 ![Formula arriving too fast for the first corner, with red markers falling away to yellow](docs/first-corner.jpg)
 
-Choose a circuit in the [garage](docs/garage.jpg) with the buttons at the top or the left and right arrow keys. Start with the **Porsche 911 GT3**, or use the [arrow beside its name](docs/road-cars.jpg) to choose the **911 GT3 Touring**, **BMW M3 Competition** or **Mercedes-AMG G 63**. **Formula** switches to the open-wheel car. Drag the car or press **A** and **D** to [inspect the model](docs/vehicles.md) from different angles. Race three opponents from the back of the grid or run two solo laps in **Time trial**. Both sessions use a standing start and time three sectors per lap.
+Choose a circuit in the [garage](docs/garage.jpg) from the row of track maps or with the left and right arrow keys. Start with the **Porsche 911 GT3**, or use the [arrow beside its name](docs/road-cars.jpg) to choose the **911 GT3 Touring**, **BMW M3 Competition** or **Mercedes-AMG G 63**. **Formula** switches to the open-wheel car. Drag the car or press **A** and **D** to [inspect the model](docs/vehicles.md) from different angles. Race three opponents from the back of the grid or run two solo laps in **Time trial**. Both sessions use a standing start and time three sectors per lap.
 
 | Open on this Mac | Lap | What to try |
 | --- | ---: | --- |
 | [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) | 7.004 km | Try the nose camera through the compression at Eau Rouge and the blind crest at Raidillon. |
 | [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) | 4.326 km | Brake uphill for Turn 3 and compare the downhill stop into Turn 4. |
+| [Monaco](http://127.0.0.1:8794/?track=monaco) | 3.337 km | Hold the throttle in the tunnel, then brake for the chicane in the bright light of the harbour. |
+| [Las Vegas](http://127.0.0.1:8794/?track=vegas) | 6.201 km | Hold the throttle at night down the long straight to Turn 14, then brake hard between the walls. |
+| [Silverstone](http://127.0.0.1:8794/?track=silverstone) | 5.891 km | Lift for Copse, then keep the car in balance through the quick bends from Maggotts to Chapel. |
 | [Costa Aurelia](http://127.0.0.1:8794/?track=aurelia) | 2.402 km | Practise steering under braking on the original coastal circuit. |
 | [Montreal](http://127.0.0.1:8794/?track=montreal) | 4.361 km | Brake late from the long straight into the last chicane and leave room for the wall at its exit. |
 

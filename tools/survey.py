@@ -27,6 +27,11 @@ CACHE = Path(os.environ.get("LAND") or ROOT / "artifacts/land")
 FRAMES = {
     "spa": {"crs": 3812, "east": 763450.0428852709, "north": 627040.8718932357, "scale": 1.0015426985},
     "spielberg": {"crs": 32633, "east": 482338.54837243113, "north": 5229672.852181156, "scale": 1.002378},
+    "silverstone": {"crs": 27700, "east": 467034.39044490847, "north": 241546.69359751075, "scale": 1.0011227},
+    # the plane of tools/suzuka/road.py.
+    "suzuka": {"crs": "+proj=tmerc +lat_0=34.8434 +lon_0=136.5403 +k=1 +ellps=GRS80 +units=m", "east": -154.07, "north": 179.11, "scale": 0.999650},
+    "interlagos": {"crs": 31983, "east": 326670.26838069834, "north": 7377597.569643737, "scale": 1.0011924555},
+    "austin": {"crs": 26914, "east": 630781.9382081376, "north": 3334359.1513536125, "scale": 1.0022332},
     "montreal": {"crs": 2950, "east": 303025.2551515759, "north": 5040019.239484254, "scale": 0.9998431},
 }
 WALLONIA = "https://geoservices.wallonie.be/arcgis/rest/services/"
@@ -34,7 +39,7 @@ STYRIA = "https://gis.stmk.gv.at/arcgis/services/OGD/ALS%s_1m_UTM33N/MapServer/W
 STYRIAN = {"ground": ("Gelaendeinformation", "Gelaendehoehe"), "tops": ("Hoeheninformation", "Oberflaechenhoehe")}
 BASEMAP = "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/%d/%d/%d.jpeg"
 COPERNICUS = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N%02d_00_E%03d_00_DEM/Copernicus_DSM_COG_10_N%02d_00_E%03d_00_DEM.tif"
-SENTINEL = "https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/N%02d/ESA_WorldCover_10m_2021_v200_N%02d%s%03d_S2RGBNIR.tif"
+SENTINEL = "https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/%s/ESA_WorldCover_10m_2021_v200_%s%s_S2RGBNIR.tif"
 session = requests.Session()
 session.headers["User-Agent"] = "open-data-client/1.0"
 
@@ -268,9 +273,10 @@ def satellite(folder, key):
     west, south, east, north = transform_bounds(f["crs"], 4326, *box)
     parts = []
     os.environ["GDAL_DISABLE_READDIR_ON_OPEN"] = "EMPTY_DIR"
-    for lat in range(int(south), int(north) + 1):
+    for lat in range(int(np.floor(south)), int(np.floor(north)) + 1):
         for lon in range(int(np.floor(west)), int(np.floor(east)) + 1):
-            with rasterio.open("/vsicurl/" + SENTINEL % (lat, lat, "W" if lon < 0 else "E", abs(lon))) as source:
+            row, column = f"{'NS'[lat < 0]}{abs(lat):02}", f"{'EW'[lon < 0]}{abs(lon):03}"
+            with rasterio.open("/vsicurl/" + SENTINEL % (row, row, column)) as source:
                 area = (max(west, lon), max(south, lat), min(east, lon + 1), min(north, lat + 1))
                 window = from_bounds(*area, source.transform).round_offsets().round_lengths()
                 parts.append((source.read(window=window), source.window_transform(window), source.crs))
