@@ -14,6 +14,13 @@ const concrete = 0xb9b8b2,
   green = 0x1f8f63,
   bright = 0x2a9c54;
 
+// before the tyres the lane is only paint on the wide asphalt beside the road: the place, and its two lines as the picture
+// of 2020 shows them.
+const entry = [
+  [-305, 7.8, 12.9], [-289, 11.3, 15.8], [-273, 14.1, 18.7], [-257, 17, 22], [-241, 20.2, 25.7], [-225, 22.9, 28.6],
+  [-209, 24.9, 29.7], [-197, 25.9, 29.7],
+];
+
 // beyond its end a table goes on as between its last two rows.
 function measured(table, s) {
   const next = table.findIndex(([at]) => at >= s),
@@ -74,6 +81,23 @@ export function pits(ctx) {
     ...behind.map(([x, z, y, u, w, v]) => cut(new T.Vector3(x, y, z), new T.Vector3(u, v, w), 2.2, 2.2, 1.6, painted, true)),
     ...along(back, 600, 848, [plain, true]),
   ];
+  // the paint of the entry: a worn nose between the road and the lane, then two lines with green beside the first.
+  const flat = (color) => new T.MeshLambertMaterial({ color, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    [chalk, worn, moss] = [white, 0xb9bdad, green].map(flat);
+  const strip = (colour, first, last, edges) => {
+    for (let s = first; s < last; s += step) {
+      const [a, b] = [s, s + step].map((s) => {
+        const p = track.at(s);
+        return edges(...measured(entry, s).slice(1), p.half).map((d) => onRoad(p, -d, 0.03));
+      });
+      quad(colour, a[0], b[0], b[1], a[1], 0, 0, 1, 1, 900);
+    }
+  };
+  strip(worn, -305, -257, (left, right, half) => [half, left]);
+  strip(chalk, -257, -197, (left) => [left - 0.2, left]);
+  strip(moss, -257, -197, (left) => [left - 2.4, left - 0.2]);
+  strip(chalk, -305, -197, (left, right) => [right, right + 0.2]);
+
   // broken stones on 6.4 m, and the grey that tyres leave along the lane.
   let seed = 11;
   const luck = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
