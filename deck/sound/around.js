@@ -36,6 +36,16 @@ const places = {
     ],
     cuts: [0, 0, 0],
   },
+  interlagos: {
+    // the pits lie on the left, and the high wall of the stands stands on the right from the climb to the line.
+    pit: [[-170, 355]],
+    bridges: [325],
+    woods: [[1050, 1330], [3480, 3700]],
+    people: [
+      [-590, -40, 22], [0, 310, 22], [380, 520, 62], [3700, 3960, 22],
+    ],
+    cuts: [0, 0, 0],
+  },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
