@@ -1,5 +1,6 @@
 import { crowd, loadCrowd } from "../../crowd.js";
 import { loadFlora } from "../../flora.js";
+import { local } from "../kit.js";
 import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { panels } from "../marshalling.js";
@@ -35,9 +36,28 @@ const signs = {
   ],
 };
 
+// the yellow tower inside the hairpin faces the drivers who come up the hill. its foot is read from the picture from
+// the air, its form from photographs.
+function mast(ctx, ground) {
+  const { track, block, quad, label, clear } = ctx;
+  const p = { x: -765.6, z: -192.7, h: track.at(2870).h };
+  p.y = ground(p.x, p.z);
+  clear(p, 4, 2);
+  for (const x of [-1.2, 1.2]) block(p, x, 0, -1, 0.3, 4.4, 0.3, 0xb9bdb9, 0, 1200);
+  block(p, 0, 0, 3.2, 3.7, 11.6, 1, 0xf0c52c, 0, 1200);
+  for (const x of [-1.2, 0, 1.2]) block(p, x, 0, 14.8, 0.7, 0.55, 1.1, 0xd9dbd7, 0, 500);
+  // the name runs down both wide faces.
+  const name = label("SUZUKA", "#f0c52c", "#1b1d1f", 3.2);
+  for (const face of [-1, 1]) {
+    const at = (left, y) => local(p, face * left, y, face * 0.52);
+    quad(name, at(1.75, 14.6), at(1.75, 3.4), at(-1.75, 3.4), at(-1.75, 14.6), 0, 0, 1, 1, 1200);
+  }
+}
+
 export async function build(ctx, [land, forest, bodies]) {
   const { scene, turn } = ctx;
-  Object.assign(ctx, { land, forest, signs, decks: [deck] });
+  // the grass of march is still the straw of the winter.
+  Object.assign(ctx, { land, forest, signs, decks: [deck], pale: [1.16, 0.99, 0.6, 0.2] });
   const people = audience(ctx, bodies);
   let screens;
   const show = await landscape(ctx, async (ground) => {
@@ -45,6 +65,7 @@ export async function build(ctx, [land, forest, bodies]) {
     await turn();
     crossing(ctx, ground);
     screens = pits(ctx, ground);
+    mast(ctx, ground);
     await turn();
     park(ctx, ground);
     // each light panel hangs beside a post of the marshals.

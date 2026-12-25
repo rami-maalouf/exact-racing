@@ -24,6 +24,12 @@ function building(ctx) {
   const at = (side, along, y) => local(p, side, y + along * p.grade, along);
   const slab = (side, base, wide, high, color, long = span, along = 0) =>
     solid(at(side, along, base + high / 2), wide, high, long, color, p.h, pitch, 0, 1500);
+  // the roof rises to the front, and all that stands on it follows.
+  const rise = 0.05,
+    middle = (front + back) / 2 - 0.9;
+  const top = (side, over = 0) => 19.6 + (middle - side) * rise + over;
+  const roof = (side, over, wide, high, color, long = span, along = 0) =>
+    solid(at(side, along, top(side, over + high / 2)), wide, high, long, color, p.h, pitch, -rise, 1500);
   const pane = (material, side, low, high, u = 1) => {
     const a = -span / 2,
       b = span / 2;
@@ -35,13 +41,12 @@ function building(ctx) {
   slab(front + 0.35, 4.6, 0.6, 2.3, white);
   slab((front + back) / 2, 6.9, back - front + 0.6, 0.45, pale);
   slab((front + back) / 2, 12.5, back - front + 0.6, 0.5, white);
-  slab((front + back) / 2 - 0.9, 18.9, back - front + 3.4, 0.55, white);
-  slab(front - 2.5, 18.6, 0.4, 0.9, 0xf0f1ee);
+  roof(middle, -0.5, back - front + 3.4, 0.5, white);
   // the ceilings of the balconies lie in the shade, above grey tarmac.
   for (const y of [4.32, 6.82, 12.42]) slab(front + 2.4, y, 5.4, 0.06, 0x596168);
-  slab((front + back) / 2 - 0.9, 18.82, back - front + 3.2, 0.06, 0x7b848b);
+  roof(middle, -0.56, back - front + 3.2, 0.06, 0x7b848b);
   pane(glass, front + 2.9, 7.4, 12.5);
-  pane(glass, front + 3.4, 13, 18.9);
+  pane(glass, front + 3.4, 13, 19.7);
   for (const y of [8.35, 14]) slab(front + 0.1, y, 0.07, 0.07, iron);
   // the names on the band above the garages.
   const names = [
@@ -57,7 +62,7 @@ function building(ctx) {
     const a = i * bay - span / 2,
       y = a * p.grade;
     block(p, front + 0.7, a, y - 1, 1, 5.5, 0.55, white, 0, 900);
-    block(p, front + 0.5, a, y + 7.2, 0.26, 11.8, 0.26, white, 0, 900);
+    block(p, front + 0.5, a, y + 7.2, 0.26, 12.6, 0.26, white, 0, 900);
     block(p, front + 0.1, a, y + 7.3, 0.07, 1.1, 0.09, iron, 0, 400);
     block(p, front + 0.1, a, y + 12.9, 0.07, 1.1, 0.09, iron, 0, 400);
     if (i === 50) continue;
@@ -89,13 +94,18 @@ function building(ctx) {
     }
   }
   for (const end of [-1, 1]) block(p, (front + back) / 2 + 0.5, end * (span / 2 + 0.2), (end * span * p.grade) / 2 - 4, back - front - 2, 8, 0.5, pale, 0, 1200);
-  // machines and small houses on the roof.
-  for (const s of [13, 120, 210, 300]) slab(41, 19.2, 26, 0.8, 0x59626a, 6, s - (from + to) / 2);
-  for (const s of [72, 165, 255]) slab(39, 19.4, 3.4, 2.4, pale, 12, s - (from + to) / 2);
-  return (s) => at(front - 2.4, s - (from + to) / 2, 19.2);
+  // machines on the roof, and three small houses that carry the tall black boxes of the screens.
+  for (const s of [13, 120, 210, 300]) roof(41, 0, 26, 0.6, 0x59626a, 6, s - (from + to) / 2);
+  return [72, 165, 255].map((s) => {
+    const along = s - (from + to) / 2;
+    slab(39, 19.2, 3.4, 2.9, pale, 12, along);
+    slab(39, 22.1, 3.4, 10.4, ink, 12.4, along);
+    const { x, y, z } = at(37.62, along, 21.3);
+    return [x, z, p.h + Math.PI / 2, y, 0.76];
+  });
 }
 
-// the tower of numbers at the exit of the pits: black lattice, rows of amber lamps and a white box with the name.
+// the tower of numbers at the exit of the pits: black lattice, rows of amber lamps and a black head with a white panel.
 function tower(ctx) {
   const { track, block, beam, label, sign } = ctx;
   const p = anchor(track.at(373), 11, -0.2);
@@ -113,8 +123,9 @@ function tower(ctx) {
       block(p, -0.75, face * 1.5, 12.9 + i * 1.36, 0.6, 0.86, 0.06, 0xffb02e, 0, 700);
       block(p, 0.45, face * 1.5, 13 + i * 1.36, 1.1, 0.62, 0.06, i % 3 ? 0xe79a22 : 0xffc65a, 0, 700);
     }
-  block(p, 0, 0, 29.4, 3.7, 3.4, 3.7, 0xf0f1ee, 0, 1400);
-  for (const h of [p.h, p.h + Math.PI]) sign({ ...p, h }, 0, -1.88, 30, 3.5, 2.1, label("SUZUKA", "#f0f1ee", "#ab1b21", 1.7));
+  block(p, 0, 0, 27.6, 3.9, 6, 3.9, 0x14181c, 0, 1400);
+  for (const h of [0, 1, 2, 3]) sign({ ...p, h: p.h + (h * Math.PI) / 2 }, 0, -1.98, 30.1, 3.3, 3, label("SUZUKA", "#f0f1ee", "#ab1b21", 1.1));
+  for (const face of [-1, 1]) block(p, 0, face * 1.98, 28.5, 2.9, 0.7, 0.06, 0xe79a22, 0, 700);
 }
 
 export function pits(ctx, ground) {
@@ -122,7 +133,7 @@ export function pits(ctx, ground) {
   approach(ctx, -150, -60, true);
   pitRoad(ctx, -60, 344, 27.6);
   pitBoxes(ctx, 4, 300);
-  const roof = building(ctx);
+  const houses = building(ctx);
   tower(ctx);
   // the cabin of the starter hangs at the right leg of the gantry.
   const start = track.at(322);
@@ -133,9 +144,6 @@ export function pits(ctx, ground) {
     const q = local(track.at(s), 67);
     transport(ctx, ground, q.x, q.z, track.at(s).h + Math.PI / 2, count);
   }
-  // three screens on the front edge of the roof look at the stands.
-  return screens(ctx, ground, [80, 170, 260].map((s) => {
-    const { x, y, z } = roof(s);
-    return [x, z, track.at(s).h + Math.PI / 2, y, 0.55];
-  }));
+  // the screens on the roof look at the stands.
+  return screens(ctx, ground, houses);
 }
