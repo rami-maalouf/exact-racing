@@ -1,41 +1,30 @@
+import { panel, weather } from "../../armco.js";
 import * as T from "../../three.js";
-import { local } from "../kit.js";
+import { local, onRoad } from "../kit.js";
 import { team } from "../paddock.js";
+import { back, behind, lane } from "./lane.js";
+import { tents } from "./tents.js";
 
 const concrete = 0xb9b8b2,
   white = 0xe6e6e1,
   ink = 0x23282d,
   steel = 0x6b7379,
-  asphalt = 0x3d3f42,
+  asphalt = 0x56575a,
   apron = 0x8f908c,
-  green = 0x1f8f63;
+  green = 0x1f8f63,
+  bright = 0x2a9c54;
 
-// the pit lane: the distance from the timing line, how far its two edges and the end of the asphalt lie to the left of
-// the middle of the road, and how high it lies over it. the places are from the picture of 2020, the heights from the
-// laser points. it begins at a nose of tyres in the last bend.
-const lane = [
-  [-176, 25.4, 31.2, 36.5, -1.35], [-149, 23.7, 30, 36.5, -0.9], [-129, 17, 25, 36.5, -0.6], [-119, 14.5, 21.8, 36, -0.5],
-  [-109, 12.5, 19, 31, -0.4], [-89, 12.5, 18, 24, -0.3], [-59, 12.5, 18, 21.2, 0], [-39, 12.5, 18, 21.2, 0.45],
-  [-19, 12.5, 18, 21.2, 1.1], [1, 12.5, 18, 21.2, 1.7], [20, 12.5, 18, 21.2, 2.35], [36, 12.5, 18, 21.4, 2.55],
-  [42, 12.5, 16.4, 25.4, 2.4], [70, 12.5, 16.4, 25.4, 1.5], [90, 12.5, 16.4, 25.4, 0.85], [120, 12.5, 16.4, 25.4, 0],
-  [160, 12.5, 16.4, 25.4, -0.95], [200, 12.5, 16.4, 25.4, -1.45], [240, 12.5, 16.4, 25.4, -1.7], [328, 12.5, 16.4, 25.4, -2.05],
+// before the tyres the lane is only paint on the wide asphalt beside the road: the place, and its two lines as the picture
+// of 2020 shows them.
+const entry = [
+  [-305, 7.8, 12.9], [-289, 11.3, 15.8], [-273, 14.1, 18.7], [-257, 17, 22], [-241, 20.2, 25.7], [-225, 22.9, 28.6],
+  [-209, 24.9, 29.7], [-197, 25.9, 29.7],
 ];
-// behind turns 1 and 2 the road bends too tightly to measure from it. there these are the two edges on the map: x, z, y.
-const behind = [
-  [94.2, 306.7, 780.8, 101.7, 303.3, 780.7], [97, 316.7, 781.5, 110, 306.7, 780.6], [101.7, 323.7, 781.4, 113, 314.7, 780.2],
-  [109.2, 329.7, 780.9, 117.5, 318.8, 779.6], [118.3, 332.5, 780, 122.5, 320.3, 779], [130, 329.2, 778.6, 131.7, 317.5, 777.8],
-  [146.7, 318.7, 776.2, 145, 308, 775.7], [163.7, 308, 773.7, 160, 299.7, 773.6], [176.7, 296.7, 771.7, 171.3, 288.7, 771.8],
-  [190, 283.3, 770.2, 182.5, 275.3, 770.3], [202.5, 268.7, 768.7, 194.2, 264.7, 769.2], [213.3, 264.2, 767.9, 204.2, 258.7, 768.5],
-  [224.2, 264.2, 767.3, 215.8, 256.3, 767.9], [240, 273.3, 766.6, 236.7, 263.3, 767], [260, 286.7, 766.2, 260, 276.7, 766],
-  [280, 297.5, 765.4, 280, 287.8, 765.3], [300, 304.7, 764.9, 300, 298.3, 764.8],
-];
-// and this is the way back to the road along the straight behind them.
-const back = [
-  [600, 31.5, 36.4, 38, -1], [671, 22, 27, 28.5, -0.95], [711, 17.8, 22.5, 24, -0.9], [751, 14.7, 20, 21.5, -0.8],
-  [791, 13, 18.4, 20, -0.6], [831, 11.3, 16.3, 18, -0.3], [851, 10.8, 15.8, 17, -0.3],
-];
+
+// beyond its end a table goes on as between its last two rows.
 function measured(table, s) {
-  const i = Math.max(1, table.findIndex(([at]) => at >= s)),
+  const next = table.findIndex(([at]) => at >= s),
+    i = next < 0 ? table.length - 1 : Math.max(1, next),
     [a, b] = [table[i - 1], table[i]];
   return a.map((v, k) => v + ((b[k] - v) * (s - a[0])) / (b[0] - a[0]));
 }
@@ -56,7 +45,7 @@ function storeys({ block, clear }, p, side, along, width, length, count, height,
 
 // everything here lies on the left of the road, so a place counts from the middle of the road to the left.
 export function pits(ctx) {
-  const { track, block, beam, quad, paint, facade, glass, clear } = ctx;
+  const { track, block, beam, quad, paint, texture, clear } = ctx;
   // the road seen from its other end: its left side is then the right one of the kit.
   const from = (s, up = measured(lane, s)[4]) => {
     const p = track.at(s);
@@ -92,23 +81,89 @@ export function pits(ctx) {
     ...behind.map(([x, z, y, u, w, v]) => cut(new T.Vector3(x, y, z), new T.Vector3(u, v, w), 2.2, 2.2, 1.6, painted, true)),
     ...along(back, 600, 848, [plain, true]),
   ];
+  // the paint of the entry: a worn nose between the road and the lane, then two lines with green beside the first.
+  const flat = (color) => new T.MeshLambertMaterial({ color, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    [chalk, worn, moss] = [white, 0xb9bdad, green].map(flat);
+  const strip = (colour, first, last, edges) => {
+    for (let s = first; s < last; s += step) {
+      const [a, b] = [s, s + step].map((s) => {
+        const p = track.at(s);
+        return edges(...measured(entry, s).slice(1), p.half).map((d) => onRoad(p, -d, 0.03));
+      });
+      quad(colour, a[0], b[0], b[1], a[1], 0, 0, 1, 1, 900);
+    }
+  };
+  strip(worn, -305, -257, (left, right, half) => [half, left]);
+  strip(chalk, -257, -197, (left) => [left - 0.2, left]);
+  strip(moss, -257, -197, (left) => [left - 2.4, left - 0.2]);
+  strip(chalk, -305, -197, (left, right) => [right, right + 0.2]);
+
+  // broken stones on 6.4 m, and the grey that tyres leave along the lane.
+  let seed = 11;
+  const luck = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    size = 6.4;
+  const tar = new T.MeshLambertMaterial({
+    color: asphalt,
+    side: T.DoubleSide,
+    map: panel(512, 512, (c) => {
+      c.fillStyle = "#e2e1de";
+      c.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 24; i++) {
+        c.fillStyle = luck() < 0.5 ? "#00000009" : "#ffffff12";
+        c.fillRect(0, luck() * 512, 512, 6 + luck() * 40);
+      }
+      for (let i = 0; i < 30000; i++) {
+        c.fillStyle = luck() < 0.55 ? "#00000038" : "#ffffff48";
+        c.fillRect(luck() * 512, luck() * 512, 1 + luck() * 1.6, 1 + luck() * 1.6);
+      }
+    }),
+  });
+  let way = 0;
   cuts.slice(1).forEach(({ points, colours, rail }, i) => {
-    const last = cuts[i].points;
-    colours.forEach((colour, k) => quad(paint(colour), last[k], points[k], points[k + 1], last[k + 1], 0, 0, 1, 1, 900));
+    const last = cuts[i].points,
+      from = way;
+    way += last[3].distanceTo(points[3]) / size;
+    colours.forEach((colour, k) => {
+      const ends = [last[k], points[k], points[k + 1], last[k + 1]];
+      if (colour === asphalt) quad(tar, ...ends, from, last[0].distanceTo(last[k]) / size, way - from, last[k].distanceTo(last[k + 1]) / size, 900);
+      else quad(paint(colour), ...ends, 0, 0, 1, 1, 900);
+    });
     if (rail) {
       const [a, b] = [last[7], points[7]];
       quad(paint(steel), a, b, b.clone().setY(b.y + 0.95), a.clone().setY(a.y + 0.95));
     }
     const p = points[3].clone().lerp(points[4], 0.5),
-      way = points[4].clone().sub(points[3]);
-    clear({ x: p.x, z: p.z, h: Math.atan2(way.z, way.x) }, way.length() + 5, 14);
+      over = points[4].clone().sub(points[3]);
+    clear({ x: p.x, z: p.z, h: Math.atan2(over.z, over.x) }, over.length() + 5, 14);
   });
+  // concrete in plates, bare or painted, with the weather that the other walls have.
+  const plates = panel(256, 256, (c) => {
+    c.fillStyle = "#fff";
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = "#0000000d";
+    for (const [x, wide] of [[14, 30], [70, 12], [96, 44], [168, 18], [204, 36]]) c.fillRect(x, 0, wide, 256);
+    c.fillStyle = "#00000059";
+    c.fillRect(0, 0, 3, 256);
+    c.fillRect(128, 0, 2, 256);
+  });
+  const cast = (color) => weather(new T.MeshLambertMaterial({ color, map: plates, side: T.DoubleSide }), texture("wear"));
+  const bare = cast(concrete),
+    coat = cast(bright);
   // before the last bend the lane lies on a wall of concrete, 8 m above the tyres of laranjinha.
   for (let s = -260; s < -96; s += step) {
     const [p, q] = [from(s, 0), from(s + step, 0)];
-    quad(paint(concrete), local(p, 36.8, -1), local(q, 36.8, -1), local(q, 36.9, -11), local(p, 36.9, -11), 0, 0, 1, 1, 900);
+    quad(bare, local(p, 36.9, -11), local(q, 36.9, -11), local(q, 36.8, -1), local(p, 36.8, -1), s / 8, 0, step / 8, 1, 900);
     quad(paint(white), local(p, 36.7, -1), local(q, 36.7, -1), local(q, 36.7, -0.2), local(p, 36.7, -0.2), 0, 0, 1, 1, 900);
   }
+  // along the start both walls are painted, as in the photographs of 2026. they hide the rail of the kit.
+  for (let s = -170; s < 344; s += step)
+    for (const sign of [-1, 1]) {
+      const [p, q] = [s, s + step].map((s) => {
+        const at = track.at(s);
+        return (up) => onRoad(at, sign * (at[sign < 0 ? "left" : "right"].wall - 0.03), up);
+      });
+      quad(coat, p(0), q(0), q(1.2), p(1.2), s / 8, 0, step / 8, 1, 900);
+    }
   // where the lane lies above the road, the wall between them is as high as the lane and a rail more.
   for (let s = -40; s < 120; s += step) {
     const [p, q] = [from(s), from(s + step)],
@@ -130,31 +185,31 @@ export function pits(ctx) {
     for (let j = 0; j < 5; j++) block(p, d - 0.4, j * 1.54 - 3.1, 1.2, 0.12, 0.5, 0.95, 0x101b26);
   }
 
-  // the building: garages below, two storeys of glass behind white blades, and a roof that rises towards the road.
+  // the building: garages below, an open deck over them, and the tents.
   const front = 25.4,
     depth = 23,
     span = 12,
     middle = front + depth / 2;
   for (let i = 0; i < 24; i++) {
     const p = from(42 + (i + 0.5) * span);
-    clear({ ...local(p, middle), h: p.h }, depth, span);
-    block(p, middle, 0, -4, depth, 8, span + 0.1, 0xc9c9c4, 0, 1200);
-    block(p, middle, 0, 4, depth - 1.6, 7.4, span + 0.1, 0x343a40, 0, 1200);
-    for (const y of [4, 7.7]) block(p, middle - 0.8, 0, y - 0.25, depth + 1.8, 0.4, span + 0.1, white, 0, 1100);
-    for (const y of [4.4, 8.1]) facade(p, front + 0.6, 0, y, span, 3.1, glass, 0, 1, -1);
-    // the roof lies higher at the front, where it hangs over the lane.
-    block(p, middle - 2.2, 0, 12.4, depth + 7, 0.55, span + 0.1, white, 0.12, 1300);
-    block(p, front - 4.6, 0, 13.2, 0.5, 1.1, span + 0.1, white, 0, 1300);
-    for (let a = -span / 2 + 1; a < span / 2; a += 2) block(p, front - 0.5, a, 4.2, 0.9, 7.6, 0.16, white, 0, 620);
-    beam(local(p, front - 0.6, 4.2, -span / 2), local(p, front - 4.4, 13, -span / 2), 0.26, steel, false, 700);
+    clear({ ...local(p, middle), h: p.h }, depth + 4, span);
+    block(p, middle, 0, -4, depth, 8.1, span + 0.1, 0xc9c9c4, 0, 1200);
+    block(p, front - 0.5, 0, 3.55, 1.6, 0.62, span + 0.1, white, 0, 1100);
+    block(p, front - 1.2, 0, 4.17, 0.07, 1.05, span, 0xb4c6c9, 0, 700);
+    block(p, front - 1.2, 0, 5.22, 0.1, 0.07, span, steel, 0, 420);
     const tint = team[Math.floor(i / 2) % team.length];
     for (const a of [-2.9, 2.9]) {
-      block(p, front - 0.12, a, 0, 0.3, 3.5, 5, 0x15191d, 0, 700);
-      block(p, front - 0.3, a, 3.45, 0.4, 0.42, 5.4, tint, 0, 700);
-      block(p, front - 0.35, a + 2.9, 0, 0.6, 3.9, 0.5, white, 0, 700);
+      block(p, front - 0.12, a, 0, 0.3, 3.35, 5, 0x15191d, 0, 700);
+      block(p, front - 0.3, a, 3.1, 0.4, 0.42, 5.4, tint, 0, 700);
+      block(p, front - 0.35, a + 2.9, 0, 0.6, 3.6, 0.5, white, 0, 700);
       block(p, front - 0.4, a - 1.5, 0, 0.3, 1.5, 1.4, tint, 0, 420);
     }
   }
+  tents(ctx, from, 42, 24, span, 4.17);
+
+  // the house of the paddock behind a yard. the laser points give its place, its roof and where it has a second storey.
+  for (const [s, long, count, height] of [[60, 36, 1, 4.2], [145, 134, 2, 3.75], [244.5, 65, 2, 3.75], [306, 58, 1, 4.2]])
+    storeys(ctx, from(s), 64.7, 0, 12.6, long, count, height, 0xbfbcb3);
 
   // the race control at the line: a high house, a higher one behind it, and a lower one towards the garages.
   const wall = 0xd2d2cd;
@@ -177,9 +232,4 @@ export function pits(ctx) {
   }
   for (const side of [-24, 14.5]) block(p, side, 0, -3, 1, 9.6, 3, concrete, 0, 1000);
   beam(local(p, 19, 6.8), local(p, 30, 2), 2.2, concrete, false, 700);
-
-  // beside the stands: the house with the terraces of the guests, below a grey roof.
-  const guests = track.at(111);
-  storeys(ctx, { ...guests, y: guests.y - 1.5 }, 27.5, 0, 21, 63, 4, 3.75, 0xa9adb0);
-  block({ ...guests, y: guests.y - 1.5 }, 27, 0, 15.4, 25, 0.4, 65, 0x8e9396, 0.025, 1400);
 }

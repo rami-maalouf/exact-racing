@@ -96,7 +96,7 @@ const hours = {
     bearing: 266.8,
     height: 38,
     sunlight: [1.11, 0.99, 0.82],
-    haze: [0.00015, 0.00019, 0.00025],
+    haze: [0.00009, 0.00012, 0.00016],
     floor: 740,
     depth: 900,
     exposure: 1.1,

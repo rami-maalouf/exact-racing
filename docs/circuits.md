@@ -1,8 +1,8 @@
 # The Grand Prix circuits
 
-Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas), [Monaco](http://127.0.0.1:8794/?track=monaco) or [Silverstone](http://127.0.0.1:8794/?track=silverstone) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
+Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas), [Monaco](http://127.0.0.1:8794/?track=monaco), [Silverstone](http://127.0.0.1:8794/?track=silverstone), [Suzuka](http://127.0.0.1:8794/?track=suzuka), [Interlagos](http://127.0.0.1:8794/?track=interlagos), [Austin](http://127.0.0.1:8794/?track=austin) or [Montreal](http://127.0.0.1:8794/?track=montreal) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
 
-In a four-car race, hold your starting lane until there is space to move across. Every circuit except Las Vegas opens with a right-hand turn, so there the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
+In a four-car race, hold your starting lane until there is space to move across. Every circuit except Las Vegas and Interlagos opens with a right-hand turn, so there the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
 
 ## Spa-Francorchamps
 
@@ -100,6 +100,14 @@ The first corner tightens as it goes, so the braking ends in the turn. The S cur
 
 The names on the boards are our own.
 
+## Interlagos
+
+The lap lies in a bowl with a lake, and São Paulo stands on the hills around it. It runs anticlockwise, and the pits are on the left. From the end of the start straight you see half of the lap below you.
+
+Turns 1 and 2 drop into the bowl. The wall on the left hides the first apex, so turn in later than you want to. The straight after them ends at Turn 4, also downhill. Then the road climbs to Ferradura and folds back on itself in the slow corners from Laranjinha to Bico de Pato. The road leans there, up to 16% in the steepest place, and it helps you in some corners and not in others. Junção is the corner that decides the lap. From its exit to Turn 1 you hold the throttle for 1.3 km, first uphill between the walls and then past the stands.
+
+Three things tell you where you are: the white tents over the pits, the red and white mast at the last bend, and the white tower beside the back straight. The names on the boards are our own.
+
 ## Dimensions and timing
 
 The 2026 FIA competition documents set the lap lengths and start offsets. Distance runs from the timing stripe, with the start line further along the lap. The first lap begins at the grid box. The second is a full lap between timing crossings. Sector lengths come directly from the 2026 FIA drawings for [Spa](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2) and [Spielberg](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2).
@@ -112,6 +120,7 @@ The 2026 FIA competition documents set the lap lengths and start offsets. Distan
 | [Monaco](https://www.fia.com/system/files/decision-document/2026_monaco_grand_prix_-_competition_visa.pdf) | 3,337 m | 0 m | 1,051 m, 2,470 m, 3,337 m | 1.2 to 43.0 m |
 | Silverstone, Great Britain | 5,891 m | 134.36 m | 1,823 m, 4,287 m, 5,891 m | 144.8 to 156.2 m |
 | [Suzuka, Japan](https://www.fia.com/system/files/decision-document/2026_japanese_grand_prix_-_competition_visa_v2.pdf) | 5,807 m | 300 m | 2,184 m, 4,710 m, 5,807 m | 17.3 to 57.7 m |
+| Interlagos, Brazil | 4,309 m | 60 m | 1,236 m, 3,179 m, 4,309 m | 739.9 to 782.9 m |
 
 ### How the road was measured
 
@@ -155,6 +164,16 @@ One part of Suzuka is an estimate. A picture from the air and a laser see only t
 
 The trees of Suzuka stand where the [canopy height map](https://registry.opendata.aws/dataforgood-fb-forestsv2/) of Meta and the World Resources Institute shows a crown. Its kinds of trees are a guess from that height and from the colour of the satellite picture. In March the grass there is still dry, so [the land tool](../tools/land.py) gives it the hue of straw.
 
+### How Interlagos was measured
+
+The city of São Paulo publishes [air pictures and a laser survey](https://geosampa.prefeitura.sp.gov.br/) of its whole area. The pictures of 2020 have a pixel of 0.10 m, and the survey of 2017 has about ten points for each square metre. [The road script](../tools/interlagos/road.py) follows both white lines in the pictures and reads the heights from the points. The traced lap is 4,299.6 m long, and the plan was scaled by 0.22% to the official 4,309 m. The road climbs 10% and falls 13% at most, and its crossfall runs from -9.6% to +16.0%.
+
+[The city script](../tools/interlagos/city.py) looks from every place of the lap over the land, the trees and the houses. It keeps the 2,074 houses that somebody on the lap can see, out of 30,759. Their plans and heights are measured. Their windows and the colours of their walls are our choice. The mast, the water tower, the stands, the garages and the footbridge stand at their measured places.
+
+**What changed after 2020 is an estimate.** The FIA papers of 2026 name new asphalt from Turn 3 to Turn 5 and from Turn 8 to Turn 9, concrete before Turns 1, 4 and 12, and lower kerbs at Turns 2, 8 and 10. No open survey shows them, so the game has the kerbs and the asphalt of 2020 with the colours of later photographs. The covered stand at the line and the two white towers come from photographs of February 2026, so their size is an estimate too. A wall may not cross its neighbour in the game. In the four places where two parts of the lap lie close together, the walls stand nearer to the road than the real ones.
+
+The road, the land and the houses are made from data of the city, so they stay under [CC BY-SA 4.0](../deck/survey/interlagos-license.txt).
+
 ### Elevation check
 
 To check the climbs and dips, we compared the finished roads with one 2026 qualifying lap each from the [OpenF1 position feed](https://openf1.org/docs/#location). The [comparison script](../tools/elevation.py) reads the positions in [decimetres](https://github.com/theOehrly/Fast-F1/blob/main/fastf1/_api.py). It aligns the horizontal coordinates by rotation and translation, preserving scale. It then compares the feed height with the road at each matched position, subtracting one constant per lap to account for the different height origins.
@@ -165,6 +184,7 @@ To check the climbs and dips, we compared the finished roads with one 2026 quali
 | Spielberg, car 63, lap 19 | 255 | 63.4 m | 63.4 m | 0.11 m | 0.68 m |
 | Silverstone, car 12, fastest lap | 339 | 11.3 m | 11.4 m | 0.06 m | 0.18 m |
 | Suzuka, car 12, lap 11 | 348 | 40.2 m | 40.4 m | 0.12 m | 0.37 m |
+| Interlagos, car 1, lap 23 | 334 | 43.2 m | 42.9 m | 0.18 m | 0.71 m |
 
 These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches one short trace for each of them. The game itself works offline.
 
@@ -180,8 +200,11 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | Monaco | 1:12.051 | 1:19.475 |
 | Silverstone | 1:28.111 | 1:30.861 |
 | Suzuka | [1:28.778](https://api.openf1.org/v1/laps?session_key=11249&driver_number=12&lap_number=11) | [1:33.476](suzuka-time.jpg) |
+| Interlagos | [1:27.470](https://api.openf1.org/v1/laps?session_key=11408&driver_number=1&lap_number=23) in the rain | 1:19.180 |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
+
+It rained during the qualifying of Interlagos, so its pole lap says nothing about a dry road. The fastest dry lap of that weekend was [1:10.763](https://api.openf1.org/v1/laps?session_key=11406&driver_number=12&lap_number=13), in the second practice. The demonstration is 8.4 s slower than that. The circuit also lies about 765 m above the sea, where the standard atmosphere has 93% of its density at sea level. A real car there has less drag on the climb and less downforce in the corners. The simulation uses the same air at every circuit, and we did not change a car for this one.
 
 The simulated lap follows the game's own grip, power and braking limits. The qualifying data never supplies steering, throttle or braking inputs. Similar overall times can still hide differences in individual corners.
 

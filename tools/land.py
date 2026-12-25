@@ -38,6 +38,10 @@ GAIN = 4  # the pictures store reflectance times this
 SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330}  # metres around the circuit in the near picture
 PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
+NARROW = {"interlagos": 4}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
+# bare ground in the picture: over how many metres its tone runs, and how dark and bright it can be. the bowl of interlagos
+# holds old asphalt with clear edges and pale car parks.
+BARE = {"interlagos": (1.2, 0.07, 0.2)}
 FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51)}  # bearing and height of the sun over the survey plane. a laser makes no shade
 SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
@@ -593,6 +597,8 @@ class Land:
         # trees stand free, because its side is made of large triangles.
         roof, self.dense, crowns = woods(self.canopy, CELL, 14)
         self.wood = roof & (self.away > 9)
+        if key in NARROW:
+            self.wood = nd.binary_opening(self.wood, iterations=NARROW[key])
         # metres from the edge of the forest, less than nothing outside of it.
         self.inside = (nd.distance_transform_edt(self.dense) - nd.distance_transform_edt(~self.dense)).astype(np.float32) * CELL
         self.ground, self.near = ground, (ground + np.where(self.wood, crowns * 0.72, 0)).astype(np.float32)
@@ -823,6 +829,8 @@ class Land:
              pick((0.8, "beech-tall"), (1, "beech")), kinds["spruce-young"], kinds["larch"], pick((0.65, "pole"), (1, "pole-thin")), pick((0.6, "spruce"), (1, "spruce-wide"))],
             pick((0.55, "pole"), (0.8, "pole-thin"), (1, "spruce")),
         )
+        if self.key == "interlagos":
+            kind[kind == KINDS["birch"]] = KINDS["maple"]  # no birch grows in são paulo
         front = (near < 54) & (depth < 6)
         print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in KINDS.items()}, flush=True)
         return kind * 2 + ~front
@@ -890,10 +898,22 @@ class Land:
         ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
         # roofs, cars and paint lie flat in a picture from the air. bare ground keeps only its soft tones, without them.
         bare = np.clip((ground[..., 2] / ground[..., 1] - 0.5) / 0.15, 0, 1)
-        stone, _ = blurred(ground, bare > 0.5, 5 / scale)
+        wide, dark, bright = BARE.get(self.key, (5, 0.075, 0.12))
+        stone, _ = blurred(ground, bare > 0.5, wide / scale)
         light = np.maximum(stone @ [0.21, 0.72, 0.07], 1e-4)
-        stone *= (np.clip(light, 0.075, 0.12) / light)[..., None]
+        stone *= (np.clip(light, dark, bright) / light)[..., None]
         ground += (stone - ground) * bare[..., None]
+        if self.key == "interlagos":
+            # the picture is from the dry winter, and the race is in the rains of november: soil and straw are grass then.
+            light = ground @ [0.21, 0.72, 0.07]
+            wet = 0.85 * np.clip((0.8 - ground[..., 2] / ground[..., 1]) / 0.12, 0, 1)[..., None]
+            # nobody mows between the paddock and the back straight, and long grass lies in its own shade.
+            wild = np.clip(away / 6, 0, 1) * ((x > 185) & (x < 560) & (z > -330) & (z < 300))
+            ground += (np.clip(light, 0.03 - 0.008 * wild, 0.06 - 0.024 * wild)[..., None] * LAWN - ground) * wet
+            # old asphalt and dry soil have one hue there, but the laser survey knows them apart.
+            tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
+            light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
+            ground += (np.clip(light, 0.08, 0.13)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(np.maximum(self.inside, 0))[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)

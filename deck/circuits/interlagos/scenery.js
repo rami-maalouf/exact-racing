@@ -9,9 +9,11 @@ import { audience } from "../people.js";
 import { stand } from "../sites.js";
 import { marshalPosts, screens } from "../support.js";
 import { lake } from "./lake.js";
+import { marks } from "./marks.js";
 import { paintwork } from "./paint.js";
 import { pits } from "./pits.js";
 import { stands } from "./stands.js";
+import { tribune } from "./tribune.js";
 
 // interlagos: a bowl with two lakes, and são paulo on the hills around it.
 export const load = ({ key }, turn) =>
@@ -23,28 +25,41 @@ export const load = ({ key }, turn) =>
   ]);
 
 // tools/interlagos/city.py measured where a house stands and how high it is. the colours are those of the quarters
-// around the circuit: bare brick, cement, and paint in white, cream, ochre and here and there blue, green or pink.
-const low = [
-  [186, 112, 82], [176, 104, 76], [198, 128, 96], [168, 166, 160], [188, 184, 176], [236, 232, 222], [226, 220, 206],
-  [240, 236, 228], [222, 202, 164], [212, 178, 122], [170, 192, 204], [176, 198, 168], [218, 176, 160],
-];
-const tall = [[238, 234, 224], [228, 222, 210], [222, 210, 190], [206, 204, 200], [214, 190, 164], [198, 206, 210]];
+// around the circuit: bare brick on the small houses, cement, and paint in white, cream, ochre and here and there blue,
+// green or pink.
+const brick = [[164, 122, 100], [154, 116, 98], [176, 136, 112]],
+  low = [
+    [168, 166, 160], [188, 184, 176], [236, 232, 222], [226, 220, 206], [240, 236, 228], [214, 198, 168], [204, 178, 134],
+    [178, 192, 200], [182, 196, 176], [210, 182, 170],
+  ],
+  tall = [[238, 234, 224], [228, 222, 210], [222, 210, 190], [206, 204, 200], [214, 190, 164], [198, 206, 210]];
+
+// the house of orange brick behind turn 1, which a driver sees at the end of the start straight. a photograph shows its colour.
+const orange = [206, 134, 100],
+  behindTurnOne = ([x, z], height) => height > 12 && x > 110 && x < 190 && z > 430 && z < 462;
 
 function city({ styles, parts }) {
-  return JSON.parse(new TextDecoder().decode(parts.houses)).map(([style, tone, detail, base, top, ...ring]) => ({
-    plan: Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
-    // the wall goes on into the ground, because the land has fewer corners than the survey.
-    base: base / 10 - 1.5,
-    top: top / 10,
-    style: styles[style],
-    tone: top - base > 180 ? tall[tone % tall.length] : low[tone % low.length],
-    detail: !!detail,
-  }));
+  const small = styles.indexOf("suburb");
+  return JSON.parse(new TextDecoder().decode(parts.houses)).map(([style, tone, detail, base, top, ...ring]) => {
+    const plan = Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
+      height = (top - base) / 10,
+      brickHouse = behindTurnOne(plan[0], height);
+    return {
+      plan,
+      // the wall goes on into the ground, because the land has fewer corners than the survey.
+      base: base / 10 - 1.5,
+      top: top / 10,
+      style: brickHouse ? "plain" : styles[style],
+      tone: brickHouse ? orange : height > 18 ? tall[tone % tall.length] : style === small && tone % 4 === 0 ? brick[tone % 3] : low[tone % low.length],
+      detail: !!detail,
+    };
+  });
 }
 
-// the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left.
+// the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left. the third one has
+// its place at 595 on the map, where the pit exit runs here.
 const posts = [
-  [406, 2], [-595, 3], [801, 3.1], [-939, 3.3], [1296, 3.9], [-1403, 4], [1626, 5], [-2069, 6], [-2193, 7],
+  [406, 2], [-490, 3], [801, 3.1], [-939, 3.3], [1296, 3.9], [-1403, 4], [1626, 5], [-2069, 6], [-2193, 7],
   [-2402, 8], [2513, 9], [-2811, 10], [2968, 11], [3284, 12], [3561, 13.5], [-3859, 14.5],
 ];
 
@@ -59,6 +74,7 @@ const signs = {
     label("BOA   VIAGEM", "#1c4a94", "#ffe45c", 9),
   ],
   bridges: [],
+  followWall: true,
   approaches: [
     [345, 1, 100],
     [1440, 1, 150],
@@ -68,10 +84,16 @@ const signs = {
     [3250, 1, 100],
   ],
   panels: [
-    [-300, 250, 1, 0],
+    [404, 500, 1, 2],
     [700, 850, -1, 1],
     [1050, 1280, 1, 2],
+    [1452, 1560, 1, 4],
     [1680, 1800, -1, 3],
+    [2046, 2142, -1, 0],
+    [2330, 2400, -1, 1],
+    [2748, 2838, -1, 4],
+    [3060, 3150, 1, 2],
+    [3236, 3326, 1, 0],
     [3620, 3840, 1, 4],
     [3870, 3950, 1, 1],
   ],
@@ -90,6 +112,8 @@ export async function build(ctx, [land, houses, forest, bodies]) {
     }
     await turn();
     pits(ctx);
+    tribune(ctx);
+    marks(ctx, ground);
     await turn();
     marshalPosts(ctx, ground, posts);
     const beside = (s, side) => {

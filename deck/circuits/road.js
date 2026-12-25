@@ -385,6 +385,11 @@ function surface({ track, texture, land, mirror, paintwork, street = { head: "",
             // roots, dry stalks and soil show where the grass ends.
             grass=mix(grass,vec3(.15,.112,.06)*(.45+.55*tips.g),.85-.85*smoothstep(0.,.22,rim));
             lit=grass;relief=.5;polish=.6;
+            #ifdef INTERLAGOS
+              // the old circuit and its links cross the verge. where the survey is grey lies their asphalt.
+              vec3 bare=meadow(world.xz);
+              lit=mix(lit,vec3(.15,.143,.132)*rock.z*(.6+.4*used.b),smoothstep(.62,.72,bare.b/bare.g));
+            #endif
             if(verge.w>.5) {
               lit=bedding(vec2(s,x-verge.x),rock.z*(.62+.4*used.b),lean);
               relief=1.2;
@@ -575,6 +580,9 @@ const walls = {
   interlagos: (s) => s < 355 || s > 4140,
 };
 
+// inside its bowl interlagos has no fence, so a driver sees the rest of the lap over the rails.
+const open = { interlagos: (s, left) => (left && s > 330 && s < 3990) || (s > 1900 && s < 3230) };
+
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn, decks = [], signs } = ctx;
   const striped = signs?.striped ?? (() => true);
@@ -594,7 +602,7 @@ export async function barriers(ctx) {
   });
   net.forceSinglePass = true;
   const map = wallTexture(true);
-  const cushions = [spa ? 0xf8c325 : 0xf6f4f0, 0xbf231f].map((color) => ({
+  const cushions = (track.key === "interlagos" ? [0x24272b, 0x2d3135] : [spa ? 0xf8c325 : 0xf6f4f0, 0xbf231f]).map((color) => ({
     face: worn(map, color),
     lid: paint(color),
   }));
@@ -641,7 +649,7 @@ export async function barriers(ctx) {
         onRoad(b, sign * (next.wall + 0.51), top),
         onRoad(a, sign * (edge.wall + 0.51), top),
       );
-      if (high) {
+      if (high && !open[track.key]?.(s, left)) {
         const foot = onRoad(a, sign * (edge.wall + 0.48), top);
         const end = onRoad(b, sign * (next.wall + 0.48), top);
         const height = pits ? 1.72 : 2.98;
