@@ -51,10 +51,32 @@ def lambert(xz):
 # the quays between the streets of the port, in metres of the game.
 PORT = [(9, -186), (62, -190), (300, -218), (420, -254), (610, -300), (720, -180), (560, 90), (500, 170), (200, 246), (190, 284), (118, 296), (72, 214), (34, 110), (8, 12), (2, -100)]
 
+# the new district on the sea was a building site when the survey flew over it. it is open now, and its park is a guess.
+PARK = [(714, -625), (712, -745), (745, -800), (762, -850), (780, -905), (800, -930), (850, -1000), (880, -1030), (890, -1025), (940, -955), (960, -915), (967, -880), (966, -850), (955, -820), (935, -792), (865, -742), (815, -572), (765, -580), (755, -615)]
+
 
 def read(grid, step, box, xy, order=1):
     at = [(box[3] - xy[..., 1]) / step - 0.5, (xy[..., 0] - box[0]) / step - 0.5]
     return map_coordinates(grid, at, order=order, mode="nearest")
+
+
+def within(ring, box, step):
+    """how many metres a point of a grid lies inside of a ring."""
+    mask = np.zeros((round((box[3] - box[1]) / step), round((box[2] - box[0]) / step)), np.uint8)
+    cv2.fillPoly(mask, [np.round((lambert(ring) - [box[0], box[3]]) * [1 / step, -1 / step]).astype(np.int32)], 1)
+    return cv2.distanceTransform(mask, cv2.DIST_L2, 5) * step
+
+
+def waves(xy, long, seed):
+    """soft hills between -1 and 1, the same ones for each picture and for the ground."""
+    dice = gaussian_filter(np.random.default_rng(seed).normal(size=(256, 256)), 1.4, mode="wrap")
+    at = (xy - [BOX[0], BOX[1]]) / long
+    return map_coordinates(dice / np.abs(dice).max(), [at[..., 1], at[..., 0]], order=3, mode="grid-wrap")
+
+
+def spots(box, step):
+    x, y = np.meshgrid(np.arange(round((box[2] - box[0]) / step)), np.arange(round((box[3] - box[1]) / step)))
+    return np.stack([box[0] + (x + 0.5) * step, box[3] - (y + 0.5) * step], -1)
 
 
 def beside(xy):
@@ -71,10 +93,15 @@ def surface():
     size = np.bincount(parts.ravel())
     size[0] = 0
     land = size[parts] > 6000
+    # a pit or a gap in the survey is not the sea.
+    pools, n = label(~land)
+    small = ~land & (np.bincount(pools.ravel())[pools] < 16000)
+    ground, land = np.where(small, np.maximum(ground, 1.6), ground), land | small
+    park = within(PARK, BOX, 0.5)
+    hill = 3 + np.clip((park - 16) / 14, 0, 1) * (1.6 + 1.6 * waves(spots(BOX, 0.5), 9, 4))
+    ground, land = np.where(park > 0, hill, ground), land | (park > 0)
     # around the port the laser met tents, stands and cranes as often as the ground. the quays there are flat.
-    flat = np.zeros(ground.shape, np.uint8)
-    cv2.fillPoly(flat, [np.round((lambert(PORT) - [BOX[0], BOX[3]]) * [2, -2]).astype(np.int32)], 1)
-    ground = np.where((flat > 0) & (ground > 2.6), np.minimum(ground, 2.6 + 0.12 * gaussian_filter(ground, 24)), ground)
+    ground = np.where((within(PORT, BOX, 0.5) > 0) & (ground > 2.6), np.minimum(ground, 2.6 + 0.12 * gaussian_filter(ground, 24)), ground)
     return np.where(land, ground, -4), top, land
 
 
@@ -213,6 +240,14 @@ def under(ring):
     return max(hit) if len(hit) > 2 else None
 
 
+def gardeners(houses):
+    """places for the trees and the bushes of the park, away from its houses and its paths."""
+    xy = np.random.default_rng(8).uniform(lambert((712, -572)), lambert((967, -1030)), (2600, 2))
+    inside, wall = within(PARK, BOX, 0.5), cv2.distanceTransform(1 - houses, cv2.DIST_L2, 5) / 2
+    free = (read(inside, 0.5, BOX, xy) > 17) & (read(wall, 0.5, BOX, xy) > 4) & (np.abs(waves(xy, 15, 5)) > 0.16) & (tree.query(xy)[0] > 9)
+    return xy[free]
+
+
 def trees(ground, top, land, town, photo, box):
     """the top of each crown that the laser met between the houses, where the photograph is green."""
     high = np.where(land, top - ground, 0)
@@ -232,8 +267,9 @@ def trees(ground, top, land, town, photo, box):
     clear = (np.abs(d) > rows[k, 3] + ROOM + 1.2) | (away > 14)
     # in the port a mast looks like a tree. the real ones there stand beside the road.
     port = np.array([cv2.pointPolygonTest(np.float32(lambert(PORT)), (float(x), float(y)), False) > 0 for x, y in xy])
-    keep = leafy & clear & (away < 700) & (~port | (away < 20))
-    xy, tall = xy[keep], tall[keep]
+    park = np.array([cv2.pointPolygonTest(np.float32(lambert(PARK)), (float(x), float(y)), False) > 0 for x, y in xy])
+    keep = ~park & leafy & clear & (away < 700) & (~port | (away < 20))
+    xy, tall = np.concatenate([xy[keep], planted := gardeners(mask)]), np.r_[tall[keep], np.tile([1.6, 3.6, 15, 1.9, 3.9, 9], len(planted))[: len(planted)]]
     return np.c_[game(xy), read(ground, 0.5, BOX, xy), tall, tree.query(xy)[0]]
 
 
@@ -244,6 +280,16 @@ def picture(name, kind, box, step, quality, soft=0.0):
         light = image @ np.array([0.3, 0.6, 0.1], np.float32) + 1
         around = np.maximum(cv2.GaussianBlur(light, (0, 0), 14), 55)
         image *= (np.clip(light, 1, None) ** -soft * around**soft)[..., None].clip(0.6, 2.6)
+    xy = spots(box, step)
+    # the white roofs of tents on the quays are no ground.
+    bright = (image @ np.array([0.3, 0.6, 0.1], np.float32))[..., None]
+    tent = (within(PORT, box, step) > 0) & (np.ptp(image, axis=-1) < 45)
+    image = np.where(tent[..., None], image * np.minimum(1, 128 / np.maximum(bright, 1)), image)
+    # the park: a promenade along the sea, and lawns between paths of pale stone.
+    park, wind = within(PARK, box, step), waves(xy, 15, 5)
+    lawn = np.array([80, 98, 56], np.float32) * (1 + 0.22 * waves(xy, 4, 6)[..., None])
+    stone = np.array([150, 141, 126], np.float32) * (1 + 0.08 * waves(xy, 3, 7)[..., None])
+    image = np.where(park[..., None] > 0, np.where(((park < 13) | (np.abs(wind) < 0.09))[..., None], stone, lawn), image)
     Image.fromarray(image.clip(0, 255).astype(np.uint8)).save(ROOT / "deck/survey" / name, quality=quality, method=6)
     west, north = game([box[0], box[3]])
     east, south = game([box[2], box[1]])
