@@ -50,6 +50,8 @@ impl Car {
         let mut holding = 0_f32;
         let mut traffic = 0_f32;
         let mut blocked = 0_f32;
+        let mut around = None;
+        let mut care = 0_f32;
         let paired = line.paired(self.s + look);
         let mut left = f32::NEG_INFINITY;
         let mut right = f32::INFINITY;
@@ -58,6 +60,35 @@ impl Car {
                 continue;
             }
             let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
+            // a car that stands between the walls of a street leaves one way: round it, on its wider side
+            // or on the side where this car already is.
+            let there = course.at(other.s);
+            let walls = (there.left.wall, there.right.wall);
+            // at the start of a race everyone stands for a moment, with the foot down.
+            let stands = other.speed.abs() < 2. && (v > 8. || (v > 0. && other.throttle < 0.1));
+            if course.walled() && stands && (-60.0..170.0).contains(&distance) {
+                let gap = self.offset - other.offset;
+                let room = |side: f32| if side < 0. { walls.0 } else { walls.1 } - spec.half_width - 0.45 - side.signum() * other.offset;
+                let side = if gap.abs() > 0.8 && room(gap) > 2. * spec.half_width + 0.6 {
+                    gap.signum()
+                } else {
+                    (walls.1 - walls.0 - 2. * other.offset).signum()
+                };
+                let aim = other.offset + side * (2. * spec.half_width + 1.1).min(room(side));
+                let near = ((25. + 2.2 * v - distance) / 25.).clamp(0., 1.);
+                // slow, as for a yellow flag, until the car is back on the line.
+                care = care.max(0.5 * near.min((60. + distance) / 25.));
+                if distance > -2. * spec.half_length && near > 0. {
+                    around = Some((aim, near));
+                    // the sideways way that is left takes its time, so come slowly enough to have it.
+                    let left = 2. * spec.half_width + 0.6 - side * gap;
+                    let ahead = distance - 2. * spec.half_length - 1.;
+                    if left > 0. && ahead > -1. {
+                        speed = speed.min((ahead / (1.6 * left.sqrt())).max(3.));
+                    }
+                }
+                continue;
+            }
             if !(-15.0..course.sight()).contains(&distance) {
                 continue;
             }
@@ -172,6 +203,19 @@ impl Car {
         let width = 1. - lane.abs().max(traffic) * 0.45;
         let mut offset = here.offset * width + lane * 1.95;
         let mut heading = math::atan2(slope * width, length);
+        speed *= 1. - care;
+        if let Some((aim, near)) = around {
+            offset += (aim - offset) * near;
+            heading *= 1. - near;
+        }
+        if care > 0. {
+            // a late turn back to the line overshoots it, so keep more room to both walls there.
+            let spare = if around.is_some() { 0.45 } else { 1. };
+            for place in [road, course.at(self.s + 0.5 * v)] {
+                let room = |wall: f32| wall - spec.half_width - spare;
+                offset = offset.clamp(-room(place.left.wall), room(place.right.wall));
+            }
+        }
         let alongside = left <= right && (left.is_finite() || right.is_finite());
         if alongside {
             // the racing line can cross an occupied lane even when the target
@@ -197,7 +241,13 @@ impl Car {
         // curvature feedforward, leaving feedback to correct the tracking error.
         // close a large gap at a shallow angle. a sudden swerve would need more
         // grip to straighten up again than the corner leaves.
-        let reach = if alongside { 0.2 } else { 0.06 };
+        let reach = if around.is_some() {
+            (3. / v.max(1.)).min(0.3)
+        } else if alongside {
+            0.2
+        } else {
+            0.06
+        };
         let error = (offset - self.offset).clamp(-reach * horizon, reach * horizon);
         let angle = wrap(heading - self.relative - slip);
         // the solo line can unwind while an outside car is still beside

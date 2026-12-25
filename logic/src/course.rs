@@ -116,6 +116,10 @@ impl Circuit {
     pub fn sight(&self) -> f32 {
         if self.key == "vegas" { 130. } else { 42. }
     }
+    // no car can leave the road here to go round another one.
+    pub fn walled(&self) -> bool {
+        matches!(self.key, "vegas" | "monaco")
+    }
 
     pub const fn new(
         id: u8,
