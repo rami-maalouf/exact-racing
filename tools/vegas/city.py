@@ -24,7 +24,7 @@ FRAME = json.loads((REPO / "tools/vegas/frame.json").read_text())
 WEST, NORTH = 663700, 3999900
 # what deck/circuits/vegas/landmarks.js builds with its own shape: the middle in the game, how far it reaches, and how
 # high above the ground a house may still stand there.
-OWN = [(23, -1398, 95, 0), (-866, -405, 34, 26), (-524, -992, 90, 26)]
+OWN = [(23, -1401, 95, 0), (-868, -406, 34, 26), (-525, -994, 90, 26)]
 CELL = 25  # metres from one height of the ground to the next
 
 

@@ -28,6 +28,12 @@ LAPS = {
         "2026-06-27T14:59:40.658000+00:00",
         "2026-06-27T15:00:46.771000+00:00",
     ),
+    "silverstone": (
+        11322,
+        12,
+        "2026-07-04T16:06:28.828000+00:00",
+        "2026-07-04T16:07:56.939000+00:00",
+    ),
     "suzuka": (
         11249,
         12,
@@ -112,4 +118,5 @@ if __name__ == "__main__":
     folder = parser.parse_args().directory
     survey = subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT)
     for track in json.loads(survey):
-        compare(track, positions(track["key"], folder))
+        if track["key"] in LAPS:
+            compare(track, positions(track["key"], folder))

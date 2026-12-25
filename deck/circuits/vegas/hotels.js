@@ -121,16 +121,43 @@ function facade(random, roofs) {
           float flood = .3 + 1.1 * exp(-up / 14.) + .5 * tall * exp(-under / 16.);
           colour = wash * flood * (1. - .8 * room.g);
           colour += glow.rgb * glow.a * room.r * tall;
-          // a low house has no rooms but a row of tall niches, with light in each one and a pillar between them. a lamp at
-          // the foot of each pillar throws a cone of light on it.
-          float bays = place.x / 6.5, mid = abs(fract(bays) - .5) * 6.5, top = under - 2.6, thin = max(fwidth(place.x), .02);
-          float arch = length(vec2(mid, max(0., 2.1 - top))) - 2.1, niche = clamp(.5 - arch / thin, 0., 1.) * step(5.2, up);
-          float pillar = exp(-pow((3.25 - mid) / (.35 + .07 * max(0., up - 4.)), 2.)) * exp(-max(0., up - 4.) / 6.);
-          vec3 plain = wash * (.2 + 3. * pillar + .25 * exp(-under / 3.));
-          float inner = .25 + .9 * exp(-(up - 5.) / 4.) + .15 * step(.5, fract(place.x / 1.3));
-          plain = mix(plain, mix(glow.rgb, wash * 3., .35) * inner * .5, niche * step(.3, fract(floor(bays) * .618 + luck.x)));
+          // a low house has no rooms. it has one of four fronts, all with lamps at their foot and a cornice under the roof.
+          float thin = max(fwidth(place.x), .02), fine = max(fwidth(up), .02), top = under - 2.6, kind = floor(fract(luck.x * 7.3 + luck.y * 3.1) * 4.);
+          vec3 plain = wash * (.2 + .25 * exp(-under / 3.));
+          if (kind < 1.) {
+            // tall niches with light in each one, and a cone of light on the pillars between them.
+            float bays = place.x / 6.5, mid = abs(fract(bays) - .5) * 6.5;
+            float arch = length(vec2(mid, max(0., 2.1 - top))) - 2.1, niche = clamp(.5 - arch / thin, 0., 1.) * step(5.2, up);
+            plain += wash * 3. * exp(-pow((3.25 - mid) / (.35 + .07 * max(0., up - 4.)), 2.)) * exp(-max(0., up - 4.) / 6.);
+            float inner = .25 + .9 * exp(-(up - 5.) / 4.) + .15 * step(.5, fract(place.x / 1.3));
+            plain = mix(plain, mix(glow.rgb, wash * 3., .35) * inner * .5, niche * step(.3, fract(floor(bays) * .618 + luck.x)));
+          } else if (kind < 2.) {
+            // a hall of glass. behind the panes hang lamps, and every fourth post is a fin that stands out.
+            vec2 pane = vec2(place.x / 1.7, up / 3.1), edge = abs(fract(pane) - .5) * vec2(1.7, 3.1);
+            float post = clamp((edge.x - .77) / thin + .5, 0., 1.), rail = clamp((edge.y - 1.46) / fine + .5, 0., 1.);
+            float own = fract(sin(dot(floor(pane), vec2(12.9, 78.2)) + luck.x * 40.) * 4375.5);
+            vec3 room = glow.rgb * (.1 + .16 * own + .3 * step(.86, own)) * (.6 + .5 * fract(pane.y));
+            float fin = step(abs(fract(place.x / 6.8) - .5), .035);
+            plain = mix(mix(room, wash * .35, max(post, rail)), wash * (.5 + 2.4 * exp(-up / 7.)), fin);
+            plain = mix(plain, wash * .8, step(top, 0.));
+          } else if (kind < 3.) {
+            // smooth panels with joints, and upright lines of light in the colour of the house, some long and some short.
+            float slot = floor(place.x / 3.4), off = abs(fract(place.x / 3.4) - .5) * 3.4, own = fract(slot * .618 + luck.x);
+            float joint = clamp((.04 - abs(fract(up / 2.6) - .5) * 2.6) / fine + .5, 0., 1.);
+            float on = step(5.4, up) * step(1. + 7. * own * own, under), strong = max(max(wash.r, wash.g), wash.b);
+            plain = wash * (.55 + .2 * own) * (1. - .5 * joint) + wash / strong * on * (1.1 * clamp((.09 - off) / thin + .5, 0., 1.) + .16 * exp(-off * 2.6));
+          } else {
+            // two or three floors with windows, a lit awning over each one and a balcony before it.
+            float level = fract((up - 5.) / 3.6) * 3.6, mid = abs(fract(place.x / 4.2) - .5) * 4.2, own = fract(sin(dot(floor(vec2(place.x / 4.2, (up - 5.) / 3.6)), vec2(12.9, 78.2)) + luck.x * 40.) * 4375.5);
+            float inside = step(5., up) * step(.4, under - 1.7), window = clamp((1.05 - mid) / thin + .5, 0., 1.) * step(level, 2.4) * inside;
+            float awning = step(mid, 1.4) * step(2.4, level) * step(level, 2.95 - .25 * mid) * inside, rail = step(mid, 1.6) * step(level, .95) * step(.45, max(step(.85, level), step(.5, fract(place.x / .22)))) * inside;
+            plain = wash * (.5 + .9 * exp(-level / 1.2)) * step(0., under);
+            plain = mix(plain, glow.rgb * (.08 + .5 * step(.45, own) * own) * (.6 + .25 * level), window * step(.06, mid));
+            plain = mix(plain, wash * 2.2 + trim * .12, awning);
+            plain = mix(plain, vec3(.02), rail * .85);
+          }
           // the cornice under the roof catches the light from below.
-          plain += wash * 1.4 * clamp((.35 - abs(under - 1.7)) / thin + .5, 0., 1.);
+          plain += wash * 1.4 * clamp((.35 - abs(under - 1.7)) / fine + .5, 0., 1.);
           colour = mix(plain, colour, tall);
           // shops and doors fill the first floor with light.
           float shop = 1. - smoothstep(4.2, 4.8, up), bay = texture2D(panes, vec2(place.x / 9., .5) / 32. + luck).r;

@@ -285,7 +285,11 @@ if __name__ == "__main__":
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
     survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
-    wanted = sys.argv[2:] or [track["key"] for track in survey] + ["aurelia"]
+    wanted = sys.argv[2:] or [
+        # a circuit with a tool of its own, as tools/monaco/tarmac.py, is not made here.
+        *(k for k in (track["key"] for track in survey) if not (ROOT / f"tools/{k}/tarmac.py").exists()),
+        "aurelia",
+    ]
     for track in survey:
         if track["key"] not in wanted:
             continue

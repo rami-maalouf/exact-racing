@@ -52,12 +52,15 @@ BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuk
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
           (2080, 36), (2110, 30), (2150, 27), (2180, 25), (2205, 22.5), (2235, 22), (2285, 25), (2325, 27), (2360, 28)]
 
+# how far from the road the grass is mown all summer, in metres. an airfield is a lawn from one side to the other.
+MOWN = {"silverstone": 320}
+
 # the lanes of the pits as deck/circuits/paddock.js builds them: from, to, and how far the asphalt reaches from the middle of the road.
 # a lane that leads in or out is six metres wide, with a taper over a third of its length.
 LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
-    "silverstone": [(-40, 384, 24, 146.5), (2700, 2992, 21)],
+    "silverstone": [(0, 384, 34, 146.5), (2700, 2992, 21)],
     "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
     "interlagos": [],
     "montreal": [],
@@ -850,7 +853,8 @@ class Land:
         # grass that is as red as green is dry. needles and leaves are not.
         fresh = np.maximum(np.interp(around[..., 1] / around[..., 0], self.fresh, (0, 1)), near(self.inside) > -1)
         # the strip beside the road is mown all summer.
-        fresh = np.maximum(fresh, 0.9 * np.clip((8 - near(self.away)) / 2, 0, 1))
+        reach = MOWN.get(self.key, 8)
+        fresh = np.maximum(fresh, 0.9 * np.clip((reach - near(self.away)) / reach * 4, 0, 1))
         colour = seen * np.exp(bare + (green - bare) * leaf[..., None])
         painted = colour[..., 0] > 1.3 * colour[..., 1]
         colour = lively(colour, leaf, fresh)

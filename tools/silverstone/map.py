@@ -1,4 +1,5 @@
-"""The few places that no survey knows: the hotel with its bridge over the straight, the car parks and the campsites.
+"""The few places that no survey knows: the hotel with its bridge over the straight, the car parks, the campsites and
+the way of the two pit lanes.
 
 They come from OpenStreetMap, so this file of the game stands alone under the Open Database License 1.0, with the credit
 of its contributors. Nothing else in the repository is made from it.
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from pyproj import Transformer
+from scipy.ndimage import gaussian_filter1d
 from shapely.geometry import Polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -22,11 +24,15 @@ FRAME = survey.FRAMES["silverstone"]
 WAY = Transformer.from_crs(4326, 27700, always_xy=True)
 
 
-def game(shape):
+def metres(shape):
     east, north = WAY.transform([p["lon"] for p in shape], [p["lat"] for p in shape])
     x = (np.array(east) - FRAME["east"]) * FRAME["scale"]
     z = (FRAME["north"] - np.array(north)) * FRAME["scale"]
-    return Polygon(np.stack([x, z], 1)).buffer(0)
+    return x, z
+
+
+def game(shape):
+    return Polygon(np.stack(metres(shape), 1)).buffer(0)
 
 
 def box(shape):
@@ -43,9 +49,17 @@ def box(shape):
 
 
 found = {"hotel": [], "bridge": [], "parks": [], "camps": []}
+lanes = []
 for thing in json.loads(Path(sys.argv[1]).read_text())["elements"]:
     tags = thing.get("tags", {})
     if thing["type"] != "way" or "geometry" not in thing or len(thing["geometry"]) < 4:
+        continue
+    if tags.get("raceway") == "pit_lane":
+        # every four metres, without the corners of the drawing.
+        x, z = metres(thing["geometry"])
+        way = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(z)))]
+        at = np.arange(0, way[-1], 4.0)
+        lanes.append([[round(float(v), 1) for v in p] for p in zip(*(gaussian_filter1d(np.interp(at, way, v), 2.5, mode="nearest") for v in (x, z)))])
         continue
     kind = {"hotel": "hotel", "bridge": "bridge"}.get(tags.get("building")) or (
         "parks" if tags.get("amenity") == "parking" else "camps" if tags.get("tourism") == "camp_site" else None
@@ -67,4 +81,5 @@ for name, rows in found.items():
     lines.append(f"export const {name} = [")
     lines += [f"  {json.dumps(row)}," for row in rows]
     lines.append("];")
+lines += ["// the lanes of both pits, from the entry to the exit: x and z every four metres.", f"export const lanes = {json.dumps(lanes)};"]
 (ROOT / "deck/survey/silverstone-map.js").write_text("\n".join(lines) + "\n")

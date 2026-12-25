@@ -55,6 +55,9 @@ LANES = {
     "austin": [(225, 305, -20, -1)],
     "montreal": [(4290, 4346, -20, -1.6)],
 }
+# las vegas brakes in long bends. a path that turns less under the brakes leaves force
+# for a car that must slow down behind another one.
+SPLIT = {"vegas": 0.06}
 
 
 def periodic(x, y, u):
@@ -64,7 +67,7 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, street=False, trail=1, flow=1, room=0, lanes=()):
+def trajectory(raw, model, cars, street=False, trail=1, flow=1, room=0, lanes=(), split=0):
     formula = model == "formula"
     car = cars.get(model)
     # behind the line of a street there is a barrier and no kerb that forgives.
@@ -172,6 +175,8 @@ def trajectory(raw, model, cars, street=False, trail=1, flow=1, room=0, lanes=()
     loss += ca.sumsqr(delta(lat)) * 0.08 * min(flow, 8) * (4 / spacing) + ca.sumsqr(
         delta(accel)
     ) * 0.022 * (4 / spacing)
+    if split:
+        loss += split * ca.sumsqr(ca.fmin(accel, 0) * lat) * (spacing / 4)
     opt.minimize(lap + loss)
     opt.set_initial(energy, 0.25 if car else 1.0)
     opt.set_initial(d, 0)
@@ -209,7 +214,7 @@ def bake():
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
             own = {key: table.get(name, {}).get(model, usual) for key, table, usual in [("trail", TRAIL, 1), ("room", ROOM, 0)]}
-            own |= {"flow": FLOW.get(name, 1), "lanes": LANES.get(name, ())}
+            own |= {"flow": FLOW.get(name, 1), "lanes": LANES.get(name, ()), "split": SPLIT.get(name, 0)}
             offset = trajectory(course["points"], model, cars, "room" in course, **own)
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):

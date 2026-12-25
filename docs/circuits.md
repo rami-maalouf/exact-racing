@@ -1,6 +1,6 @@
 # The Grand Prix circuits
 
-Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas) or [Monaco](http://127.0.0.1:8794/?track=monaco) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
+Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas), [Monaco](http://127.0.0.1:8794/?track=monaco) or [Silverstone](http://127.0.0.1:8794/?track=silverstone) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
 
 In a four-car race, hold your starting lane until there is space to move across. Every circuit except Las Vegas opens with a right-hand turn, so there the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
 
@@ -64,6 +64,16 @@ The route is Tomislav Bacinger's [Monaco outline](https://github.com/bacinger/f1
 
 To check the finished road we compared it with positions from the [OpenF1 feed](https://openf1.org/docs/#location). Nothing in the game comes from that feed, and nothing was corrected with it. Outside the tunnel the heights differ by 0.09 m at the median and by 0.47 m at the 95th percentile. In the tunnel they differ by 0.20 m at the median and by 0.40 m at most. Sideways the feed leaves our road at nine places. At eight of them the difference is 0.2 to 2.1 m. In the tunnel, between 1,659 and 1,783 m, it is up to 7.7 m. Our curve in the tunnel is therefore wider or tighter than the real one there.
 
+## Silverstone
+
+![The start straight between the hotel and the pit building](silverstone.jpg)
+
+The start straight runs between the hotel and the long pit building with its sharp roof. Abbey is a fast right-hand bend, and Farm follows at once. Brake hard for Village, take the slow Loop, and accelerate past the old runways to Brooklands. The wall of the old pits stands less than a metre from the white line on the straight before Copse, so stay in the middle there.
+
+Maggotts and Becketts are one long movement: left, right, left, right. The Formula goes through the first two bends close to full speed, and then every bend is slower than the one before. Give up some speed early. A car that is late for the second bend is late for all of them. Then the Hangar Straight leads to Stowe, where the gravel begins 12 m from the road.
+
+The circuit is an old airfield and nearly flat. The road changes its height by 11.4 m. The wide areas behind the kerbs are asphalt with a green band, and grass or gravel begins behind them.
+
 ## Suzuka
 
 The lap crosses over itself. Behind Turn 9 the road dives below a bridge, and two and a half kilometres later you drive over that bridge at full speed, on the way from Spoon to 130R. The two roads are about 6.2 m apart.
@@ -82,6 +92,7 @@ The 2026 FIA competition documents set the lap lengths and start offsets. Distan
 | [Spielberg, Austria](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_visa.pdf#page=4) | 4,326 m | 119.7 m | 1,215 m, 2,912 m, 4,326 m | 677.5 to 741.0 m |
 | Las Vegas, United States | 6,201 m | 92 m | 1,693 m, 3,428 m, 6,201 m | 628.4 to 644.7 m |
 | [Monaco](https://www.fia.com/system/files/decision-document/2026_monaco_grand_prix_-_competition_visa.pdf) | 3,337 m | 0 m | 1,051 m, 2,470 m, 3,337 m | 1.2 to 43.0 m |
+| Silverstone, Great Britain | 5,891 m | 134.36 m | 1,823 m, 4,287 m, 5,891 m | 144.8 to 156.2 m |
 | [Suzuka, Japan](https://www.fia.com/system/files/decision-document/2026_japanese_grand_prix_-_competition_visa_v2.pdf) | 5,807 m | 300 m | 2,184 m, 4,710 m, 5,807 m | 17.3 to 57.7 m |
 
 ### How the road was measured
@@ -104,13 +115,21 @@ The distance between the white lines in the game ranges from about 8.8 to 15.2 m
 
 ### How Las Vegas was measured
 
-The two edges of the track were read every 10 m from the [NAIP pictures](https://naip-usdaonline.hub.arcgis.com/) of May 2024. They show the painted lines, kerbs and walls of the closed part from Turn 17 to Turn 4. On the public streets they show the kerbstones, and the drawing of the FIA gives the edges between them. The plan was scaled by 0.04% to the official lap. The timing line, the start line and the sectors agree with the FIA map within 7 m.
+The two edges of the track were read every 10 m from the [NAIP pictures](https://naip-usdaonline.hub.arcgis.com/) of May 2024. They show the painted lines, kerbs and walls of the closed part from Turn 17 to Turn 4. On the public streets they show the kerbstones, and the drawing of the FIA gives the edges between them. The plan was scaled by 0.17% to the official lap. The timing line, the start line and the sectors agree with the FIA map within 7 m.
 
 The heights come from the [USGS ground survey](https://www.usgs.gov/3d-elevation-program) of 2022 at one metre. **The heights of the pits are an estimate.** The builders raised that land after the survey. From about 120 m before the timing line to 800 m after it, the road stands on a level platform. Its height comes from public documents about the site and its walls of 16 feet.
 
 We compared the finished profile with public car positions from 82 qualifying laps. Those positions are no source of the road, and nothing in the game is made from them. Outside the pits the median difference is 0.15 m, and 95% of the lap lies within 0.37 m. At the pits the median is 0.47 m, 95% lies within 0.77 m, and the largest difference is 1.11 m.
 
-[The city tool](../tools/vegas/city.py) cuts 1,059 parts of buildings and 1,329 trees out of the laser points of 2022. Their outlines and heights are measured. Their windows, colours, signs and shop fronts are invented. The hall, the wheel, the tower and the fountains are built by hand at their measured places. The [survey tool](../tools/vegas/survey.py) fetches all of this data.
+[The city tool](../tools/vegas/city.py) cuts 1,059 parts of buildings and 1,333 trees out of the laser points of 2022. Their outlines and heights are measured. Their windows, colours, signs and shop fronts are invented. The hall, the wheel, the tower and the fountains are built by hand at their measured places. The [survey tool](../tools/vegas/survey.py) fetches all of this data.
+
+### How Silverstone was measured
+
+No open photograph from the air shows the circuit. The road comes from the [National LIDAR Programme](https://environment.data.gov.uk/survey) of the Environment Agency, flown in early 2019. The laser also records how bright each point is, so the white lines, kerbs, walls and gravel are visible in the points. [The road tool](../tools/silverstone/road.py) follows both painted edges. 95% of the lap lies within 0.10 m of the middle between them. The plan was scaled by 0.11% to the official lap. The heights are the ground points themselves.
+
+What changed after 2019 comes from documents of the FIA: gravel closer to the road at Stowe, and asphalt at the exit of Village and before Stowe. The surface of the road is not in any of these sources, so its wear is computed from the racing lines and is **an estimate**.
+
+The roofs, the trees and the shape of the land come from the same laser survey. Buildings that are newer come from [OS OpenMap Local](https://osdatahub.os.uk/downloads/open), which gives outlines and no heights. The hotel, its bridge, the pit lanes and the car parks come from [OpenStreetMap](https://www.openstreetmap.org/copyright), and they stand in [a file of their own](../deck/survey/silverstone-map.js). **Estimates** are the rows below the roofs of the stands, the storeys of the pit building, the heights of the newer buildings, the place and size of the stands that were new in 2026, and the storeys and sails of the clubhouse between Luffield and the old pits. The two long halls near Copse and Maggotts are drawn as plain halls, because no source says what they are.
 
 Suzuka uses the open tiles of the [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html): the seamless aerial picture at about 0.5 m for a pixel, and the airborne laser heights on a 5 m grid. [Its own script](../tools/suzuka/road.py) follows the painted edges and lays a smooth road between them. The traced lap is 5,806.5 m long, the official one 5,807 m. The finished line lies within 0.19 m of the middle of the paint for 95% of the lap, and 0.55 m away at most. The game road is 8.5 to 15.4 m wide.
 
@@ -126,9 +145,10 @@ To check the climbs and dips, we compared the finished roads with one 2026 quali
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Spa, car 12, lap 14 | 395 | 102.4 m | 102.2 m | 0.16 m | 0.48 m |
 | Spielberg, car 63, lap 19 | 255 | 63.4 m | 63.4 m | 0.11 m | 0.68 m |
+| Silverstone, car 12, fastest lap | 339 | 11.3 m | 11.4 m | 0.06 m | 0.18 m |
 | Suzuka, car 12, lap 11 | 348 | 40.2 m | 40.4 m | 0.12 m | 0.37 m |
 
-These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches one short trace for each circuit. The game itself works offline.
+These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches one short trace for each of them. The game itself works offline.
 
 ### Lap time check
 
@@ -138,8 +158,9 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | --- | ---: | ---: |
 | Spa | [1:44.361](https://www.formula1.com/en/results/2026/races/1290/belgium/qualifying) | [1:46.667](spa-time.jpg) |
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
-| Las Vegas | 1:33.893 | 1:34.76 |
+| Las Vegas | 1:33.893 | 1:34.95 |
 | Monaco | 1:12.051 | 1:19.475 |
+| Silverstone | 1:28.111 | 1:30.861 |
 | Suzuka | [1:28.778](https://api.openf1.org/v1/laps?session_key=11249&driver_number=12&lap_number=11) | 1:33.476 |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.

@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
+use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, SILVERSTONE, SPA, SPIELBERG, SUZUKA, VEGAS};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -19,6 +19,7 @@ fn measured_laps_close_at_the_control_line() {
     for (track, lengths) in [
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
+        (&VEGAS, [1693., 1735., 2773.]),
         (&MONACO, [1051., 1419., 867.]),
         (&SILVERSTONE, [1823., 2464., 1604.]),
         (&SUZUKA, [2184., 2526., 1097.]),
@@ -34,6 +35,7 @@ fn measured_laps_close_at_the_control_line() {
     for (c, distance, start, relief, camber, room) in [
         (&SPA, 7004., 122., 102.2, 0.09, 0.19),
         (&SPIELBERG, 4326., 119.7, 63.4, 0.09, 0.19),
+        (&VEGAS, 6201., 92., 16.3, 0.09, 0.19),
         (&MONACO, 3337., 0., 41.8, 0.09, 0.19),
         (&SILVERSTONE, 5891., 134.36, 11.35, 0.09, 0.19),
         (&SUZUKA, 5807., 300., 40.4, 0.09, 0.19),
@@ -167,6 +169,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
     for (track, fast, slow) in [
         (&SPA, 80., 65.),
         (&SPIELBERG, 80., 65.),
+        (&VEGAS, 80., 65.),
         (&MONACO, 70., 55.),
         (&SILVERSTONE, 80., 65.),
         (&SUZUKA, 80., 65.),

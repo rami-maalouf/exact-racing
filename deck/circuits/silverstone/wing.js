@@ -7,7 +7,7 @@ import { pitBoxes, team } from "../paddock.js";
 const level = 146.5,
   place = { x: 142.8, z: -124.9, y: 0, h: 0.595 };
 const white = 0xdfe2e3,
-  concrete = 0xb4b6b4,
+  black = 0x24292d,
   ink = 0x1d2226,
   steel = 0x5b646b;
 
@@ -37,7 +37,9 @@ function roof(ctx) {
     side: T.DoubleSide,
   });
   const below = ctx.paint(0x9ba1a5),
-    edge = ctx.paint(white);
+    edge = ctx.paint(white),
+    red = ctx.paint(0xb3202a);
+  const under = ({ low }, t) => low[0].clone().lerp(low[1], t).add(new T.Vector3(0, -0.06, 0));
   // the front, the ridge and the back, over a soffit that is thin at the edges.
   const section = ([along, a, ah, b, bh, c, ch]) => ({
     top: [at(a, ah, along), at(b, bh, along), at(c, ch, along)],
@@ -53,6 +55,8 @@ function roof(ctx) {
       quad(below, p.low[k + 1], q.low[k + 1], q.low[k], p.low[k], 0, 0, 1, 1, 1100);
     }
     quad(edge, p.low[0], q.low[0], q.top[0], p.top[0], 0, 0, 1, 1, 1600);
+    // the red line under the front of the roof.
+    quad(red, under(p, 0.01), under(q, 0.01), under(q, 0.1), under(p, 0.1), 0, 0, 1, 1, 1100);
     quad(edge, q.low[2], p.low[2], p.top[2], q.top[2], 0, 0, 1, 1, 1600);
   }
   const end = rows.at(-1);
@@ -81,9 +85,12 @@ function storeys(ctx) {
     block(base, middle - 1.7, a, floor, depth + 3.4, 0.42, bay + 0.02, white, 0, 900);
     block(base, wall - 0.05, a, 0, 0.3, 3.7, bay - 0.9, ink, 0, 620);
     block(base, wall - 0.12, a, 3.72, 0.4, 0.62, bay - 0.7, tint, 0, 620);
-    block(base, wall - 0.2, a - bay / 2, 0, 0.7, floor, 0.62, concrete, 0, 620);
-    block(base, wall - 3.2, a, floor + 0.95, 0.06, 0.07, bay, steel);
-    block(base, wall - 3.2, a, floor + 0.42, 0.05, 0.5, bay - 0.3, 0x9fb2ba);
+    block(base, wall - 0.2, a - bay / 2, 0, 0.7, floor, 0.62, black, 0, 620);
+    // the grey panels before the terrace, with their joints and the rail.
+    block(base, wall - 3.2, a, floor - 0.2, 0.2, 2.5, bay + 0.02, 0xa3a8ab, 0, 1000);
+    for (const b of [-bay / 2, 0]) block(base, wall - 3.31, a + b, floor - 0.2, 0.04, 2.5, 0.07, 0x6d7478, 0, 420);
+    block(base, wall - 3.31, a, floor + 1.05, 0.04, 0.06, bay, 0x6d7478, 0, 420);
+    block(base, wall - 3.2, a, floor + 2.55, 0.06, 0.07, bay, steel);
     if (i % 5 === 4) {
       // a closed door.
       block(base, wall - 0.24, a, 0, 0.12, 3.68, bay - 1, 0xb9bec0);
@@ -123,7 +130,15 @@ function storeys(ctx) {
   for (const a of [from, to]) {
     const [, front, fh, , , , bh] = roofAt(a),
       wall = front + 3.6;
-    quad(panel, at(wall, level - 3, a), at(back, level - 3, a), at(back, bh - 0.8, a), at(wall, fh - 0.8, a), 0, 0, 1, 1, 1000);
+    // a wall as high as the garages, and glass between posts above it.
+    const sill = level + floor,
+      out = a === from ? -0.1 : 0.1,
+      head = (x) => fh - 0.8 + ((bh - fh) * (x - wall)) / (back - wall);
+    quad(panel, at(wall, level - 3, a), at(back, level - 3, a), at(back, sill, a), at(wall, sill, a), 0, 0, 1, 1, 1000);
+    quad(glass, at(wall, sill, a), at(back, sill, a), at(back, bh - 0.8, a), at(wall, fh - 0.8, a), 0, 0, 1, 1, 1000);
+    for (let x = wall; x <= back + 0.1; x += (back - wall) / 7) ctx.beam(at(x, sill, a + out), at(x, head(x), a + out), 0.2, white, false, 700);
+    for (const y of [sill, sill + 3.7]) ctx.beam(at(wall, y, a + out), at(back, y, a + out), 0.34, white, false, 700);
+    for (const x of [-4, 3, 9]) block(base, x, a + out, 0, 3.2, 3.3, 0.16, ink, 0, 620);
   }
   // a leg carries the tip.
   for (const across of [-9, -2]) ctx.beam(at(across, level - 2, -168), at(-13, 166, -172), 0.9, 0xc4c9cc, true, 900);
@@ -132,13 +147,17 @@ function storeys(ctx) {
 // the lane of the pits is level, while the road climbs four metres past it.
 function lane(ctx) {
   const { track, quad, paint, clear } = ctx;
+  // slabs of concrete before the garages, a blue line, and the dark lane beside the wall.
+  const slabs = 0xa9a596;
+  // the lines run along the building, and the road leaves it at an angle. so they count from the garages.
   const bands = [
-    [0, concrete],
-    [1.1, 0x55585b],
-    [2.6, white],
-    [2.75, 0x3d4043],
-    [6.9, white],
-    [7.05, 0x4c4f52],
+    [0, slabs],
+    [2, white],
+    [2.15, slabs],
+    [7.6, white],
+    [7.75, 0x2c55b8],
+    [8.95, white],
+    [9.1, 0x5b5d5f],
   ];
   const cs = Math.cos(place.h),
     sn = Math.sin(place.h);
@@ -148,8 +167,8 @@ function lane(ctx) {
       edge = (d) => ({ x: p.x + d * Math.cos(p.h), z: p.z + d * Math.sin(p.h) });
     const o = edge(0),
       across = (o.x - place.x) * cs + (o.z - place.z) * sn;
-    // it ends below the floor of the garages.
-    const far = (-3 - across) / Math.cos(p.h - place.h);
+    // the front of the garages.
+    const far = (-7.6 - across) / Math.cos(p.h - place.h);
     const spot = (d, y = level) => {
       const { x, z } = edge(d);
       return new T.Vector3(x, y, z);
@@ -157,16 +176,17 @@ function lane(ctx) {
     const road = p.y + p.bank * p.right.wall;
     return { spot, wall, far, road };
   };
-  const from = -40,
+  const from = 0,
     to = 384,
     face = paint(0xa3a5a3);
   let p = section(from);
   for (let s = from; s < to; s += 4) {
     const q = section(s + 4);
     bands.forEach(([d, colour], i) => {
-      const next = bands[i + 1]?.[0];
-      const end = (r) => (next === undefined ? r.far : r.wall + next);
-      quad(paint(colour), p.spot(p.wall + d), q.spot(q.wall + d), q.spot(end(q)), p.spot(end(p)));
+      const start = (r) => Math.max(r.wall, i ? r.far - d : r.far + 5),
+        next = bands[i + 1]?.[0],
+        end = (r) => (next === undefined ? r.wall : Math.max(r.wall, r.far - next));
+      quad(paint(colour), p.spot(end(p)), q.spot(end(q)), q.spot(start(q)), p.spot(start(p)));
     });
     // the wall holds the lane up at one end and the road at the other.
     const low = (r) => Math.min(r.road, level) - 0.6,

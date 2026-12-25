@@ -56,6 +56,9 @@ if __name__ == "__main__":
     # two flights rarely show the same shadow, and a shadow is always the darker one.
     street = np.clip(np.maximum(tone(points, 2022), tone(points, 2024)), 0.6, 1.5) ** 0.5
     street = gaussian_filter(street / np.median(street), 2, mode="wrap")
+    # the air picture of may shows dust and old paint around the round hall. photographs of the race show darker asphalt.
+    hall = slice(1580 * ALONG, 2270 * ALONG)
+    street[hall] = np.minimum(street[hall], 1)
     joints = 1 - 0.13 * sum(np.exp(-(((D - at) / 0.09) ** 2)) for at in (-8, -4.1, 0.15, 4.2, 8.1))
     save("vegas", driven(points) * street[:, None] * joints[None])
     print(f"streets from {street.min():.2f} to {street.max():.2f} of the usual tone")

@@ -98,7 +98,7 @@ const signs = {
     start: 152,
     // distance boards before a corner: where the straight ends, side, and the first board.
     approaches: [
-      [880, -1, 150], [1990, 1, 150], [3095, -1, 150], [5045, -1, 200], [5500, 1, 150],
+      [420, -1, 150], [880, -1, 150], [1995, 1, 200], [3095, -1, 200], [5045, -1, 200], [5505, 1, 150],
     ],
     // gantries over the road, then boards on the barrier: from, to, side. the last number is one of the five signs.
     bridges: [[2866, 4], [3515, 0], [5372, 2]],
