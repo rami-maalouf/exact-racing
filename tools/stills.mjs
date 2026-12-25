@@ -1,6 +1,7 @@
 // draws the quiet picture that stands in the garage until the scene is there: the same view, small and soft.
-// run it after a change of what the garage shows.
-import { writeFile } from "node:fs/promises";
+// run it after a change of what the garage shows. the pictures of circuits that are not named stay as they are.
+// usage: bun tools/stills.mjs [spa interlagos]
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { circuits } from "../deck/track.js";
@@ -38,10 +39,12 @@ async function capture({ key, width, height }) {
   return small.toDataURL("image/webp", 0.7);
 }
 
+const file = new URL("../deck/stills.css", import.meta.url),
+  named = process.argv.slice(2);
+const rules = new Map((await readFile(file, "utf8")).split(/^(?=\[data-venue)/m).slice(1).map((rule) => [rule.match(/"(\w+)"/)[1], rule.trimEnd()]));
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 try {
-  const rules = [];
-  for (const { key } of circuits) {
+  for (const { key } of circuits.filter(({ key }) => !named.length || named.includes(key))) {
     const page = await browser.newPage();
     await page.route("**/*", (route) => {
       const { origin, pathname } = new URL(route.request().url());
@@ -56,13 +59,13 @@ try {
     await page.goto("https://race.invalid/deck/credits.txt");
     const data = await page.evaluate(capture, { key, width, height });
     if (data.length < 400) throw Error("empty picture for " + key);
-    rules.push(`[data-venue="${key}"] #still {\n  background-image: url("${data}");\n}`);
+    rules.set(key, `[data-venue="${key}"] #still {\n  background-image: url("${data}");\n}`);
     console.log(key, data.length, "characters");
     await page.close();
   }
   await writeFile(
-    new URL("../deck/stills.css", import.meta.url),
-    "/* made by tools/stills.mjs. the garage before its scene is there. */\n" + rules.join("\n") + "\n",
+    file,
+    "/* made by tools/stills.mjs. the garage before its scene is there. */\n" + circuits.flatMap(({ key }) => rules.get(key) ?? []).join("\n") + "\n",
   );
 } finally {
   await browser.close();
