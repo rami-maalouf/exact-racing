@@ -41,6 +41,8 @@ YOUNG = 6  # metres that a forest has grown since the laser survey
 FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "suzuka": (207, 40)}  # bearing and height of the sun over the survey plane
 SUN = {"spa": (248, 27), "spielberg": (218, 48), "suzuka": (236, 43)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
+SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roofs, and it does not part one crown from the next
+STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "suzuka": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
@@ -668,7 +670,8 @@ class Land:
         rough = np.sqrt(np.maximum(nd.uniform_filter((height - nd.uniform_filter(height, 3)) ** 2, 5), 0))
         alive, leafy = self.life(x, z)
         away = nd.zoom(self.away[:-1, :-1], CELL, order=1, grid_mode=True, mode="nearest")
-        j, i = np.nonzero(top & (rough > 0.4) & alive & (away > 3))
+        crown = top if self.key in SMOOTH else top & (rough > 0.4)
+        j, i = np.nonzero(crown & alive & (away > 3))
         foot = nd.map_coordinates(self.ground, [j / CELL, i / CELL], order=1)
         kind = nd.gaussian_filter(leafy, 1.5)[j, i] > 0
         trees = np.stack([x[j, i], foot, z[j, i], soft[j, i], kind], 1).astype(np.float64)
@@ -681,6 +684,8 @@ class Land:
         kind = nd.map_coordinates(leafy, [row, column], order=0) > 0
         trees = np.concatenate([trees, np.stack([column + self.x, foot, row + self.z, YOUNG * random.uniform(0.8, 1.4, len(row)), kind], 1)])
         print("  young", len(row), flush=True)
+        if self.key in SMOOTH:
+            trees = np.concatenate([trees, self.between(trees, np.where(alive & (away > 3), height, 0), leafy, random)])
         print("  leafy", kind.mean().round(2), flush=True)
         trees = np.concatenate([trees, self.hidden(trees, leafy, random), self.undergrowth(random)])
         inside = self.at(self.inside, trees[:, 0], trees[:, 2])
@@ -706,6 +711,18 @@ class Land:
         sights |= np.roll(sights, 1, 0) | np.roll(sights, -1, 0)
         print("  trees", len(trees), "in sight of a stretch of road", sights.sum(1).mean().round(), flush=True)
         return trees[order], np.packbits(sights[:, order].T, axis=1, bitorder="little")
+
+    def between(self, trees, height, leafy, random):
+        """the trees that a smooth canopy hides between its tops, as close as they grow."""
+        pace = 3.4
+        x, z = np.mgrid[: NEAR * CELL : pace, : NEAR * CELL : pace].reshape(2, -1)
+        x, z = ((v + random.uniform(-0.4, 0.4, len(v)) * pace).clip(0, NEAR * CELL - 1) for v in (x, z))
+        high = nd.map_coordinates(height, [z, x], order=1)
+        there = (high > 2.5) & (cKDTree(trees[:, [0, 2]]).query(np.stack([x + self.x, z + self.z], 1))[0] > 2.7)
+        x, z, high = x[there], z[there], high[there]
+        kind = nd.map_coordinates(nd.gaussian_filter(leafy, 1.5), [z, x], order=0) > 0
+        print("  between the tops", len(x), flush=True)
+        return np.stack([x + self.x, self.at(self.ground, x + self.x, z + self.z), z + self.z, high * random.uniform(0.8, 1.1, len(x)), kind], 1)
 
     def beside(self, x, z):
         """how far along the circuit a place is, and how far to the right of the middle of the road."""
@@ -758,11 +775,12 @@ class Land:
         high, leafy, dice = trees[:, 3], trees[:, 4] > 0, random.random(len(trees))
         edge, larch, bare, white = depth < 5, patch() > (1.25 if self.key == "spa" else 0.95), patch() > 0.5, patch() > 0.8
         white |= self.open_edge(trees[:, 0], trees[:, 2]) & (dice < 0.85)
-        pick = lambda *shares: np.select([dice < share for share, _ in shares], [KINDS[name] for _, name in shares])
+        kinds = KINDS | {name: KINDS[other] for name, other in STANDS_FOR.get(self.key, {}).items()}
+        pick = lambda *shares: np.select([dice < share for share, _ in shares], [kinds[name] for _, name in shares])
         kind = np.select(
             [trees[:, 4] == 2, leafy & (high < 5.5), leafy & (high < 9), leafy & white, leafy & edge & (high < 17), leafy & edge, leafy, high < 8, larch, edge & bare, edge],
-            [KINDS["fern"], KINDS["hazel"], pick((0.4, "birch"), (0.7, "maple"), (1, "hazel")), KINDS["birch"], pick((0.25, "birch"), (0.8, "maple"), (1, "beech")), pick((0.15, "birch"), (0.6, "beech"), (1, "beech-tall")),
-             pick((0.8, "beech-tall"), (1, "beech")), KINDS["spruce-young"], KINDS["larch"], pick((0.65, "pole"), (1, "pole-thin")), pick((0.6, "spruce"), (1, "spruce-wide"))],
+            [kinds["fern"], kinds["hazel"], pick((0.4, "birch"), (0.7, "maple"), (1, "hazel")), kinds["birch"], pick((0.25, "birch"), (0.8, "maple"), (1, "beech")), pick((0.15, "birch"), (0.6, "beech"), (1, "beech-tall")),
+             pick((0.8, "beech-tall"), (1, "beech")), kinds["spruce-young"], kinds["larch"], pick((0.65, "pole"), (1, "pole-thin")), pick((0.6, "spruce"), (1, "spruce-wide"))],
             pick((0.55, "pole"), (0.8, "pole-thin"), (1, "spruce")),
         )
         front = (near < 54) & (depth < 6)
