@@ -578,6 +578,10 @@ class Land:
         # trees stand free, because its side is made of large triangles.
         roof, self.dense, crowns = woods(self.canopy, CELL, 14)
         self.wood = roof & (self.away > 9)
+        if key in THICK:
+            # a grove in a park is too small for a roof, it would stand as a dark block between its trees.
+            core = nd.distance_transform_edt(self.wood) * CELL > 26
+            self.wood &= nd.distance_transform_edt(~core) * CELL <= 26
         # metres from the edge of the forest, less than nothing outside of it.
         self.inside = (nd.distance_transform_edt(self.dense) - nd.distance_transform_edt(~self.dense)).astype(np.float32) * CELL
         self.ground, self.near = ground, (ground + np.where(self.wood, crowns * 0.72, 0)).astype(np.float32)
