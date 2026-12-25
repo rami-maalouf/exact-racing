@@ -57,6 +57,13 @@ PLACES = {
         "shade": [(321, 333)],
         "tone": (0.45, 1.6),
     },
+    # the frame of tools/survey.py. the picture has a hole at turn eleven.
+    "austin": {
+        "turn": 0,
+        "scale": 1.0022332,
+        "move": (-632190.600433, 3341805.442210),
+        "shade": [(2560, 2660)],
+    },
 }
 
 
@@ -108,10 +115,24 @@ def paulo(folder):
     return np.moveaxis(sheet, 0, -1), np.array([326440, -7378480]), 0.1
 
 
+def texas(low, high):
+    """the picture of the state of january 2021 at 0.15 m, cc0."""
+    size, step = 2000, 0.15
+    tiles = [(x, y) for x in np.arange(low[0], high[0], size * step) for y in np.arange(low[1], high[1], size * step)]
+    url = "https://imagery.geographic.texas.gov/server/rest/services/StratMap/StratMap21_NCCIR_CapArea_Brazos_Kerr/ImageServer/exportImage"
+
+    def tile(at):
+        x, y = at
+        box = f"{x},{-y - size * step},{x + size * step},{-y}"
+        return fetch(f"{url}?bbox={box}&bboxSR=26914&imageSR=26914&size={size},{size}&bandIds=0,1,2&format=png&f=image")
+
+    return tiles, tile, size, step, low
+
+
 def photograph(key, low, high, folder):
     if key == "interlagos":
         return paulo(folder)
-    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "suzuka": japan}[key](low, high)
+    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "suzuka": japan, "austin": texas}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():
         at = np.rint((np.array(places) - corner) / step).astype(int)

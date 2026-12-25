@@ -3,7 +3,7 @@ import { vehicle, vehicleId } from "./models.js";
 
 // shared by the room and browser. only the room accepts controls over the
 // network. all clients receive the same compact, resumable physics snapshot.
-export const courses = ["aurelia", "spa", "spielberg", "vegas", "monaco", "silverstone", "suzuka", "interlagos"];
+export const courses = ["aurelia", "spa", "spielberg", "vegas", "monaco", "silverstone", "suzuka", "interlagos", "austin"];
 export const hz = 60;
 // a different car model makes older times and predictions incomparable. 2 brought the four tyre
 // model, and 3 the wheel that takes its time to turn when a key asks for it.

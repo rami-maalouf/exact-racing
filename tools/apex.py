@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TRAIL = {
     "silverstone": {"vector": 0.6, "g63": 0.6},
     "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
 }
 # a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
 FLOW = {
@@ -28,10 +29,14 @@ FLOW = {
     "silverstone": 12,
     # at turn 8 and in 130r the cars turn in at speed, without a brake before it.
     "suzuka": 10,
+    # turns 3 to 6 change the side four times in 450 m.
+    "austin": 10,
 }
 # a tall car rolls before it turns. this many metres more stay free at both edges of the road.
 ROOM = {
     "suzuka": {"g63": 1.2},
+    # the bump behind turn 5 lifts the car, and it runs 0.1 m wide there.
+    "austin": {"formula": 0.3, "g63": 1.2},
 }
 # a part of the road only: from and to along the lap, and how far to the left and to the right.
 LANES = {
@@ -43,6 +48,8 @@ LANES = {
         (2480, 2560, -3.4, 20),
         (5020, 5175, -20, 3.4),
     ],
+    # the line passes left of the last place on the grid, where a car can stand.
+    "austin": [(225, 305, -20, -1)],
 }
 
 

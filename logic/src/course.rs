@@ -109,6 +109,8 @@ pub struct Circuit {
     pub paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
     // the part of the brake that the plan leaves out at the full side load of a turn.
     pub ease: f32,
+    // people use less of a wide road than the line does, so the plan leaves them the grip for a tighter bend.
+    pub wide: bool,
     plans: [OnceLock<Line>; Model::ALL.len()],
 }
 
@@ -137,11 +139,16 @@ impl Circuit {
             paths,
             rows,
             ease: 0.,
+            wide: false,
             plans: [const { OnceLock::new() }; Model::ALL.len()],
         }
     }
     pub const fn easing(mut self, ease: f32) -> Self {
         self.ease = ease;
+        self
+    }
+    pub const fn wide(mut self) -> Self {
+        self.wide = true;
         self
     }
     pub fn named(key: &str) -> &'static Self {

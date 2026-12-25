@@ -26,7 +26,7 @@ const wait = (phase) =>
   );
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29 }[t.key] ?? 16);
+  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29, austin: 20 }[t.key] ?? 16);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
@@ -205,7 +205,7 @@ async function checkLightsOut(t, formula) {
   const run =
     t.key === "monaco"
       ? { to: 26, speed: 14 }
-      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330, suzuka: 545, interlagos: formula ? 180 : 270 }[t.key] ?? 365, speed: 45 };
+      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330, suzuka: 545, interlagos: formula ? 180 : 270, austin: formula ? 385 : 510 }[t.key] ?? 365, speed: 45 };
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(

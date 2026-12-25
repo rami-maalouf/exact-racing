@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{INTERLAGOS, MONACO, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
+use crate::track::{AUSTIN, INTERLAGOS, MONACO, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -23,20 +23,23 @@ fn measured_laps_close_at_the_control_line() {
         (&SILVERSTONE, [1823., 2464., 1604.]),
         (&SUZUKA, [2184., 2526., 1097.]),
         (&INTERLAGOS, [1236., 1943., 1130.]),
+        (&AUSTIN, [1658., 2263., 1592.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
             assert_eq!(track.split(i) - start, length);
         }
     }
-    for (c, distance, start, relief, camber) in [
-        (&SPA, 7004., 122., 102.2, 0.09),
-        (&SPIELBERG, 4326., 119.7, 63.4, 0.09),
-        (&MONACO, 3337., 0., 41.8, 0.09),
-        (&SILVERSTONE, 5891., 134.36, 11.35, 0.09),
-        (&SUZUKA, 5807., 300., 40.4, 0.09),
+    for (c, distance, start, relief, camber, room) in [
+        (&SPA, 7004., 122., 102.2, 0.09, 0.19),
+        (&SPIELBERG, 4326., 119.7, 63.4, 0.09, 0.19),
+        (&MONACO, 3337., 0., 41.8, 0.09, 0.19),
+        (&SILVERSTONE, 5891., 134.36, 11.35, 0.09, 0.19),
+        (&SUZUKA, 5807., 300., 40.4, 0.09, 0.19),
         // the left turns at the foot of the hill lean inwards by nine degrees.
-        (&INTERLAGOS, 4309., 60., 43., 0.161),
+        (&INTERLAGOS, 4309., 60., 43., 0.161, 0.19),
+        // the road is 25 m wide around the inside of turn one, so its barrier stands close to the centre of the bend.
+        (&AUSTIN, 5513., 296., 30.9, 0.09, 0.13),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
@@ -57,7 +60,7 @@ fn measured_laps_close_at_the_control_line() {
                         && verge.strip >= 0.
                         && verge.paved >= point.half + verge.kerb + verge.strip - 0.001
                 );
-                assert!(1. - point.bend * side * verge.wall >= 0.19);
+                assert!(1. - point.bend * side * verge.wall >= room);
             }
         }
         assert!((measured - distance).abs() < 0.5);
@@ -99,6 +102,9 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         (&SUZUKA, 560., 560.),
         // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
         (&INTERLAGOS, 280., 140.),
+        // the road bends a little beside the way out of the pits. the field moves to the right for
+        // turn one before that, in front of a driver who does not steer.
+        (&AUSTIN, 440., 375.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
@@ -160,6 +166,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
         (&SILVERSTONE, 80., 65.),
         (&SUZUKA, 80., 65.),
         (&INTERLAGOS, 80., 65.),
+        (&AUSTIN, 80., 65.),
     ] {
         for formula in [true, false] {
             for trial in [true, false] {
@@ -176,9 +183,11 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
                         if c.finish > 0. {
                             continue;
                         }
+                        // the line crosses the wide hairpin of austin at a steeper angle.
+                        let across = if track.key == "austin" { 0.68 } else { 0.6 };
                         assert!(
                             c.offset.abs() <= c.road().half
-                                && c.relative.abs() < 0.6
+                                && c.relative.abs() < across
                                 && c.hits == 0,
                             "{} formula={formula} trial={trial} car {i} at {} m, offset {}, hits {}, half {}",
                             track.key,
@@ -220,6 +229,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
         (&SILVERSTONE, 10.),
         (&SUZUKA, 10.),
         (&INTERLAGOS, 10.),
+        (&AUSTIN, 10.),
     ] {
         let mut o = grand_prix(track.key, true, true);
         let mut race = Race::grid(&o);

@@ -31,6 +31,7 @@ FRAMES = {
     # the plane of tools/suzuka/road.py.
     "suzuka": {"crs": "+proj=tmerc +lat_0=34.8434 +lon_0=136.5403 +k=1 +ellps=GRS80 +units=m", "east": -154.07, "north": 179.11, "scale": 0.999650},
     "interlagos": {"crs": 31983, "east": 326670.26838069834, "north": 7377597.569643737, "scale": 1.0011924555},
+    "austin": {"crs": 26914, "east": 630781.9382081376, "north": 3334359.1513536125, "scale": 1.0022332},
 }
 WALLONIA = "https://geoservices.wallonie.be/arcgis/rest/services/"
 STYRIA = "https://gis.stmk.gv.at/arcgis/services/OGD/ALS%s_1m_UTM33N/MapServer/WCSServer?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCoverage&COVERAGE=%s_Gesamtmodell&CRS=EPSG:32633&RESPONSE_CRS=EPSG:32633&FORMAT=GeoTIFF"
