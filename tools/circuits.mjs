@@ -206,8 +206,8 @@ async function checkLightsOut(t, formula) {
     (braking) =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
     // allow the road car 205 m to reach 162 km/h from its standing start.
-    // the road of montreal bends soon after the stripe.
-    { spa: formula ? 290 : 324, montreal: 30 }[t.key] ?? 365,
+    // the road of montreal bends soon after the stripe, and the first bend of interlagos begins at 330 m.
+    { spa: formula ? 290 : 324, montreal: 30, interlagos: 280 }[t.key] ?? 365,
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
