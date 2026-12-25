@@ -333,6 +333,12 @@ function surface({ track, texture, land }) {
               }
               // concrete without a joint to the wall.
               if(d<0.?s>3214.&&s<3480.:s>2110.&&s<2419.) runoff=mix(runoff,concrete*1.1,.62);
+              // new in 2026: a blue line behind the white one where turn 2 ends, and a wide pair of them after turn 14.
+              if(d<0.?s>480.&&s<556.:s>4033.&&s<4118.) {
+                float pale=d<0.?0.:.2;
+                runoff=mix(vec3(.03,.1,.42),runoff,beyond(outside-pale-.28));
+                runoff=mix(white*.85,runoff,beyond(outside-pale));
+              }
               // a red field with white borders parts the road from the way out of the pits.
               if(d<0.&&s>61.&&s<190.) {
                 float field=s<120.?3.1:s<140.?mix(3.1,8.,(s-120.)/20.):s<160.?mix(8.,3.7,(s-140.)/20.):mix(3.7,0.,(s-160.)/30.);

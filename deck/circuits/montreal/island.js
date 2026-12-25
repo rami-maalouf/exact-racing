@@ -1,6 +1,6 @@
 import * as T from "../../three.js";
 import { panel } from "../../armco.js";
-import { local } from "../kit.js";
+import { local, onRoad } from "../kit.js";
 import { frame, pairs } from "./parts.js";
 
 // what stands on and beside the island. the plans are read from the open picture of 2018, and the heights from the
@@ -205,9 +205,28 @@ function crossings(ctx) {
   for (let y = 0.6; y < 6.1; y += 0.42) ctx.block(p, -9.42, 0, y, 0.1, 0.1, 43.2, 0x7a5636, 0, 160);
 }
 
+// marmots live on the island, and they come out to watch the race. station, metres to the right, and where they look.
+function marmots({ track, solid, stone }) {
+  const fur = 0x5d4129,
+    chest = 0x94704a;
+  for (const [s, side, turn] of [[2664, 9.6, -1.4], [2667.5, 11.2, -0.6], [3893, 9.7, -1.9], [3896, 11.4, 2.4], [2060, -15, 1.2]]) {
+    const p = track.at(s),
+      h = p.h + turn;
+    const at = (ahead, up) => onRoad(p, side, up).add({ x: ahead * Math.sin(h), y: 0, z: -ahead * Math.cos(h) });
+    const part = (ahead, up, w, tall, deep, color, pitch = 0) => solid(at(ahead, up), w, tall, deep, color, h, pitch, 0, 260, stone);
+    part(0, 0.17, 0.27, 0.4, 0.27, fur);
+    part(0.04, 0.27, 0.2, 0.34, 0.19, chest);
+    part(0.05, 0.49, 0.15, 0.15, 0.21, fur);
+    part(0.13, 0.465, 0.08, 0.07, 0.08, 0x2b2019);
+    part(-0.2, 0.05, 0.1, 0.08, 0.26, 0x3d2b1d, 0.3);
+    for (const x of [-0.06, 0.06]) solid(at(0.13, 0.36).add({ x: x * Math.cos(h), y: 0, z: x * Math.sin(h) }), 0.05, 0.14, 0.05, fur, h, 0.5, 0, 160, stone);
+  }
+}
+
 export function island(ctx) {
   bridge(ctx);
   dome(ctx);
   casino(ctx);
   crossings(ctx);
+  marmots(ctx);
 }

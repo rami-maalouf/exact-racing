@@ -2,7 +2,7 @@
 // scene, and the sun takes a picture of it, square by square: what the sun does not see lies in the shade. the open sky
 // is the mean of many such pictures, from all over the sky. both go into one number, which reach() in deck/light.js
 // takes apart again. run it after a change of the scenery or of a sun.
-// usage: bun tools/shade.mjs [spa spielberg]     needs cwebp
+// usage: bun tools/shade.mjs [spa spielberg montreal]     needs cwebp
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -333,7 +333,7 @@ function finish({ text, width, height, metre, line }) {
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const folder = mkdtempSync(join(tmpdir(), "shade-"));
 try {
-  for (const key of process.argv.length > 2 ? process.argv.slice(2) : ["spa", "spielberg"]) {
+  for (const key of process.argv.length > 2 ? process.argv.slice(2) : ["spa", "spielberg", "montreal"]) {
     const page = await browser.newPage();
     page.on("console", (m) => m.type() === "error" && console.error(m.text().slice(0, 900)));
     await page.route("**/*", (route) => {
