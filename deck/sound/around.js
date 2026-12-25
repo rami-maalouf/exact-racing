@@ -36,6 +36,17 @@ const places = {
     ],
     cuts: [0, 0, 0],
   },
+  monaco: {
+    pit: [[-240, 90]],
+    bridges: [1400, 3048],
+    tunnel: [1510, 1875],
+    woods: [],
+    people: [
+      [-160, 90, -16], [120, 215, -30], [820, 960, 26], [1215, 1290, 22], [2120, 2330, -14], [2385, 2520, 14],
+      [2560, 2690, 16], [2740, 2890, -12], [2905, 2960, 16], [3040, 3120, -15],
+    ],
+    cuts: [0, 0, 0],
+  },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -52,6 +63,7 @@ export function around(track, car, out) {
   for (const [from, to] of place.pit) pit = Math.max(pit, inside(lap(from, to), from, to, 12));
   for (const [from, to] of place.woods) wood = Math.max(wood, inside(s, from, to, 60));
   for (const at of place.bridges) roof = Math.max(roof, 1 - Math.abs(lap(at, at) - at) / 9);
+  if (place.tunnel) roof = Math.max(roof, inside(s, ...place.tunnel, 10));
   // a line of people is as loud as the angle that it fills, divided by its distance.
   let left = 0, right = 0;
   for (const [from, to, side] of place.people) {

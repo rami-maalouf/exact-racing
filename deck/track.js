@@ -82,14 +82,14 @@ function makeTrack() {
 }
 
 // all side offsets are positive distances measured from the centre.
-function verge(profile, s, half, bend) {
+function verge(profile, s, half, bend, room = 1.7) {
   const { walls, kerbs, runoff } = profile;
   const j = walls.findIndex(([station]) => station > s);
   const [start, a] = walls[j - 1],
     [end, b] = walls[j];
   const f = (s - start) / (end - start);
   // clip the inside of the tightest turns before adjacent normals intersect.
-  const wall = Math.max(half + 1.7, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
+  const wall = Math.max(half + room, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
   const slab = kerbs.find(([from, to]) => s >= from && s < to);
   const kerb = slab ? (slab[2] ?? 1.25) : 0;
   let rise = slab ? (slab[3] ?? 0.052) : 0;
@@ -122,8 +122,8 @@ function course(data, points, step) {
     v.half ??= 7.5;
     v.grade = data.stations ? (p(i + 2).y - p(i - 2).y) / (4 * step) : 0;
     v.sag = data.stations ? (p(i + 5).y - 2 * v.y + p(i - 5).y) / (5 * step) ** 2 : 0;
-    v.left = data.left ? verge(data.left, i * step, v.half, -v.bend) : beach;
-    v.right = data.right ? verge(data.right, i * step, v.half, v.bend) : beach;
+    v.left = data.left ? verge(data.left, i * step, v.half, -v.bend, data.room) : beach;
+    v.right = data.right ? verge(data.right, i * step, v.half, v.bend, data.room) : beach;
   });
   const side = (a, b, t) => ({
     wall: a.wall + (b.wall - a.wall) * t,
@@ -153,8 +153,8 @@ function course(data, points, step) {
       right: side(a.right, b.right, t),
     };
   }
-  const { key, name, country, start, corners, sectors } = data;
-  return { points, at, step, length, key, name, country, start, corners, sectors };
+  const { key, name, country, start, corners, sectors, room } = data;
+  return { points, at, step, length, key, name, country, start, corners, sectors, room };
 }
 
 export const track = makeTrack();
@@ -172,7 +172,7 @@ export const circuits = [
         bank: values[i + 4] / 10000,
       });
     }
-    return course(data, points, 2);
+    return course(data, points, data.length ? data.length / points.length : 2);
   }),
 ];
 

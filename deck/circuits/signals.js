@@ -8,9 +8,9 @@ const dark = 0x202835,
 
 // distances in metres along each approach. the reference is the end of the
 // straight, ahead of the apex. the boards stay outside the collision rail.
-function distances(ctx) {
+export function distances(ctx, own) {
   const { track, spa, block, sign, label } = ctx;
-  const approaches = spa
+  const approaches = own ?? (spa
     ? [
         [363, -1, 150],
         [1041, 1, 100],
@@ -31,7 +31,7 @@ function distances(ctx) {
         [3036, 1, 100],
         [3752, -1, 150],
         [3981, -1, 100],
-      ];
+      ]);
   for (const [reference, side, first] of approaches) {
     for (let distance = first; distance > 0; distance -= 50) {
       const r = track.at(reference - distance);
@@ -46,7 +46,7 @@ function distances(ctx) {
   }
 }
 
-function gantry(ctx, s, banner, start) {
+export function gantry(ctx, s, banner, start) {
   const { track, block, beam, sign } = ctx;
   const p = track.at(s);
   const lo = -p.left.wall - 0.89,
@@ -88,7 +88,7 @@ function gantry(ctx, s, banner, start) {
 }
 
 // just before the line somebody stands over the pit wall and waves the winner home.
-function rostrum(ctx) {
+export function rostrum(ctx) {
   const { track, block, solid, stone } = ctx;
   const line = track.at(-14),
     p = anchor(line, line.right.wall + 0.95),
@@ -108,9 +108,9 @@ function rostrum(ctx) {
   ctx.flags.hold(p, 0.72, floor + 1.38, -0.06);
 }
 
-function walls(ctx, sponsors) {
+export function walls(ctx, sponsors, own) {
   const { track, spa, quad } = ctx;
-  const panels = spa
+  const panels = own ?? (spa
     ? [
         [-50, 280, 1, 0],
         [24, 166, -1, 1],
@@ -146,7 +146,7 @@ function walls(ctx, sponsors) {
         [3572, 3696, 1, 0],
         [3802, 3890, -1, 2],
         [3932, 4110, -1, 1],
-      ];
+      ]);
   for (const [from, to, side, idx] of panels) {
     const count = Math.round((to - from) / 9);
     const u = (s) => ((s - from) / (to - from)) * count * -side;

@@ -40,6 +40,18 @@ const hours = {
     exposure: 1.2,
     usual: -2.05,
   },
+  // eleven in the morning in late may. the sun stands over the sea, so the harbour glitters and the fronts of the town
+  // are bright.
+  monaco: {
+    bearing: 113,
+    height: 50,
+    sunlight: [1.1, 1.01, 0.88],
+    haze: [0.00007, 0.0001, 0.00014],
+    floor: 0,
+    depth: 900,
+    exposure: 1,
+    usual: -2.2,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the

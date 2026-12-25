@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], monaco: [0.5, 0.48, 0.45] };
 
 function surface({ track, texture, land }) {
   return new T.ShaderMaterial({
@@ -316,6 +316,9 @@ function surface({ track, texture, land }) {
                 float merge=14.-9.*smoothstep(434.,564.,s);
                 runoff=mix(colour,white,across(d-merge,.09));
               }
+            #elif defined(MONACO)
+              // the street goes on to the foot of the barrier.
+              runoff=colour;
             #else
               runoff=green;
             #endif
@@ -483,6 +486,7 @@ function wallTexture(padded) {
 
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn } = ctx;
+  const street = track.key === "monaco";
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -518,6 +522,7 @@ export async function barriers(ctx) {
         r = onRoad(b, sign * next.wall);
       const lift = (origin, y) => origin.clone().addScaledVector(up, y);
       const high =
+        street ||
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||

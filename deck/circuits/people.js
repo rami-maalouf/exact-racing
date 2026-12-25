@@ -11,6 +11,11 @@ const TOPS = {
     0xf26a1b, 0xe8590c, 0xff8a3c, 0xf47b20, 0x1b2547, 0x202c52, 0x2a3a66, 0xf0eee8, 0xe4e2dc, 0xb5232b,
     0x8f979c, 0x1c1c20,
   ],
+  // white shirts and the red of the town, and light colours for a day by the sea.
+  monaco: [
+    0xf4f2ec, 0xffffff, 0xe9e4d8, 0xc8202c, 0xb01a26, 0xd8332f, 0x24406e, 0x7fa6c9, 0xf0c24a, 0xf26a1b,
+    0x1d2027, 0xd9b8a0,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.

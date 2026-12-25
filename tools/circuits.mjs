@@ -25,7 +25,7 @@ const wait = (phase) =>
   );
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, t.key === "spa" ? 21 : 16);
+  assert.equal(sites.length, { spa: 21, spielberg: 16, monaco: 19 }[t.key]);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);

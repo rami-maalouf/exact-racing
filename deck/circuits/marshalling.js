@@ -11,6 +11,10 @@ export const panels = {
   spielberg: [
     -326, -554, -802, 1128, -1290, -1476, 1818, -2096, -2338, 2556, 2892, 3248, -3466, -3666, -3956, 4280,
   ],
+  // the map of the event shows 19 of them. where each one hangs is an estimate: before the corner that it warns of.
+  monaco: [
+    -96, 262, -420, 610, -742, 866, -1040, 1196, -1300, -1392, 1500, -1690, 1880, -2040, 2230, -2470, 2640, -2830, 2985,
+  ],
 };
 
 // local information only. the screen before a stopped or crashing car shows
