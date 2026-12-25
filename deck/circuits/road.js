@@ -361,7 +361,10 @@ function surface({ track, texture, land, mirror }) {
           // each mast stands over a pool of light, and the asphalt between two of them is darker.
           lit*=mix(.22+.56*smoothstep(.25,1.,cloud),.9,.8*paint);
           vec3 look=normalize(world-cameraPosition);
-          vec2 way=vec2(dot(look.xz,right),dot(look.xz,vec2(right.y,-right.x)));
+          // the way of the road comes from a picture of the lap: between the triangles of a bend it would jump.
+          float here=s/lap+.5/1024.;
+          vec2 abeam=normalize(vec2(texture2D(mirror,vec2(here,.25)).a,texture2D(mirror,vec2(here,.75)).a));
+          vec2 way=vec2(dot(look.xz,abeam),dot(look.xz,vec2(abeam.y,-abeam.x)));
           float hand=sign(way.x),turn=max(abs(way.x),.012),high=abs(look.y),low=pow(1.-high,6.);
           float grain=(.55+.45*rock.z)*(.75+.5*rubber)*(1.-.6*paint);
           float on=min(max(.1,28.-d*hand)/turn,260.),up=high*on/26.;

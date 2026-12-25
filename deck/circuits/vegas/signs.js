@@ -199,10 +199,12 @@ export function strip(ctx, wall) {
   }
 }
 
-// what the wet shine of the asphalt mirrors: for each place of the lap the lights beyond the left and the right wall.
+// what the wet shine of the asphalt mirrors: for each place of the lap the lights beyond the left and the right wall. alpha
+// holds the way to the right of the road, east in the first row and south in the second.
 export function mirror({ track }, lights) {
   const wide = 1024,
-    data = new Uint8Array(wide * 2 * 4);
+    data = new Uint16Array(wide * 2 * 4),
+    { toHalfFloat } = T.DataUtils;
   for (let i = 0; i < wide; i++) {
     const p = track.at((i / wide) * track.length),
       cs = Math.cos(p.h),
@@ -217,9 +219,11 @@ export function mirror({ track }, lights) {
       const share = (power * Math.exp(-((along / 14) ** 2))) / (30 + Math.abs(side)) / 14;
       tone.forEach((v, k) => (sum[side < 0 ? 0 : 1][k] += v * share));
     }
-    sum.forEach((colour, row) => colour.forEach((v, k) => (data[4 * (row * wide + i) + k] = 255 * (1 - Math.exp(-v * 0.7)))));
+    sum.forEach((colour, row) => colour.forEach((v, k) => (data[4 * (row * wide + i) + k] = toHalfFloat(1 - Math.exp(-v * 0.7)))));
+    data[4 * i + 3] = toHalfFloat(cs);
+    data[4 * (wide + i) + 3] = toHalfFloat(sn);
   }
-  const map = new T.DataTexture(data, wide, 2);
+  const map = new T.DataTexture(data, wide, 2, T.RGBAFormat, T.HalfFloatType);
   map.wrapS = T.RepeatWrapping;
   map.minFilter = T.LinearMipmapLinearFilter;
   map.magFilter = T.LinearFilter;

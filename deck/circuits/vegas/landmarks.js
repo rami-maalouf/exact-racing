@@ -268,11 +268,12 @@ function pits(ctx, wall) {
   const line = new T.MeshBasicMaterial({ color: new T.Color(3.2, 0.12, 0.16), side: T.DoubleSide });
   const face = (p, material, side, low, high, from, to, u = 0, v = 0) => quad(material, local(p, side, low, from), local(p, side, low, to), local(p, side, high, to), local(p, side, high, from), u / 4, v, 1 / 4, 0.5, 1100);
   for (let s = -118; s < 190; s += 7) {
-    const p = track.at(s), front = -p.left.wall - 19;
+    const room = (s + 118) / 7, p = track.at(s), front = -p.left.wall - 19;
+    // the floors are level. the building goes down with the road in steps of seven rooms.
+    p.y = track.at(7 * (Math.floor(room / 7) * 7 + 3) - 118).y;
     block(p, front - 13, 3.5, -4, 24, 4.2, 7.1, 0x5c5e63, 0, 1100);
     block(p, front - 13.4, 3.5, 0.2, 22, 14.6, 7.1, 0x23262c, 0, 1100);
     for (const y of [4.6, 9.4, 14.2]) block(p, front - 11.6, 3.5, y, 26, 0.6, 7.1, 0xb9bcc2, 0, 1100);
-    const room = (s + 118) / 7;
     face(p, garage, front - 1.9, 0.3, 3.9, 0.5, 6.4, room % 4);
     face(p, glass, front - 1.9, 5.4, 8.9, 0.15, 6.85, (room * 3) % 4, 0.5);
     face(p, glass, front - 1.9, 10.2, 13.6, 0.15, 6.85, (room * 3 + 2) % 4, 0.5);
