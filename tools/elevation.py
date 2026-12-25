@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2.2,<3", "scipy>=1.14,<2"]
 # ///
-"""Compare the shipped road heights with two public 2026 qualifying laps."""
+"""Compare the shipped road heights with public 2026 qualifying laps."""
 
 import argparse
 import json
@@ -27,6 +27,12 @@ LAPS = {
         63,
         "2026-06-27T14:59:40.658000+00:00",
         "2026-06-27T15:00:46.771000+00:00",
+    ),
+    "suzuka": (
+        11249,
+        12,
+        "2026-03-28T06:49:01.042000+00:00",
+        "2026-03-28T06:50:29.820000+00:00",
     ),
 }
 
@@ -101,7 +107,7 @@ if __name__ == "__main__":
         "directory",
         type=Path,
         nargs="?",
-        help="read spa.json and spielberg.json locally",
+        help="read spa.json, spielberg.json and so on from here",
     )
     folder = parser.parse_args().directory
     survey = subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT)

@@ -26,6 +26,11 @@ const TOPS = {
     0xf28a1c, 0xe8730c, 0xff9a3c, 0x6fd0c8, 0x25304f, 0xf0eee8, 0xe4e2dc, 0xb5232b, 0xc22026, 0x2c4a8c, 0x8f979c,
     0x1c1c20,
   ],
+  // spring in japan: white, navy and light jackets, and the red and the papaya of two teams.
+  suzuka: [
+    0xf0eee8, 0xe4e2dc, 0xd8dade, 0x1c1c20, 0x25304f, 0x1b2547, 0xb5232b, 0xc22026, 0xf28a1c, 0x6fd0c8, 0x9aa3a8,
+    0xc9bfa8,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.

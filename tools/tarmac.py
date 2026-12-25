@@ -9,7 +9,7 @@ Half grey is the usual tone of that lap. The lap is folded into rows of 1360 m w
 road and four across. The road shader in deck/circuits/road.js reads it back. Costa Aurelia is not a real place, so its
 cars wear the road where the shortest bends and the braking zones are.
 
-uv run tools/tarmac.py <folder for the photographs> [spa spielberg silverstone aurelia]
+uv run tools/tarmac.py <folder for the photographs> [spa spielberg silverstone ... aurelia]
 """
 
 import json
@@ -43,6 +43,11 @@ PLACES = {
         "scale": 0.680858929325,
         "move": (-1127245.709241, 4068031.513417),
         "shade": [],
+    },
+    # web mercator stretches this place a little more to the north than to the east. shade: gantries, bridges and the pit building.
+    "suzuka": {
+        "frame": ((1.217574, 0.000025, 15199409.138), (-0.000103, 1.223109, -4142839.137)),
+        "shade": [(36, 46), (212, 252), (302, 326), (350, 374), (3380, 3390), (4407, 4417), (4521, 4531), (5334, 5352)],
     },
 }
 
@@ -78,8 +83,19 @@ def austria(low, high):
     return places, lambda at: fetch(f"{url}/{level}/{round((at[1] + world) / side)}/{round((at[0] + world) / side)}.jpeg"), 256, side / 256, a * side - world
 
 
+def japan(low, high):
+    """the open picture of the national survey in web mercator tiles, about 0.5 m."""
+    world, level = 20037508.342789244, 18
+    side = 2 * world / 2**level
+    a, b = (np.floor((v + world) / side).astype(int) for v in (low, high))
+    tiles = [(x, y) for x in range(a[0], b[0] + 1) for y in range(a[1], b[1] + 1)]
+    url = "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto"
+    places = [(x * side - world, y * side - world) for x, y in tiles]
+    return places, lambda at: fetch(f"{url}/{level}/{round((at[0] + world) / side)}/{round((at[1] + world) / side)}.jpg"), 256, side / 256, a * side - world
+
+
 def photograph(key, low, high, folder):
-    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria}[key](low, high)
+    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "suzuka": japan}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():
         at = np.rint((np.array(places) - corner) / step).astype(int)
@@ -125,14 +141,17 @@ def photographed(key, points, folder):
     at = lambda name: np.interp(s, i * 2, [points[k % n][name] for k in i])
     h = np.interp(s, np.arange(n + 1) * 2, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
     half = at("half")
-    cs, sn = np.cos(place["turn"]), np.sin(place["turn"])
-    real = lambda x, z: np.stack(
-        [
-            (cs * (x - place["move"][0]) + sn * (z - place["move"][1])) / place["scale"],
-            (-sn * (x - place["move"][0]) + cs * (z - place["move"][1])) / place["scale"],
-        ],
-        -1,
-    )
+    if "frame" in place:
+        real = lambda x, z: np.stack([a * x + b * z + c for a, b, c in place["frame"]], -1)
+    else:
+        cs, sn = np.cos(place["turn"]), np.sin(place["turn"])
+        real = lambda x, z: np.stack(
+            [
+                (cs * (x - place["move"][0]) + sn * (z - place["move"][1])) / place["scale"],
+                (-sn * (x - place["move"][0]) + cs * (z - place["move"][1])) / place["scale"],
+            ],
+            -1,
+        )
     road = real(at("x"), at("z"))
     photo, corner, step = photograph(key, road.min(0) - 60, road.max(0) + 60, folder)
 

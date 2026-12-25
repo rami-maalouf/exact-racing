@@ -35,6 +35,7 @@ skies = {
     ),
     "monaco": dict(photo="kloofendal_43d_clear", white=(1.0, 1.0, 1.0), blue=(-0.05, 0.1, 0.4), bright=1.5, air=(1.25, 1.3, 1.35), fill=(0.2, 0.25, 0.35), ground=(0.15, 0.14, 0.12)),
     "silverstone": dict(photo="farm_field", white=(0.98, 0.98, 1.02), blue=(-0.1, 0.05, 0.5), bright=0.0045, air=(1.25, 1.3, 1.35), fill=(0.23, 0.275, 0.37), ground=(0.11, 0.13, 0.06)),
+    "suzuka": dict(photo="kloofendal_43d_clear", white=(1.0, 1.0, 1.0), blue=(-0.05, 0.1, 0.45), bright=1.5, air=(1.3, 1.35, 1.4), fill=(0.21, 0.27, 0.385), ground=(0.12, 0.12, 0.07)),
 }
 PICTURE, EDGE, RANGE = 2048, 0.49, 5  # pixels, where the horizon lies, and the brightest ratio
 LOW, HIGH = 0.5, 6.5  # below this height the photographs hold no sky, only a smear

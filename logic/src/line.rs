@@ -164,7 +164,7 @@ impl Line {
                             node.curve = nodes[k].curve;
                         }
                     }
-                    let limit = budget(spec, course.rows[j], node, braking);
+                    let limit = budget(spec, course.rows[j], node, braking, course.ease);
                     nodes[i].speed = nodes[i].speed.min((v * v + 2. * ds * limit).max(0.).sqrt());
                 }
             }
@@ -218,7 +218,7 @@ pub(crate) fn traction(spec: Spec, v: f32, ay: f32, braking: bool) -> f32 {
     lo
 }
 
-fn budget(spec: Spec, road: Station, node: Node, braking: bool) -> f32 {
+fn budget(spec: Spec, road: Station, node: Node, braking: bool, ease: f32) -> f32 {
     let Node {
         offset,
         speed: v,
@@ -229,6 +229,10 @@ fn budget(spec: Spec, road: Station, node: Node, braking: bool) -> f32 {
     let available = traction(spec, v, ay, braking);
     let coast = spec.resistance(v) + road.uphill();
     if braking {
+        // no driver gives back the brake exactly along the edge of the grip. a little too fast at the
+        // turn-in needs more side force, that leaves less brake, and the car runs wide at the exit.
+        let load = ay / spec.grip_at(v);
+        let available = available * (1. - ease * load * load);
         coast + available * if spec.max < 90. { 0.925 } else { 0.955 }
     } else {
         (available - coast - spec.scrub(v, ay)).max(0.)
@@ -279,6 +283,7 @@ fn racing_path(course: &Circuit, distance_cost: f32) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::track::{SPA, SPIELBERG};
 
     #[test]
     fn class_profiles_are_distinct_closed_and_inside_the_grip_limit() {
@@ -307,6 +312,20 @@ mod tests {
                 let turning = traction(spec, v, 0.80 * spec.grip_at(v), braking);
                 assert!(turning > 0. && turning < flat);
             }
+        }
+    }
+
+    #[test]
+    fn a_plan_can_leave_brake_for_the_turn_and_the_first_circuits_keep_theirs() {
+        assert!([&AURELIA, &SPA, &SPIELBERG].iter().all(|c| c.ease == 0.));
+        let (road, v) = (AURELIA.rows[0], 30.);
+        for spec in [Spec::GT, Spec::FORMULA] {
+            let brake = |load: f32, ease| {
+                let curve = load * spec.grip_at(v) / (v * v);
+                budget(spec, road, Node { offset: 0., speed: v, curve }, true, ease)
+            };
+            assert_eq!(brake(0., 0.3), brake(0., 0.));
+            assert!(brake(0.8, 0.3) < 0.9 * brake(0.8, 0.));
         }
     }
 }

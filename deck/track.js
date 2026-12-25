@@ -155,8 +155,8 @@ function course(data, points, step) {
   }
   // the pits lie to the right of the road, or to the left at -1. concrete stands round the lap of a street circuit.
   // room is the least space between the road and a barrier, where a circuit has less than the others.
-  const { key, name, country, start, corners, sectors, room, pits = 1, street = false } = data;
-  return { points, at, step, length, key, name, country, start, corners, sectors, room, pits, street };
+  const { key, name, country, start, corners, sectors, room, pits = 1, street = false, ease = 0 } = data;
+  return { points, at, step, length, key, name, country, start, corners, sectors, room, pits, street, ease };
 }
 
 export const track = makeTrack();

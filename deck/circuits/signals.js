@@ -214,7 +214,7 @@ export function walls(ctx, sponsors, own) {
 export function signals(ctx) {
   const { track, label } = ctx;
   // a circuit with its own scenery can bring its signs along.
-  const { text, place, region, colours, start, bridges, palette: make } = ctx.signs ?? signs[track.key];
+  const { text, place, region, colours, start, bridges, banner = ["#182338", "#f6f6f1"], palette: make } = ctx.signs ?? signs[track.key];
   const palette = make?.(label) ?? [
     label(text, "#1b2534", "#f9f8f6", 10, true),
     label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
@@ -224,7 +224,7 @@ export function signals(ctx) {
   ];
   const lights = startLights();
   rostrum(ctx);
-  gantry(ctx, start, label(text, "#182338", "#f6f6f1", 8, true), lights);
+  gantry(ctx, start, label(text, ...banner, 8, true), lights);
   for (const [s, i] of bridges) gantry(ctx, s, palette[i]);
   distances(ctx);
   walls(ctx, palette);

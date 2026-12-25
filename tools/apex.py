@@ -18,10 +18,32 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # the drivers of these cars cannot brake as hard in a turn as the point mass
 # does. with this share of its grip the line keeps braking and turning apart.
-TRAIL = {"silverstone": {"vector": 0.6, "g63": 0.6}}
-# maggotts, becketts and chapel turn a car five times in 700 m. a line that changes
-# its curve more calmly costs 0.3 s a lap and leaves a driver room for an error.
-FLOW = {"silverstone": 12}
+TRAIL = {
+    "silverstone": {"vector": 0.6, "g63": 0.6},
+    "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+}
+# a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
+FLOW = {
+    # maggotts, becketts and chapel turn a car five times in 700 m. it costs 0.3 s a lap.
+    "silverstone": 12,
+    # at turn 8 and in 130r the cars turn in at speed, without a brake before it.
+    "suzuka": 10,
+}
+# a tall car rolls before it turns. this many metres more stay free at both edges of the road.
+ROOM = {
+    "suzuka": {"g63": 1.2},
+}
+# a part of the road only: from and to along the lap, and how far to the left and to the right.
+LANES = {
+    "suzuka": [
+        # the white line of the pit exit. before it the line passes left of the last place on the grid, where a car can stand.
+        (215, 610, -20, -1.6),
+        # the exits of turn 8, turn 9 and 130r. gravel or grass begins behind the kerb there, so the line keeps off the kerb.
+        (2318, 2400, -3.4, 20),
+        (2480, 2560, -3.4, 20),
+        (5020, 5175, -20, 3.4),
+    ],
+}
 
 
 def periodic(x, y, u):
@@ -31,11 +53,11 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, street=False, trail=1, flow=1):
+def trajectory(raw, model, cars, street=False, trail=1, flow=1, room=0, lanes=()):
     formula = model == "formula"
     car = cars.get(model)
     # behind the line of a street there is a barrier and no kerb that forgives.
-    spacing, apex, margin = 4, 0.65, 1.6 if street else 1.25
+    spacing, apex, margin = 4, 0.65, (1.6 if street else 1.25) + room
     N = len(raw)
     n = round(N * 2 / spacing)
     xs = np.arange(N) / N
@@ -63,6 +85,9 @@ def trajectory(raw, model, cars, street=False, trail=1, flow=1):
         # with the barrier at the edge of the road, the corners of a turning car need room on the outside of each bend.
         swing = 6 * sample(gauss(road("bend"), 6, mode="wrap"))
         lo, hi = lo + np.maximum(swing, 0), hi + np.minimum(swing, 0)
+    for start, end, left, right in lanes:
+        inside = (x * N * 2 > start) & (x * N * 2 < end)
+        lo[inside], hi[inside] = np.maximum(lo[inside], left), np.minimum(hi[inside], right)
     # solve position and kinetic energy together on a closed ring. a change
     # to a single corner can affect braking far back down the previous straight.
     opt = ca.Opti()
@@ -172,8 +197,9 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            calm = TRAIL.get(name, {}).get(model, 1), FLOW.get(name, 1)
-            offset = trajectory(course["points"], model, cars, "room" in course, *calm)
+            own = {key: table.get(name, {}).get(model, usual) for key, table, usual in [("trail", TRAIL, 1), ("room", ROOM, 0)]}
+            own |= {"flow": FLOW.get(name, 1), "lanes": LANES.get(name, ())}
+            offset = trajectory(course["points"], model, cars, "room" in course, **own)
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(

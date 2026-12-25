@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.6, 0.53, 0.43] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof.
 function surface({ track, texture, land, mirror, street = { head: "", paint: "", light: "" } }) {
@@ -339,6 +339,12 @@ function surface({ track, texture, land, mirror, street = { head: "", paint: "",
                 runoff=mix(runoff,vec3(.03,.13,.42),across(outside-1.2,.12));
               }
               runoff=mix(runoff,white,across(x-verge.x+.25,.07));
+            #elif defined(SUZUKA)
+              // two metres of green paint lie behind the kerbs and beside turn 1, and all over the island of the chicane.
+              // elsewhere the tarmac goes on, for half a metre or as far as the gravel.
+              float width=verge.x-strip.z-kerb;
+              bool painted=outside<2.2&&(kerb>.2||d<0.&&width>.6)||d<0.&&s>5394.&&s<5498.;
+              runoff=painted?green:width>.6?runoff*.62:colour;
             #else
               runoff=green;
             #endif
@@ -532,6 +538,7 @@ const nets = {
   spa: (s) => s < 1520 || (s > 2130 && s < 3440) || s > 5960,
   spielberg: (s) => s < 1510 || s > 2080,
   silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
+  suzuka: (s) => s < 1510 || s > 2080,
 };
 const walls = {
   spa: (s) => s < 300 || (s > 517 && s < 1024),
@@ -540,7 +547,7 @@ const walls = {
 };
 
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, texture, turn } = ctx;
+  const { track, spa, beam, quad, paint, texture, turn, decks = [] } = ctx;
   // concrete stands round the lap of some street circuits, and a fence on the walls of all of them.
   const concrete = track.street,
     fenced = concrete || !!ctx.street;
@@ -591,8 +598,9 @@ export async function barriers(ctx) {
       const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
-      // continue the face down below the cut in the coarser terrain.
-      quad(base, lift(q, -4), lift(r, -4), r, q);
+      // continue the face down below the cut in the coarser terrain. on a bridge there is none.
+      const deep = decks.some(([from, to]) => s >= from && s < to) ? -0.4 : -4;
+      quad(base, lift(q, deep), lift(r, deep), r, q);
       const finish = cushion ? cushion.face : pits || concrete ? pit : steel;
       const length = finish === steel ? 5.4 : 6;
       quad(finish, q, r, v, u, s / length, 0, track.step / length, 1);

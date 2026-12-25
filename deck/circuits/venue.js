@@ -9,6 +9,7 @@ const places = {
   vegas: () => import("./vegas/scenery.js"),
   monaco: () => import("./monaco/scenery.js"),
   silverstone: () => import("./silverstone/scenery.js"),
+  suzuka: () => import("./suzuka/scenery.js"),
 };
 const countryside = () => import("./countryside.js");
 

@@ -22,11 +22,15 @@ export const panels = {
   silverstone: [
     -300, -800, 1020, 1200, 1530, 1800, -2170, -2480, -2900, -3560, 3960, -4160, 4420, -4860, 5330, -5680, -5881,
   ],
+  suzuka: [
+    -47, -328, -685, -900, 1100, -1253, 1384, -1558, 1760, 1878, 1993, 2172, -2330, -2480, -2609, 2770, 2931,
+    -3172, -3301, -3568, 3839, 4018, 4219, 4463, 4754, 5038, 5191, -5398, -5624,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the
 // lists above. at spa panel 01 stands just before the control line, so 06 has place 4.
-const echoes = { spa: [[3, 4], [2, 3]], vegas: [[7, 8], [10, 11], [12, 13], [17, 18]] };
+const echoes = { spa: [[3, 4], [2, 3]], vegas: [[7, 8], [10, 11], [12, 13], [17, 18]], suzuka: [[8, 9], [12, 13], [15, 16], [25, 26]] };
 
 // local information only. the screen before a stopped or crashing car shows
 // yellow. the next one shows clear unless there is another incident ahead.

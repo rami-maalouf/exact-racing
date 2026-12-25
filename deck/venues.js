@@ -34,6 +34,7 @@ const labels = {
   vegas: ["Las Vegas", "Las <br>Vegas"],
   monaco: ["Monaco", "Circuit <br>de Monaco"],
   silverstone: ["Silverstone", "Silver<br>stone"],
+  suzuka: ["Suzuka", "Suzuka"],
 };
 export const selector = circuits
   .map(

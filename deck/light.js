@@ -78,11 +78,26 @@ const hours = {
     exposure: 1.08,
     usual: -2.3,
   },
+  // half an hour into the race on a clear sunday at the end of march. the sun stands to the right of the grid, and the
+  // air of spring lies over the hills.
+  suzuka: {
+    bearing: 236,
+    height: 43,
+    sunlight: [1.09, 0.99, 0.85],
+    haze: [0.0001, 0.00013, 0.00018],
+    floor: 17,
+    depth: 500,
+    exposure: 1.05,
+    usual: -2.28,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the
 // circuit projects its shadows along it.
 export const sun = new T.Vector3();
+
+// the middle of a bridge, how far it reaches, and the height from which a point lies on it. most circuits have none.
+const flat = new T.Vector4(0, 0, 0, 1e6);
 
 // every material of the world reads these same objects, so a new hour reaches
 // all of them at once.
@@ -91,6 +106,7 @@ export const light = {
   sunlight: { value: new T.Vector3() },
   sunShade: { value: null },
   sunAtlas: { value: new T.Vector4() },
+  sunBridge: { value: flat.clone() },
   skyPart: { value: new T.Vector2() },
   // one where the road goes under a roof. only there a car asks how much of the sky it sees.
   underRoof: { value: 0 },
@@ -128,7 +144,7 @@ T.ShaderChunk.light = `
   uniform vec3 sun, sunlight, skyAbove, skyGlow, skyFlare, airHaze, airCool, airWarm;
   uniform samplerCube skySoft;
   uniform sampler2D skyPicture, cloudCover, sunShade;
-  uniform vec4 sunAtlas, skyTurn, airLayer;
+  uniform vec4 sunAtlas, sunBridge, skyTurn, airLayer;
   uniform vec2 skyPart;
   uniform vec3 cloudTile;
   uniform float underRoof;
@@ -163,6 +179,8 @@ T.ShaderChunk.light = `
   // the picture has one number for both: the sky fills its lower part, and the sun the rest.
   vec2 reach(vec3 world, float cloud) {
     float all = texture2D(sunShade, (world.xz - sunAtlas.xy) * sunAtlas.zw).r;
+    // the picture knows the ground below a bridge. what lies on the bridge has the open sky.
+    if (world.y > sunBridge.w && distance(world.xz, sunBridge.xy) < sunBridge.z) all = 1.;
     all *= all;
     return vec2(max(0., all - skyPart.x) / (1. - skyPart.x) * cloud, 1. - max(0., skyPart.x - all) * skyPart.y);
   }
@@ -414,8 +432,9 @@ export function moveSky(seconds) {
 }
 
 // the circuit's own picture of where the sun reaches the ground.
-export function bindShade({ shade, atlas, tunnel }) {
+export function bindShade({ shade, atlas, tunnel, bridge = flat }) {
   light.underRoof.value = tunnel ? 1 : 0;
   light.sunShade.value = shade;
   light.sunAtlas.value.copy(atlas);
+  light.sunBridge.value.copy(bridge);
 }
