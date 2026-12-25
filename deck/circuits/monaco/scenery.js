@@ -65,7 +65,8 @@ export async function build(ctx, land) {
   yachts(ctx);
   await turn();
   const houses = [...text(parts.houses).map(house(styles, ctx.track.points.filter((_, i) => i % 10 === 0))), ...garages(ctx)];
-  await blocks(ctx, houses, { range: 0, roofs: { map: pictures.near, box: near } });
+  // large squares, because each square that the eye sees is a draw of its own.
+  await blocks(ctx, houses, { range: 0, size: 600, roofs: { map: pictures.near, box: near } });
   await turn();
   const grow = await flora(scene, land.plants, [...grove(parts.trees, Object.keys(land.plants.kinds))], turn);
   await turn();
