@@ -119,11 +119,15 @@ The black pylon behind the start shows the real order of your race. The names on
 
 ## Montreal
 
+![The Formula car on the long straight, between the rowing basin and the casino](montreal.jpg)
+
 The lap goes round a long, narrow island in the river. Water lies on both sides, and concrete walls stand close to the road under tall trees. Three chicanes and a hairpin end the straights, so the lap is about late braking and a clean way out.
 
 The first corner turns left and leads at once into a long right around the grass. Then the road follows the shore. The walls come closest there, and the city stands across the water. After the bridge comes the fast chicane of Turns 8 and 9, then the hairpin at the far end of the island. The long straight back runs beside the rowing basin, past the round casino. It ends in the last chicane. Its exit takes you to the edge of a wall on the right.
 
 A driver who uses the whole kerb there is quick, and one who uses a little more hits the wall. The guide keeps a small distance from it. In the narrow bends the rivals drive one behind the other and do not try to pass.
+
+![The way out of the last chicane, with the wall at the edge of the road](montreal-wall.jpg)
 
 ## Dimensions and timing
 
@@ -209,7 +213,7 @@ These parts are estimates: the colours and the inside of all buildings, the rows
 
 Montreal uses the [picture of Quebec from the air of June 2018](https://www.donneesquebec.ca/recherche/dataset/imagerie-orthorectifiee-du-quebec) at 0.2 m for a pixel, taken twelve days after the race of that year, the [map of the city](https://donnees.montreal.ca/dataset/cartographie-de-base) and the federal height surveys of 2023 and 2024 at 1 m. [Its own script](../tools/montreal/road.py) reads both white lines. They are clear on 87% of the lap at the left and 92% at the right. Where trees hide them, the line follows the paved edge of the map. The traced lap is 4,362 m long, the official one 4,361 m. The walls come from the [laser points of the city](https://donnees.montreal.ca/dataset/lidar-aerien-2015) of 2015 and were checked by eye against the picture.
 
-Some parts of Montreal are estimates. The changes for 2026 at Turns 6, 13 and 14 come from the notes of the FIA, which give no measures. No wall in the game stands closer than 1.7 m to the edge of the road, so some stand up to 1 m further out than the real ones. The height of the stands follows from their depth in the picture. The towers of the city and the bridges have their measured places and heights, but their fronts are our own.
+Some parts of Montreal are estimates. The changes for 2026 at Turns 6, 13 and 14 come from the notes of the FIA, which give no measures. No wall in the game stands closer than 1.7 m to the edge of the road, so some stand up to 1 m further out than the real ones. The height of the stands follows from their depth in the picture. The towers of the city and the bridges have their measured places and heights, but their fronts are our own. The pit building has its measured plan and heights. Its look, the sails beside the pool and the walks at Turn 2 are estimates. 180 plants stand a little farther from the walls than in the survey, 4.5 m at most, because their drawn branches are wider than the real ones.
 
 ### Elevation check
 

@@ -48,6 +48,31 @@ export const stands = [
   { x: -88.3, z: -442.3, y: 10.4, turn: 29.7, length: 42, rows: 7, first: 2.0, seats: "steel" },
 ];
 
+// light blue walks lead along the two stands at turn 2, and a crowd stands at their rails. a photograph of this year shows
+// them. their sizes are estimates: which stand, and for each piece from where to where along it and how far it reaches out.
+const walks = [
+  [3, [[-43, -32, 15], [-32, -22, 9], [-22, -11, 7], [-11, 0, 8.4], [0, 11, 6.4], [11, 22, 8], [22, 33, 6], [33, 50, 8]]],
+  [4, [[-41.5, -34, 7], [-34, -25, 5]]],
+];
+function walk({ block, random }, people, p, pieces) {
+  const blue = 0x63bdd3,
+    rail = 0xc3cacb;
+  pieces.forEach(([from, to, out], i) => {
+    const middle = (from + to) / 2,
+      long = to - from;
+    block(p, out / 2 + 0.2, middle, 0.5, out, 0.36, long, blue, 0, 900);
+    for (const y of [1.36, 1.86]) block(p, out + 0.12, middle, y, 0.05, 0.05, long, rail, 0, 360);
+    for (let a = from; a <= to; a += 2.2) {
+      block(p, out + 0.12, a, -1.2, 0.07, 3.1, 0.07, rail, 0, 360);
+      if (random() < 0.6) people.wait({ ...local(p, out - 0.35, 0, a + 1.1), h: p.h }, p.y + 0.86);
+    }
+    // where a piece reaches out farther than the next one, its end has a rail too.
+    const next = pieces[i + 1]?.[2] ?? 0,
+      step = Math.abs(out - next);
+    for (const y of [1.36, 1.86]) block(p, Math.min(out, next) + step / 2 + 0.12, to, y, step, 0.05, 0.05, rail, 0, 360);
+  });
+}
+
 // one bay of the frame below a stand: uprights, two ledgers and a brace of light steel tubes.
 const bay = 2.57,
   storey = 4;
@@ -96,4 +121,5 @@ export async function seating(ctx, people) {
     bleacher(ctx, people, p);
     frame(ctx, p, material);
   }
+  for (const [i, pieces] of walks) walk(ctx, people, stand(ctx.track, stands[i]), pieces);
 }
