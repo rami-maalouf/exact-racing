@@ -553,6 +553,8 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
   bodies.instanceCount = 0;
   const near_ = new T.Mesh(bodies, new T.ShaderMaterial({ ...near(set.kinds.length), uniforms }));
   near_.frustumCulled = false;
+  // hidden while nobody is near: an empty one would still ask for its shader, and the page would wait for that.
+  near_.visible = false;
   scene.add(near_);
 
   // who asks for less motion sees them stand still.
@@ -586,6 +588,7 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
       who.array.set(rows[i].slice(4, 8), n * 4);
     });
     bodies.instanceCount = reach.length;
+    near_.visible = reach.length > 0;
     if (reach.length) place.needsUpdate = who.needsUpdate = true;
   };
 }

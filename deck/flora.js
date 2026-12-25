@@ -329,8 +329,10 @@ export async function flora(scene, set, plants, turn, sees) {
     // the leaves hide much of what stands behind them, so they go first.
     const mesh = ragged(geometry, twigs, 0.3);
     mesh.frustumCulled = false;
+    // without plants it stays hidden. an empty one would still ask for its shader, and the page would wait for that.
+    mesh.visible = false;
     scene.add(mesh);
-    stands.push({ mine, room, parts, geometry });
+    stands.push({ mine, room, parts, geometry, mesh });
   }
 
   let x = Infinity,
@@ -354,11 +356,12 @@ export async function flora(scene, set, plants, turn, sees) {
     if (Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
     for (const { core, geometry, box } of groves) core.visible = geometry.instanceCount > 0 && box.distanceToPoint(eye) < CORE;
-    for (const { mine, room, parts, geometry } of stands) {
+    for (const { mine, room, parts, geometry, mesh } of stands) {
       let n = 0;
       for (const row of mine)
         if (n < room && Math.hypot(row[0] - x, row[2] - z) < NEAR + AGAIN) put(parts, row, n++);
       upload(parts, geometry, n);
+      mesh.visible = n > 0;
     }
   };
 }
