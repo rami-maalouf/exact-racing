@@ -101,7 +101,8 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         (&SPA, 325., 280.),
         (&SPIELBERG, 380., 280.),
         (&SILVERSTONE, 330., 230.),
-        (&SUZUKA, 560., 560.),
+        // behind the rivals the m3 reaches the car in front at 445 m.
+        (&SUZUKA, 560., 430.),
         // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
         (&INTERLAGOS, 280., 140.),
         // the road bends a little beside the way out of the pits. the field moves to the right for
