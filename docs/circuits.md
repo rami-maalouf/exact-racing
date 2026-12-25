@@ -32,6 +32,14 @@ On a flying lap, look for the distance boards on the left before Turn 1. In a cl
 
 ![The descent toward Graz and the mountains on the far side of the valley](valley.jpg)
 
+## Suzuka
+
+The lap crosses over itself. Behind Turn 9 the road dives below a bridge, and two and a half kilometres later you drive over that bridge at full speed, on the way from Spoon to 130R. The two roads are about 6.2 m apart.
+
+The first corner tightens as it goes, so the braking ends in the turn. The S curves climb the hill after it. Each one sets up the next, and a car that is late in the first is late in all of them. Turn 8 comes fast, on a narrow road, with gravel right behind the kerb of its exit. Then the road turns away below the bridge. The hairpin is the slowest place of the lap. The big wheel of the park stands behind the last corner, and you see it from the chicane on.
+
+Kerbs, walls, stands and the places of the boards come from the picture from the air. The names on the boards are our own.
+
 ## Dimensions and timing
 
 The 2026 FIA competition documents set the lap lengths and start offsets. Distance runs from the timing stripe, with the start line further along the lap. The first lap begins at the grid box. The second is a full lap between timing crossings. Sector lengths come directly from the 2026 FIA drawings for [Spa](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2) and [Spielberg](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2).
@@ -40,6 +48,7 @@ The 2026 FIA competition documents set the lap lengths and start offsets. Distan
 | --- | ---: | ---: | --- | ---: |
 | [Spa, Belgium](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_visa.pdf#page=4) | 7,004 m | 122 m | 2,254 m, 5,074 m, 7,004 m | 366.6 to 468.8 m |
 | [Spielberg, Austria](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_visa.pdf#page=4) | 4,326 m | 119.7 m | 1,215 m, 2,912 m, 4,326 m | 677.5 to 741.0 m |
+| [Suzuka, Japan](https://www.fia.com/system/files/decision-document/2026_japanese_grand_prix_-_competition_visa_v2.pdf) | 5,807 m | 300 m | 2,184 m, 4,710 m, 5,807 m | 17.3 to 57.7 m |
 
 ### How the road was measured
 
@@ -59,16 +68,23 @@ The land has the colours of aerial pictures around the circuit and of the [Senti
 
 The distance between the white lines in the game ranges from about 8.8 to 15.2 m at Spa and 11.3 to 15.0 m at Spielberg. Spa narrows noticeably on the approach to Fagnes. After the fast left at Pouhon, leave room for the car to settle before turning right.
 
+Suzuka uses the open tiles of the [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html): the seamless aerial picture at about 0.5 m for a pixel, and the airborne laser heights on a 5 m grid. [Its own script](../tools/suzuka/road.py) follows the painted edges and lays a smooth road between them. The traced lap is 5,806.5 m long, the official one 5,807 m. The finished line lies within 0.19 m of the middle of the paint for 95% of the lap, and 0.55 m away at most. The game road is 8.5 to 15.4 m wide.
+
+One part of Suzuka is an estimate. A picture from the air and a laser see only the upper road at the crossing. We took each road from the survey on both sides of the bridge and carried its slope across, for 68 m of the upper road. This gives about 6.2 m from road to road. Photographs show the shape of the bridge, but no open source gives its clearance. In the comparison below, the recorded cars lie within 0.1 m of both roads there.
+
+The trees of Suzuka stand where the [canopy height map](https://registry.opendata.aws/dataforgood-fb-forestsv2/) of Meta and the World Resources Institute shows a crown. Its kinds of trees are a guess from that height and from the colour of the satellite picture. In March the grass there is still dry, so [the land tool](../tools/land.py) gives it the hue of straw.
+
 ### Elevation check
 
-To check the climbs and dips, we compared the finished roads with two 2026 qualifying laps from the [OpenF1 position feed](https://openf1.org/docs/#location). The [comparison script](../tools/elevation.py) reads the positions in [decimetres](https://github.com/theOehrly/Fast-F1/blob/main/fastf1/_api.py). It aligns the horizontal coordinates by rotation and translation, preserving scale. It then compares the feed height with the road at each matched position, subtracting one constant per lap to account for the different height origins.
+To check the climbs and dips, we compared the finished roads with one 2026 qualifying lap each from the [OpenF1 position feed](https://openf1.org/docs/#location). The [comparison script](../tools/elevation.py) reads the positions in [decimetres](https://github.com/theOehrly/Fast-F1/blob/main/fastf1/_api.py). It aligns the horizontal coordinates by rotation and translation, preserving scale. It then compares the feed height with the road at each matched position, subtracting one constant per lap to account for the different height origins.
 
 | Qualifying lap | Samples | Height range in feed | Height range in game | Median absolute difference | 95th percentile |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Spa, car 12, lap 14 | 395 | 102.4 m | 102.2 m | 0.16 m | 0.48 m |
 | Spielberg, car 63, lap 19 | 255 | 63.4 m | 63.4 m | 0.11 m | 0.68 m |
+| Suzuka, car 12, lap 11 | 348 | 40.2 m | 40.4 m | 0.12 m | 0.37 m |
 
-These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches two short traces. The game itself works offline.
+These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches one short trace for each circuit. The game itself works offline.
 
 ### Lap time check
 
@@ -78,6 +94,7 @@ We used the two qualifying laps as a reference for pace too. To reproduce the ga
 | --- | ---: | ---: |
 | Spa | [1:44.361](https://www.formula1.com/en/results/2026/races/1290/belgium/qualifying) | [1:46.667](spa-time.jpg) |
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
+| Suzuka | [1:28.778](https://api.openf1.org/v1/laps?session_key=11249&driver_number=12&lap_number=11) | 1:33.476 |
 
 The simulated lap follows the game's own grip, power and braking limits. The qualifying data never supplies steering, throttle or braking inputs. Similar overall times can still hide differences in individual corners.
 
@@ -93,7 +110,7 @@ At Spielberg, take a look at the outside of the last two turns in the nose camer
 
 The [Austrian competition notes, section 27](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_race_directors_competition_notes.pdf) record the removal of the high inside kerbs at Turns 3 and 10. The [Belgian notes, section 30](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf) describe the eased kerb entry at Turn 19 and the asphalt behind the Turn 5 kerb. We estimated the heights and used them for the visible profile, rolling resistance, vibration and sound. Painted surfaces keep the same grip on the lower kerbs. The rain grooves on the Kemmel Straight are a visual detail in dry conditions.
 
-The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the locations marked on the FIA drawings, fitted to the barriers. There are 21 panels at Spa and 16 at Spielberg. A panel turns yellow upstream of an impact or a car going the wrong way. After the opening seven seconds it also warns of cars moving slower than 4 m/s. The next panel shows green if the road ahead is clear. The [marshals](../deck/circuits/flags.js) do the same by hand: the last post before the trouble waves yellow, and the first one after it green. When the leader comes home, the chequered flag flies over the pit wall just before the line. At Spa, panel 4 repeats yellow warnings from 5 and 6, and panel 5 repeats panel 6, following [section 26.1 of the Belgian notes](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf). That gives drivers approaching Eau Rouge a warning about incidents beyond the blind crest. These warnings carry no automatic penalties.
+The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the locations marked on the FIA drawings, fitted to the barriers. There are 21 panels at Spa, 16 at Spielberg and 29 at Suzuka. A panel turns yellow upstream of an impact or a car going the wrong way. After the opening seven seconds it also warns of cars moving slower than 4 m/s. The next panel shows green if the road ahead is clear. The [marshals](../deck/circuits/flags.js) do the same by hand: the last post before the trouble waves yellow, and the first one after it green. When the leader comes home, the chequered flag flies over the pit wall just before the line. At Spa, panel 4 repeats yellow warnings from 5 and 6, and panel 5 repeats panel 6, following [section 26.1 of the Belgian notes](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf). That gives drivers approaching Eau Rouge a warning about incidents beyond the blind crest. These warnings carry no automatic penalties.
 
 The grandstands, bridges, paddocks, marshal posts, billboards and landmarks are original approximations. Temporary event installations, sponsor positions and individual trees can differ from a given race weekend. The sprint uses the main course with closed pits. These are unofficial reconstructions, with no claim of survey certification or identical handling to a real car.
 
