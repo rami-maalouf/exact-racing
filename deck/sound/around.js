@@ -38,7 +38,7 @@ const places = {
   },
   suzuka: {
     pit: [[-173, 396]],
-    // the start, a gantry, the road above between turns 9 and 10, three more and the bridge before the chicane.
+    // the finish, the start, the road above between turns 9 and 10, three more and the bridge before the chicane.
     bridges: [41, 322, 2568, 3385, 4412, 4526, 5342],
     woods: [[2590, 2760], [3510, 3640], [4180, 4500]],
     people: [
