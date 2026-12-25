@@ -199,6 +199,11 @@ const picker = carPicker(root, options, prepare, choices);
 const booted = () => ready;
 const able = () => ready && (raw || solo) && !picker.loading && prepared === track.key + "/" + options.model;
 const needs = { launch: able, watch: able, online: booted, account: booted, history: booted };
+// for the checks: resolves when all that this car can show on this circuit is prepared, also its seat.
+export async function settled() {
+  while (!able()) await new Promise(requestAnimationFrame);
+  await view.settled();
+}
 let wish,
   failed = "";
 

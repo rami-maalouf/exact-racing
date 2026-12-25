@@ -10,7 +10,7 @@ const url = process.argv[2] || "http://127.0.0.1:8794/";
 const limit = 50;
 
 function watch(nonce) {
-  const seen = (window.seen = { shaders: 0, longest: 0, busy: 0, draws: 0 });
+  const seen = (window.seen = { shaders: 0, longest: 0, draws: 0 });
   const gl = WebGL2RenderingContext.prototype;
   const wrap = (name, before) => {
     const real = gl[name];
@@ -18,17 +18,12 @@ function watch(nonce) {
       return real.apply(this, before.call(this, ...args) ?? args);
     };
   };
-  const work = () => {
-    seen.busy = performance.now();
-  };
-  wrap("fenceSync", work);
   for (const draw of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
     wrap(draw, () => {
       seen.draws++;
     });
   wrap("linkProgram", () => {
     seen.shaders++;
-    work();
   });
   // a new number in each shader keeps the caches of the browser and of the system out.
   wrap("shaderSource", (shader, text) => [
@@ -55,8 +50,12 @@ async function visit() {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(20000);
-    page.on("pageerror", (error) => rows.push({ name: "error", trouble: error.message }));
-    page.on("console", (m) => m.type() === "error" && rows.push({ name: "error", trouble: m.text().slice(0, 300) }));
+    const report = (text) => rows.some(({ trouble }) => trouble === text) || rows.push({ name: "error", trouble: text });
+    page.on("pageerror", (error) => report(error.message));
+    // the page lets go of the numbers of a large shape after its first draw. the graphics chip only warns when a later draw
+    // wants them again.
+    const wrong = (m) => m.type() === "error" || m.text().includes("GL_INVALID_");
+    page.on("console", (m) => wrong(m) && report(m.text().slice(0, 300)));
     await page.addInitScript(watch, (1 + Math.random()).toFixed(7));
     const click = (action, parent) => page.locator(`#${parent} [data-action="${action}"]`).click();
     const key = (name) => page.keyboard.press(name);
@@ -66,10 +65,9 @@ async function visit() {
         while (telemetry().phase !== name) await new Promise(requestAnimationFrame);
       }, name);
     const drawn = () => page.waitForSelector("#racing.drawn");
-    // the garage has settled when nothing was prepared for a while.
     const settled = async () => {
+      await page.evaluate(async () => (await import("/deck/racing.js")).settled());
       await page.waitForTimeout(300);
-      await page.waitForFunction(() => performance.now() - window.seen.busy > 600);
     };
     async function step(name, act, wait, known = true) {
       await page.evaluate(() => Object.assign(window.seen, { shaders: 0, longest: 0 }));

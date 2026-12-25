@@ -504,6 +504,10 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     blocks.get(key).push([x, foot, z, facing, kind, sun, sky, walk]);
   }
   const rows = [...blocks.values()].flat();
+  // the eight numbers of each person, for those who come near.
+  const crew = new Float32Array(rows.length * 8);
+  const spot = (i) => crew.subarray(i * 8, i * 8 + 4),
+    looks = (i) => crew.subarray(i * 8 + 4, i * 8 + 8);
 
   // two triangles for each person, with their own corners: a graphics card is slow with thousands of tiny instances.
   const corner = new Int8Array(rows.length * 16),
@@ -512,12 +516,11 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     index = new Uint32Array(rows.length * 6);
   for (let i = 0; i < rows.length; i++) {
     if (i % 1000 === 0) await turn();
+    crew.set(rows[i], i * 8);
     for (let k = 0; k < 4; k++) {
       corner.set([k % 3 ? 1 : -1, k > 1 ? 1 : 0], (i * 4 + k) * 4);
-      for (let n = 0; n < 4; n++) {
-        places[(i * 4 + k) * 4 + n] = rows[i][n];
-        whos[(i * 4 + k) * 4 + n] = rows[i][n + 4];
-      }
+      places.set(spot(i), (i * 4 + k) * 4);
+      whos.set(looks(i), (i * 4 + k) * 4);
     }
     for (let k = 0; k < 6; k++) index[i * 6 + k] = i * 4 + [0, 1, 2, 0, 2, 3][k];
   }
@@ -584,8 +587,8 @@ export async function crowd(scene, set, people, turn, tops = TOPS) {
     chosen.set(eye.x, eye.z, reach.length > room ? reach[room][0] : NEAR);
     reach.length = Math.min(reach.length, room);
     reach.forEach(([, i], n) => {
-      place.array.set(places.subarray(i * 16, i * 16 + 4), n * 4);
-      who.array.set(whos.subarray(i * 16, i * 16 + 4), n * 4);
+      place.array.set(spot(i), n * 4);
+      who.array.set(looks(i), n * 4);
     });
     bodies.instanceCount = reach.length;
     if (reach.length) place.needsUpdate = who.needsUpdate = true;

@@ -4,6 +4,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { connectGamepad } from "./gamepad.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { patient } from "./patient.mjs";
 import { started } from "./started.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
@@ -21,6 +22,7 @@ async function trial(car, input, late) {
   page.on("pageerror", (e) => errors.push(e.message));
   try {
     const gamepad = pad && (await connectGamepad(page));
+    const go = await patient(page);
     await page.goto(url);
     await started(page);
     const select = (id) => page.locator('#garage [data-action="' + id + '"]').click();
@@ -33,11 +35,15 @@ async function trial(car, input, late) {
       await page.keyboard.press("g");
       await page.keyboard.press("g");
     }
+    // the race stands from the moment that somebody waits for until the next call, so the input in between comes in time.
     const wait = async (value, distance = false) => {
       const frame = await page.waitForFunction(
         ([value, distance]) => {
+          window.hold(Infinity);
           const s = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
-          return (distance ? s.cars[0].s >= value : s.time >= value) && s;
+          if ((distance ? s.cars[0].s : s.time) < value) return false;
+          window.hold();
+          return s;
         },
         [value, distance],
         { timeout: 18000 },
@@ -113,6 +119,7 @@ async function trial(car, input, late) {
         await point("touchStart", "gas");
       } else await page.keyboard.up("d");
     }
+    await go();
     const rows = await recording;
     const beforeImpact = rows.filter((c) => c.hits === 0);
     const last = rows.at(-1);

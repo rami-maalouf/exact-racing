@@ -96,13 +96,9 @@ function bleacher(ctx, people, p) {
   if (p.roof) roof(ctx, p, length, depth, top, p.roof);
 }
 
-const models = new Map();
-
 export async function loadStand(key) {
-  const { name } = sites[key];
-  if (models.has(name)) return;
-  const file = new URL("./" + name + ".glb", import.meta.url).href;
-  models.set(name, (await new T.GLTFLoader().loadAsync(file)).scene);
+  const file = new URL("./" + sites[key].name + ".glb", import.meta.url).href;
+  return (await new T.GLTFLoader().loadAsync(file)).scene;
 }
 
 function featureStand(ctx, people) {
@@ -116,7 +112,7 @@ function featureStand(ctx, people) {
     const back = { ...p, h: p.h + Math.PI };
     ctx.sign(back, 14.38, -46.077, 23.07, 8.74, 1.75, title);
   }
-  const model = models.get(p.name).clone();
+  const model = ctx.stand;
   model.position.set(p.x, p.y, p.z);
   model.rotation.y = -p.h;
   model.traverse((obj) => {
