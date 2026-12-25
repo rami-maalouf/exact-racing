@@ -11,6 +11,9 @@ export const panels = {
   spielberg: [
     -326, -554, -802, 1128, -1290, -1476, 1818, -2096, -2338, 2556, 2892, 3248, -3466, -3666, -3956, 4280,
   ],
+  silverstone: [
+    -300, -800, 1020, 1200, 1530, 1800, -2170, -2480, -2900, -3560, 3960, -4160, 4420, -4860, 5330, -5680, -5881,
+  ],
 };
 
 // local information only. the screen before a stopped or crashing car shows

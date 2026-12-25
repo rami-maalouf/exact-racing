@@ -40,6 +40,18 @@ const hours = {
     exposure: 1.2,
     usual: -2.05,
   },
+  // the end of qualifying on a saturday in july. the sun is at the back of the cars out of the last corner and lights
+  // the front of the pit building, and rain has washed the air.
+  silverstone: {
+    bearing: 257,
+    height: 39,
+    sunlight: [1.1, 0.98, 0.82],
+    haze: [0.00009, 0.00012, 0.00017],
+    floor: 140,
+    depth: 500,
+    exposure: 1.08,
+    usual: -2.3,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the

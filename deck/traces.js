@@ -13,8 +13,8 @@ const smoke = colour(0.85, 0.86, 0.88), rubber = colour(0.03, 0.03, 0.033), fire
 const flame = colour(1.6, 0.52, 0.1), root = colour(0.3, 0.55, 1.7), soot = colour(0.16, 0.15, 0.14);
 const turf = [colour(0.13, 0.22, 0.04), colour(0.09, 0.15, 0.03), colour(0.12, 0.08, 0.045)];
 const straw = colour(0.36, 0.33, 0.2);
-// the traps of the ardennes are pale and creamy, those of styria grey, and the coast has sand.
-const stones = { spa: colour(0.6, 0.53, 0.42), spielberg: colour(0.47, 0.46, 0.43), aurelia: colour(0.62, 0.48, 0.31) };
+// the traps of the ardennes are pale and creamy, those of styria grey, the coast has sand, and northamptonshire its flint.
+const stones = { spa: colour(0.6, 0.53, 0.42), spielberg: colour(0.47, 0.46, 0.43), aurelia: colour(0.62, 0.48, 0.31), silverstone: colour(0.6, 0.5, 0.36) };
 // dry dust is paler than the stones and has less colour, so it shows above them.
 const dry = Object.fromEntries(Object.entries(stones).map(([key, tone]) => [key, tone.clone().lerp(colour(0.78, 0.75, 0.7), 0.45)]));
 // single stones are paler or darker than the dust of all.
