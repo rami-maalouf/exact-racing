@@ -520,7 +520,8 @@ def heal(colour, good):
         use = np.clip(weight * 6, 0, 1) * (1 - left)
         out += around * use[..., None]
         left += use
-    return out / np.maximum(left, 1e-3)[..., None]
+    # what lies farther from every known place than that has the mean colour of the picture.
+    return np.where(left[..., None] > 1e-3, out / np.maximum(left, 1e-3)[..., None], colour[good].mean(0))
 
 
 def lively(reflectance, leaf, fresh):

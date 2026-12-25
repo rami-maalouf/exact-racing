@@ -47,7 +47,9 @@ PLACES = {
     # web mercator stretches this place a little more to the north than to the east. shade: gantries, bridges and the pit building.
     "suzuka": {
         "frame": ((1.217574, 0.000025, 15199409.138), (-0.000103, 1.223109, -4142839.137)),
-        "shade": [(36, 46), (212, 252), (302, 326), (350, 374), (3380, 3390), (4407, 4417), (4521, 4531), (5334, 5352)],
+        "shade": [(36, 46), (212, 252), (302, 326), (336, 374), (3380, 3390), (4407, 4417), (4521, 4531), (5334, 5352), (5752, 5772)],
+        # the range that tarmac can have. in the deep shade of the pit building and of trees it is darker.
+        "tone": (0.5, 1.7),
     },
 }
 
@@ -174,6 +176,8 @@ def photographed(key, points, folder):
     odd = (light > 1.2 * usual) | (light < 0.7 * usual)
     for a, b in place["shade"]:
         odd[(s > a) & (s < b)] = True
+    dark, bright = np.median(light[inside]) * np.array(place.get("tone", (0, np.inf)))
+    odd |= (light < dark) | (light > bright)
     good = ~maximum_filter(odd, (7, 5), mode=("wrap", "nearest"))
     print(f"{good[inside].mean():.0%} of the road at {key} is visible")
     return fill(light / np.median(light[good & inside]), good)
