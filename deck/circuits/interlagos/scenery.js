@@ -74,6 +74,7 @@ const signs = {
     label("BOA   VIAGEM", "#1c4a94", "#ffe45c", 9),
   ],
   bridges: [],
+  followWall: true,
   approaches: [
     [345, 1, 100],
     [1440, 1, 150],

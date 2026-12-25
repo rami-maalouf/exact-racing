@@ -189,12 +189,19 @@ export function walls(ctx, sponsors, own) {
   const { track, quad } = ctx;
   const panels = own ?? (ctx.signs ?? signs[track.key]).panels;
   for (const [from, to, side, idx] of panels) {
-    const count = Math.round((to - from) / 9);
-    const u = (s) => ((s - from) / (to - from)) * count * -side;
+    const corner = (r, y) => onRoad(r, side * ((side < 0 ? r.left : r.right).wall - 0.051), y);
+    let way = (s) => s - from;
+    // outside a tight bend a wall is up to 2.5 times as long as the lap beside it. there its letters follow the wall.
+    if (ctx.signs?.followWall) {
+      const ways = [0];
+      for (let s = from; s < to; s += 2) ways.push(ways.at(-1) + corner(track.at(s), 0).distanceTo(corner(track.at(s + 2), 0)));
+      way = (s) => ways[Math.round((s - from) / 2)];
+    }
+    const count = Math.round(way(to) / 9);
+    const u = (s) => (way(s) / way(to)) * count * -side;
     for (let s = from; s < to; s += 2) {
       const p = track.at(s),
         q = track.at(s + 2);
-      const corner = (r, y) => onRoad(r, side * ((side < 0 ? r.left : r.right).wall - 0.051), y);
       const height = side > 0 && s < 281 ? 1.13 : 0.94;
       quad(
         sponsors[idx],
