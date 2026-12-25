@@ -14,8 +14,10 @@ const concrete = 0xb9b8b2,
   green = 0x1f8f63,
   bright = 0x2a9c54;
 
+// beyond its end a table goes on as between its last two rows.
 function measured(table, s) {
-  const i = Math.max(1, table.findIndex(([at]) => at >= s)),
+  const next = table.findIndex(([at]) => at >= s),
+    i = next < 0 ? table.length - 1 : Math.max(1, next),
     [a, b] = [table[i - 1], table[i]];
   return a.map((v, k) => v + ((b[k] - v) * (s - a[0])) / (b[0] - a[0]));
 }
