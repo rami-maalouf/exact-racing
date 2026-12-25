@@ -281,31 +281,33 @@ function pits(ctx, glass) {
     block(p, 19.1, a, 2.3, 0.2, 0.5, 9, team[i]);
     for (const end of [-4.2, 0, 4.2]) block(p, 20.4, a + end, 0.9, 0.2, 1.8, 0.13, steel);
   }
-  // the hall behind the last bend. its walls at the lane and at the pit house are stone, with two long bands of windows,
-  // and the side of the last bend is grey sheets with two gates.
+  // the hall behind the last bend, in two halves. its walls at the lane and at the pit house are stone, with two long bands
+  // of windows, and the side of the last bend is grey sheets with a gate.
   const stone = masonry(),
-    west = facing(2, -84, 155, 37.4);
-  clear(west, 56, 60);
-  block(west, 0, 0, -3, 46, 10.9, 52, 0xa9adab, 0, 1500);
-  block(west, 0, 0, 7.9, 47, 0.5, 53, white, 0, 1500);
-  for (const [from, to] of [[[-23.1, -17], [-23.1, -26.1]], [[-23.1, -26.1], [23.1, -26.1]], [[23.1, -26.1], [23.1, 26.1]]]) clad(ctx, stone, west, from, to, 0, 7.9);
-  for (const low of [1.2, 4.9]) {
-    quad(glass, local(west, -14, low, -26.2), local(west, 18.5, low, -26.2), local(west, 18.5, low + 1.7, -26.2), local(west, -14, low + 1.7, -26.2), 0, 0, 5.4, 1, 1200);
-    for (const y of [low - 0.12, low + 1.66]) block(west, 2.25, -26.24, y, 32.9, 0.14, 0.22, 0x858b8e, 0, 620);
+    west = facing(-16.5, -74.8, 155, 37.4);
+  for (const [side, along, wide, deep] of [[0, 0, 70.8, 26.3], [4.5, 27.9, 64.2, 29.5]]) {
+    clear({ ...local(west, side, 0, along), h: west.h }, wide + 8, deep + 8);
+    block(west, side, along, -3, wide, 10.9, deep, 0xa9adab, 0, 1500);
+    block(west, side, along, 7.9, wide + 0.8, 0.5, deep + 0.8, white, 0, 1500);
   }
-  for (const side of [-14.2, 18.7]) block(west, side, -26.24, 0, 0.3, 7.9, 0.24, 0x858b8e, 0, 620);
-  for (let a = -14; a < 26; a += 3) block(west, -23.04, a, 0, 0.1, 7.8, 0.08, 0x8b908f, 0, 420);
-  for (const [a, wide, high] of [[-3, 14, 3.9], [16, 6, 4.4]]) block(west, -23.1, a, 0.1, 0.14, high, wide, 0x2a2f33, 0, 900);
-  block(west, -23.2, -21.6, 0, 0.3, 3.3, 5, 0x20282e, 0, 900);
-  block(west, -23.4, -21.6, 3.3, 0.7, 0.6, 5.6, crimson, 0, 900);
-  block(west, 23.15, -6, 0, 0.14, 2.7, 2.6, 0x23282c, 0, 620);
+  for (const [from, to] of [[[-35.5, -4], [-35.5, -13.25]], [[-35.5, -13.25], [35.5, -13.25]], [[35.5, -13.25], [35.5, 13.1]], [[36.7, 13.1], [36.7, 42.7]]]) clad(ctx, stone, west, from, to, 0, 7.9);
+  for (const low of [1.2, 4.9]) {
+    quad(glass, local(west, -24, low, -13.35), local(west, 31, low, -13.35), local(west, 31, low + 1.7, -13.35), local(west, -24, low + 1.7, -13.35), 0, 0, 9, 1, 1200);
+    for (const y of [low - 0.12, low + 1.66]) block(west, 3.5, -13.39, y, 55.4, 0.14, 0.22, 0x858b8e, 0, 620);
+  }
+  for (const side of [-24.2, 31.2]) block(west, side, -13.39, 0, 0.3, 7.9, 0.24, 0x858b8e, 0, 620);
+  for (let a = -1; a < 13; a += 3) block(west, -35.44, a, 0, 0.1, 7.8, 0.08, 0x8b908f, 0, 420);
+  block(west, -35.5, 5, 0.1, 0.14, 3.9, 11, 0x2a2f33, 0, 900);
+  block(west, -35.6, -8.8, 0, 0.3, 3.3, 5, 0x20282e, 0, 900);
+  block(west, -35.8, -8.8, 3.3, 0.7, 0.6, 5.6, crimson, 0, 900);
+  block(west, 35.55, 4, 0, 0.14, 2.7, 2.6, 0x23282c, 0, 620);
   // the low house at the way out is of the same stone.
-  const low = facing(357, 209, 155, 127.4);
-  block(low, 0, 0, -3, 12, 7.5, 32, 0xb3a78f, 0, 900);
-  block(low, 0, 0, 4.4, 12.8, 0.4, 32.8, white, 0, 900);
-  const corners = [[-6.05, -16.05], [6.05, -16.05], [6.05, 16.05], [-6.05, 16.05]];
+  const low = facing(354.9, 211.2, 155, 126.5);
+  block(low, 0, 0, -3, 16, 7.5, 32, 0xb3a78f, 0, 900);
+  block(low, 0, 0, 4.4, 16.8, 0.4, 32.8, white, 0, 900);
+  const corners = [[-8.05, -16.05], [8.05, -16.05], [8.05, 16.05], [-8.05, 16.05]];
   corners.forEach((from, i) => clad(ctx, stone, low, from, corners[(i + 1) % 4], 0, 4.4));
-  for (let a = -13; a < 14; a += 6.5) for (const side of [-6.1, 6.1]) block(low, side, a, 1.1, 0.12, 1.7, 3.4, 0x2b363d, 0, 520);
+  for (let a = -13; a < 14; a += 6.5) for (const side of [-8.1, 8.1]) block(low, side, a, 1.1, 0.12, 1.7, 3.4, 0x2b363d, 0, 520);
 }
 
 // the black pylon at the end of the pit wall. it shows the lap and the order of the cars on both of its sides.
@@ -514,32 +516,33 @@ function bridges(ctx) {
   for (const side of [-1.1, 0, 1.1]) beam(c.clone().add(new T.Vector3(side * 0.3, 0, side)), d.clone().add(new T.Vector3(side * 0.3, 0, side)), 0.6, concrete, false, 900);
 }
 
-// boxes of lattice over the road, for lamps and cameras: metres after the line, the side of the tower, from and to.
-const gantries = [[763, 1, -12, 14], [1583, -1, -14, 12], [2413, 1, -12, 13], [3383, 1, -13, 13], [5235, 1, -1.8, 13]];
+// booms of lattice over the road, for lamps and cameras. each hangs from one tower behind the barrier, as the picture of 2024
+// shows: metres after the line, the side of the tower, and from where to where the boom reaches.
+const gantries = [[765, -1, -21.7, 4.4], [1583, 1, -7.4, 17.8], [2414, -1, -13.6, 11.6], [3382, 1, -10.2, 15.7], [5236, 1, 3, 29.4]];
 
-function lights(ctx) {
+function lights(ctx, ground) {
   const { track, block } = ctx;
   for (const [s, side, from, to] of gantries) {
-    const at = track.at(s),
-      p = { ...at },
-      foot = side > 0 ? to : from;
+    const p = { ...track.at(s) },
+      foot = local(p, (side > 0 ? to : from) + side * 1.1);
     lattice(ctx, local(p, from, 5.8), local(p, to, 5.8), { deep: 2, wide: 1.6, bay: 2, r: 0.11, colour: 0x767d82, range: 800 });
-    pylon(ctx, { ...local(p, foot + side * 1.1), y: at.y + at.bank * foot, h: at.h }, -2, 7.8, 2.2, 0x767d82, 900);
+    pylon(ctx, { x: foot.x, y: 0, z: foot.z, h: p.h }, ground(foot.x, foot.z) - 1, p.y + 7.8, 2.2, 0x767d82, 900);
     for (let d = from + 2; d < to - 1; d += 4) block(p, d, 0, 5.3, 0.7, 0.45, 0.5, dark, 0, 420);
   }
 }
 
 // white halls and tents, from above: the middle, the height of the ground, the turn, then width, height and length.
 const halls = [
-  [627, -78, 163.4, 340, 26, 7, 38, 0xf1f1ec],
-  [742, 72, 171.8, 25, 22, 6, 46, 0xeeeee9],
-  [985, -212, 163, 60, 14, 6.5, 54, 0xf1f1ec],
-  [495, -477, 159.4, 97, 26, 7.5, 88, 0xf3f3ee],
-  [426, -466, 158.5, 131, 9, 4.5, 28, 0xf1f1ec],
-  [504, 499, 190.5, 199, 25, 4.5, 28, 0xd9d6cc],
-  [207, 200, 157, 125.5, 12, 6, 24, 0xf3f3ee],
-  [255, 226, 157, 125.5, 28, 7, 60, 0xf3f3ee],
-  [772, -372, 161, 12, 26, 5.5, 52, 0xeeeee9],
+  [623, -77, 163.4, 57, 21, 7, 36, 0xf1f1ec],
+  [740, 72, 171.8, 26.8, 22, 6, 50, 0xeeeee9],
+  [991.5, -210, 163, 111.6, 10.4, 5, 51.6, 0xf1f1ec],
+  [959.6, -224.4, 163, 111.6, 11, 4.5, 10, 0xf1f1ec],
+  [491.5, -476, 159.4, 83.4, 25.5, 7.5, 84, 0xf3f3ee],
+  [425.4, -464.2, 158.5, 83.8, 26, 7, 26, 0xf1f1ec],
+  [504.3, 505.7, 190.5, 106, 15, 4.5, 28.5, 0xd9d6cc],
+  [199.3, 207.3, 157, 126.5, 14, 6, 25, 0xf3f3ee],
+  [247, 243.5, 157, 127.9, 20, 7, 56, 0xf3f3ee],
+  [771.3, -374, 161, -12, 25, 5.5, 48.5, 0xeeeee9],
   // the halls of the paddock are younger than the laser points, so their height is a guess.
   [112, -107, 156, 127, 20, 5, 19, 0xf3f3ee],
   [90, -85, 156, 127, 17, 5, 17, 0xf3f3ee],
@@ -549,6 +552,16 @@ const halls = [
 ];
 
 function tents({ block, clear, quad, paint }, ground, glass) {
+  // the terrace before the tent at the start: a dark floor with white rails.
+  const deck = facing(252.5, 230.5, ground(252.5, 230.5), 127.9);
+  clear(deck, 14, 66);
+  block(deck, 0, 0, -3, 10, 4.2, 62, 0x23272b, 0, 1300);
+  block(deck, 0, 0, 1.2, 10.2, 0.1, 62.2, 0x4a4f55, 0, 900);
+  for (const up of [1.75, 2.25]) {
+    block(deck, -5, 0, up, 0.06, 0.06, 62, white, 0, 520);
+    for (const end of [-31, 31]) block(deck, 0, end, up, 10, 0.06, 0.06, white, 0, 520);
+  }
+  for (let a = -31; a < 31.1; a += 3.1) block(deck, -5, a, 1.3, 0.07, 1, 0.07, white, 0, 420);
   for (const [x, z, , turn, wide, high, long, colour] of halls) {
     const p = facing(x, z, ground(x, z), turn);
     clear(p, wide + 2, long + 2);
@@ -621,7 +634,7 @@ export async function buildings(ctx, people, ground) {
   theatre(ctx, ground);
   await ctx.turn();
   bridges(ctx);
-  lights(ctx);
+  lights(ctx, ground);
   tents(ctx, ground, glass);
   ride(ctx, ground);
   // the large flag beside turn six, as a photograph from the tower shows it.
