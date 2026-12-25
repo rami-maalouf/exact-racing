@@ -49,7 +49,9 @@ LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of 
 # in march the grass of japan is still the straw of the winter, with some green at its roots, and the heat of the summer has
 # dried the grass of texas. its hue in photographs of that month, greyer than the dry grass of a summer in europe.
 DRY = {"suzuka": (1.16, 0.99, 0.6), "austin": (1.12, 1.03, 0.5)}
-WOODS = {"austin": (0.6, 0.62, 0.72)}  # low oaks stand apart, and the shade between them makes a wood darker than its crowns
+LOW = {"austin": (1.2, 8)}  # how high the plants of a closed wood are, and how far apart. low scrub covers the country of austin. at most places (2.2, 4)
+# whoever looks along a land with bushes sees their sides and not the grass between them. the colour of such scrub in reflectance.
+SCRUB = {"austin": (0.04, 0.051, 0.02)}
 INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
 FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
 BARE = {"austin": (0.13, 0.33)}  # how dark and how light bare ground may be. the car parks of austin are pale. at most places (0.075, 0.12)
@@ -178,11 +180,11 @@ def sink(ground, road, lanes, x0, z0):
     return ground
 
 
-def woods(canopy, cell, inset):
+def woods(canopy, cell, inset, low=2.2, apart=4):
     """the closed forest without its edge, the whole of it, and the height of its crowns."""
-    tall = canopy > 2.2
+    tall = canopy > low
     ring = nd.generate_binary_structure(2, 2)
-    dense = nd.binary_closing(tall, ring, iterations=max(1, round(4 / cell)))
+    dense = nd.binary_closing(tall, ring, iterations=max(1, round(apart / cell)))
     dense = nd.binary_opening(dense, ring, iterations=max(1, round(5 / cell)))
     label, count = nd.label(dense)
     size = nd.sum_labels(dense, label, np.arange(count + 1)) * cell * cell
@@ -549,6 +551,13 @@ def withered(ground, hue):
     return ground + share[..., None] * (1.12 * light[..., None] * np.array(hue) - ground)
 
 
+def brushed(ground, cover, hue):
+    """a land with bushes as somebody sees it who does not stand above it. some light and dark of the picture stays."""
+    light = ground @ [0.21, 0.72, 0.07]
+    tone = np.array(hue) * np.clip(light / 0.08, 0.6, 1.4)[..., None] ** 0.5
+    return ground + (1 - (1 - np.clip(cover, 0, 1)) ** 3)[..., None] * (tone - ground)
+
+
 def store(file, reflectance, quality):
     c = reflectance * GAIN
     c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - 0.055)
@@ -585,6 +594,8 @@ class Land:
         dz, dx = np.gradient(nd.gaussian_filter(ground, 1), CELL)
         bearing, height = np.radians(FLIGHT[key])
         facing = np.sin(height) - np.cos(height) * (dx * np.sin(bearing) - dz * np.cos(bearing))
+        if key in SCRUB:
+            self.brush = nd.gaussian_filter((self.above > 0.9).astype(np.float32), 9 / CELL)
         self.lit = (nd.maximum_filter(shaded(self.above, FLIGHT[key]), 3) < 1.6) & (facing > 0.5)
         self.tones()
         alive, _ = self.life(x, z)
@@ -597,7 +608,7 @@ class Land:
         self.canopy[self.away < 2.5] = 0
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
         # trees stand free, because its side is made of large triangles.
-        roof, self.dense, crowns = woods(self.canopy, CELL, 14)
+        roof, self.dense, crowns = woods(self.canopy, CELL, 14, *LOW.get(key, ()))
         self.wood = roof & (self.away > 9)
         # metres from the edge of the forest, less than nothing outside of it.
         self.inside = (nd.distance_transform_edt(self.dense) - nd.distance_transform_edt(~self.dense)).astype(np.float32) * CELL
@@ -611,7 +622,7 @@ class Land:
         row, column = nd.distance_transform_edt(beyond, return_distances=False, return_indices=True)
         # the earth falls away by forty metres before the last ridge.
         drop = ((x - self.middle[0]) ** 2 + (z - self.middle[1]) ** 2) * 0.87 / 2 / 6371000
-        forest, _, crowns = woods(np.nan_to_num(np.clip(high - far, 0, 45)), pace / 2, 0)
+        forest, _, crowns = woods(np.nan_to_num(np.clip(high - far, 0, 45)), pace / 2, 0, *LOW.get(key, ()))
         self.far = (far[row, column] - drop + nd.gaussian_filter(np.where(forest, crowns * 0.9, 0), 1)).astype(np.float32)
         self.far_kind = np.where(beyond, 3, forest).astype(np.uint8)
 
@@ -905,8 +916,9 @@ class Land:
             self.kemmel(ground, seen.mean(-1), fresh, scale, x, z)
         if self.key in DRY:
             ground = withered(ground, DRY[self.key])
-        if self.key in WOODS:
-            ground *= 1 - (1 - np.array(WOODS[self.key])) * np.clip(within / 4, 0, 1)
+        if self.key in SCRUB:
+            # near the road the bushes stand there themselves.
+            ground = brushed(ground, near(self.brush) * np.clip((away - 50) / 120, 0, 1), SCRUB[self.key])
         return ground, inside
 
     def kemmel(self, ground, light, fresh, scale, x, z):
@@ -963,6 +975,9 @@ class Land:
         sun = np.array([np.sin(np.radians(160)), -np.cos(np.radians(160))]) * np.cos(np.radians(47))
         lit = (np.sin(np.radians(47)) - dx * sun[0] - dz * sun[1]) / np.sqrt(1 + dx * dx + dz * dz)
         colour /= np.clip((lit + 0.45) / (np.sin(np.radians(47)) + 0.45), 0.55, 1.35)[..., None]
+        if key in SCRUB:
+            plants = sample(survey.grid(key, "wide-tops"), key, x, z) - sample(survey.grid(key, "wide-ground"), key, x, z)
+            colour = brushed(colour, np.nan_to_num(plants / 1.6, nan=0.35), SCRUB[key])
         rows = int((r[:, 0] < 1900).sum())
         close, inside = self.ground_colour(x[:rows], z[:rows], pace[:rows])
         share = np.clip(nd.distance_transform_edt(np.pad(inside, ((0, 1), (0, 0))))[:rows] / 24, 0, 1)[..., None]
