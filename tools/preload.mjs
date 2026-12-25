@@ -17,8 +17,9 @@ await follow(join(deck, "racing.js"));
 await follow(join(deck, "drive.js"));
 
 // the engine asks for its own files in four steps, and only after the longest one is there. on a slow line a race would
-// wait two seconds for them. the guard, tools/smooth.mjs, fails when a new engine has other names.
-const engine = ["gpu-glue", "gpu", "timer-glue", "documents-glue", "input-glue", "frames"];
+// wait two seconds for them. the guard, tools/smooth.mjs, fails when a new engine has other names. only a build for
+// development has frames.js, so it is not in this list.
+const engine = ["gpu-glue", "gpu", "timer-glue", "documents-glue", "input-glue"];
 
 const place = (path) => "./" + relative(root, path);
 const styles = ["history", "garage", "online", "controls", "telemetry", "stills", "racing"];
