@@ -51,8 +51,11 @@ const common = `
     float away = .5 - .5 * dot(eye, normalize(sun.xz));
     return ambient(vec3(0., .25, 0.)) + through * sunlight * (smoothstep(.3, .8, away) * cloudReach(root));
   }
-  // no two trees of a kind have the same green.
-  vec3 own(vec3 root) { return mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
+  // no two trees of a kind have the same green. a circuit in another season has greens of its own.
+  #ifndef GREENS
+    #define GREENS vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06)
+  #endif
+  vec3 own(vec3 root) { return mix(GREENS, fract(root.x * .371 + root.z * .713)); }
   // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
     float phase = root.x * .7 + root.z;
@@ -231,7 +234,7 @@ export async function flora(scene, set, plants, turn, sees) {
     through: { value: new T.Vector3(...set.through) },
   };
   const material = (shader, defines = {}) =>
-    new T.ShaderMaterial({ ...shader, uniforms, defines, side: T.DoubleSide });
+    new T.ShaderMaterial({ ...shader, uniforms, defines: set.greens ? { ...defines, GREENS: set.greens } : defines, side: T.DoubleSide });
   const solid = material(card, { FULL: 1 }),
     edges = material(card),
     twigs = material(leafy);

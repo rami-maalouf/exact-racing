@@ -216,13 +216,15 @@ const fragmentShader = `
   #include <turf>
   uniform sampler2D far;
   uniform vec4 farRing;
-  // the hue of pale grass, and how grey the ground is. the grass of a winter is greyer than a lawn.
+  // the hue of pale grass, how grey the ground is, and the two tones of a meadow. the grass of a winter is greyer than a lawn.
   #ifdef WINTER
     #define PALE vec3(1.16, .99, .6)
     #define GREY tone.b / tone.g - .2
+    #define PATCHES vec3(1.1, 1.03, 1.08), vec3(.92, .97, 1.)
   #else
     #define PALE vec3(.94, 1.17, .4)
     #define GREY tone.b / tone.g
+    #define PATCHES vec3(1.17, 1.04, .86), vec3(.83, .96, .9)
   #endif
   varying vec3 world;
   varying vec3 facing;
@@ -246,7 +248,7 @@ const fragmentShader = `
     if (wood < 1.) {
       // some metres of dry grass, then some of clover. on a slope the mower goes along it, there and back.
       float patches = textureLod(lawn, p / 170., level - 1.4).g;
-      vec3 grass = tone * mix(vec3(1.17, 1.04, .86), vec3(.83, .96, .9), smoothstep(.18, .32, patches));
+      vec3 grass = tone * mix(PATCHES, smoothstep(.18, .32, patches));
       // nobody mows a dry meadow. its old grass stands in dark tufts, and between them lies pale straw and bare ground.
       float dry = smoothstep(.95, 1.12, tone.r / tone.g) * (1. - smoothstep(.6, .8, tone.b / tone.g));
       grass *= 1. + (1. - dry) * .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * (1. - smoothstep(.2, .7, rise));
