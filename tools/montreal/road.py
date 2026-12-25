@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 from pyproj import Transformer
-from scipy.ndimage import map_coordinates, median_filter
+from scipy.ndimage import map_coordinates, maximum_filter1d, median_filter
 from scipy.signal import savgol_filter
 from scipy.spatial import cKDTree
 
@@ -118,6 +118,12 @@ def trace(picture, roads, first):
     for reach in (61, SMOOTH, SMOOTH, SMOOTH):
         (left, *_), (right, *_) = edges(line, picture, roads)
         line, _ = even(savgol_filter(line + normals(line) * soft((left + right) / 2, 2)[:, None], reach, 3, axis=0, mode="wrap"))
+    # on a straight each small wave would move the steering, and no wave there is shorter than some ten metres.
+    calm = soft(line, 9)
+    a, b = calm - np.roll(calm, 1, 0), np.roll(calm, -1, 0) - calm
+    bend = maximum_filter1d(abs(soft(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], 6)), 25, mode="wrap")
+    straight = 1 - soft(np.clip((bend - 1 / 500) / (1 / 120 - 1 / 500), 0, 1), 6)[:, None]
+    line, _ = even(line + (calm - line) * straight)
     return line
 
 

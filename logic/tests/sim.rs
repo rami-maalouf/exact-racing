@@ -137,7 +137,12 @@ fn rivals_lap_a_stationary_player_and_finish() {
 fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
     let mut options = start(true, true, false);
     let mut sim = Sim::<ExactRacing>::new(start(true, true, false)).unwrap();
-    for (key, pole) in [("spa", 119.), ("spielberg", 116.7), ("unknown", 0.)] {
+    for (key, pole) in [
+        ("spa", 119.),
+        ("spielberg", 116.7),
+        ("montreal", -3.),
+        ("unknown", 0.),
+    ] {
         options.circuit = key.into();
         options.restart = !options.restart;
         sim.bind(&options.values(), None).unwrap();
@@ -157,7 +162,7 @@ fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
 
 #[test]
 fn both_grand_prix_grids_can_pass_a_stalled_player() {
-    for key in ["spa", "spielberg"] {
+    for key in ["spa", "spielberg", "montreal"] {
         for formula in [false, true] {
             let mut options = start(formula, false, false);
             options.circuit = key.into();

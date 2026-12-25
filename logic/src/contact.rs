@@ -333,7 +333,11 @@ mod tests {
 
     #[test]
     fn rear_impact_transfers_speed_across_each_grand_prix_timing_stripe() {
-        for track in [&crate::track::SPA, &crate::track::SPIELBERG] {
+        for track in [
+            &crate::track::SPA,
+            &crate::track::SPIELBERG,
+            &crate::track::MONTREAL,
+        ] {
             for spec in [Spec::GT, Spec::FORMULA] {
                 let s = track.length() - 2. * spec.half_length + 0.09;
                 let mut cars = [Car::grid(s, 0.), Car::grid(0., 0.)];

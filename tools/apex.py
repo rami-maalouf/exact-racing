@@ -16,6 +16,10 @@ from scipy.ndimage import gaussian_filter1d as gauss
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# the drivers of these cars cannot brake as hard in a turn as the point mass
+# does. with this share of its grip the line keeps braking and turning apart.
+TRAIL = {"montreal": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6}}
+
 
 def periodic(x, y, u):
     return CubicSpline(np.r_[x, 1], np.r_[y, y[0]], bc_type="periodic")(u)
@@ -24,7 +28,7 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars):
+def trajectory(raw, model, cars, trail=1):
     formula = model == "formula"
     car = cars.get(model)
     spacing, apex, margin = 4, 0.65, 1.25
@@ -109,7 +113,7 @@ def trajectory(raw, model, cars):
     opt.subject_to(-ax / brakes <= 1)
     lat = ay / ((0.91 if formula else 0.875) * load)
     # friction circle over a segment including the two ends
-    accel = ax / (brake_grip * 0.945 * mean(load))
+    accel = ax / (brake_grip * 0.945 * trail * mean(load))
     opt.subject_to(accel**2 + mean(lat**2) <= 1)
     lap = ca.sum1(length / mean(v))
     # discourage sudden curvature, steering and pedal changes at the limit.
@@ -156,7 +160,7 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            offset = trajectory(course["points"], model, cars)
+            offset = trajectory(course["points"], model, cars, TRAIL.get(name, {}).get(model, 1))
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(

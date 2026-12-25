@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{SPA, SPIELBERG};
+use crate::track::{MONTREAL, SPA, SPIELBERG};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -19,15 +19,18 @@ fn measured_laps_close_at_the_control_line() {
     for (track, lengths) in [
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
+        (&MONTREAL, [1092., 1396., 1873.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
             assert_eq!(track.split(i) - start, length);
         }
     }
-    for (c, distance, start, relief) in
-        [(&SPA, 7004., 122., 102.2), (&SPIELBERG, 4326., 119.7, 63.4)]
-    {
+    for (c, distance, start, relief) in [
+        (&SPA, 7004., 122., 102.2),
+        (&SPIELBERG, 4326., 119.7, 63.4),
+        (&MONTREAL, 4361., 0., 5.2),
+    ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
         let mut measured = 0.;
@@ -35,7 +38,7 @@ fn measured_laps_close_at_the_control_line() {
             let next = c.rows[(i + 1) % c.rows.len()];
             let rise = point.y - next.y;
             let step = ((point.centre() - next.centre()).length_squared() + rise * rise).sqrt();
-            assert!((step - 2.).abs() < 0.01);
+            assert!((step - c.step).abs() < 0.01);
             measured += step;
             low = low.min(point.y);
             high = high.max(point.y);
@@ -52,8 +55,11 @@ fn measured_laps_close_at_the_control_line() {
         }
         assert!((measured - distance).abs() < 0.5);
         assert!((high - low - relief).abs() < 0.2);
-        assert_eq!(c.at(0.).centre(), c.at(c.length()).centre());
-        assert_eq!(c.at(-2.).centre(), c.at(distance - 2.).centre());
+        // a lap that is no whole number of double metres closes to a part of a millimetre.
+        for s in [0., -2.] {
+            let gap = c.at(s).centre() - c.at(s + distance).centre();
+            assert!(gap.length_squared() < 1e-6);
+        }
         assert_eq!(c.split(2), distance);
         assert_eq!(c.split(5), distance * 2.);
     }
@@ -79,7 +85,12 @@ fn hills_change_coasting_and_vertical_load_without_steering_the_car() {
 fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     use crate::models::Model;
     let mut worst = 0.0_f32;
-    for (track, braking) in [(&SPA, 325.), (&SPIELBERG, 380.)] {
+    for (track, alone, chasing) in [
+        (&SPA, 325., 280.),
+        (&SPIELBERG, 380., 280.),
+        // the road bends to the right soon after the stripe.
+        (&MONTREAL, 30., 30.),
+    ] {
         for model in Model::ALL {
             for trial in [false, true] {
                 let mut o = grand_prix(track.key, model == Model::Formula, trial);
@@ -90,7 +101,7 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
                 let lane = race.cars[0].offset;
                 // with rivals ahead, stop before the slipstream carries a
                 // driver who never steers into the back of one.
-                let braking = if trial { braking } else { 280. };
+                let braking = if trial { alone } else { chasing };
                 let mut drift = 0.0_f32;
                 for _ in 0..60 * 14 {
                     race.advance(
@@ -132,14 +143,14 @@ fn the_line_respects_which_tyre_is_on_a_kerb() {
 
 #[test]
 fn both_cars_complete_each_session_with_six_correct_splits() {
-    for track in [&SPA, &SPIELBERG] {
+    for track in [&SPA, &SPIELBERG, &MONTREAL] {
         for formula in [true, false] {
             for trial in [true, false] {
                 let o = grand_prix(track.key, formula, trial);
                 let mut race = Race::grid(&o);
                 let start = race.cars[0];
                 assert_eq!(start.circuit().key, track.key);
-                assert!(start.s > 0. && start.s < track.start);
+                assert!(start.s < track.start && start.s > track.start - 30.);
                 let mut peak = 0f32;
                 for _ in 0..60 * 360 {
                     let completed = race.sectors.len();
@@ -184,7 +195,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
 
 #[test]
 fn recovery_and_restarts_do_not_mix_venues_or_paths() {
-    for track in [&SPA, &SPIELBERG] {
+    for track in [&SPA, &SPIELBERG, &MONTREAL] {
         let mut o = grand_prix(track.key, true, true);
         let mut race = Race::grid(&o);
         o.automatic = false;
