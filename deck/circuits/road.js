@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof.
 function surface({ track, texture, land, mirror, street = { head: "", paint: "", light: "" } }) {
@@ -332,6 +332,13 @@ function surface({ track, texture, land, mirror, street = { head: "", paint: "",
             #elif defined(MONACO)
               // the street goes on to the foot of the barrier.
               runoff=colour;
+            #elif defined(SILVERSTONE)
+              // plain asphalt, with a green band and a blue line behind each kerb.
+              if(kerb>.2) {
+                runoff=mix(green,runoff,smoothstep(.95,1.05,outside));
+                runoff=mix(runoff,vec3(.03,.13,.42),across(outside-1.2,.12));
+              }
+              runoff=mix(runoff,white,across(x-verge.x+.25,.07));
             #else
               runoff=green;
             #endif
@@ -520,6 +527,18 @@ function wallTexture(padded) {
   });
 }
 
+// where a net stands on every barrier, and where the right one is the wall of the pits.
+const nets = {
+  spa: (s) => s < 1520 || (s > 2130 && s < 3440) || s > 5960,
+  spielberg: (s) => s < 1510 || s > 2080,
+  silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
+};
+const walls = {
+  spa: (s) => s < 300 || (s > 517 && s < 1024),
+  spielberg: (s) => s < 300,
+  silverstone: (s) => s < 385 || (s > 2640 && s < 3005),
+};
+
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn } = ctx;
   // concrete stands round the lap of some street circuits, and a fence on the walls of all of them.
@@ -566,8 +585,8 @@ export async function barriers(ctx) {
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||
-        (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
-      const pits = sign === track.pits && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
+        nets[track.key]?.(s);
+      const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
       const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
       const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),

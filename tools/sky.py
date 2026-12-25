@@ -18,7 +18,8 @@ photographs = pathlib.Path(os.environ["SKIES"])
 # flip: mirror the photograph. halo: how much of the glow close to the sun
 # comes back. white: the colour of a cloud in the sun becomes neutral. blue: what the blue
 # of the sky gets for each unit of it, so that clouds keep their colour.
-# bright: one is a white surface that faces the sun. air: how much brighter
+# bright: one is a white surface that faces the sun. a cloud hides the sun of farm_field, so there the brightest clouds
+# set the scale. air: how much brighter
 # the lowest sky is than the part above it. fill: the light of the whole sky
 # on flat ground, which photographs show as dark blue in the shade. ground: the light that comes up from the land.
 skies = {
@@ -33,6 +34,7 @@ skies = {
         lamps=[(52, 5, 5.0, (1, 1.02, 1.05), 10), (14, 6, 0.8, (1, 0.72, 0.42), 7), (8, 5, 0.7, (0.95, 0.3, 0.75), 5), (10, 5, 0.6, (0.25, 0.6, 1), 4)],
     ),
     "monaco": dict(photo="kloofendal_43d_clear", white=(1.0, 1.0, 1.0), blue=(-0.05, 0.1, 0.4), bright=1.5, air=(1.25, 1.3, 1.35), fill=(0.2, 0.25, 0.35), ground=(0.15, 0.14, 0.12)),
+    "silverstone": dict(photo="farm_field", white=(0.98, 0.98, 1.02), blue=(-0.1, 0.05, 0.5), bright=0.0045, air=(1.25, 1.3, 1.35), fill=(0.23, 0.275, 0.37), ground=(0.11, 0.13, 0.06)),
 }
 PICTURE, EDGE, RANGE = 2048, 0.49, 5  # pixels, where the horizon lies, and the brightest ratio
 LOW, HIGH = 0.5, 6.5  # below this height the photographs hold no sky, only a smear

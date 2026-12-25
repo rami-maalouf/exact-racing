@@ -27,6 +27,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/survey/vegas.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/monaco-course.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/monaco.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/silverstone-course.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/silverstone.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/framing.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/venues.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/sound.js"}},

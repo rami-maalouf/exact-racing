@@ -18,9 +18,11 @@ export function testDriver(track, { car, pace, pad, paced }) {
   if (walled) pace = Math.min(pace, 0.86);
   // allow for steering travel before the apex. the tall g 63 also
   // needs extra clearance while it rolls back after a correction.
-  const keys = formula ? 0.48 : 0.64;
+  // who cuts the line between maggotts and chapel needs more grip than it asks for.
+  const flow = !formula && track.key === "silverstone";
+  const keys = formula ? 0.48 : flow ? 0.6 : 0.64;
   const preview = pad ? (formula ? 0.33 : 0.6) : keys;
-  const margin = formula || car === "g63" ? 0.75 : 0.9;
+  const margin = flow ? 0.95 : formula || car === "g63" ? 0.75 : 0.9;
   const lookAhead = gp ? preview * (walled ? 1.1 : 1) : pad ? 0.68 : paced ? 0.56 : 0.65;
   const clamp = (x) => Math.max(-1, Math.min(1, x));
   return (player, guide) => {
