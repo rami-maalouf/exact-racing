@@ -1,9 +1,9 @@
 import { circuits } from "./track.js";
 
 export function outline(track, miniature = false) {
-  const { points } = track;
-  const x = points.map((p) => p.x),
-    z = points.map((p) => p.z);
+  const plan = track.plan(),
+    x = plan.map(([x]) => x),
+    z = plan.map(([, z]) => z);
   const minX = Math.min(...x),
     minZ = Math.min(...z);
   const width = Math.max(...x) - minX,
@@ -11,9 +11,9 @@ export function outline(track, miniature = false) {
   const scale = Math.max(width, height) / 640,
     pad = scale * 48;
   const box = [minX - pad, minZ - pad, width + 2 * pad, height + 2 * pad].join(" ");
-  const path = points
+  const path = plan
     .filter((_, i) => i % 3 === 0)
-    .map((p) => Math.round(p.x) + "," + Math.round(p.z))
+    .map((p) => p.map(Math.round).join(","))
     .join(" ");
   const tick = (s, color, size) => {
     const p = track.at(s);
