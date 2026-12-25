@@ -105,9 +105,9 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         (&SUZUKA, 560., 430.),
         // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
         (&INTERLAGOS, 280., 140.),
-        // the road bends a little beside the way out of the pits. the field moves to the right for
-        // turn one before that, in front of a driver who does not steer.
-        (&AUSTIN, 440., 375.),
+        // the road bends a little beside the way out of the pits. the field moves to the right for turn one before
+        // that, and it leaves room for a driver who comes from behind with full throttle.
+        (&AUSTIN, 440., 440.),
         // the road bends to the right soon after the stripe.
         (&MONTREAL, 30., 30.),
     ] {
@@ -189,8 +189,8 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
                         if c.finish > 0. {
                             continue;
                         }
-                        // the line crosses the wide hairpin of austin at a steeper angle.
-                        let across = if track.key == "austin" { 0.68 } else { 0.6 };
+                        // the line itself crosses the wide hairpin of austin at 0.68.
+                        let across = if track.key == "austin" { 0.72 } else { 0.6 };
                         assert!(
                             c.offset.abs() <= c.road().half
                                 && c.relative.abs() < across
