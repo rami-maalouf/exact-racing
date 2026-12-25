@@ -10,7 +10,8 @@ import { audience } from "../people.js";
 import { local } from "../kit.js";
 import { stand, stands } from "../sites.js";
 import { roofs, newer } from "../../survey/silverstone-roofs.js";
-import { bridge, hotel, parks } from "../../survey/silverstone-map.js";
+import { bridge, hotel, lanes, parks } from "../../survey/silverstone-map.js";
+import { clubhouse } from "./clubhouse.js";
 import { pits } from "./wing.js";
 
 export const load = ({ key }, turn) =>
@@ -22,7 +23,7 @@ const white = 0xe0e2e0,
 
 // the posts of the marshals from the map of the circuit for 2026. less than nothing is on the left.
 const posts = [
-  [420, 1], [-520, 1.5], [680, 2.4], [850, 3], [-930, 3.5], [1085, 4.5], [1290, 5.2], [-1560, 5.6], [1810, 5.8],
+  [445, 1], [-520, 1.5], [680, 2.4], [850, 3], [-930, 3.5], [1085, 4.5], [1290, 5.2], [-1560, 5.6], [1810, 5.8],
   [1990, 6], [2200, 7], [-2370, 7.4], [-2480, 7.8], [-2680, 8.2], [2880, 8.6], [3040, 8.9], [-3130, 9], [-3350, 9.7],
   [-3600, 9.9], [-3740, 10], [3930, 10.5], [4010, 12], [-4190, 13.7], [4290, 14.2], [-4620, 14.5], [-5010, 14.9],
   [-5190, 15.2], [-5510, 15.7], [-5660, 17.4], [-5790, 18.1], [-190, 18.7],
@@ -40,7 +41,7 @@ const slopes = [
 ];
 
 // the buildings that are not stands. the survey knows their outline and height, and a map of 2026 the outline of the newer ones.
-function buildings(ctx, ground) {
+function buildings(ctx, people, ground) {
   const { block, facade, glass, clear } = ctx;
   const places = stands.silverstone.map((site) => {
     const p = stand(ctx.track, site),
@@ -62,6 +63,17 @@ function buildings(ctx, ground) {
     block(p, 0, 0, -3, depth, height + 3, length, sheds[i % sheds.length], 0, 900);
     block(p, 0, 0, height, depth + 0.5, 0.34, length + 0.5, i % 3 ? white : 0x6d757a, 0, 900);
     if (length < 16 || height < 3.2) return;
+    // joints of the panels, a gutter with its pipes, and a wide door here and there.
+    if (length > 40)
+      for (const side of [-1, 1]) {
+        const wall = (side * depth) / 2;
+        block(p, wall + side * 0.32, 0, height - 0.12, 0.3, 0.26, length + 0.4, steel, 0, 620);
+        for (let a = -length / 2, n = 0; a <= length / 2; a += 6, n++) {
+          block(p, wall + side * 0.03, a, 0, 0.1, height - 0.2, 0.09, 0x6b7277, 0, 420);
+          if (n % 4 === 2) block(p, wall + side * 0.2, a, 0, 0.16, height - 0.1, 0.16, steel, 0, 420);
+          if (n % 6 === 4) block(p, wall + side * 0.06, a + 3, 0, 0.14, Math.min(4.4, height - 1), 5, 0x4a5359, 0, 620);
+        }
+      }
     for (const side of [-1, 1]) {
       facade(p, (side * depth) / 2 + side * 0.06, 0, height > 6 ? height - 3 : 1, length - 1.4, height > 6 ? 1.9 : 1.6, glass);
       for (let a = 4 - length / 2; a < length / 2 - 3; a += 9) block(p, (side * depth) / 2, a, 0, 0.24, 2.9, 3.6, steel, 0, 480);
@@ -72,8 +84,12 @@ function buildings(ctx, ground) {
     const height = Math.max(...rest.slice(0, 4)),
       p = { x, z, h, y: rest.at(-1) };
     clear(p, depth, length);
-    block(p, 0, 0, -3, depth, height + 3, length, 0xc3c6c4, 0, 900);
+    block(p, 0, 0, -3, depth, height + 3, length, 0xa7acac, 0, 900);
+    for (const end of [-1, 1])
+      for (let x = 1.5 - depth / 2; x < depth / 2; x += 3) block(p, x, (end * length) / 2, 0, 0.09, height - 0.2, 0.12, 0x7f8687, 0, 420);
+    // the roof stands three metres out. what is below it looks grey, not green like the grass that lights it.
     block(p, (side * 3) / 2, 0, height, depth + 3, 0.5, length + 1, white, 0, 900);
+    block(p, (side * 3) / 2, 0, height - 0.16, depth + 2.8, 0.18, length + 0.8, 0x8b8ba8, 0, 900);
     // rooms above the garages, behind a balcony when there is height for them.
     const rooms = Math.min(2.3, height - 5.2);
     if (rooms > 0.8) {
@@ -92,6 +108,7 @@ function buildings(ctx, ground) {
       height = Math.max(...rest.slice(0, 4)),
       s = row[10];
     if (s === 186 || seated(x, z)) return;
+    if (s === 2554) return clubhouse(ctx, people, ground, row);
     if (s === 2790 || s === 582) return garages(row, -1);
     if (length > 40 && depth > 15) return hall(ctx, ground, x, z, h, length, depth, height);
     shed(x, z, h, length, depth, height, i);
@@ -152,6 +169,33 @@ function course(track) {
   return cells;
 }
 
+// the lanes of the pits lie on the ground behind the barriers. in front of the garages wing.js and pitRoad() draw them.
+function pitLane(ctx, ground, line, level) {
+  const { track, quad, paint, clear } = ctx;
+  const bands = [-4, -3.75, -3.6, 3.6, 3.75, 4],
+    colours = [0x696b6c, white, 0x646667, white, 0x696b6c].map(paint);
+  const section = ([x, z], i) => {
+    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]],
+      p = { x, z, y: 0, h: Math.atan2(b[0] - a[0], a[1] - b[1]) };
+    const s = track.points.reduce((best, q, k) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(track.points[best].x - x, track.points[best].z - z) ? k : best), 0),
+      q = track.points[s],
+      right = (x - q.x) * Math.cos(q.h) + (z - q.z) * Math.sin(q.h),
+      foot = Math.max(...[-4, 0, 4].map((d) => ground(local(p, d).x, local(p, d).z))) + 0.05;
+    return {
+      p,
+      row: bands.map((d) => local(p, d, Math.abs(foot - level) < 0.6 ? Math.max(foot, level - 0.01) : foot)),
+      open: right > q.right.wall + 4.4 && !(right < 34 && (s < 192 || (s > 1349 && s < 1496))),
+    };
+  };
+  const rows = line.map(section);
+  for (let i = 1; i < rows.length; i++) {
+    const [p, q] = [rows[i - 1], rows[i]];
+    if (!p.open || !q.open) continue;
+    colours.forEach((colour, k) => quad(colour, p.row[k], q.row[k], q.row[k + 1], p.row[k + 1]));
+    if (i % 3 === 0) clear(p.p, 10, 12);
+  }
+}
+
 // cars of the people who came. a park is full to its rim, with ways between the rows.
 function parked(ctx, ground, road, [x, z, h, length, depth], share) {
   const { block, random, built } = ctx;
@@ -183,8 +227,9 @@ export async function build(ctx, [land, forest, bodies]) {
     pits(ctx);
     guests(ctx);
     pitRoad(ctx, 2700, 2992, 21);
+    for (const line of lanes) pitLane(ctx, ground, line, 146.5);
     await turn();
-    buildings(ctx, ground);
+    buildings(ctx, people, ground);
     await turn();
     marshalPosts(ctx, ground, posts);
     for (const slope of slopes) {

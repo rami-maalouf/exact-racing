@@ -3,6 +3,7 @@
 // the survey only knows the roof: the rows below it are an estimate that fills the room.
 import { roofs, newer } from "../../deck/survey/silverstone-roofs.js";
 import { circuit } from "../../deck/track.js";
+import { local } from "../../deck/circuits/kit.js";
 
 const open = [238, 500, 690, 864, 5406, 5642];
 const covered = [264, 304, 384, 908, 2318, 2448, 2484, 2552, 2708, 3136, 3186, 3986, 5702, 5768];
@@ -60,6 +61,30 @@ for (const row of stowe) {
   const more = 9,
     away = Math.sign((x - track.at(row[10]).x) * Math.cos(h) + (z - track.at(row[10]).z) * Math.sin(h));
   add([x + (away * Math.cos(h) * more) / 2, z + (away * Math.sin(h) * more) / 2, h, length, depth + more, 1, 2.6, 5.6, 8.6, 11.6, row[12]], row[10], "blue", false);
+}
+// a roof reaches over the barrier, but no seat stands before it. a few rows go from the front. a newer stand, whose barrier
+// of 2026 nobody measured, moves back as a whole.
+const between = 1.3;
+for (const place of stands) {
+  const h = (place.turn * Math.PI) / 180;
+  let short = 0;
+  for (let a = -place.length / 2; a <= place.length / 2; a += 2) {
+    const q = local({ x: place.x, y: 0, z: place.z, h }, 0, 0, a),
+      p = track.at(nearest(q.x, q.z)),
+      side = (q.x - p.x) * Math.cos(p.h) + (q.z - p.z) * Math.sin(p.h),
+      wall = side < 0 ? p.left.wall : p.right.wall;
+    if (Math.abs(side) < 90) short = Math.max(short, wall + between - Math.abs(side));
+  }
+  const rows = Math.ceil(short / tread);
+  if (rows <= 0) continue;
+  const whole = rows > place.rows / 4;
+  console.error("// front", place.x, place.z, "stood", round(short - between), "m before the barrier,", whole ? "it moves" : rows + " rows go");
+  place.x = round(place.x - Math.cos(h) * rows * tread);
+  place.z = round(place.z - Math.sin(h) * rows * tread);
+  if (whole) continue;
+  place.rows -= rows;
+  // the back stays as high as it was.
+  place.first = round(place.first + rows * place.rise * 0.5);
 }
 stands.sort((a, b) => a.z - b.z);
 if (import.meta.main) {
