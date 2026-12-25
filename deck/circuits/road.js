@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], suzuka: [0.6, 0.53, 0.43] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], suzuka: [0.36, 0.318, 0.258] };
 
 function surface({ track, texture, land }) {
   return new T.ShaderMaterial({
@@ -63,18 +63,28 @@ function surface({ track, texture, land }) {
       float across(float d,float r) { return stripe(d,r,wide); }
       float along(float s,float r) { return stripe(s,r,far); }
       float beyond(float d) { return clamp(.5+d/wide,0.,1.); }
+      // how many of the beds nobody drove through.
+      #ifdef SUZUKA
+        #define FRESH .85
+      #else
+        #define FRESH .45
+      #endif
       // a bed of gravel. rakes leave furrows along the road, the ground below has soft
       // waves, and cars that came off have ploughed through it. at holds the metres along
       // the lap and from the start of the bed. lean tips the ground along and away.
       vec3 bedding(vec2 at,float tone,out vec2 lean) {
         float path=(at.x-3.*at.y)/29.,id=floor(path);
         vec2 luck=fract(sin(id*vec2(12.99,78.23))*43758.5);
-        float wheel=abs(abs((path-id-.3-.4*luck.x)*9.2)-.82),ploughed=step(.45,luck.y);
+        float wheel=abs(abs((path-id-.3-.4*luck.x)*9.2)-.82),ploughed=step(FRESH,luck.y);
         float rut=ploughed*(1.-smoothstep(.12,.24+wide,wheel));
         float heap=ploughed*(1.-smoothstep(.24,.5+wide,wheel))-rut;
         float furrow=(at.y+.3*sin(at.x*.19)+.1*sin(at.x*.7+at.y*2.))*14.;
         lean=.16*vec2(sin(at.x*.8+1.7*sin(at.y*.5)),cos(at.y*.9+1.3*sin(at.x*.27)));
         lean.y+=(.22+.16*sin(at.x*.13+at.y*.9))*cos(furrow)*(1.-smoothstep(.1,.35,wide))*(1.-rut);
+        #ifdef SUZUKA
+          // photographs show its beds level, and rolled for the race.
+          lean*=.3;
+        #endif
         return gravel*tone*(1.-.45*rut+.2*heap)*(.3+.7*smoothstep(0.,.16,at.y));
       }
       float segment(vec2 p,vec2 a,vec2 b) {
@@ -488,7 +498,8 @@ function wallTexture(padded) {
 }
 
 export async function barriers(ctx) {
-  const { track, spa, beam, quad, paint, texture, turn, decks = [] } = ctx;
+  const { track, spa, beam, quad, paint, texture, turn, decks = [], signs } = ctx;
+  const striped = signs?.striped ?? (() => true);
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -529,7 +540,7 @@ export async function barriers(ctx) {
         edge.wall > 15 ||
         (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
       const pits = !left && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
-      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
+      const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[striped(s, sign) ? Math.floor(s / 6) % 2 : 0];
       const top = cushion ? 1.12 : pits ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
