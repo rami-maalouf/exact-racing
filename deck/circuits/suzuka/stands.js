@@ -49,15 +49,15 @@ export async function seating(ctx, people, ground) {
   const { track, block, turn, quad, paint } = ctx;
   const tar = paint(0x5d5f61);
   for (const [from, to, out] of paved)
-    for (let s = from; s < to; s += 4) {
-      const [p, q] = [track.at(s), track.at(Math.min(to, s + 4))];
+    for (let s = from; s < to; s += 2) {
+      const [p, q] = [track.at(s), track.at(Math.min(to, s + 2))];
       const at = (r, t) => {
         const near = r.left.wall + 1.2,
           v = local(r, -(near + (out - near) * t));
-        v.y = ground(v.x, v.z) + 0.07;
+        v.y = ground(v.x, v.z) + 0.3;
         return v;
       };
-      for (let k = 0; k < 4; k++) quad(tar, at(p, k / 4), at(q, k / 4), at(q, (k + 1) / 4), at(p, (k + 1) / 4));
+      for (let k = 0; k < 6; k++) quad(tar, at(p, k / 6), at(q, k / 6), at(q, (k + 1) / 6), at(p, (k + 1) / 6));
     }
   for (const site of stands) {
     await turn();

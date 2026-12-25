@@ -184,7 +184,7 @@ export function signals(ctx) {
   ];
   const lights = startLights();
   rostrum(ctx);
-  gantry(ctx, signs?.start ?? (spa ? 149 : 148), label(text, "#182338", "#f6f6f1", 8, true), lights);
+  gantry(ctx, signs?.start ?? (spa ? 149 : 148), label(text, ...(signs?.banner ?? ["#182338", "#f6f6f1"]), 8, true), lights);
   const bridges = signs?.bridges ?? (spa
     ? [
         [819, 0],

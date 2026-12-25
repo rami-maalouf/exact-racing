@@ -18,6 +18,7 @@ export const load = ({ key }, turn) =>
 const signs = {
   text: "SUZUKA",
   start: 322,
+  banner: ["#f1f2ef", "#1b2534"],
   palette: (label) => [
     label("SUZUKA", "#1b2534", "#f9f8f6", 10, true),
     label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),

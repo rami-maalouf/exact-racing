@@ -118,12 +118,16 @@ function tower(ctx) {
 }
 
 export function pits(ctx, ground) {
-  const { track } = ctx;
+  const { track, block } = ctx;
   approach(ctx, -150, -60, true);
   pitRoad(ctx, -60, 344, 27.6);
   pitBoxes(ctx, 4, 300);
   const roof = building(ctx);
   tower(ctx);
+  // the cabin of the starter hangs at the right leg of the gantry.
+  const start = track.at(322);
+  block(start, 11.4, 0.2, 5.2, 3.2, 3.5, 2.9, ink, 0, 900);
+  block(start, 11.4, 0.2, 6.6, 3.3, 1.35, 3, 0x6d8791, 0, 900);
   // the lorries of the teams stand behind the building.
   for (const [s, count] of [[50, 9], [120, 13], [190, 9], [262, 12], [315, 7]]) {
     const q = local(track.at(s), 67);
