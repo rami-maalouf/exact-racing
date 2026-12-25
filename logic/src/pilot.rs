@@ -62,7 +62,7 @@ impl Car {
                 continue;
             }
             // in single file the car in front keeps its line until the other one is beside it.
-            let apart = file && distance.abs() > 2. * spec.half_length + 1.;
+            let apart = file && distance.abs() > 2. * spec.half_length;
             if apart && distance < 0. {
                 continue;
             }

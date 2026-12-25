@@ -13,6 +13,9 @@ export const montreal = {
   start: 0,
   pits: -1,
   sectors: [1092, 2488],
+  // the plan also holds for a driver who uses only this part of the line. without it, the cars of a driver on keys
+  // run wide at the exits of the chicanes, at 293, 818 and 3,966 m.
+  cut: 0.9,
   corners: [
     [258, "Turn 1"],
     [345, "Turn 2"],

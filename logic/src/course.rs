@@ -107,6 +107,8 @@ pub struct Circuit {
     pub sectors: [f32; 2],
     pub rows: &'static [Station],
     pub paths: Option<&'static [&'static [f32]; Model::ALL.len()]>,
+    // the part of the racing line that a driver surely uses. the plan also holds the speed for this shorter cut.
+    pub cut: f32,
     plans: [OnceLock<Line>; Model::ALL.len()],
 }
 
@@ -138,8 +140,13 @@ impl Circuit {
             sectors,
             paths,
             rows,
+            cut: 1.,
             plans: [const { OnceLock::new() }; Model::ALL.len()],
         }
+    }
+    pub const fn cutting(mut self, cut: f32) -> Self {
+        self.cut = cut;
+        self
     }
     pub fn named(key: &str) -> &'static Self {
         CIRCUITS

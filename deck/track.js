@@ -154,8 +154,8 @@ function course(data, points, step) {
     };
   }
   // the pits lie to the right of the road, or to the left at -1. concrete stands round the lap of a street circuit.
-  const { key, name, country, start, corners, sectors, pits = 1, street = false } = data;
-  return { points, at, step, length, key, name, country, start, corners, sectors, pits, street };
+  const { key, name, country, start, corners, sectors, pits = 1, street = false, cut = 1 } = data;
+  return { points, at, step, length, key, name, country, start, corners, sectors, pits, street, cut };
 }
 
 export const track = makeTrack();
