@@ -106,13 +106,13 @@ The distance between the white lines in the game ranges from about 8.8 to 15.2 m
 
 ### How Las Vegas was measured
 
-The two edges of the track were read every 10 m from the [NAIP pictures](https://naip-usdaonline.hub.arcgis.com/) of May 2024. They show the painted lines, kerbs and walls of the closed part from Turn 17 to Turn 4. On the public streets they show the kerbstones, and the drawing of the FIA gives the edges between them. The plan was scaled by 0.04% to the official lap. The timing line, the start line and the sectors agree with the FIA map within 7 m.
+The two edges of the track were read every 10 m from the [NAIP pictures](https://naip-usdaonline.hub.arcgis.com/) of May 2024. They show the painted lines, kerbs and walls of the closed part from Turn 17 to Turn 4. On the public streets they show the kerbstones, and the drawing of the FIA gives the edges between them. The plan was scaled by 0.17% to the official lap. The timing line, the start line and the sectors agree with the FIA map within 7 m.
 
 The heights come from the [USGS ground survey](https://www.usgs.gov/3d-elevation-program) of 2022 at one metre. **The heights of the pits are an estimate.** The builders raised that land after the survey. From about 120 m before the timing line to 800 m after it, the road stands on a level platform. Its height comes from public documents about the site and its walls of 16 feet.
 
 We compared the finished profile with public car positions from 82 qualifying laps. Those positions are no source of the road, and nothing in the game is made from them. Outside the pits the median difference is 0.15 m, and 95% of the lap lies within 0.37 m. At the pits the median is 0.47 m, 95% lies within 0.77 m, and the largest difference is 1.11 m.
 
-[The city tool](../tools/vegas/city.py) cuts 1,059 parts of buildings and 1,329 trees out of the laser points of 2022. Their outlines and heights are measured. Their windows, colours, signs and shop fronts are invented. The hall, the wheel, the tower and the fountains are built by hand at their measured places. The [survey tool](../tools/vegas/survey.py) fetches all of this data.
+[The city tool](../tools/vegas/city.py) cuts 1,059 parts of buildings and 1,333 trees out of the laser points of 2022. Their outlines and heights are measured. Their windows, colours, signs and shop fronts are invented. The hall, the wheel, the tower and the fountains are built by hand at their measured places. The [survey tool](../tools/vegas/survey.py) fetches all of this data.
 
 ### How Silverstone was measured
 
@@ -142,7 +142,7 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | --- | ---: | ---: |
 | Spa | [1:44.361](https://www.formula1.com/en/results/2026/races/1290/belgium/qualifying) | [1:46.667](spa-time.jpg) |
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
-| Las Vegas | 1:33.893 | 1:34.76 |
+| Las Vegas | 1:33.893 | 1:34.95 |
 | Monaco | 1:12.051 | 1:19.475 |
 | Silverstone | 1:28.111 | 1:30.861 |
 

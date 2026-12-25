@@ -22,6 +22,9 @@ TRAIL = {"silverstone": {"vector": 0.6, "g63": 0.6}}
 # maggotts, becketts and chapel turn a car five times in 700 m. a line that changes
 # its curve more calmly costs 0.3 s a lap and leaves a driver room for an error.
 FLOW = {"silverstone": 12}
+# las vegas brakes in long bends. a path that turns less under the brakes leaves force
+# for a car that must slow down behind another one.
+SPLIT = {"vegas": 0.06}
 
 
 def periodic(x, y, u):
@@ -31,7 +34,7 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, street=False, trail=1, flow=1):
+def trajectory(raw, model, cars, street=False, trail=1, flow=1, split=0):
     formula = model == "formula"
     car = cars.get(model)
     # behind the line of a street there is a barrier and no kerb that forgives.
@@ -136,6 +139,8 @@ def trajectory(raw, model, cars, street=False, trail=1, flow=1):
     loss += ca.sumsqr(delta(lat)) * 0.08 * min(flow, 8) * (4 / spacing) + ca.sumsqr(
         delta(accel)
     ) * 0.022 * (4 / spacing)
+    if split:
+        loss += split * ca.sumsqr(ca.fmin(accel, 0) * lat) * (spacing / 4)
     opt.minimize(lap + loss)
     opt.set_initial(energy, 0.25 if car else 1.0)
     opt.set_initial(d, 0)
@@ -172,7 +177,7 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            calm = TRAIL.get(name, {}).get(model, 1), FLOW.get(name, 1)
+            calm = TRAIL.get(name, {}).get(model, 1), FLOW.get(name, 1), SPLIT.get(name, 0)
             offset = trajectory(course["points"], model, cars, "room" in course, *calm)
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
