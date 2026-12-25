@@ -158,6 +158,12 @@ export function kit(scene, track, texture) {
     return paints.get(color);
   }
   const signs = new Map();
+  // the flag of the country, as three stripes.
+  const colours = {
+    spa: ["#16181b", "#ffcd14", "#e63227"],
+    spielberg: ["#e22631", "#fff", "#e22631"],
+    suzuka: ["#fff", "#bc002d", "#fff"],
+  };
   function label(text, bg, fg, aspect = 8, flags = false) {
     const key = [text, bg, fg, aspect, flags].join();
     if (!signs.has(key)) {
@@ -166,7 +172,7 @@ export function kit(scene, track, texture) {
         c.fillStyle = bg;
         c.fillRect(0, 0, 1024, h);
         if (flags) {
-          const stripes = spa ? ["#16181b", "#ffcd14", "#e63227"] : ["#e22631", "#fff", "#e22631"];
+          const stripes = colours[track.key] ?? colours.spielberg;
           c.save();
           c.transform(1, 0, -0.26, 1, h * 0.25, 0);
           stripes.forEach((v, i) => {
@@ -281,6 +287,7 @@ export function kit(scene, track, texture) {
     glass,
     clear,
     built,
+    add,
     mesh,
     spread,
     solid,
