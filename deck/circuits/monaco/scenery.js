@@ -5,7 +5,7 @@ import { picture, shape } from "../land.js";
 import { ground } from "./ground.js";
 import { sea } from "./sea.js";
 import { garages, stand } from "./stands.js";
-import { TUNNEL, street, tunnel as tube } from "./tunnel.js";
+import { TUNNEL, footing, street, tunnel as tube } from "./tunnel.js";
 export { signals } from "./signals.js";
 export { TUNNEL as tunnel, street };
 import { yachts } from "./yachts.js";
@@ -69,7 +69,7 @@ export async function build(ctx, land) {
   await turn();
   yachts(ctx);
   await turn();
-  const houses = [...text(parts.houses).map(house(styles, ctx.track.points.filter((_, i) => i % 10 === 0))), ...garages(ctx)];
+  const houses = [...text(parts.houses).map(house(styles, ctx.track.points.filter((_, i) => i % 10 === 0))), ...garages(ctx), footing(ctx)];
   // large squares, because each square that the eye sees is a draw of its own.
   await blocks(ctx, houses, { range: 0, size: 600, roofs: { map: pictures.near, box: near } });
   await turn();
