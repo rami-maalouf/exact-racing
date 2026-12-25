@@ -30,8 +30,9 @@ const styles = {
   glass: { rows: [["curtain"]], foot: ["curtain"], ledge: 0 },
   wall: { rows: [["stone"]], foot: ["stone"], ledge: 0 },
   bare: { rows: [["plain"]], foot: ["plain"], ledge: 0 },
-  // a small house far away: each wall is one face, and only two of four have windows.
-  suburb: { rows: [["window"], ["plain"], ["closed"], ["plain"]], foot: ["plain"], ledge: 0 },
+  // far away: each wall is one face, and the roof has no low wall. a small house has windows on two of four sides.
+  suburb: { rows: [["window"], ["plain"], ["closed"], ["plain"]], foot: ["plain"], ledge: 0, far: true },
+  tower: { rows: [["glassy"], ["window"], ["plain"], ["window"], ["planted"]], foot: ["plain"], ledge: 0, far: true },
 };
 const shops = ["boutique", "cafe", "shop", "boutique", "shop", "cafe", "shutter"];
 
@@ -156,18 +157,19 @@ function raise({ plan, holes = [], base, top, style = "plain", tone = [232, 222,
       const at = (along, away, y) => [ax + ux * along + out[0] * away, y, az + uz * along + out[2] * away];
       const face = (from, to, low, high, layer, u, v, w, h, away = 0) =>
         put([at(to, away, low), at(from, away, low), at(from, away, high), at(to, away, high)], out, layer, [u, v, w, h], tone, second);
+      const show = (floor) => narrow ? ["plain"]
+        : floor === 0 ? (sells && ring === rings[0] ? shops.map((_, i) => shops[(seed + i * 3) % shops.length]) : kind.foot)
+        : floor === 1 && kind.first ? kind.first
+        : kind.rows[(seed + (kind.slab ? 0 : k)) % kind.rows.length];
       // bays with the same picture beside and above each other are one face.
-      for (let floor = 0; floor < storeys; floor++) {
-        const low = base + floor * step, high = low + step;
-        const row = narrow ? ["plain"]
-          : floor === 0 ? (sells && ring === rings[0] ? shops.map((_, i) => shops[(seed + i * 3) % shops.length]) : kind.foot)
-          : floor === 1 && kind.first ? kind.first
-          : kind.rows[(seed + (kind.slab ? 0 : k)) % kind.rows.length];
+      for (let floor = 0, next; floor < storeys; floor = next) {
+        const row = show(floor);
+        for (next = floor + 1; kind.far && next < storeys && show(next)[0] === row[0]; ) next++;
         for (let i = 0; i < count; ) {
           const layer = pick(row, i + seed);
           let j = i + 1;
           while (j < count && pick(row, j + seed) === layer) j++;
-          face((i * long) / count, (j * long) / count, low, high, layer, i, floor, j - i, 1);
+          face((i * long) / count, (j * long) / count, base + floor * step, base + next * step, layer, i, floor, j - i, next - floor);
           i = j;
         }
       }
@@ -193,7 +195,7 @@ function raise({ plan, holes = [], base, top, style = "plain", tone = [232, 222,
     });
   }
   // the roof, and a low wall around it.
-  const lift = detail || tall > 9 ? 0.7 : 0;
+  const lift = !kind.far && (detail || tall > 9) ? 0.7 : 0;
   if (lift) for (const [ax, az, bx, bz] of rings[0].map((p, k) => [...p, ...rings[0][(k + 1) % rings[0].length]])) {
     const long = Math.hypot(bx - ax, bz - az);
     if (long < 0.05) continue;
