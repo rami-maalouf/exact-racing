@@ -26,7 +26,7 @@ import survey as lands  # noqa: E402
 KEY = "interlagos"
 PLANS = Path(os.environ["INTERLAGOS"])
 OUT = lands.ROOT / "deck/survey/interlagos-city-land.bin"
-STYLES = ["suburb", "plain", "office", "terrace", "garden", "glass", "bare"]
+STYLES = ["suburb", "tower", "plain", "office", "terrace", "garden", "glass", "bare"]
 CELL, REACH, RAYS = 2.0, 2700, 2880  # metres, metres and directions of the look around
 FAR_CELL, FAR_REACH = 25.0, 8000
 EYE = 3.0  # the camera behind a car
@@ -93,8 +93,10 @@ def simple(ring, fine):
     return cv2.approxPolyDP((ring - ring[0]).astype(np.float32)[:, None], fine, True)[:, 0] + ring[0]
 
 
-def dress(tall, size, luck):
+def dress(tall, size, luck, away):
     """what kind of house it is. only its plan and its height are measured."""
+    if tall > 18 and away > 300:
+        return "tower"
     if tall > 18:
         return ("terrace", "plain", "terrace", "garden", "plain", "glass")[int(luck * 6)]
     if size > 700:
@@ -147,7 +149,7 @@ def main():
         if len(ring) < 3:
             continue
         luck = n * 7919 % 101 / 101
-        style = dress(up - low, area(ring), luck)
+        style = dress(up - low, area(ring), luck, away)
         spots = np.round(game(ring) * 10).astype(int).tolist()
         table.append([STYLES.index(style), int(n) * 31 % 97, int(away < 90), round(float(low) * 10), round(float(up) * 10), *sum(spots, [])])
     raw = json.dumps(table, separators=(",", ":")).encode()

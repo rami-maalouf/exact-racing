@@ -23,21 +23,24 @@ export const load = ({ key }, turn) =>
   ]);
 
 // tools/interlagos/city.py measured where a house stands and how high it is. the colours are those of the quarters
-// around the circuit: bare brick, cement, and paint in white, cream, ochre and here and there blue, green or pink.
-const low = [
-  [186, 112, 82], [176, 104, 76], [198, 128, 96], [168, 166, 160], [188, 184, 176], [236, 232, 222], [226, 220, 206],
-  [240, 236, 228], [222, 202, 164], [212, 178, 122], [170, 192, 204], [176, 198, 168], [218, 176, 160],
-];
-const tall = [[238, 234, 224], [228, 222, 210], [222, 210, 190], [206, 204, 200], [214, 190, 164], [198, 206, 210]];
+// around the circuit: bare brick on the small houses, cement, and paint in white, cream, ochre and here and there blue,
+// green or pink.
+const brick = [[164, 122, 100], [154, 116, 98], [176, 136, 112]],
+  low = [
+    [168, 166, 160], [188, 184, 176], [236, 232, 222], [226, 220, 206], [240, 236, 228], [214, 198, 168], [204, 178, 134],
+    [178, 192, 200], [182, 196, 176], [210, 182, 170],
+  ],
+  tall = [[238, 234, 224], [228, 222, 210], [222, 210, 190], [206, 204, 200], [214, 190, 164], [198, 206, 210]];
 
 function city({ styles, parts }) {
+  const small = styles.indexOf("suburb");
   return JSON.parse(new TextDecoder().decode(parts.houses)).map(([style, tone, detail, base, top, ...ring]) => ({
     plan: Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
     // the wall goes on into the ground, because the land has fewer corners than the survey.
     base: base / 10 - 1.5,
     top: top / 10,
     style: styles[style],
-    tone: top - base > 180 ? tall[tone % tall.length] : low[tone % low.length],
+    tone: top - base > 180 ? tall[tone % tall.length] : style === small && tone % 4 === 0 ? brick[tone % 3] : low[tone % low.length],
     detail: !!detail,
   }));
 }
