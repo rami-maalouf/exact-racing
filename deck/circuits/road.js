@@ -355,12 +355,13 @@ function surface({ track, texture, land, mirror }) {
         #ifdef VEGAS
           // signs hang in the asphalt as long streaks. the ray of the eye goes on to the row of lights beyond the wall,
           // and the grain spreads it up and down much more than to the sides.
+          lit*=.8;
           vec3 look=normalize(world-cameraPosition);
           vec2 way=vec2(dot(look.xz,right),dot(look.xz,vec2(right.y,-right.x)));
           float on=min((28.-d*sign(way.x))/max(abs(way.x),.04),240.);
           vec3 glow=texture2D(mirror,vec2((s+way.y*on)/lap,way.x<0.?.25:.75)).rgb;
           float low=pow(1.-abs(look.y),7.)*smoothstep(.015,.09,abs(way.x));
-          lit+=glow*glow*low*(.10+.5*polish)*(.75+.5*rubber)*(.6+.4*rock.z)*1.6;
+          lit+=glow*low*(.7+.6*rubber)*(.5+.5*rock.z)*.42;
         #endif
         gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>

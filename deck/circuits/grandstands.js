@@ -40,7 +40,7 @@ function roof(ctx, p, length, depth, level, type) {
   }
 }
 
-function bleacher(ctx, people, p) {
+export function bleacher(ctx, people, p) {
   // p is the front edge of a level bank, looking into the direction of travel.
   const { block, beam, clear, random } = ctx;
   const { length, depth, rows: count, first: height, seats: style } = p;

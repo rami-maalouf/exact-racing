@@ -1,12 +1,23 @@
+import { crowd, loadCrowd } from "../../crowd.js";
+import { bleacher } from "../grandstands.js";
+import { local } from "../kit.js";
+import { audience } from "../people.js";
 import { land, palms, roofs } from "./ground.js";
 import { hotels } from "./hotels.js";
 import { landmarks } from "./landmarks.js";
 import { mirror, screens, strip } from "./signs.js";
 
-export const load = async () => [];
+export const load = () => loadCrowd();
 
-export async function build(ctx) {
-  const { texture, turn } = ctx,
+// the stands of the race: the middle of each on the lap, its side, metres from the wall, length and rows. where they
+// stand follows the seating plan of 2026, and their size is an estimate. deck/sound/around.js knows them too.
+const stands = [
+  [-104, 1, 5, 96, 20], [8, 1, 5, 96, 20], [120, 1, 5, 96, 20], [226, 1, 5, 88, 20], [650, -1, 7, 60, 14], [1500, 1, 8, 60, 12],
+  [1700, 1, 8, 90, 14], [1810, 1, 9, 70, 14], [2330, -1, 8, 70, 12], [2420, -1, 8, 80, 12], [3110, 1, 8, 56, 10], [5420, 1, 8, 60, 10], [5960, 1, 7, 60, 14],
+];
+
+export async function build(ctx, bodies) {
+  const { scene, texture, track, turn } = ctx,
     above = roofs(texture);
   land(ctx, above);
   await turn();
@@ -18,6 +29,13 @@ export async function build(ctx) {
   strip(ctx, wall);
   landmarks(ctx, wall);
   wall.finish();
+  const people = audience(ctx, bodies);
+  for (const [s, side, gap, length, rows] of stands) {
+    const p = track.at(s),
+      edge = side * ((side < 0 ? p.left : p.right).wall + gap);
+    bleacher(ctx, people, { ...p, ...local(p, edge), h: side < 0 ? p.h : p.h + Math.PI, length, rows, depth: rows * 0.85, first: 1.6, seats: "steel" });
+    await turn();
+  }
   ctx.mirror = mirror(ctx, wall.lights);
   ctx.signs = {
     text: "LAS VEGAS",
@@ -34,7 +52,9 @@ export async function build(ctx) {
     approaches: [[290, -1, 150], [1570, -1, 150], [2230, 1, 100], [2715, -1, 150], [3970, 1, 200], [5170, 1, 200], [6000, -1, 150]],
     walls: [[-150, 262, 1, 0], [600, 690, -1, 1], [860, 1180, 1, 2], [1280, 1540, -1, 3], [2300, 2620, -1, 4], [3300, 3700, 1, 0], [4100, 4500, -1, 1], [4600, 5000, 1, 2], [5450, 5950, -1, 4]],
   };
-  return (time) => {
+  const watch = await crowd(scene, bodies, people.rows, turn, people.tops);
+  return (time, camera) => {
+    watch(time, camera.position);
     wall.time.value = time;
   };
 }

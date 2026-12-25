@@ -112,6 +112,11 @@ export function palms(ctx) {
       solid(at.clone().setY(at.y + h / 2 - 0.3), 0.55, h, 0.55, 0x6b5238, random() * 6, 0, 0, 480, trunk);
       const wide = 2.1 + random();
       solid(at.clone().setY(at.y + h - 0.6), wide, wide, wide, random() < 0.5 ? 0x47602a : 0x55702f, random() * 6, 0, 0, 480, fronds);
-    } else solid(at.clone().setY(at.y + h * 0.6), h * 0.8, h * 0.9, h * 0.8, 0x2c3d1b, random() * 6, 0, 0, 300, stone);
+    } else
+      for (let i = 0; i < 4; i++) {
+        const wide = h * (0.32 + 0.2 * random()),
+          to = at.clone().add(new T.Vector3((random() - 0.5) * h * 0.55, h * (0.45 + 0.35 * random()), (random() - 0.5) * h * 0.55));
+        solid(to, wide, wide * 0.8, wide, [0x35491f, 0x425a26, 0x2c3d1b][i % 3], random() * 6, random(), 0, 300, stone);
+      }
   }
 }

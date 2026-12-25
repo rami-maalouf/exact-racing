@@ -1,6 +1,7 @@
 import * as T from "../../three.js";
 import { light } from "../../light.js";
 import { blocks } from "./city.js";
+import { floor } from "./ground.js";
 
 // how the houses look at night. wash is the colour of the light on the walls, rooms the colour of the windows with how
 // many of them shine, and trim the line of light under the roof.
@@ -43,10 +44,10 @@ function rooms(random) {
     data = new Uint8Array(wide * wide * 4);
   for (let r = 0; r < 64; r++) {
     // on some floors nobody has drawn the curtains.
-    const floor = 0.16 + 0.3 * random() ** 2;
+    const floor = 0.13 + 0.24 * random() ** 2;
     for (let c = 0; c < 64; c++) {
       const on = random() < floor,
-        lit = on ? 70 + 185 * random() : 5 * random(),
+        lit = on ? 40 + 215 * random() ** 2 : 5 * random(),
         curtain = 0.3 + 0.7 * random();
       for (let y = 3; y < 13; y++)
         for (let x = 1; x < 15; x++) {
@@ -127,7 +128,12 @@ function facade(random, roofs) {
           colour = mix(plain, colour, max(tall, .25));
           // shops and doors fill the first floor with light.
           float shop = 1. - smoothstep(4.2, 4.8, up), bay = texture2D(panes, vec2(place.x / 9., .5) / 64. + luck).r;
-          colour = mix(colour, vec3(1., .74, .45) * (.12 + 1.5 * bay), shop * step(.5, up));
+          // posts between the panes, and over the door a sign of its own colour for each shop.
+          float unit = floor(place.x / 9.) + luck.x * 64., pane = smoothstep(.03, .06, abs(fract(place.x / 3.) - .5));
+          vec3 tint = mix(vec3(1., .85, .6), .5 + .5 * cos(6.283 * (fract(unit * .618) + vec3(0., .33, .67))), .6);
+          float board = step(abs(fract(place.x / 9.) - .5), .14 + .2 * fract(unit * .73)) * step(.45, fract(unit * .377)) * step(3.3, up) * step(up, 4.15);
+          vec3 front = mix(vec3(1., .74, .45) * (.16 + .9 * bay) * (.55 + .45 * up / 3.), wash * .6 + tint * tint * 1.2 * board, smoothstep(3.1, 3.2, up));
+          colour = mix(colour, front * (.35 + .65 * pane), shop * step(.5, up));
           float edge = max(fwidth(up), .001);
           colour += trim * max(tall, step(.6, luck.y)) * clamp((1.2 - abs(under - 1.6)) / edge + .5, 0., 1.);
         }
@@ -163,16 +169,19 @@ export function hotels(ctx, roofs, { screen }) {
   for (const { range, houses } of cells.values()) {
     const start = idx.length;
     for (const { foot, roof, corners, look } of houses) {
-      const height = roof - foot;
+      const height = roof - foot,
+        // the pattern of a wall counts from the street, also on the upper terraces.
+        up = Math.max(0, foot - floor(corners[0].x, corners[0].y)),
+        whole = up + height;
       let along = 0;
       corners.forEach((a, i) => {
         const b = corners[(i + 1) % corners.length],
           long = a.distanceTo(b),
           n = [(b.y - a.y) / long, 0, (a.x - b.x) / long];
-        const k = put(a.x, foot, a.y, n, [along, 0, height, look]);
-        put(b.x, foot, b.y, n, [along + long, 0, height, look]);
-        put(b.x, roof, b.y, n, [along + long, height, height, look]);
-        put(a.x, roof, a.y, n, [along, height, height, look]);
+        const k = put(a.x, foot, a.y, n, [along, up, whole, look]);
+        put(b.x, foot, b.y, n, [along + long, up, whole, look]);
+        put(b.x, roof, b.y, n, [along + long, whole, whole, look]);
+        put(a.x, roof, a.y, n, [along, whole, whole, look]);
         idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
         along += long;
         // a house beside the road shows a screen on each long wall that looks at it.

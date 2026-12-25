@@ -52,7 +52,7 @@ const hours = {
     depth: 500,
     exposure: 1.1,
     usual: -2.4,
-    lamps: { pitch: 42, fall: 9, stray: 0.05 },
+    lamps: { pitch: 42, fall: 12, stray: 0.05 },
   },
 };
 
