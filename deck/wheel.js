@@ -3,6 +3,7 @@ import { fittings, black, charcoal, steel, ivory } from "./cockpit-kit.js";
 
 const red = 0xf22f0b;
 const aluminium = 0x434b57;
+const thread = 0xa3230f;
 
 // grip, thumb, knuckle shells and a reinforced cuff. the wrist moves
 // with the wheel while the end of the sleeve stays near the elbow.
@@ -26,7 +27,7 @@ function glove({ box, tube }, s, x) {
     13,
     0x1d1e24,
   );
-  box([x - s * 39, 19, 13], [23, 24, 25], ivory, 10, [0, 0, -s * 0.22]);
+  box([x - s * 39, 19, 13], [23, 24, 25], 0x2b2d33, 10, [0, 0, -s * 0.22]);
   tube(
     [
       [x - s * 15, -38, 41],
@@ -157,14 +158,31 @@ function formulaWheel(p) {
   }
 }
 
+const buttons = {
+  "-1": [0x2a7ddf, 0x1c9c52, 0xe8b21c, 0xd9d8d3, 0x7b45c9, charcoal],
+  1: [red, 0xe87318, 0x17b3b8, 0xd9d8d3, 0xd64a8f, charcoal],
+};
+
 function gtWheel(p) {
-  const { box, knob, tube } = p;
+  const { box, knob, tube, part } = p;
   const hoop = [];
   for (let j = 0; j < 44; j++) {
     const angle = (2 * Math.PI * j) / 44;
     hoop.push([166 * Math.cos(angle), Math.max(-120, 147 * Math.sin(angle)), 0]);
   }
-  tube(hoop, 18, 0x1b1d22, "matte", 84, true);
+  // hands have polished the suede where they hold it and where they turn it.
+  const fresh = new T.Color(0x1c1d20), worn = new T.Color(0x45423d), suede = new T.Color();
+  tube(hoop, 18, (x, y) => {
+    const place = Math.abs(Math.atan2(y, Math.abs(x)) - 0.62);
+    return suede.lerpColors(fresh, worn, Math.max(0, 1 - place / 0.34) * (0.55 + 0.45 * Math.sin(x * 0.31 + y * 0.17)));
+  }, "matte", 132, true);
+  // the thread that closes the suede crosses over on the inside of the rim.
+  const ring = new T.CatmullRomCurve3(hoop.map((at) => new T.Vector3(...at)), true);
+  for (let i = 0; i < 150; i++) {
+    const { x, y } = ring.getPointAt(i / 150), along = ring.getTangentAt(i / 150);
+    const r = Math.hypot(x, y), angle = Math.atan2(along.y, along.x) + (i % 2 ? 0.62 : -0.62);
+    part(new T.BoxGeometry(7.4, 1.5, 1.5), [x - (11.8 * x) / r, y - (11.8 * y) / r, 14], thread, [0, 0, angle]);
+  }
   for (const i of [-1, 1]) {
     tube(
       [
@@ -177,14 +195,26 @@ function gtWheel(p) {
       black,
     );
     box([i * 92, 5, 0], [135, 52, 18], aluminium, 8, [0, 0, i * 0.04], "satin");
-    box([i * 97, 6, 8], [109, 45, 16], 0x383b43, 6, [0, 0, i * 0.04], "carbon");
-    for (let j = 0; j < 2; j++) {
-      const x = i * (72 + j * 26);
-      knob([x, 6, 17], 11, 5, steel);
-      knob([x, 6, 21], 9, 7, j ? charcoal : i === 1 ? red : 0x2a7ddf, "matte");
+    box([i * 95, 2, 8], [104, 84, 16], 0x4a4f57, 10, [0, 0, i * 0.04], "carbon");
+    // six buttons for each thumb. every one has its own colour, so that a driver finds it at speed.
+    for (let j = 0; j < 6; j++) {
+      const x = i * (69 + 31 * (j % 2)), y = 28 - 25 * (j >> 1);
+      knob([x, y, 17], 10.5, 4, 0x2b2e33, "matte");
+      knob([x, y, 20], 8.2, 7, buttons[i][j], "matte");
+      box([x, y - 12.6, 16.5], [11, 1.8, 1], ivory, 0);
     }
     box([i * 29, -74, -3], [23, 88, 21], 0x363a41, 4, [0, 0, -i * 0.31], "carbon");
     glove(p, i, i * 161);
+  }
+  // two dials for the brakes and the traction, with their marks around them.
+  box([0, -74, 6], [118, 44, 14], 0x4a4f57, 9, undefined, "carbon");
+  for (const x of [-33, 33]) {
+    knob([x, -74, 17], 14, 11, charcoal, "matte", 18);
+    box([x, -67, 23], [2.6, 12, 2], ivory, 0);
+    for (let j = -3; j <= 3; j++) {
+      const a = 0.62 * j;
+      box([x + 18.5 * Math.sin(a), -74 + 18.5 * Math.cos(a), 13.5], [1.6, 3.4, 1], j === 3 ? red : ivory, 0, [0, 0, -a]);
+    }
   }
   knob([0, 0, 0], 56, 31, charcoal);
   knob([0, 0, 16], 49, 8, aluminium);
