@@ -207,7 +207,7 @@ async function checkLightsOut(t, formula) {
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
     // allow the road car 205 m to reach 162 km/h from its standing start.
     // the first turn of las vegas comes early.
-    { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: 330 }[t.key] ?? 365,
+    { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330 }[t.key] ?? 365,
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
