@@ -111,6 +111,16 @@ pub struct Circuit {
 }
 
 impl Circuit {
+    // most bends of montreal are ten metres wide between their walls, with room for one car. nobody tries to pass there:
+    // from the braking zone on, the pilots go in single file.
+    pub fn single_file(&self, s: f32, v: f32) -> bool {
+        self.key == "montreal"
+            && (0..12).any(|k| {
+                let r = self.at(s + 0.2 * v * k as f32);
+                r.bend.abs() > 0.012 && r.half < 5.6
+            })
+    }
+
     pub const fn new(
         id: u8,
         key: &'static str,
