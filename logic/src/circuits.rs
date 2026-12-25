@@ -82,7 +82,11 @@ fn hills_change_coasting_and_vertical_load_without_steering_the_car() {
 fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     use crate::models::Model;
     let mut worst = 0.0_f32;
-    for (track, braking) in [(&SPA, 325.), (&SPIELBERG, 380.), (&SILVERSTONE, 330.)] {
+    for (track, alone, behind) in [
+        (&SPA, 325., 280.),
+        (&SPIELBERG, 380., 280.),
+        (&SILVERSTONE, 330., 230.),
+    ] {
         for model in Model::ALL {
             for trial in [false, true] {
                 let mut o = grand_prix(track.key, model == Model::Formula, trial);
@@ -93,7 +97,7 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
                 let lane = race.cars[0].offset;
                 // with rivals ahead, stop before the slipstream carries a
                 // driver who never steers into the back of one.
-                let braking = if trial { braking } else { 280. };
+                let braking = if trial { alone } else { behind };
                 let mut drift = 0.0_f32;
                 for _ in 0..60 * 14 {
                     race.advance(

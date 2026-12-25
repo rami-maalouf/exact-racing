@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # the drivers of these cars cannot brake as hard in a turn as the point mass
 # does. with this share of its grip the line keeps braking and turning apart.
 TRAIL = {"silverstone": {"vector": 0.6, "g63": 0.6}}
+# maggotts, becketts and chapel turn a car five times in 700 m. a line that changes
+# its curve more calmly costs 0.3 s a lap and leaves a driver room for an error.
+FLOW = {"silverstone": 12}
 
 
 def periodic(x, y, u):
@@ -28,7 +31,7 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars, trail=1):
+def trajectory(raw, model, cars, trail=1, flow=1):
     formula = model == "formula"
     car = cars.get(model)
     spacing, apex, margin = 4, 0.65, 1.25
@@ -119,9 +122,9 @@ def trajectory(raw, model, cars, trail=1):
     # discourage sudden curvature, steering and pedal changes at the limit.
     loss = (
         ca.sumsqr(1e2 * curve) * spacing * 0.00008
-        + ca.sumsqr(100 * delta(curve)) * 0.002 * (4 / spacing) ** 2
+        + ca.sumsqr(100 * delta(curve)) * 0.002 * flow * (4 / spacing) ** 2
     )
-    loss += ca.sumsqr(delta(lat)) * 0.08 * (4 / spacing) + ca.sumsqr(
+    loss += ca.sumsqr(delta(lat)) * 0.08 * min(flow, 8) * (4 / spacing) + ca.sumsqr(
         delta(accel)
     ) * 0.022 * (4 / spacing)
     opt.minimize(lap + loss)
@@ -160,7 +163,7 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            offset = trajectory(course["points"], model, cars, TRAIL.get(name, {}).get(model, 1))
+            offset = trajectory(course["points"], model, cars, TRAIL.get(name, {}).get(model, 1), FLOW.get(name, 1))
             output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(
