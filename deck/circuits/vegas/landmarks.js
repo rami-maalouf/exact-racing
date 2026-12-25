@@ -26,8 +26,8 @@ const shine = (time, body, options = {}) =>
     ...options,
   });
 
-// a round hall whose whole skin is a screen. four scenes follow each other: silk of light, a moon, a chequered flag in
-// the wind, and rings that run from the top to the ground.
+// a round hall whose whole skin is a screen of single lamps. three quiet scenes follow each other: slow
+// silk, a moon, and the sun behind the dunes.
 function hall({ add }, time) {
   const x = 23, z = -1398, r = 78.5;
   const ball = new T.SphereGeometry(r, 72, 40);
@@ -42,31 +42,38 @@ function hall({ add }, time) {
     vec3 scene(float i, vec3 n) {
       float turn = atan(n.z, n.x);
       if (i < .5) {
-        float v = noise(n * 2.2 + vec3(0., time * .16, 0.)) + .5 * noise(n * 4.6 - vec3(time * .2, 0., 0.));
-        float fold = pow(.5 + .5 * sin(v * 13. + n.y * 4.), 2.);
-        return mix(vec3(.02, .05, .5), mix(vec3(1., .1, .5), vec3(1., .55, .1), smoothstep(.4, 1., v)), fold) * 1.5;
+        float v = noise(n * 1.3 + vec3(0., time * .05, 0.)) + .4 * noise(n * 3.1 - vec3(time * .06, 0., 0.));
+        float fold = .5 + .5 * sin(v * 9. + n.y * 2.5);
+        return mix(vec3(.015, .03, .22), mix(vec3(.05, .3, .75), vec3(.75, .16, .5), smoothstep(.35, 1., v)), fold * fold);
       }
       if (i < 1.5) {
-        float c = cos(time * .05), s = sin(time * .05);
+        float c = cos(time * .03), s = sin(time * .03);
         vec3 q = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
         float rock = .55 * noise(q * 3.) + .3 * noise(q * 8.) + .15 * noise(q * 19.);
-        return vec3(1., .94, .82) * (.25 + 1.3 * smoothstep(.25, .8, rock));
+        return vec3(1., .94, .82) * (.12 + 1.1 * smoothstep(.25, .8, rock));
       }
-      if (i < 2.5) {
-        float wave = .16 * sin(turn * 5. + time * 1.6) + .08 * sin(turn * 9. - time * 2.1);
-        vec2 q = vec2(turn * 5.1, n.y * 4.6 + wave * 4.);
-        float edge = max(fwidth(q.x), fwidth(q.y));
-        vec2 t = smoothstep(-edge, edge, sin(q * 3.14159));
-        return vec3(1.25) * abs(t.x - t.y) * (.7 + .6 * wave) + vec3(.03, .03, .05);
+      // the sun stands low, once for each third of the way round, and the dunes drift past below it.
+      float up = n.y - .12, near = abs(fract(turn * .4775 + .5) - .5) / .4775;
+      vec3 sky = mix(vec3(1., .33, .06), mix(vec3(.55, .05, .22), vec3(.03, .02, .16), smoothstep(.3, .85, up)), smoothstep(0., .42, up));
+      float disc = length(vec2(near * .95, up - .3));
+      sky = mix(sky + vec3(.5, .2, .03) * exp(-disc * 5.), vec3(1.3, .85, .3), 1. - smoothstep(.2, .215, disc));
+      for (float k = 0.; k < 3.; k++) {
+        float ridge = .1 - .14 * k + .07 * sin(turn * (3. + k) + time * .03 * (k + 1.)) + .03 * sin(turn * 8. + k * 2.);
+        sky = mix(sky, mix(vec3(.34, .07, .1), vec3(.035, .012, .05), k * .5), 1. - smoothstep(-.012, .012, up - ridge));
       }
-      float ring = fract(n.y * 2.5 + time * .22), hue = n.y * 1.5 + time * .1;
-      return (.5 + .5 * cos(6.283 * (hue + vec3(0., .33, .67)))) * smoothstep(.0, .5, ring) * (1. - smoothstep(.7, 1., ring)) * 1.7;
+      return sky;
     }
     void main() {
+      // lamps in rings around the ball, a metre apart. each one has a single colour, and far away they melt together.
       vec3 n = normalize(spot);
-      float t = time / 11., i = floor(t);
-      vec3 colour = mix(scene(mod(i, 4.), n), scene(mod(i + 1., 4.), n), smoothstep(.86, 1., fract(t)));
-      // the pucks of light stand 20 cm apart. from the road they melt into one picture.
+      float ring = asin(clamp(n.y, -1., 1.)) * 78.5, row = floor(ring) + .5, high = row / 78.5;
+      float count = max(1., floor(493. * cos(high))), turn = atan(n.z, n.x) / 6.28319 * count, lamp = (floor(turn) + .5) / count * 6.28319;
+      float far = smoothstep(.3, .75, fwidth(ring));
+      vec3 cell = vec3(cos(high) * cos(lamp), sin(high), cos(high) * sin(lamp));
+      n = normalize(mix(cell, n, far));
+      float glow = mix(.18 + 2.1 * (1. - smoothstep(.12, .5, length(vec2(fract(turn), fract(ring)) - .5))), 1., far);
+      float t = time / 16., i = floor(t);
+      vec3 colour = mix(scene(mod(i, 3.), n), scene(mod(i + 1., 3.), n), smoothstep(.88, 1., fract(t))) * glow;
       gl_FragColor = vec4(colour * .95 * through + added, 1.);
       #include <colorspace_fragment>
     }`);
@@ -280,6 +287,9 @@ function pits(ctx, wall) {
     face(p, line, front + 1.45, 14.3, 14.7, 0, 7);
     block(p, front - 0.8, 0, 0, 0.5, 14.4, 0.5, 0xd4d6da, 0, 900);
   }
+  // the first thing that a car sees of the building after turn 17 is its end wall.
+  const end = track.at(-121.7), side = -end.left.wall - 19, floor = track.at(-97).y;
+  wall.screen(local(end, side - 23.5), local(end, side - 4), floor + 5.6, floor + 14, 8, 11, 1.4, [1, 0.3, 0.3]);
   for (let i = 0; i < 6; i++) {
     const p = track.at(-100 + i * 46), front = -p.left.wall - 17.4;
     wall.screen(local(p, front, 0, 0), local(p, front, 0, 30), p.y + 15.2, p.y + 18.6, i % 2 ? 9 : 8, 11, 1.4, [1, 0.3, 0.3]);
