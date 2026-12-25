@@ -9,7 +9,7 @@ Half grey is the usual tone of that lap. The lap is folded into rows of 1360 m w
 road and four across. The road shader in deck/circuits/road.js reads it back. Costa Aurelia is not a real place, so its
 cars wear the road where the shortest bends and the braking zones are.
 
-uv run tools/tarmac.py <folder for the photographs>
+uv run tools/tarmac.py <folder for the photographs> [spa austin ...]     without a name it makes all
 """
 
 import json
@@ -43,6 +43,14 @@ PLACES = {
         "scale": 0.680858929325,
         "move": (-1127245.709241, 4068031.513417),
         "shade": [],
+    },
+    # the frame of tools/survey.py. tone is the range that tarmac can have: deep shade is darker, a kerb or paint is brighter.
+    "interlagos": {
+        "turn": 0,
+        "scale": 1.0011925,
+        "move": (-327059.822676, 7386395.354746),
+        "shade": [(321, 333)],
+        "tone": (0.45, 1.6),
     },
 }
 
@@ -78,7 +86,15 @@ def austria(low, high):
     return places, lambda at: fetch(f"{url}/{level}/{round((at[1] + world) / side)}/{round((at[0] + world) / side)}.jpeg"), 256, side / 256, a * side - world
 
 
+def paulo(folder):
+    """the picture of the city of são paulo of 2020 at 0.1 m, cc by-sa 4.0. tools/interlagos/survey.py keeps it."""
+    sheet = np.load(folder / "air-2020.npy", mmap_mode="r")
+    return np.moveaxis(sheet, 0, -1), np.array([326440, -7378480]), 0.1
+
+
 def photograph(key, low, high, folder):
+    if key == "interlagos":
+        return paulo(folder)
     places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():
@@ -120,10 +136,13 @@ def photographed(key, points, folder):
     """the tone of the road along the lap, on a grid of ALONG by ACROSS texels per metre, from the real circuit."""
     place = PLACES[key]
     n = len(points)
-    s = np.arange(n * 2 * ALONG) / ALONG
+    # two metres from one station to the next, or a little more where the lap has an odd length.
+    way = np.diff([[points[k % n][name] for name in "xyz"] for k in range(n + 1)], axis=0)
+    lap = round(float(np.sqrt((way**2).sum(1)).sum()))
+    s = np.arange(lap * ALONG) / ALONG
     i = np.arange(-2, n + 2)
-    at = lambda name: np.interp(s, i * 2, [points[k % n][name] for k in i])
-    h = np.interp(s, np.arange(n + 1) * 2, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
+    at = lambda name: np.interp(s, i * lap / n, [points[k % n][name] for k in i])
+    h = np.interp(s, np.arange(n + 1) * lap / n, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
     half = at("half")
     cs, sn = np.cos(place["turn"]), np.sin(place["turn"])
     real = lambda x, z: np.stack(
@@ -155,6 +174,8 @@ def photographed(key, points, folder):
     odd = (light > 1.2 * usual) | (light < 0.7 * usual)
     for a, b in place["shade"]:
         odd[(s > a) & (s < b)] = True
+    dark, bright = np.median(light[inside]) * np.array(place.get("tone", (0, np.inf)))
+    odd |= (light < dark) | (light > bright)
     good = ~maximum_filter(odd, (7, 5), mode=("wrap", "nearest"))
     print(f"{good[inside].mean():.0%} of the road at {key} is visible")
     return fill(light / np.median(light[good & inside]), good)
@@ -205,11 +226,14 @@ def save(key, tone):
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1])
+    folder, names = Path(sys.argv[1]), sys.argv[2:]
     folder.mkdir(parents=True, exist_ok=True)
     survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
     for track in survey:
-        save(track["key"], photographed(track["key"], track["points"], folder))
+        if not names or track["key"] in names:
+            save(track["key"], photographed(track["key"], track["points"], folder))
+    if names and "aurelia" not in names:
+        sys.exit()
     code = """import { track } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js";
       await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
     save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))
