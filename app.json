@@ -31,6 +31,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/survey/silverstone.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/suzuka-course.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/suzuka.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/interlagos-course.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/interlagos.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/framing.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/venues.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/sound.js"}},

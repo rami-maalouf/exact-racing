@@ -49,6 +49,14 @@ PLACES = {
         "frame": ((1.217574, 0.000025, 15199409.138), (-0.000103, 1.223109, -4142839.137)),
         "shade": [(36, 46), (212, 252), (302, 326), (350, 374), (3380, 3390), (4407, 4417), (4521, 4531), (5334, 5352)],
     },
+    # the frame of tools/survey.py. tone is the range that tarmac can have: deep shade is darker, a kerb or paint is brighter.
+    "interlagos": {
+        "turn": 0,
+        "scale": 1.0011925,
+        "move": (-327059.822676, 7386395.354746),
+        "shade": [(321, 333)],
+        "tone": (0.45, 1.6),
+    },
 }
 
 
@@ -94,7 +102,15 @@ def japan(low, high):
     return places, lambda at: fetch(f"{url}/{level}/{round((at[0] + world) / side)}/{round((at[1] + world) / side)}.jpg"), 256, side / 256, a * side - world
 
 
+def paulo(folder):
+    """the picture of the city of são paulo of 2020 at 0.1 m, cc by-sa 4.0. tools/interlagos/survey.py keeps it."""
+    sheet = np.load(folder / "air-2020.npy", mmap_mode="r")
+    return np.moveaxis(sheet, 0, -1), np.array([326440, -7378480]), 0.1
+
+
 def photograph(key, low, high, folder):
+    if key == "interlagos":
+        return paulo(folder)
     places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "suzuka": japan}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():
@@ -136,10 +152,13 @@ def photographed(key, points, folder):
     """the tone of the road along the lap, on a grid of ALONG by ACROSS texels per metre, from the real circuit."""
     place = PLACES[key]
     n = len(points)
-    s = np.arange(n * 2 * ALONG) / ALONG
+    # two metres from one station to the next, or a little more where the lap has an odd length.
+    way = np.diff([[points[k % n][name] for name in "xyz"] for k in range(n + 1)], axis=0)
+    lap = round(float(np.sqrt((way**2).sum(1)).sum()))
+    s = np.arange(lap * ALONG) / ALONG
     i = np.arange(-2, n + 2)
-    at = lambda name: np.interp(s, i * 2, [points[k % n][name] for k in i])
-    h = np.interp(s, np.arange(n + 1) * 2, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
+    at = lambda name: np.interp(s, i * lap / n, [points[k % n][name] for k in i])
+    h = np.interp(s, np.arange(n + 1) * lap / n, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
     half = at("half")
     if "frame" in place:
         real = lambda x, z: np.stack([a * x + b * z + c for a, b, c in place["frame"]], -1)
@@ -174,6 +193,8 @@ def photographed(key, points, folder):
     odd = (light > 1.2 * usual) | (light < 0.7 * usual)
     for a, b in place["shade"]:
         odd[(s > a) & (s < b)] = True
+    dark, bright = np.median(light[inside]) * np.array(place.get("tone", (0, np.inf)))
+    odd |= (light < dark) | (light > bright)
     good = ~maximum_filter(odd, (7, 5), mode=("wrap", "nearest"))
     print(f"{good[inside].mean():.0%} of the road at {key} is visible")
     return fill(light / np.median(light[good & inside]), good)

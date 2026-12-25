@@ -90,6 +90,18 @@ const hours = {
     exposure: 1.05,
     usual: -2.28,
   },
+  // half past three on the day of the race of 2026. the sun stands in the west, beside the driver on the climb to
+  // the line, and the air over the big city is never quite clear.
+  interlagos: {
+    bearing: 266.8,
+    height: 38,
+    sunlight: [1.11, 0.99, 0.82],
+    haze: [0.00015, 0.00019, 0.00025],
+    floor: 740,
+    depth: 900,
+    exposure: 1.1,
+    usual: -2.27,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the

@@ -18,3 +18,6 @@ https://polyhaven.com/a/farm_field_puresky
 
 Pure skies edited by Jarod Guest. tools/sky.py takes the sun out, turns each sky
 to the bearing of the sun in the game and changes its colours.
+
+Interlagos: Kloofendal 38d Partly Cloudy by Greg Zaal
+https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky

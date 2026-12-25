@@ -7,10 +7,10 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.6, 0.53, 0.43] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.6, 0.53, 0.43], interlagos: [0.56, 0.47, 0.38] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof.
-function surface({ track, texture, land, mirror, street = { head: "", paint: "", light: "" } }) {
+function surface({ track, texture, land, mirror, paintwork, street = { head: "", paint: "", light: "" } }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -25,6 +25,8 @@ function surface({ track, texture, land, mirror, street = { head: "", paint: "",
       gravel: { value: new T.Vector3(...quarry[track.key]) },
       // the lights beside a street at night, see deck/circuits/vegas/signs.js.
       ...(mirror && { mirror: { value: mirror } }),
+      // the painted fields beside the bends, see deck/circuits/interlagos/paint.js.
+      ...(paintwork && { paintwork: { value: paintwork } }),
     },
     defines: { [track.key.toUpperCase()]: 1, PITS: track.pits.toFixed(1) },
     vertexShader: `
@@ -58,6 +60,9 @@ function surface({ track, texture, land, mirror, street = { head: "", paint: "",
       uniform vec3 gravel;
       #ifdef VEGAS
         uniform sampler2D mirror;
+      #endif
+      #ifdef INTERLAGOS
+        uniform sampler2D paintwork;
       #endif
       const vec3 white=vec3(.8,.79,.75);
       const vec3 red=vec3(.47,.024,.02);
@@ -291,6 +296,11 @@ function surface({ track, texture, land, mirror, street = { head: "", paint: "",
                 float pin=length(vec2(abs(slot-.055),abs(abs(v-.5)-.42)));
                 slab*=1.-.27*across((u-.36)*kerb,.012)-.64*(1.-smoothstep(.007,.021,pin));
               }
+            #elif defined(INTERLAGOS)
+              // the colours of the flag, with white between them.
+              slab=mix(white,green*1.25,clamp(.5-(abs(mod(s,8.)-1.)-1.)/far,0.,1.));
+              slab=mix(slab,yellow,clamp(.5-(abs(mod(s,8.)-5.)-1.)/far,0.,1.));
+              slab=mix(concrete,slab,step(.5,finish.y));
             #endif
             lit=mix(slab,concrete,.75*chip)*(.8+.2*rock.z)*(.86+.2*block+.05*rib)*(1.-.7*joint)*(1.-.6*scuff);
             lit=mix(lit,vec3(.15,.12,.08),.55*smoothstep(.72,1.,u));
@@ -345,6 +355,10 @@ function surface({ track, texture, land, mirror, street = { head: "", paint: "",
               float width=verge.x-strip.z-kerb;
               bool painted=outside<2.2&&(kerb>.2||d<0.&&width>.6)||d<0.&&s>5394.&&s<5498.;
               runoff=painted?green:width>.6?runoff*.62:colour;
+            #elif defined(INTERLAGOS)
+              vec4 field=texture2D(paintwork,vec2(s/lap,d<0.?.25:.75));
+              runoff=mix(runoff,green,beyond(x-field.r)*beyond(field.g-x));
+              runoff=mix(runoff,vec3(.012,.1,.42),beyond(x-field.b)*beyond(field.a-x));
             #else
               runoff=green;
             #endif
@@ -539,11 +553,13 @@ const nets = {
   spielberg: (s) => s < 1510 || s > 2080,
   silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
   suzuka: (s) => s < 1510 || s > 2080,
+  interlagos: (s) => s < 700 || (s > 1290 && s < 1560) || (s > 1650 && s < 1900) || s > 3230,
 };
 const walls = {
   spa: (s) => s < 300 || (s > 517 && s < 1024),
   spielberg: (s) => s < 300,
   silverstone: (s) => s < 385 || (s > 2640 && s < 3005),
+  interlagos: (s) => s < 355 || s > 4140,
 };
 
 export async function barriers(ctx) {

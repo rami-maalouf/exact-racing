@@ -122,6 +122,19 @@ The tone of the tarmac at each circuit comes from the same aerial imagery.
 The artwork and race setup are interpretations. No certification or
 endorsement is implied.
 
+Interlagos: adapted from open data of the city of São Paulo (GeoSampa,
+Prefeitura do Município de São Paulo): the air pictures of 2020 and 2017, the
+laser survey of 2017, and the footprints and heights of the buildings. CC BY-SA
+4.0. The registry of open data of AWS lists the same laser survey under GPLv3.
+The road, the ground, the trees and the buildings that we made from them stay
+under CC BY-SA 4.0. survey/interlagos-license.txt names the files, the changes
+and the text of the licence.
+https://geosampa.prefeitura.sp.gov.br/
+https://prefeitura.sp.gov.br/web/licenciamento/w/licen%C3%A7a-para-uso-de-dados-do-geosampa
+https://registry.opendata.aws/pmsp-lidar/
+https://creativecommons.org/licenses/by-sa/4.0/
+The first line for the search of the road comes from the F1 Circuits above.
+
 The trees of the circuits are grown by a script and drawn in Blender. Their
 bark comes from the pine bark in coast/credits.txt, which also names the other
 materials. The skies are named in sky/credits.txt.

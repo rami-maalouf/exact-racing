@@ -31,22 +31,22 @@ import forest  # the kinds of trees, in the order that the game knows them
 CELL = 2  # metres between the finest corners
 NEAR = 2048  # cells along one side of the square with fine data
 STEP = 16  # fine cells between two coarse samples outside it
-REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15}  # the whole square is 2 ** n cells wide
+REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13}  # the whole square is 2 ** n cells wide
 STATION = 50  # metres of road that share one list of visible land
 BLOCK = 1500  # triangles that are drawn or left out together
 GAIN = 4  # the pictures store reflectance times this
-SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330}  # metres around the circuit in the near picture
-PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25}
+SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420}  # metres around the circuit in the near picture
+PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
-FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40)}  # bearing and height of the sun over the survey plane. a laser makes no shade
-SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43)}  # the same for the sun of the game, from deck/light.js
+FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36)}  # bearing and height of the sun over the survey plane. a laser makes no shade
+SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38)}  # the same for the sun of the game, from deck/light.js
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roofs, and it does not part one crown from the next
 STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
 DRY = {"suzuka"}  # in march the grass of japan is still the straw of the winter, with some green at its roots
 WINTER = (1.16, 0.99, 0.6)  # its hue in photographs of that month, greyer than the dry grass of a summer
-BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": []}  # white stems beside the road: from, to, side
+BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
@@ -59,6 +59,7 @@ LANES = {
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
     "silverstone": [(-40, 384, 24, 146.5), (2700, 2992, 21)],
     "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
+    "interlagos": [],
 }
 
 
@@ -608,7 +609,7 @@ class Land:
         seen, _, inside = self.seen_by_plane(x, z, CELL)
         dark = nd.gaussian_filter(seen.mean(-1), 1.5) < 0.8 * self.gloom
         free = shaded(np.where(self.above > 5, self.above, 0), FLIGHT[self.key]) < 2
-        close = ~np.isnan(sample(survey.grid(self.key, "tops"), self.key, x, z))
+        close = ~np.isnan(sample(survey.grid(self.key, "tops"), self.key, x, z)) & (self.key != "interlagos")
         young = nd.binary_opening(dark & alive & free & close & inside & (self.away > 6), iterations=2)
         label, _ = nd.label(nd.binary_closing(young, iterations=3))
         return (np.bincount(label.ravel()) * CELL * CELL > 600)[label] & (label > 0) & (self.above < 2.5)
@@ -625,6 +626,9 @@ class Land:
         if self.key == "silverstone":
             # the country there has hardly a needle tree.
             return infrared - red > 0.2 * (infrared + red), np.ones(x.shape, np.float32)
+        if self.key == "interlagos":
+            # the laser survey of the city names its plants, so the crowns in the file hold no roofs. no needle tree grows there.
+            return np.ones(x.shape, bool), np.ones(x.shape, np.float32)
         light = np.maximum(linear(self.photo.at(x, z, 1.5)[0]) - self.dark, 0.001).mean(-1)
         return infrared - red > 0.4 * (infrared + red), (np.log(light) + 3.2) / 0.4 + (infrared - 0.225) / 0.03
 

@@ -26,11 +26,15 @@ export const panels = {
     -47, -328, -685, -900, 1100, -1253, 1384, -1558, 1760, 1878, 1993, 2172, -2330, -2480, -2609, 2770, 2931,
     -3172, -3301, -3568, 3839, 4018, 4219, 4463, 4754, 5038, 5191, -5398, -5624,
   ],
+  // read from the map by tools/interlagos/fia.mjs.
+  interlagos: [
+    -92, -278, -553, 883, -1292, 1629, -1980, -2180, -2377, 2501, -2722, 3004, 3275, 3608, 3744, 4089,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the
-// lists above. at spa panel 01 stands just before the control line, so 06 has place 4.
-const echoes = { spa: [[3, 4], [2, 3]], vegas: [[7, 8], [10, 11], [12, 13], [17, 18]], suzuka: [[8, 9], [12, 13], [15, 16], [25, 26]] };
+// lists above. at spa panel 01 stands just before the control line, so 06 has place 4. at interlagos 01 has place 0.
+const echoes = { spa: [[3, 4], [2, 3]], vegas: [[7, 8], [10, 11], [12, 13], [17, 18]], suzuka: [[8, 9], [12, 13], [15, 16], [25, 26]], interlagos: [[14, 15], [13, 14]] };
 
 // local information only. the screen before a stopped or crashing car shows
 // yellow. the next one shows clear unless there is another incident ahead.

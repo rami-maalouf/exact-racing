@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
-import { circuits } from "../deck/track.js";
+import { circuits, position } from "../deck/track.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
 import { sites } from "../deck/circuits/sites.js";
 import { started } from "./started.mjs";
@@ -205,7 +205,7 @@ async function checkLightsOut(t, formula) {
   const run =
     t.key === "monaco"
       ? { to: 26, speed: 14 }
-      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330, suzuka: 545 }[t.key] ?? 365, speed: 45 };
+      : { to: { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: formula ? 230 : 330, suzuka: 545, interlagos: formula ? 180 : 270 }[t.key] ?? 365, speed: 45 };
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(
@@ -219,10 +219,11 @@ async function checkLightsOut(t, formula) {
     c.speed > run.speed && c.steer === 0 && c.wheel === 0,
     "straight launch at " + c.s + " m, speed " + c.speed + ", steer " + c.steer + ", rack " + c.wheel,
   );
-  // the car goes straight on, but a street before the first turn is never quite straight.
-  const from = t.at(start.cars[0].s), to = t.at(c.s);
-  const aside = (to.x - from.x) * Math.cos(from.h) + (to.z - from.z) * Math.sin(from.h);
-  assert.ok(Math.abs(c.offset - start.cars[0].offset + aside) < 1.25, "the car drifted out of its starting lane");
+  // without steering the car keeps to a straight line. the road may bend a little below it, as at interlagos.
+  const from = position(t, start.cars[0].s, start.cars[0].offset),
+    to = position(t, c.s, c.offset);
+  const aside = (to.x - from.x) * Math.cos(start.cars[0].h) + (to.z - from.z) * Math.sin(start.cars[0].h);
+  assert.ok(Math.abs(aside) < 1.25, "the car drifted " + aside.toFixed(2) + " m out of its starting lane");
   assert.equal(c.hits, 0);
   await shot(id + "-approach");
   await page.keyboard.up("w");

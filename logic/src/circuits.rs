@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{MONACO, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
+use crate::track::{INTERLAGOS, MONACO, SILVERSTONE, SPA, SPIELBERG, SUZUKA};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -22,18 +22,21 @@ fn measured_laps_close_at_the_control_line() {
         (&MONACO, [1051., 1419., 867.]),
         (&SILVERSTONE, [1823., 2464., 1604.]),
         (&SUZUKA, [2184., 2526., 1097.]),
+        (&INTERLAGOS, [1236., 1943., 1130.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
             assert_eq!(track.split(i) - start, length);
         }
     }
-    for (c, distance, start, relief) in [
-        (&SPA, 7004., 122., 102.2),
-        (&SPIELBERG, 4326., 119.7, 63.4),
-        (&MONACO, 3337., 0., 41.8),
-        (&SILVERSTONE, 5891., 134.36, 11.35),
-        (&SUZUKA, 5807., 300., 40.4),
+    for (c, distance, start, relief, camber) in [
+        (&SPA, 7004., 122., 102.2, 0.09),
+        (&SPIELBERG, 4326., 119.7, 63.4, 0.09),
+        (&MONACO, 3337., 0., 41.8, 0.09),
+        (&SILVERSTONE, 5891., 134.36, 11.35, 0.09),
+        (&SUZUKA, 5807., 300., 40.4, 0.09),
+        // the left turns at the foot of the hill lean inwards by nine degrees.
+        (&INTERLAGOS, 4309., 60., 43., 0.161),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
@@ -46,7 +49,7 @@ fn measured_laps_close_at_the_control_line() {
             measured += step;
             low = low.min(point.y);
             high = high.max(point.y);
-            assert!(point.grade.abs() < 0.16 && point.bank.abs() < 0.09);
+            assert!(point.grade.abs() < 0.16 && point.bank.abs() < camber);
             for side in [-1., 1.] {
                 let verge = point.side(side);
                 assert!(
@@ -94,6 +97,8 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         (&SPIELBERG, 380., 280.),
         (&SILVERSTONE, 330., 230.),
         (&SUZUKA, 560., 560.),
+        // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
+        (&INTERLAGOS, 280., 140.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
@@ -154,6 +159,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
         (&MONACO, 70., 55.),
         (&SILVERSTONE, 80., 65.),
         (&SUZUKA, 80., 65.),
+        (&INTERLAGOS, 80., 65.),
     ] {
         for formula in [true, false] {
             for trial in [true, false] {
@@ -213,6 +219,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
         (&MONACO, 4.),
         (&SILVERSTONE, 10.),
         (&SUZUKA, 10.),
+        (&INTERLAGOS, 10.),
     ] {
         let mut o = grand_prix(track.key, true, true);
         let mut race = Race::grid(&o);
