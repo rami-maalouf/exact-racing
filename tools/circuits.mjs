@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { circuits } from "../deck/track.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
+import { sites } from "../deck/circuits/sites.js";
 import { started } from "./started.mjs";
 
 const base = process.argv[2] || "http://127.0.0.1:8794/";
@@ -25,7 +26,7 @@ const wait = (phase) =>
   );
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, t.key === "spa" ? 21 : 16);
+  assert.equal(sites.length, { spa: 21, vegas: 21, silverstone: 17 }[t.key] ?? 16);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
@@ -205,7 +206,8 @@ async function checkLightsOut(t, formula) {
     (braking) =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
     // allow the road car 205 m to reach 162 km/h from its standing start.
-    t.key === "spa" ? (formula ? 290 : 324) : 365,
+    // the first turn of las vegas comes early.
+    { spa: formula ? 290 : 324, vegas: formula ? 280 : 300, silverstone: 330 }[t.key] ?? 365,
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
@@ -213,7 +215,10 @@ async function checkLightsOut(t, formula) {
     c.speed > 45 && c.steer === 0 && c.wheel === 0,
     "straight launch at " + c.s + " m, speed " + c.speed + ", steer " + c.steer + ", rack " + c.wheel,
   );
-  assert.ok(Math.abs(c.offset - start.cars[0].offset) < 1.25, "the car drifted out of its starting lane");
+  // the car goes straight on, but a street before the first turn is never quite straight.
+  const from = t.at(start.cars[0].s), to = t.at(c.s);
+  const aside = (to.x - from.x) * Math.cos(from.h) + (to.z - from.z) * Math.sin(from.h);
+  assert.ok(Math.abs(c.offset - start.cars[0].offset + aside) < 1.25, "the car drifted out of its starting lane");
   assert.equal(c.hits, 0);
   await shot(id + "-approach");
   await page.keyboard.up("w");
@@ -328,12 +333,15 @@ async function finish(t, formula) {
   assert.equal(await page.textContent("#record"), "");
 }
 try {
-  const [original, spa, ring] = circuits;
+  const [original, spa] = circuits,
+    last = circuits.at(-1);
+  // ONLY=vegas drives on one circuit. without it every grand prix gets its turn.
+  const chosen = circuits.slice(1).filter((t) => (process.env.ONLY ?? t.key).split(",").includes(t.key));
   await page.goto(new URL("?track=unknown", base).href);
   await started(page);
   await select(original);
   await page.keyboard.press("ArrowLeft");
-  await select(ring);
+  await select(last);
   await page.keyboard.press("ArrowRight");
   await select(original);
   await page.keyboard.press("ArrowRight");
@@ -341,15 +349,15 @@ try {
   await page.reload();
   await started(page);
   await select(spa);
-  for (const t of [spa, ring]) {
+  for (const t of chosen) {
     checkWarnings(t);
     await click("venue-" + t.key);
     await select(t);
-    await checkStand(t);
+    if (sites[t.key]) await checkStand(t);
     for (const formula of [true, false]) await checkLightsOut(t, formula);
   }
   if (process.env.FULL === "1" || process.env.FULL === "cockpit")
-    for (const t of [ring, spa]) for (const formula of [true, false]) await finish(t, formula);
+    for (const t of chosen) for (const formula of [true, false]) await finish(t, formula);
   await click("venue-aurelia");
   await select(original);
   await click("launch");
