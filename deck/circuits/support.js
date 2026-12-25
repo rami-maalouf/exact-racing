@@ -11,7 +11,7 @@ const teams = [white, 0x17476c, 0x8c1321, 0x37393d, 0xe98323, 0xa9b1b8, 0x202531
 
 // rolling-stock and workshop positions use the adjacent service yard height.
 // the trucks share the scenery's instanced meshes and never enter the race.
-function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
+export function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
   const { block, clear, random } = ctx;
   const p = { x, z, h, y: 0 };
   clear(p, spacing * count, 23);
@@ -32,7 +32,7 @@ function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
   }
 }
 
-function hall(ctx, ground, x, z, h, length, depth, height) {
+export function hall(ctx, ground, x, z, h, length, depth, height) {
   const { block, clear, facade, glass } = ctx;
   const p = { x, z, y: ground(x, z), h };
   clear(p, depth + 2, length + 2);
@@ -163,6 +163,23 @@ export function screens(ctx, ground, sites) {
   };
 }
 
+// the posts of the marshals: how far along the lap, less than nothing on the left, and the number.
+export function marshalPosts(ctx, ground, posts) {
+  const map = panel(1024, 384, (c) => {
+    c.fillStyle = "#eee9df";
+    c.fillRect(0, 0, 1024, 384);
+    c.fillStyle = "#141e26";
+    c.font = "900 35px Archivo,Arial";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    posts.forEach(([, number], i) =>
+      c.fillText("M" + number, (i % 8) * 128 + 64, Math.floor(i / 8) * 48 + 26, 118),
+    );
+  });
+  const boards = board({ map });
+  posts.forEach(([s], i) => marshalPost(ctx, ground, s, boards, i));
+}
+
 export function support(ctx, ground) {
   // approximate post locations from the event diagrams. the sign encodes side.
   const posts = ctx.spa
@@ -234,19 +251,7 @@ export function support(ctx, ground) {
         [4114, 26],
         [-4202, 27],
       ];
-  const map = panel(1024, 384, (c) => {
-    c.fillStyle = "#eee9df";
-    c.fillRect(0, 0, 1024, 384);
-    c.fillStyle = "#141e26";
-    c.font = "900 35px Archivo,Arial";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    posts.forEach(([, number], i) =>
-      c.fillText("M" + number, (i % 8) * 128 + 64, Math.floor(i / 8) * 48 + 26, 118),
-    );
-  });
-  const boards = board({ map });
-  posts.forEach(([s], i) => marshalPost(ctx, ground, s, boards, i));
+  marshalPosts(ctx, ground, posts);
   if (ctx.spa) {
     transport(ctx, ground, -20, -168, 1.03, 19);
     transport(ctx, ground, 49, -82, 1.03, 14);

@@ -111,6 +111,12 @@ pub struct Circuit {
 }
 
 impl Circuit {
+    // how far ahead a pilot watches the others. between the walls of a street nobody can leave the road, so there
+    // they have to see a car that stands from the end of a long straight.
+    pub fn sight(&self) -> f32 {
+        if self.key == "vegas" { 130. } else { 42. }
+    }
+
     pub const fn new(
         id: u8,
         key: &'static str,

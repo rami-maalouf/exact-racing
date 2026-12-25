@@ -7,10 +7,10 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], monaco: [0.5, 0.48, 0.45] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof.
-function surface({ track, texture, land, street = { head: "", paint: "", light: "" } }) {
+function surface({ track, texture, land, mirror, street = { head: "", paint: "", light: "" } }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -23,8 +23,10 @@ function surface({ track, texture, land, street = { head: "", paint: "", light: 
       lap: { value: track.length },
       turns: { value: Math.round(track.length / 82) },
       gravel: { value: new T.Vector3(...quarry[track.key]) },
+      // the lights beside a street at night, see deck/circuits/vegas/signs.js.
+      ...(mirror && { mirror: { value: mirror } }),
     },
-    defines: { [track.key.toUpperCase()]: 1 },
+    defines: { [track.key.toUpperCase()]: 1, PITS: track.pits.toFixed(1) },
     vertexShader: `
       attribute vec4 road;
       attribute vec4 shoulder;
@@ -54,6 +56,9 @@ function surface({ track, texture, land, street = { head: "", paint: "", light: 
       uniform sampler2D past;
       uniform float start,lap,turns;
       uniform vec3 gravel;
+      #ifdef VEGAS
+        uniform sampler2D mirror;
+      #endif
       const vec3 white=vec3(.8,.79,.75);
       const vec3 red=vec3(.47,.024,.02);
       const vec3 yellow=vec3(.75,.47,.02);
@@ -224,7 +229,7 @@ function surface({ track, texture, land, street = { head: "", paint: "", light: 
             colour*=1.-launch*.35;
             colour=mix(colour,yellow,along(back+2.04,.05)*step(side,.9));
           }
-          if(d>0.&&start>0.&&dist>start+150.) {
+          if(d*PITS>0.&&start>0.&&dist>start+150.) {
             float dash=1.-step(2.5,mod(s,6.));
             paint=max(paint,dash*across(edge+2.35,.065));
           }
@@ -319,13 +324,25 @@ function surface({ track, texture, land, street = { head: "", paint: "", light: 
                 float merge=14.-9.*smoothstep(434.,564.,s);
                 runoff=mix(colour,white,across(d-merge,.09));
               }
+            #elif defined(VEGAS)
+              // the streets are paved from wall to wall. the wide places behind a kerb are painted: rays of green on blue.
+              float width=verge.x-strip.z-kerb,ray=abs(fract(s/5.)-.5)*5.;
+              vec3 flag=mix(vec3(.015,.13,.42),vec3(.03,.34,.13),clamp((1.5*outside/max(width,4.)-ray)/wide+.5,0.,1.));
+              runoff=mix(colour,flag,smoothstep(4.,4.3,width)*smoothstep(1.,1.05,outside)*(1.-.35*rubber));
             #elif defined(MONACO)
               // the street goes on to the foot of the barrier.
               runoff=colour;
+            #elif defined(SILVERSTONE)
+              // plain asphalt, with a green band and a blue line behind each kerb.
+              if(kerb>.2) {
+                runoff=mix(green,runoff,smoothstep(.95,1.05,outside));
+                runoff=mix(runoff,vec3(.03,.13,.42),across(outside-1.2,.12));
+              }
+              runoff=mix(runoff,white,across(x-verge.x+.25,.07));
             #else
               runoff=green;
             #endif
-            if (start>0.&&d>0.&&dist<300.&&dist>-58.) runoff=colour;
+            if (start>0.&&d*PITS>0.&&dist<300.&&dist>-58.) runoff=colour;
             lit=mix(runoff,concrete*.6,.8*(1.-smoothstep(.35,.95,plate.z+.5*used.b-.25)))*(.8+.2*rock.z)*(.7+.3*used.b)*(1.-.5*scuff);
             polish=.3;
           } else {
@@ -350,6 +367,28 @@ function surface({ track, texture, land, street = { head: "", paint: "", light: 
         vec3 normal=normalize(up-vec3(tip.x,0.,tip.y));
         float rough=polish+unseen(dx,dy,size)*relief*relief,top=mix(1.,rock.z,min(1.,relief));
         vec3 lit=groundLight(colour,normal,rough,top,max(0.,1.+(rock.w-1.)*relief),world,reach(world,cloud));
+        #ifdef VEGAS
+          // at night the asphalt is dark, and what shines hangs in it as long streaks towards the eye: the grain spreads a
+          // mirrored light up and down much more than to the sides. so the ray of the eye goes on to the row of lights
+          // beyond the wall, and only then asks how high it is there.
+          // each mast stands over a pool of light, and the asphalt between two of them is darker.
+          lit*=mix(.22+.56*smoothstep(.25,1.,cloud),.9,.8*paint);
+          vec3 look=normalize(world-cameraPosition);
+          // the way of the road comes from a picture of the lap: between the triangles of a bend it would jump.
+          float here=s/lap+.5/1024.;
+          vec2 abeam=normalize(vec2(texture2D(mirror,vec2(here,.25)).a,texture2D(mirror,vec2(here,.75)).a));
+          vec2 way=vec2(dot(look.xz,abeam),dot(look.xz,vec2(abeam.y,-abeam.x)));
+          float hand=sign(way.x),turn=max(abs(way.x),.012),high=abs(look.y),low=pow(1.-high,6.);
+          float grain=(.55+.45*rock.z)*(.75+.5*rubber)*(1.-.6*paint);
+          float on=min(max(.1,28.-d*hand)/turn,260.),up=high*on/26.;
+          vec3 glow=texture2D(mirror,vec2((s+way.y*on)/lap,hand<0.?.25:.75)).rgb;
+          lit+=glow*glow*low*grain*exp(-up*up)*.85;
+          // the masts: one each 42 metres, first on the left and then on the right, 13.7 metres high.
+          float beside=max(.1,verge.y-1.6-d*hand)/turn,at0=hand<0.?0.:42.,there=s+way.y*beside;
+          float miss=(84.*floor((there-at0)/84.+.5)+at0-there)*turn;
+          float wide0=.35+.012*beside,rise=log(high*beside/13.7+.001);
+          lit+=vec3(1.,1.02,1.05)*low*grain*step(0.,way.y)*step(beside,420.)*exp(-miss*miss/(wide0*wide0)-rise*rise*.55)*.55;
+        #endif
         ${street.light}
         gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>
@@ -488,9 +527,23 @@ function wallTexture(padded) {
   });
 }
 
+// where a net stands on every barrier, and where the right one is the wall of the pits.
+const nets = {
+  spa: (s) => s < 1520 || (s > 2130 && s < 3440) || s > 5960,
+  spielberg: (s) => s < 1510 || s > 2080,
+  silverstone: (s) => s < 1500 || (s > 2000 && s < 3300),
+};
+const walls = {
+  spa: (s) => s < 300 || (s > 517 && s < 1024),
+  spielberg: (s) => s < 300,
+  silverstone: (s) => s < 385 || (s > 2640 && s < 3005),
+};
+
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn } = ctx;
-  const street = !!ctx.street;
+  // concrete stands round the lap of some street circuits, and a fence on the walls of all of them.
+  const concrete = track.street,
+    fenced = concrete || !!ctx.street;
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -528,19 +581,19 @@ export async function barriers(ctx) {
         r = onRoad(b, sign * next.wall);
       const lift = (origin, y) => origin.clone().addScaledVector(up, y);
       const high =
-        street ||
+        fenced ||
         s < 460 ||
         s > track.length - 250 ||
         edge.wall > 15 ||
-        (spa ? s < 1520 || (s > 2130 && s < 3440) || s > 5960 : s < 1510 || s > 2080);
-      const pits = !left && (s < 300 || s > track.length - 90 || (spa && s > 517 && s < 1024));
+        nets[track.key]?.(s);
+      const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
       const cushion = !pits && (edge.gravel > 0.5 || edge.wall > 15) && cushions[Math.floor(s / 6) % 2];
-      const top = cushion ? 1.12 : pits ? 1.17 : 0.9;
+      const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
       // continue the face down below the cut in the coarser terrain.
       quad(base, lift(q, -4), lift(r, -4), r, q);
-      const finish = cushion ? cushion.face : pits ? pit : steel;
+      const finish = cushion ? cushion.face : pits || concrete ? pit : steel;
       const length = finish === steel ? 5.4 : 6;
       quad(finish, q, r, v, u, s / length, 0, track.step / length, 1);
       quad(

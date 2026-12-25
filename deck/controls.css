@@ -133,9 +133,6 @@
   #racing .garage-tools [data-action="controls"] { width: 42px; padding: 0; }
   #racing .garage-tools [data-action="controls"] span { display: none; }
 }
-@media (min-aspect-ratio: 24/25) and (max-width: 1880px) {
-  #racing #garage .venues { position: static; transform: none; }
-}
 @media (max-width: 1280px) and (min-aspect-ratio: 24/25), (max-width: 750px) {
   #racing .garage-tools [data-action="account"] { min-height: 40px; width: 40px; padding: 0; }
   #racing .garage-tools [data-action="account"] span { display: none; }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{MONACO, SPA, SPIELBERG};
+use crate::track::{MONACO, SILVERSTONE, SPA, SPIELBERG};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -20,6 +20,7 @@ fn measured_laps_close_at_the_control_line() {
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
         (&MONACO, [1051., 1419., 867.]),
+        (&SILVERSTONE, [1823., 2464., 1604.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
@@ -30,6 +31,7 @@ fn measured_laps_close_at_the_control_line() {
         (&SPA, 7004., 122., 102.2),
         (&SPIELBERG, 4326., 119.7, 63.4),
         (&MONACO, 3337., 0., 41.8),
+        (&SILVERSTONE, 5891., 134.36, 11.35),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
@@ -85,7 +87,11 @@ fn hills_change_coasting_and_vertical_load_without_steering_the_car() {
 fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     use crate::models::Model;
     let mut worst = 0.0_f32;
-    for (track, braking) in [(&SPA, 325.), (&SPIELBERG, 380.)] {
+    for (track, alone, behind) in [
+        (&SPA, 325., 280.),
+        (&SPIELBERG, 380., 280.),
+        (&SILVERSTONE, 330., 230.),
+    ] {
         for model in Model::ALL {
             for trial in [false, true] {
                 let mut o = grand_prix(track.key, model == Model::Formula, trial);
@@ -96,7 +102,7 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
                 let lane = race.cars[0].offset;
                 // with rivals ahead, stop before the slipstream carries a
                 // driver who never steers into the back of one.
-                let braking = if trial { braking } else { 280. };
+                let braking = if trial { alone } else { behind };
                 let mut drift = 0.0_f32;
                 for _ in 0..60 * 14 {
                     race.advance(
@@ -139,7 +145,12 @@ fn the_line_respects_which_tyre_is_on_a_kerb() {
 #[test]
 fn both_cars_complete_each_session_with_six_correct_splits() {
     // the streets of monaco have no place for a high speed.
-    for (track, fast, slow) in [(&SPA, 80., 65.), (&SPIELBERG, 80., 65.), (&MONACO, 70., 55.)] {
+    for (track, fast, slow) in [
+        (&SPA, 80., 65.),
+        (&SPIELBERG, 80., 65.),
+        (&MONACO, 70., 55.),
+        (&SILVERSTONE, 80., 65.),
+    ] {
         for formula in [true, false] {
             for trial in [true, false] {
                 let o = grand_prix(track.key, formula, trial);
@@ -191,8 +202,13 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
 
 #[test]
 fn recovery_and_restarts_do_not_mix_venues_or_paths() {
-    // 10 m beside the middle is still in front of the barrier at spa and at the ring, and 4 m in monaco.
-    for (track, aside) in [(&SPA, 10.), (&SPIELBERG, 10.), (&MONACO, 4.)] {
+    // 10 m beside the middle is still in front of the barrier on a permanent circuit, and 4 m in monaco.
+    for (track, aside) in [
+        (&SPA, 10.),
+        (&SPIELBERG, 10.),
+        (&MONACO, 4.),
+        (&SILVERSTONE, 10.),
+    ] {
         let mut o = grand_prix(track.key, true, true);
         let mut race = Race::grid(&o);
         o.automatic = false;

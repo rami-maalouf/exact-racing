@@ -83,13 +83,13 @@ function makeTrack() {
 
 // all side offsets are positive distances measured from the centre.
 function verge(profile, s, half, bend, room = 1.7) {
-  const { walls, kerbs, runoff } = profile;
+  const { walls, kerbs, runoff, closest = room } = profile;
   const j = walls.findIndex(([station]) => station > s);
   const [start, a] = walls[j - 1],
     [end, b] = walls[j];
   const f = (s - start) / (end - start);
   // clip the inside of the tightest turns before adjacent normals intersect.
-  const wall = Math.max(half + room, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
+  const wall = Math.max(half + closest, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
   const slab = kerbs.find(([from, to]) => s >= from && s < to);
   const kerb = slab ? (slab[2] ?? 1.25) : 0;
   let rise = slab ? (slab[3] ?? 0.052) : 0;
@@ -153,8 +153,10 @@ function course(data, points, step) {
       right: side(a.right, b.right, t),
     };
   }
-  const { key, name, country, start, corners, sectors, room } = data;
-  return { points, at, step, length, key, name, country, start, corners, sectors, room };
+  // the pits lie to the right of the road, or to the left at -1. concrete stands round the lap of a street circuit.
+  // room is the least space between the road and a barrier, where a circuit has less than the others.
+  const { key, name, country, start, corners, sectors, room, pits = 1, street = false } = data;
+  return { points, at, step, length, key, name, country, start, corners, sectors, room, pits, street };
 }
 
 export const track = makeTrack();
@@ -172,6 +174,7 @@ export const circuits = [
         bank: values[i + 4] / 10000,
       });
     }
+    // an odd official length needs a step beside two metres.
     return course(data, points, data.length ? data.length / points.length : 2);
   }),
 ];

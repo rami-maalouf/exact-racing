@@ -9,7 +9,7 @@ Half grey is the usual tone of that lap. The lap is folded into rows of 1360 m w
 road and four across. The road shader in deck/circuits/road.js reads it back. Costa Aurelia is not a real place, so its
 cars wear the road where the shortest bends and the braking zones are.
 
-uv run tools/tarmac.py <folder for the photographs>
+uv run tools/tarmac.py <folder for the photographs> [spa spielberg silverstone aurelia]
 """
 
 import json
@@ -208,8 +208,20 @@ if __name__ == "__main__":
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
     survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
+    wanted = sys.argv[2:] or [track["key"] for track in survey] + ["aurelia"]
     for track in survey:
-        save(track["key"], photographed(track["key"], track["points"], folder))
+        if track["key"] not in wanted:
+            continue
+        if track["key"] in PLACES:
+            save(track["key"], photographed(track["key"], track["points"], folder))
+            continue
+        # no open photograph shows the road of today: silverstone got a new surface after the laser survey of 2019.
+        code = f"""import {{ lines }} from "./deck/survey/apex/{track["key"]}.js";
+          const paths = Object.values(lines).filter(Array.isArray);
+          await Bun.write(Bun.stdout, JSON.stringify(paths[0].map((_, i) => paths.reduce((sum, p) => sum + p[i], 0) / paths.length)))"""
+        line = json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
+        save(track["key"], driven([{**p, "line": v} for p, v in zip(track["points"], line)]))
     code = """import { track } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js";
       await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
-    save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))
+    if "aurelia" in wanted:
+        save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))

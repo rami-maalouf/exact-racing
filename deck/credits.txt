@@ -35,7 +35,7 @@ SOFTWARE.
 
 Circuit data and scenery
 
-The Spa-Francorchamps, Red Bull Ring and Monaco courses use adapted, reprojected
+The Spa-Francorchamps, Red Bull Ring, Las Vegas and Monaco courses use adapted, reprojected
 and remeasured centre lines from Tomislav Bacinger's F1 Circuits.
 Copyright (c) 2019-2025 Tomislav Bacinger. See survey/geometry-license.txt.
 https://github.com/bacinger/f1-circuits
@@ -65,11 +65,39 @@ delegation do not incur any liability for any use of the Copernicus
 WorldDEM-30.
 https://doi.org/10.5270/ESA-c5d3d65
 
+Las Vegas: laser points and ground heights of 2022 from the U.S. Geological
+Survey, 3D Elevation Program (NV_ClarkCo_2_B22, NV_ClarkCounty_B22), and
+aerial pictures of 2022 and 2024 from the USDA, National Agriculture Imagery
+Program. Both are in the public domain. We cut the buildings and trees out
+of the points and made the ground colours from the pictures.
+https://www.usgs.gov/3d-elevation-program
+https://naip-usdaonline.hub.arcgis.com/
+
 Monaco: IGN France, LiDAR HD, BD TOPO and BD ORTHO, under the Licence Ouverte
 2.0 (Etalab). We measured the streets, the heights, the houses and the trees,
 and took the trees and the shade out of the picture of the ground.
 https://geoservices.ign.fr/
 https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+Silverstone: the route starts from the same F1 Circuits. Contains public
+sector information licensed under the Open Government Licence v3.0:
+Environment Agency, National LIDAR Programme 2019 (heights, brightness and
+points) and Vegetation Object Model. © Environment Agency copyright and/or
+database right 2019. All rights reserved.
+OS Terrain 50 and OS OpenMap Local. Contains OS data © Crown copyright and
+database right 2026.
+https://environment.data.gov.uk/survey
+https://osdatahub.os.uk/downloads/open
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+The colours of the ground come from the Sentinel-2 picture of ESA WorldCover.
+The hotel with its bridge, the car parks and the campsites come from
+© OpenStreetMap contributors. They stand in a file of their own,
+survey/silverstone-map.js, which is available under the Open Database License.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+We traced the edges of the road, the kerbs, walls, roofs and trees in the
+laser data. The rows and the inside of the stands, the storeys of the pit
+building and the size of the stand at Stowe are estimates.
 
 Geodata from SPW, GIS Steiermark, basemap.at and ESA WorldCover are used
 under CC BY 4.0.

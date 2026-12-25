@@ -183,7 +183,7 @@ function chalet(ctx, ground, x, z, h, width, depth, height) {
   block(p, -width / 4, 0, height + 0.7, 1.18, width * 0.16 + 1, 1.21, 0x886556);
 }
 
-function eventVillage(ctx, ground, x, z, h, count) {
+export function eventVillage(ctx, ground, x, z, h, count) {
   const { block, clear, random } = ctx;
   const size = 7.5;
   const p = { x, z, y: ground(x, z), h };

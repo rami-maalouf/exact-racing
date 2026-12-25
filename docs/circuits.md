@@ -1,8 +1,8 @@
 # The Grand Prix circuits
 
-Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) or [Monaco](http://127.0.0.1:8794/?track=monaco) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
+Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas) or [Monaco](http://127.0.0.1:8794/?track=monaco) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
 
-In a four-car race, hold your starting lane until there is space to move across. All three circuits open with a right-hand turn, so the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
+In a four-car race, hold your starting lane until there is space to move across. Every circuit except Las Vegas opens with a right-hand turn, so there the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
 
 ## Spa-Francorchamps
 
@@ -31,6 +31,12 @@ The [circuit's Formula 1 guide](https://www.redbullring.com/en/events-tickets/fo
 On a flying lap, look for the distance boards on the left before Turn 1. In a clear time trial the Formula demonstration driver starts braking near the 100 m board, the GT near the 150 m board. Their minimum speeds through the corner are about 128 and 92 km/h respectively. Try braking a little earlier on the first attempt. The standing start gives you a shorter run to the same corner.
 
 ![The descent toward Graz and the mountains on the far side of the valley](valley.jpg)
+
+## Las Vegas
+
+The Strip runs at night, between concrete walls. There is no gravel and no grass, so a mistake ends at a wall, most often about 2 m beyond the white line. Turn 1 is a hairpin after a very short run from the grid. Turns 5 to 9 go round the lit hall. Turn 12 opens the long straight past the hotels and the fountains: 1.9 km with two gentle bends, and the Formula demonstration driver passes 325 km/h there. It brakes for Turn 14 over the last 110 m, a GT3 over the last 250 m.
+
+The lamps are part of the light of the circuit. A [picture of the lap from above](../deck/night.js) holds how much of their light reaches each place, so a night costs the same as a day. Signs and lamps hang in the asphalt as long streaks towards the eye. The skin of the hall, the screens and the names on them are our own. No sponsor, hotel or casino appears.
 
 ## Monaco
 
@@ -67,6 +73,7 @@ The 2026 FIA competition documents set the lap lengths and start offsets. Distan
 | --- | ---: | ---: | --- | ---: |
 | [Spa, Belgium](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_visa.pdf#page=4) | 7,004 m | 122 m | 2,254 m, 5,074 m, 7,004 m | 366.6 to 468.8 m |
 | [Spielberg, Austria](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_visa.pdf#page=4) | 4,326 m | 119.7 m | 1,215 m, 2,912 m, 4,326 m | 677.5 to 741.0 m |
+| Las Vegas, United States | 6,201 m | 92 m | 1,693 m, 3,428 m, 6,201 m | 628.4 to 644.7 m |
 | [Monaco](https://www.fia.com/system/files/decision-document/2026_monaco_grand_prix_-_competition_visa.pdf) | 3,337 m | 0 m | 1,051 m, 2,470 m, 3,337 m | 1.2 to 43.0 m |
 
 ### How the road was measured
@@ -87,6 +94,16 @@ The land has the colours of aerial pictures around the circuit and of the [Senti
 
 The distance between the white lines in the game ranges from about 8.8 to 15.2 m at Spa and 11.3 to 15.0 m at Spielberg. Spa narrows noticeably on the approach to Fagnes. After the fast left at Pouhon, leave room for the car to settle before turning right.
 
+### How Las Vegas was measured
+
+The two edges of the track were read every 10 m from the [NAIP pictures](https://naip-usdaonline.hub.arcgis.com/) of May 2024. They show the painted lines, kerbs and walls of the closed part from Turn 17 to Turn 4. On the public streets they show the kerbstones, and the drawing of the FIA gives the edges between them. The plan was scaled by 0.04% to the official lap. The timing line, the start line and the sectors agree with the FIA map within 7 m.
+
+The heights come from the [USGS ground survey](https://www.usgs.gov/3d-elevation-program) of 2022 at one metre. **The heights of the pits are an estimate.** The builders raised that land after the survey. From about 120 m before the timing line to 800 m after it, the road stands on a level platform. Its height comes from public documents about the site and its walls of 16 feet.
+
+We compared the finished profile with public car positions from 82 qualifying laps. Those positions are no source of the road, and nothing in the game is made from them. Outside the pits the median difference is 0.15 m, and 95% of the lap lies within 0.37 m. At the pits the median is 0.47 m, 95% lies within 0.77 m, and the largest difference is 1.11 m.
+
+[The city tool](../tools/vegas/city.py) cuts 1,059 parts of buildings and 1,329 trees out of the laser points of 2022. Their outlines and heights are measured. Their windows, colours, signs and shop fronts are invented. The hall, the wheel, the tower and the fountains are built by hand at their measured places. The [survey tool](../tools/vegas/survey.py) fetches all of this data.
+
 ### Elevation check
 
 To check the climbs and dips, we compared the finished roads with two 2026 qualifying laps from the [OpenF1 position feed](https://openf1.org/docs/#location). The [comparison script](../tools/elevation.py) reads the positions in [decimetres](https://github.com/theOehrly/Fast-F1/blob/main/fastf1/_api.py). It aligns the horizontal coordinates by rotation and translation, preserving scale. It then compares the feed height with the road at each matched position, subtracting one constant per lap to account for the different height origins.
@@ -100,12 +117,13 @@ These figures measure agreement between two profiles. OpenF1 describes the posit
 
 ### Lap time check
 
-We used the two qualifying laps as a reference for pace too. To reproduce the game times, select **Formula**, **Time trial** and **Watch a run**. Let the car finish both laps without taking control and read the second lap. That avoids the standing start, the start offset and traffic.
+We used the qualifying laps as a reference for pace too. To reproduce the game times, select **Formula**, **Time trial** and **Watch a run**. Let the car finish both laps without taking control and read the second lap. That avoids the standing start, the start offset and traffic.
 
 | Track | 2026 pole lap | Formula demonstration, lap 2 |
 | --- | ---: | ---: |
 | Spa | [1:44.361](https://www.formula1.com/en/results/2026/races/1290/belgium/qualifying) | [1:46.667](spa-time.jpg) |
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
+| Las Vegas | 1:33.893 | 1:34.76 |
 | Monaco | 1:12.051 | 1:19.475 |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
@@ -153,7 +171,7 @@ After changing the road or verges, run `uv run tools/apex.py`, then `bun tools/t
 For a live check, run `FULL=1 bun run test:circuits` with the game open. This exercises the garage and both classes through the finish. The following checks use the same public keyboard and controller inputs as a player, with a test driver outside the game aiming for 97% of the guide speed. The controller run hides the guide.
 
 ```sh
-for track in spa spielberg; do
+for track in spa spielberg vegas; do
   TRIAL=1 bun tools/driver.mjs "http://127.0.0.1:8794/?track=$track" || exit 1
   PAD=1 TRIAL=1 bun tools/driver.mjs "http://127.0.0.1:8794/?track=$track" || exit 1
 done
