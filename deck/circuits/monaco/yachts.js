@@ -23,7 +23,7 @@ const berths = [
 // ships that lie along the outer quay.
 const ships = [[578, 2, 0.5, -0.87, 108], [611, 22, 0.52, -0.85, 118], [514, -18, 0.95, -0.3, 84], [679, -152, -0.86, 0.5, 52]];
 
-const white = [0.86, 0.86, 0.84], glass = [0.012, 0.018, 0.026], teak = [0.4, 0.26, 0.14], metal = [0.5, 0.52, 0.54];
+const white = [0.86, 0.86, 0.84], glass = [0.012, 0.018, 0.026], teak = [0.5, 0.38, 0.25], metal = [0.5, 0.52, 0.54];
 
 // a shape in parts of the length of a boat, which is one. x goes to the right, y up and -z ahead.
 function builder() {
@@ -43,7 +43,15 @@ function builder() {
     face([-w, high, back], [w, high, back], [n, high, top], [-n, high, top], roof);
   };
   // the hull from the stern to the bow: where a rib stands, half its width at the water and at the deck, and the deck.
-  const hull = (ribs, colour, band, floor = teak) => {
+  const hull = (few, colour, band, floor = teak) => {
+    // more ribs between the few that give the shape, on a smooth curve through them.
+    const ribs = [], at4 = (i) => few[Math.max(0, Math.min(few.length - 1, i))];
+    for (let i = 0; i < few.length - 1; i++)
+      for (let k = 0; k < 4; k++) {
+        const t = k / 4, [a, b, c, d] = [-1, 0, 1, 2].map((j) => at4(i + j));
+        ribs.push(b.map((v, n) => Math.max(n ? 0 : -1, v + 0.5 * t * (c[n] - a[n] + t * (2 * a[n] - 5 * v + 4 * c[n] - d[n] + t * (3 * (v - c[n]) + d[n] - a[n]))))));
+      }
+    ribs.push(few.at(-1));
     ribs.slice(1).forEach((q, i) => {
       const p = ribs[i];
       const at = ([z, w, d, y], s, t) => [s * (w + (d - w) * t), -0.01 + (y + 0.01) * t, z];
@@ -52,7 +60,8 @@ function builder() {
           const side = [at(p, s, low), at(q, s, low), at(q, s, high), at(p, s, high)];
           face(...(s > 0 ? side : side.toReversed()), tint);
         }
-      face(at(p, -1, 1), at(p, 1, 1), at(q, 1, 1), at(q, -1, 1), floor);
+      // the deck is wood behind and painted at the bow.
+      face(at(p, -1, 0.97), at(p, 1, 0.97), at(q, 1, 0.97), at(q, -1, 0.97), p[0] > -0.2 ? floor : colour);
     });
     const [z, w, d, y] = ribs[0];
     face([-w, -0.01, z], [w, -0.01, z], [d, y, z], [-d, y, z], colour);
@@ -76,7 +85,6 @@ function motor(decks) {
   const b = builder(), y = decks > 2 ? 0.062 : 0.085, step = decks > 2 ? 0.043 : 0.062;
   const w = decks > 2 ? 0.088 : 0.12;
   b.hull([[0.5, w * 0.86, w * 0.92, y * 0.8], [0.3, w * 0.96, w, y * 0.9], [0, w * 0.96, w, y], [-0.22, w * 0.7, w * 0.93, y * 1.12], [-0.38, w * 0.32, w * 0.62, y * 1.26], [-0.5, 0, 0.004, y * 1.42]], white, [0.05, 0.07, 0.12]);
-  // a dark line of ports in the hull.
   let back = 0.36, front = -0.2, wide = w * 0.86, low = y * 0.98;
   for (let k = 0; k < decks; k++) {
     const narrow = wide * (k === decks - 1 ? 0.72 : 0.6);
