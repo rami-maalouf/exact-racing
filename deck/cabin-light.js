@@ -127,7 +127,7 @@ const inside = `
   reflectedLight.directSpecular *= lit;
   irradiance *= open;
   radiance *= material.roughness < .6 ? comesIn(vSeat, inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix), .3) : open;
-  if (roofs > .5) {
+  if (underRoof > .5) {
     irradiance *= vRoom;
     radiance *= vRoom;
   }

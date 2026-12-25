@@ -81,7 +81,7 @@ export const light = {
   sunAtlas: { value: new T.Vector4() },
   skyPart: { value: new T.Vector2() },
   // one where the road goes under a roof. only there a car asks how much of the sky it sees.
-  roofs: { value: 0 },
+  underRoof: { value: 0 },
   skySoft: { value: null },
   skyPicture: { value: null },
   // what the sun adds to the sky far around it, and close to its disc.
@@ -119,7 +119,7 @@ T.ShaderChunk.light = `
   uniform vec4 sunAtlas, skyTurn, airLayer;
   uniform vec2 skyPart;
   uniform vec3 cloudTile;
-  uniform float roofs;
+  uniform float underRoof;
   uniform mat3 skyShapeA, skyShapeB, skyShapeC, lightFrame;
   #ifdef gl_FragDepthEXT
     uniform float lodShift;
@@ -157,7 +157,7 @@ T.ShaderChunk.light = `
   vec2 reach(vec3 world) { return reach(world, cloudReach(world)); }
   // the light of the sky at a car. under a roof it is the light of lamps, which is warmer.
   vec3 skyReach(vec3 world) {
-    if (roofs < .5) return vec3(1.);
+    if (underRoof < .5) return vec3(1.);
     float open = reach(world, 1.).y;
     return open * mix(vec3(1.35, 1., .66), vec3(1.), smoothstep(.45, .9, open));
   }
@@ -403,7 +403,7 @@ export function moveSky(seconds) {
 
 // the circuit's own picture of where the sun reaches the ground.
 export function bindShade({ shade, atlas, tunnel }) {
-  light.roofs.value = tunnel ? 1 : 0;
+  light.underRoof.value = tunnel ? 1 : 0;
   light.sunShade.value = shade;
   light.sunAtlas.value.copy(atlas);
 }
