@@ -92,7 +92,7 @@ We used the two qualifying laps as a reference for pace too. To reproduce the ga
 | --- | ---: | ---: |
 | Spa | [1:44.361](https://www.formula1.com/en/results/2026/races/1290/belgium/qualifying) | [1:46.667](spa-time.jpg) |
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
-| Montreal | [1:12.578](https://api.openf1.org/v1/laps?session_key=11287&driver_number=63&lap_number=23) | @@TIME@@ |
+| Montreal | [1:12.578](https://api.openf1.org/v1/laps?session_key=11287&driver_number=63&lap_number=23) | 1:17.854 |
 
 The simulated lap follows the game's own grip, power and braking limits. The qualifying data never supplies steering, throttle or braking inputs. Similar overall times can still hide differences in individual corners.
 
