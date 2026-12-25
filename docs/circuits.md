@@ -161,8 +161,11 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | Las Vegas | 1:33.893 | 1:34.76 |
 | Monaco | 1:12.051 | 1:19.475 |
 | Suzuka | [1:28.778](https://api.openf1.org/v1/laps?session_key=11249&driver_number=12&lap_number=11) | 1:33.476 |
+| Interlagos | [1:27.470](https://api.openf1.org/v1/laps?session_key=11408&driver_number=1&lap_number=23) in the rain | 1:19.180 |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
+
+It rained during the qualifying of Interlagos, so its pole lap says nothing about a dry road. The fastest dry lap of that weekend was [1:10.763](https://api.openf1.org/v1/laps?session_key=11406&driver_number=12&lap_number=13), in the second practice. The demonstration is 8.4 s slower than that. The circuit also lies about 765 m above the sea, where the standard atmosphere has 93% of its density at sea level. A real car there has less drag on the climb and less downforce in the corners. The simulation uses the same air at every circuit, and we did not change a car for this one.
 
 The simulated lap follows the game's own grip, power and braking limits. The qualifying data never supplies steering, throttle or braking inputs. Similar overall times can still hide differences in individual corners.
 
