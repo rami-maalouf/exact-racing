@@ -145,6 +145,17 @@ export function warmup(renderer, target) {
     }
   }
 
+  // every change of the shader sends its pictures and its numbers again. so the materials of one shader share a place in
+  // the order of the draws: that of the first of them.
+  const places = new WeakMap();
+  function gather(material) {
+    const { currentProgram: shader } = renderer.properties.get(material);
+    if (!shader) return;
+    if (!places.has(shader)) places.set(shader, { id: material.id });
+    material.place = places.get(shader);
+    material.place.id = Math.min(material.place.id, material.id);
+  }
+
   function sketch({ group, some, fresh }) {
     if (!queue.includes(group)) return;
     sent ||= fresh;
@@ -168,7 +179,10 @@ export function warmup(renderer, target) {
     }
     set(renderer, "autoClear", false);
     on(target, () => renderer.render(group.scene, eye));
-    for (const object of some) object.layers.disable(spare);
+    for (const object of some) {
+      object.layers.disable(spare);
+      materialsOf(object).forEach(gather);
+    }
     for (const back of undo.reverse()) back();
   }
 
