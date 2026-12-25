@@ -44,7 +44,8 @@ KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 GROVE = {name: k for k, name in enumerate(forest.sets["aurelia"]["kinds"])}  # the plants of a warm country, for austin
 INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
 LAWN, STRAW = (0.91, 1.36, 0.27), (1.21, 1.03, 0.45)  # the hue of fresh and of dry grass in a photograph, at a brightness of one
-FRESH = {"austin": (0.2, 0.99, 0.5)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
+FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
+BARE = {"austin": (0.13, 0.33)}  # how dark and how light bare ground may be. the car parks of austin are pale. at most places (0.075, 0.12)
 BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "austin": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
@@ -851,7 +852,7 @@ class Land:
         bare = np.clip((ground[..., 2] / ground[..., 1] - 0.5) / 0.15, 0, 1)
         stone, _ = blurred(ground, bare > 0.5, 5 / scale)
         light = np.maximum(stone @ [0.21, 0.72, 0.07], 1e-4)
-        stone *= (np.clip(light, 0.075, 0.12) / light)[..., None]
+        stone *= (np.clip(light, *BARE.get(self.key, (0.075, 0.12))) / light)[..., None]
         ground += (stone - ground) * bare[..., None]
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(np.maximum(self.inside, 0))[..., None]
