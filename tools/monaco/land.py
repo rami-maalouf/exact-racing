@@ -55,6 +55,11 @@ PORT = [(9, -186), (62, -190), (300, -218), (420, -254), (610, -300), (720, -180
 PARK = [(714, -625), (712, -745), (745, -800), (762, -850), (780, -905), (800, -930), (850, -1000), (880, -1030), (890, -1025), (940, -955), (960, -915), (967, -880), (966, -850), (955, -820), (935, -792), (865, -742), (815, -572), (765, -580), (755, -615)]
 
 
+# a place on the escape road of the chicane, and the way from the road to the houses there.
+ESCAPE = lambert([331.1, -254.5])
+AWAY = np.array([-0.214, 0.977])
+
+
 def read(grid, step, box, xy, order=1):
     at = [(box[3] - xy[..., 1]) / step - 0.5, (xy[..., 0] - box[0]) / step - 0.5]
     return map_coordinates(grid, at, order=order, mode="nearest")
@@ -139,6 +144,9 @@ def mesh(ground, land, coarse):
     k, d = beside(points)
     over = tunnel[k] & (np.abs(d) < rows[k, 3] + 4) & (np.linalg.norm(points - rows[k, :2], axis=1) < 12)
     heights = np.where(over, np.maximum(heights, rows[k, 2] + 6.6), heights)
+    # beside the escape road of the chicane the hill begins behind the front of the house, not in the street before it.
+    foot = (np.linalg.norm(points - ESCAPE, axis=1) < 48) & (d > 0) & (d < rows[k, 3] + ROOM + 12)
+    heights = np.where(foot, np.minimum(heights, rows[k, 2]), heights)
     # a slope in the wide survey is under water where the sea begins.
     heights = np.where(heights < 0.4, -4, heights)
     faces = Delaunay(points - origin).simplices
@@ -210,6 +218,9 @@ def dress(town, top):
             limit = rows[k, 3] + ROOM + 0.9
             move = near & (np.abs(d) < limit) & ~tunnel[k]
             ring = ring + (np.where(d < 0, -limit, limit) - d)[:, None] * side[k] * move[:, None]
+            # the rows do not know the escape road of the chicane. the house on it goes back until its awnings are free.
+            if cv2.pointPolygonTest((ring - ESCAPE).astype(np.float32)[:, None], (0.0, 0.0), False) > 0:
+                ring = ring + 4.6 * AWAY
         if h["use"] == "Religieux":
             style = "bare"
         elif tall < 5:
