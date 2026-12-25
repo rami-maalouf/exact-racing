@@ -122,7 +122,7 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | --- | ---: | ---: |
 | Spa | [1:44.361](https://www.formula1.com/en/results/2026/races/1290/belgium/qualifying) | [1:46.667](spa-time.jpg) |
 | Spielberg | [1:06.113](https://www.formula1.com/en/results/2026/races/1288/austria/qualifying) | [1:08.877](spielberg-time.jpg) |
-| Las Vegas | 1:33.893 | 1:34.76 |
+| Las Vegas | 1:33.893 | 1:34.91 |
 | Monaco | 1:12.051 | 1:19.475 |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
