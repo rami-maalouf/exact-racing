@@ -1,33 +1,8 @@
 import { roadCars, vehicles } from "../deck/models.js";
 import { circuits } from "../deck/track.js";
+import { checkBarriers } from "./barriers.mjs";
 import { createHash } from "node:crypto";
 
-// test the actual outer boundaries. an otherwise valid normal offset can
-// reach across a hairpin into a different stretch of road.
-function checkBarriers({ points, key }) {
-  const segments = [];
-  for (const side of [-1, 1]) {
-    const edge = points.map((p) => {
-      const d = side * (side < 0 ? p.left : p.right).wall;
-      return { x: p.x + d * Math.cos(p.h), z: p.z + d * Math.sin(p.h) };
-    });
-    edge.forEach((a, i) => {
-      const b = edge[(i + 1) % edge.length];
-      segments.push({ a, b, lo: Math.min(a.x, b.x), hi: Math.max(a.x, b.x), i });
-    });
-  }
-  const cross = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
-  segments.sort((a, b) => a.lo - b.lo);
-  for (const [i, s] of segments.entries()) {
-    for (let j = i + 1; j < segments.length && segments[j].lo < s.hi; j++) {
-      const { a, b } = s,
-        { a: c, b: d } = segments[j];
-      if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) {
-        throw Error(`${key} barriers cross at stations ${s.i} and ${segments[j].i}`);
-      }
-    }
-  }
-}
 // only chassis and powertrain parameters affect the dry trajectory.
 const setups = roadCars.map(({ label, short, asset, city, ...physics }) => physics);
 const survey = circuits.slice(1).map(({ key, points }) => ({
