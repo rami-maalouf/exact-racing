@@ -933,7 +933,9 @@ class Land:
         inner_i, inner_j = (np.rint((v - o) / CELL).astype(int) for v, o in ((x, self.x), (z, self.z)))
         close = (inner_i >= 0) & (inner_j >= 0) & (inner_i <= NEAR) & (inner_j <= NEAR)
         shown = np.where(close, visible[np.clip(inner_j, 0, NEAR), np.clip(inner_i, 0, NEAR)], far_visible[j, i])
-        store(folder / f"{key}-far.webp", heal(colour, shown), 60)
+        # the satellite left some places out, and they are black.
+        known = nd.binary_erosion(bands[..., :3].max(-1) > 0.004, iterations=3, border_value=1)
+        store(folder / f"{key}-far.webp", heal(colour, shown & known), 60)
         return {"near": [*sitting, pixel], "far": [*self.middle.round(3), inner, outer]}
 
 
