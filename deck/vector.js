@@ -1,6 +1,8 @@
 import * as T from "./three.js";
+import { glaze } from "./lamps.js";
+import { polish } from "./polish.js";
 import { tyre } from "./tyre.js";
-import { whirl } from "./whirl.js";
+import { front, whirl } from "./whirl.js";
 
 // the decoder is bundled with three, including its wasm. the garage makes
 // no decoder request and the same models also work offline.
@@ -11,8 +13,8 @@ export function carLoader() {
 // the bumpers of the road cars hang 14 to 16 cm above the road behind the rear tyres, so nobody behind them sees a
 // tyre and the car floats. a real bumper climbs there. all of the body that lies below this line moves up to it, and
 // only the diffuser between the wheels stays low.
-export function tuck(source) {
-  const body = source.getObjectByName("Chassis"), axle = source.getObjectByName("RearR").position;
+function tuck(source, body) {
+  const axle = source.getObjectByName("RearR").position;
   const { radius, widths, slicks } = body.userData;
   if (slicks) return;
   const end = axle.z - radius, inner = Math.abs(axle.x) - widths[0] / 2, point = new T.Vector3();
@@ -29,6 +31,19 @@ export function tuck(source) {
       position.setXYZ(i, point.x, point.y, point.z);
     }
   });
+}
+
+// all that a car needs once, before its first picture. lens is the middle and the size of its left headlamp.
+export async function dress(source, lens, turn) {
+  const body = source.getObjectByName("Chassis"), rear = source.getObjectByName("RearR");
+  tuck(source, body);
+  for (const name of ["Paint", "Glass"]) await polish(body.getObjectByName(name).geometry, turn);
+  for (const name of lens ? ["Trim", "Metal", "Headlight"] : []) {
+    await turn();
+    glaze(body.getObjectByName(name).geometry, lens);
+  }
+  await turn();
+  front(rear.children.find((mesh) => mesh.material.name === "Rim"));
 }
 
 // the glb contains one shaded shell and two linked pairs of wheels.

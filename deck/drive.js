@@ -403,7 +403,7 @@ export function createView(canvas, settings) {
   function crew(id) {
     if (!crews.has(id)) {
       const task = (async () => {
-        await loadCar(id);
+        await loadCar(id, warm.turn);
         const cars = [];
         for (let i = 0; i < 4; i++) {
           await warm.turn();
