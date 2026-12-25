@@ -27,6 +27,7 @@ CACHE = Path(os.environ.get("LAND") or ROOT / "artifacts/land")
 FRAMES = {
     "spa": {"crs": 3812, "east": 763450.0428852709, "north": 627040.8718932357, "scale": 1.0015426985},
     "spielberg": {"crs": 32633, "east": 482338.54837243113, "north": 5229672.852181156, "scale": 1.002378},
+    "austin": {"crs": 26914, "east": 630781.9382081376, "north": 3334359.1513536125, "scale": 1.0028680},
 }
 WALLONIA = "https://geoservices.wallonie.be/arcgis/rest/services/"
 STYRIA = "https://gis.stmk.gv.at/arcgis/services/OGD/ALS%s_1m_UTM33N/MapServer/WCSServer?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCoverage&COVERAGE=%s_Gesamtmodell&CRS=EPSG:32633&RESPONSE_CRS=EPSG:32633&FORMAT=GeoTIFF"

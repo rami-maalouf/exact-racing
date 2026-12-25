@@ -4,9 +4,9 @@
 # ///
 """Fetch the open survey of the Austin circuit into $AUSTIN (default artifacts/austin).
 
-Pictures from the air of January 2019 and January 2021 at 0.15 m (Texas Geographic Information
-Office, CC0) and of August 2024 at 0.6 m (USDA NAIP), laser points and ground heights of 2017
-(USGS 3DEP). Everything lands in UTM zone 14 north, metres."""
+The picture from the air of January 2021 at 0.15 m (Texas Geographic Information Office, CC0) and
+the one of August 2024 at 0.6 m (USDA NAIP), laser points and ground heights of 2017 (USGS 3DEP).
+The outline of the lap (bacinger/f1-circuits, MIT) gives only the route. Everything lands in UTM zone 14 north, metres."""
 
 import os
 import sys
@@ -27,15 +27,15 @@ ZONE = 26914
 # west, south, east, north: the lap, and the land that a driver sees behind it.
 LAP = (630450, 3333750, 632700, 3335250)
 NEAR = (629450, 3332750, 633700, 3336250)
-SERVICE = "https://imagery.geographic.texas.gov/server/rest/services/StratMap/"
-STATE = {"2019": "StratMap19_NCCIR_CapArea", "2021": "StratMap21_NCCIR_CapArea_Brazos_Kerr"}
+SERVICE = "https://imagery.geographic.texas.gov/server/rest/services/StratMap/StratMap21_NCCIR_CapArea_Brazos_Kerr/ImageServer/exportImage?"
 NAIP = "https://naipeuwest.blob.core.windows.net/naip/v002/tx/2024/tx_060cm_2024/30097/m_%s_14_060_20240821.tif"
 HEIGHTS = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/TX_Central_B1_2017/TIFF/USGS_one_meter_%s_TX_Central_B1_2017.tif"
 
+OUTLINE = "https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/us-2012.geojson"
 
-def picture(year, pixel=0.15, tile=2000):
-    """the pictures of the state come from a service that cuts and turns them: red, green, blue, infrared."""
-    target = ROOT / f"air-{year}.tif"
+
+def picture(target, pixel=0.15, tile=2000):
+    """the picture of the state comes from a service that cuts and turns it: red, green, blue, infrared."""
     if target.exists():
         return
     west, south, east, north = LAP
@@ -49,7 +49,7 @@ def picture(year, pixel=0.15, tile=2000):
         x, y = west + column * pixel, north - row * pixel
         query = dict(bbox=f"{x},{y - high * pixel},{x + wide * pixel},{y}", bboxSR=ZONE, imageSR=ZONE, size=f"{wide},{high}")
         query |= dict(format="tiff", pixelType="U8", interpolation="RSP_BilinearInterpolation", f="image")
-        with MemoryFile(get(f"{SERVICE}{STATE[year]}/ImageServer/exportImage?{urlencode(query)}")) as file, file.open() as src:
+        with MemoryFile(get(f"{SERVICE}{urlencode(query)}")) as file, file.open() as src:
             return row, column, src.read()
 
     data = np.zeros((4, height, width), "u1")
@@ -62,7 +62,7 @@ def picture(year, pixel=0.15, tile=2000):
 
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
-    jobs = [lambda y=y: picture(y) for y in STATE]
+    jobs = [lambda: picture(ROOT / "air-2021.tif"), lambda: (ROOT / "us-2012.geojson").write_bytes(get(OUTLINE))]
     jobs += [lambda q=q: window(ROOT / f"air-2024-{q[-2:]}.tif", NAIP % q, NEAR) for q in ("3009751_se", "3009752_sw")]
     jobs += [lambda q=q: window(ROOT / f"ground-{q}.tif", HEIGHTS % q, NEAR) for q in ("x62y334", "x63y334")]
     # a point about every 0.4 m
