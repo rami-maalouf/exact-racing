@@ -1,4 +1,7 @@
 import * as T from "../../three.js";
+import { panel } from "../../armco.js";
+import { local } from "../kit.js";
+import { frame, pairs } from "./parts.js";
 
 // what stands on and beside the island. the plans are read from the open picture of 2018, and the heights from the
 // survey of 2023. how the fronts look between the ground and the roof is an estimate. nothing here carries a name.
@@ -87,29 +90,138 @@ function dome(ctx) {
   ctx.structure(mesh, 2400);
 }
 
-// the casino: a round house of glass behind white fins, and a dark gold block beside it.
-function casino({ block }) {
-  const p = { x: -238, y: 12.5, z: -621, h: 0 };
-  const ring = (radius, base, height, color, count, width, deep) => {
+// a wall of floors: glass between bands, with a post for every bay.
+function floors(glass, band, post, posts) {
+  const map = panel(128, 128, (c) => {
+    c.fillStyle = glass;
+    c.fillRect(0, 0, 128, 128);
+    c.fillStyle = band;
+    c.fillRect(0, 0, 128, 44);
+    c.fillStyle = post;
+    for (let i = 0; i < posts; i++) c.fillRect((i * 128) / posts, 0, posts > 2 ? 5 : 9, 128);
+  });
+  return new T.MeshLambertMaterial({ map, side: T.DoubleSide });
+}
+
+// an upright wall round some corners, with its picture repeated along it and up it.
+function wall(ctx, material, corners, foot, top, wide, high, range, lean = 0) {
+  const middle = corners.reduce((m, [x, z]) => [m[0] + x / corners.length, m[1] + z / corners.length], [0, 0]);
+  const at = ([x, z], y, f) => new T.Vector3(x + (middle[0] - x) * f, y, z + (middle[1] - z) * f);
+  for (const [a, b] of pairs([...corners, corners[0]]))
+    ctx.quad(material, at(a, foot, 0), at(b, foot, 0), at(b, top, lean), at(a, top, lean), 0, 0, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / wide), Math.max(1, Math.round((top - foot) / high)), range);
+}
+const lid = (ctx, color, [a, b, c, d = c], y, range) =>
+  ctx.quad(ctx.paint(color), ...[a, b, c, d].map(([x, z]) => new T.Vector3(x, y, z)), 0, 0, 1, 1, range);
+
+// the casino. a round house whose white fins lean out to a wide ring and back again, a white tower with a mast, a flat
+// house of two triangles beside the pool, and over the water a block of gold glass that grows narrower to its roof.
+// the plan and the heights are measured, and the parts between them follow photographs.
+function casino(ctx) {
+  const { solid } = ctx,
+    range = 2200;
+  const [cx, cz] = [-240, -606];
+  const { bar, finish } = frame(ctx);
+  const spot = (r, h, y) => new T.Vector3(cx + r * Math.sin(h), y, cz - r * Math.cos(h));
+  const fins = (count, r, foot, s, top, wide, deep) => {
     for (let i = 0; i < count; i++) {
       const h = (i / count) * 2 * Math.PI;
-      block({ ...p, x: p.x + radius * Math.cos(h), z: p.z + radius * Math.sin(h), h }, 0, 0, base, deep, height, width, color, 0, 1800);
+      bar(spot(r, h, foot), spot(s, h, top), wide, deep, white);
     }
   };
-  for (const [radius, base, height] of [[33, -2, 21], [26, 19, 7], [17, 26, 6]]) {
-    ring(radius, base, height, pane, 28, (2 * Math.PI * (radius + 1)) / 28, 2);
-    ring(radius / 2, base + height - 0.5, 0.8, 0xb9bfc0, 14, radius * 0.5, radius + 1);
+  // white fins with a dark gap as wide as they are.
+  fins(108, 28, 13, 39, 28.6, 0.62, 1.7);
+  fins(108, 39, 28.4, 29.6, 38.8, 0.66, 1.2);
+  fins(72, 29.2, 38.6, 29.25, 48.4, 0.7, 0.7);
+  for (const [r, y, tall, wide] of [[39, 28.5, 0.7, 1.4], [29.4, 38.7, 0.8, 0.9], [29.2, 43.6, 1.3, 0.7], [29.3, 48.3, 1.1, 0.8]])
+    for (let i = 0; i < 54; i++) bar(spot(r, (i / 54) * 2 * Math.PI, y), spot(r, ((i + 1) / 54) * 2 * Math.PI, y), wide, tall, white);
+  finish("fins of the casino", range);
+  const drum = (r, s, foot, top, color) => {
+    const shape = new T.CylinderGeometry(s, r, top - foot, 48);
+    const mesh = new T.Mesh(shape, new T.MeshLambertMaterial({ color }));
+    mesh.position.set(cx, (foot + top) / 2, cz);
+    ctx.structure(mesh, range);
+  };
+  drum(26.6, 37.6, 12, 28.5, 0x39464c);
+  drum(37.8, 28.4, 28.5, 38.8, 0x55626a);
+  drum(28.6, 28.6, 38.7, 48.3, 0x6b767b);
+  drum(28.9, 28.9, 48.2, 48.6, 0xc6c9c7);
+  const at = (x, y, z) => new T.Vector3(x, y, z);
+  solid(at(-242, 49.7, -604), 17, 3.6, 30, white, 0, 0, 0, range);
+  // the tower for the stairs steps down to the water.
+  solid(at(-250, 33, -576.5), 9, 42, 8, white, 0, 0, 0, range);
+  solid(at(-243.5, 31, -580), 6, 38, 12, 0xd4d7d6, 0, 0, 0, range);
+  solid(at(-257, 28, -578), 7, 31, 11, 0xd4d7d6, 0, 0, 0, range);
+  solid(at(-248, 24, -569), 13, 23, 8, white, 0, 0, 0, range);
+  solid(at(-250, 62, -577), 0.7, 18, 0.7, white, 0, 0, 0, range);
+  const offices = floors("#33424c", "#e4e6e4", "#dfe2e1", 2);
+  wall(ctx, offices, [[-262, -584], [-211, -584], [-211, -553], [-262, -553]], 9, 21.9, 5, 4.3, range);
+  lid(ctx, 0xc3c7c6, [[-262, -584], [-211, -584], [-211, -553], [-262, -553]], 21.9, range);
+  for (const [corners, foot, top] of [[[[-201, -606], [-158, -563], [-200, -565]], 9.5, 24.2], [[[-209, -672], [-211, -636], [-243, -659]], 12, 20.2]]) {
+    wall(ctx, offices, corners, foot, top - 1.2, 5, 4.3, range);
+    wall(ctx, ctx.paint(0xeceeec), corners, top - 1.2, top, 5, 2, range);
+    lid(ctx, 0xc9cccb, corners, top, range);
   }
-  ring(37.5, -1, 25, white, 56, 0.55, 5.2);
-  ring(30, 20, 11, white, 40, 0.5, 4);
-  ring(20, 27, 9, white, 28, 0.45, 3);
-  block({ x: -292, y: 12.5, z: -603, h: 0.1 }, 0, 0, -2, 40, 24, 46, 0x8a6a35, 0, 1800);
-  block({ x: -292, y: 12.5, z: -603, h: 0.1 }, 0, 0, 22, 30, 5, 36, 0x6b5530, 0, 1800);
+  solid(at(-254.5, 20.6, -552.5), 25, 23, 9, white, 0, 0, 0, range);
+  solid(at(-256, 21, -535), 8, 4.6, 28, 0xd9dcdb, 0, 0, 0, range);
+  // the golden glass stands on a dark floor over the water.
+  const gold = floors("#8a6430", "#7d5a2b", "#d8d2c0", 4);
+  const block = [[-284, -524.5], [-231, -524.5], [-231, -471.5], [-284, -471.5]];
+  wall(ctx, ctx.paint(0x232a2e), [[-279, -519], [-236, -519], [-236, -477], [-279, -477]], 7, 17, 5, 5, range);
+  wall(ctx, gold, block, 16.6, 35, 5.4, 3.7, range, 0.085);
+  wall(ctx, ctx.paint(0xe9ebe9), block, 16, 17, 5, 5, range);
+  wall(ctx, offices, [[-280, -520], [-235, -520], [-235, -476], [-280, -476]], 35, 38.6, 5, 3.6, range);
+  lid(ctx, 0xdcdfdd, [[-282, -522.5], [-233, -522.5], [-233, -473.5], [-282, -473.5]], 35.1, range);
+  lid(ctx, 0xb9bdbc, [[-280, -520], [-235, -520], [-235, -476], [-280, -476]], 38.6, range);
   // the flat white pavilion beside turn 7, with its pyramid of glass.
   const q = { x: -497, y: 14.3, z: -401, h: 0.05 };
-  block(q, 0, 0, -1, 72, 7.6, 82, white, 0, 900);
-  block(q, 0, 0, 1.2, 72.3, 2.6, 82.3, pane, 0, 900);
-  for (let i = 0; i < 8; i++) block(q, 5, 0, 6.6 + i * 1.9, 34 - i * 4.2, 1.95, 34 - i * 4.2, i % 2 ? 0x9fb0b6 : 0x8ea2aa, 0, 900);
+  ctx.block(q, 0, 0, -1, 72, 7.6, 82, white, 0, 900);
+  ctx.block(q, 0, 0, 1.2, 72.3, 2.6, 82.3, pane, 0, 900);
+  for (let i = 0; i < 8; i++) ctx.block(q, 5, 0, 6.6 + i * 1.9, 34 - i * 4.2, 1.95, 34 - i * 4.2, i % 2 ? 0x9fb0b6 : 0x8ea2aa, 0, 900);
+}
+
+// what goes over the road. the survey of 2023 has the place, the ends and the height of every beam and bridge.
+function crossings(ctx) {
+  const light = 0xc3cacb;
+  // a beam of light steel tubes for cameras and signs: station, from, to, its top and how wide it is.
+  for (const [s, from, to, top, wide] of [[870, -11.2, 9, 6.2, 0.9], [1112, -9, 8.6, 6.2, 0.9], [3428, -9.4, 11, 6.5, 2.8], [4073, -9, 23, 11, 2.8]]) {
+    const p = ctx.track.at(s),
+      { bar, lattice, finish } = frame(ctx);
+    const at = (side, along, y) => local(p, side, y, along);
+    lattice(at, from, to, 1.3, [-wide / 2, wide / 2], () => top - 1.1, () => top, 0.11, light);
+    for (let a = from; a <= to; a += 2.6) for (const y of [top - 1.1, top]) bar(at(a, -wide / 2, y), at(a, wide / 2, y), 0.07, 0.07, light);
+    for (const end of [from, to])
+      for (const side of [-wide / 2, wide / 2]) {
+        bar(at(end, side, -2), at(end, side, top), 0.16, 0.16, light);
+        bar(at(end - Math.sign(end) * 1.1, side, -2), at(end - Math.sign(end) * 1.1, side, top - 1), 0.16, 0.16, light);
+        for (let y = -0.5; y < top - 1.5; y += 1.4) bar(at(end, side, y), at(end - Math.sign(end) * 1.1, side, y + 1.4), 0.07, 0.07, light);
+      }
+    finish("beam over the road", 800);
+  }
+  // foot bridges on scaffolds: station, from, to, the floor, the top, how wide, the colour of its sides and of its edge.
+  for (const [s, from, to, floor, top, wide, side, edge] of [[483, -16, 13.5, 5.2, 7.8, 5.4, 0x5d5b54, 0x2f5fae], [2240.5, -20, 23, 4.9, 7.2, 4.6, 0xb9c6cf, 0x8b979d]]) {
+    const p = ctx.track.at(s),
+      { bar, lattice, finish } = frame(ctx);
+    const at = (a, along, y) => local(p, a, y, along);
+    const middle = (from + to) / 2,
+      long = to - from;
+    bar(at(from, 0, floor - 0.2), at(to, 0, floor - 0.2), wide, 0.4, 0x6a6c69);
+    for (const a of [-wide / 2, wide / 2]) {
+      bar(at(from, a, floor - 0.25), at(to, a, floor - 0.25), 0.14, 0.5, edge);
+      // boards close the sides, and the frame looks out above them.
+      for (let k = from; k < to - 1; k += 2.45) bar(at(k + 0.03, a, (floor + top) / 2 - 0.15), at(k + 2.42, a, (floor + top) / 2 - 0.15), 0.08, top - floor - 0.5, side);
+      lattice(at, from, to, 2.45, [a * 1.04], () => floor, () => top, 0.09, light);
+      for (const [b, c] of [[from, -9.3], [9.3, to]]) lattice(at, b, c, 1.6, [a], () => -1.5, () => floor - 0.4, 0.1, light);
+    }
+    bar(at(from, 0, top), at(to, 0, top), wide, 0.08, 0x73736d);
+    finish("foot bridge", 900);
+    if (s < 500) ctx.block(p, -10.6, -wide / 2 - 0.09, floor + 0.1, 2.6, 2.1, 0.06, 0xd9a04a, 0, 700);
+    else ctx.sign(p, middle - 1.5, -wide / 2 - 0.12, floor + 0.25, Math.min(17, long), 1.7, ctx.label("BONNE   ROUTE", "#0d5a4a", "#faf6df", 10));
+  }
+  // the flat house behind boards of wood on the way to the hairpin.
+  const p = ctx.track.at(2452.5);
+  ctx.block(p, -22, 0, -1, 24.6, 7.2, 43, 0x8d9190, 0, 800);
+  ctx.block(p, -9.55, 0, 0.3, 0.2, 5.9, 43.2, wood, 0, 800);
+  for (let y = 0.6; y < 6.1; y += 0.42) ctx.block(p, -9.42, 0, y, 0.1, 0.1, 43.2, 0x7a5636, 0, 160);
 }
 
 export function island(ctx) {
@@ -117,4 +229,5 @@ export function island(ctx) {
   bridge(ctx);
   dome(ctx);
   casino(ctx);
+  crossings(ctx);
 }

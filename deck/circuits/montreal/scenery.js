@@ -17,7 +17,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   Object.assign(ctx, { land, forest });
   ctx.signs = {
     text: "MONTREAL",
-    start: 26,
+    start: 8,
     palette: (label) => [
       label("MONTREAL", "#1b2534", "#f9f8f6", 10),
       label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
