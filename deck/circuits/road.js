@@ -346,6 +346,11 @@ function surface({ track, texture, land, paintwork }) {
             // roots, dry stalks and soil show where the grass ends.
             grass=mix(grass,vec3(.15,.112,.06)*(.45+.55*tips.g),.85-.85*smoothstep(0.,.22,rim));
             lit=grass;relief=.5;polish=.6;
+            #ifdef INTERLAGOS
+              // the old circuit and its links cross the verge. where the survey is grey lies their asphalt.
+              vec3 bare=meadow(world.xz);
+              lit=mix(lit,vec3(.15,.143,.132)*rock.z*(.6+.4*used.b),smoothstep(.62,.72,bare.b/bare.g));
+            #endif
             if(verge.w>.5) {
               lit=bedding(vec2(s,x-verge.x),rock.z*(.62+.4*used.b),lean);
               relief=1.2;
