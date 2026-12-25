@@ -377,8 +377,8 @@ export function moveSky(seconds) {
 }
 
 // the circuit's own picture of where the sun reaches the ground.
-export function bindShade({ shade, atlas, roofs = 0 }) {
-  light.roofs.value = roofs;
+export function bindShade({ shade, atlas, tunnel }) {
+  light.roofs.value = tunnel ? 1 : 0;
   light.sunShade.value = shade;
   light.sunAtlas.value.copy(atlas);
 }

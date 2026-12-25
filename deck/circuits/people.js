@@ -37,6 +37,11 @@ export function audience({ random, track, built }, set) {
     rows.push([x, foot, z, p.h + Math.PI / 2 + loose(0.3), pick(kinds), bright, sky, 0]);
   }
 
+  // a place at a fence. p looks along the road, and somebody stands there and looks to its right.
+  function wait({ x, z, h }, foot) {
+    rows.push([x, foot, z, h + Math.PI / 2 + loose(0.5), pick(random() < 0.04 ? set.fans : stand), -1, 1, 0]);
+  }
+
   // the sun below a roof between `back` and `front`, for a seat this far under it.
   function under(p, side, along, high, front, back, half) {
     const t = high / sun.y,
@@ -71,5 +76,5 @@ export function audience({ random, track, built }, set) {
       }
     return places;
   }
-  return { rows, tops: TOPS[track.key], seat, under, slope };
+  return { rows, tops: TOPS[track.key], seat, wait, under, slope };
 }

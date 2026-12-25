@@ -81,4 +81,22 @@ export function ground(ctx, { parts, cuts, near, far, pictures }) {
   });
   const patches = cuts.slice(1).map((end, k) => ({ start: cuts[k], count: end - cuts[k] }));
   ctx.spread(shape, material, patches).name = "ground";
+
+  // the height of the ground at a place: that of the nearest corner, which stands less than 3 m away beside the road.
+  const cells = new Map(), cell = (x, z) => Math.floor(x / 6) * 65536 + Math.floor(z / 6);
+  for (let i = 0; i < position.length; i += 3) {
+    const key = cell(position[i], position[i + 2]);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(i);
+  }
+  return (x, z) => {
+    let best = Infinity, high = 0;
+    for (const a of [-6, 0, 6])
+      for (const b of [-6, 0, 6])
+        for (const i of cells.get(cell(x + a, z + b)) ?? []) {
+          const away = (position[i] - x) ** 2 + (position[i + 2] - z) ** 2;
+          if (away < best) [best, high] = [away, position[i + 1]];
+        }
+    return high;
+  };
 }

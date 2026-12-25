@@ -1,8 +1,10 @@
+import { loadCrowd } from "../../crowd.js";
 import { flora, loadFlora } from "../../flora.js";
 import { blocks } from "../blocks.js";
 import { picture, shape } from "../land.js";
 import { ground } from "./ground.js";
 import { sea } from "./sea.js";
+import { garages, stand } from "./stands.js";
 import { TUNNEL, street, tunnel as tube } from "./tunnel.js";
 export { signals } from "./signals.js";
 export { TUNNEL as tunnel, street };
@@ -10,13 +12,14 @@ import { yachts } from "./yachts.js";
 
 // monaco: the town of the survey, its port and its boats.
 export async function load({ key }) {
-  const [head, near, far, plants] = await Promise.all([
+  const [head, near, far, plants, bodies] = await Promise.all([
     shape(key),
     picture(key + "-near.webp"),
     picture(key + "-far.webp"),
     loadFlora(new URL("../../aurelia/", import.meta.url)),
+    loadCrowd(),
   ]);
-  return { ...head, pictures: { near, far }, plants };
+  return { ...head, pictures: { near, far }, plants, bodies };
 }
 
 const text = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
@@ -53,20 +56,23 @@ export async function build(ctx, land) {
   const { width, height } = pictures.near.image;
   // the strip beside the road takes its colour from the same picture.
   ctx.land = { pictures, near: [near[0], near[1], 1 / width / near[2]] };
-  ground(ctx, land);
+  const high = ground(ctx, land);
   tube(ctx);
   await turn();
   const time = await sea(ctx);
   await turn();
   yachts(ctx);
   await turn();
-  const houses = text(parts.houses).map(house(styles));
+  const houses = [...text(parts.houses).map(house(styles)), ...garages(ctx)];
   await blocks(ctx, houses, { range: 0, roofs: { map: pictures.near, box: near } });
   await turn();
   const grow = await flora(scene, land.plants, [...grove(parts.trees, Object.keys(land.plants.kinds))], turn);
+  await turn();
+  const watch = await stand(ctx, land.bodies, high);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   return (seconds, { position }) => {
     time.value = calm.matches ? seconds * 0.15 : seconds;
     grow(position);
+    watch(seconds, position);
   };
 }

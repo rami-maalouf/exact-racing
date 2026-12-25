@@ -18,7 +18,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   const ctx = { ...kit(scene, track, texture), turn };
   ctx.flags = flags(ctx);
   const [{ lines }, [place, files]] = await parts;
-  scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas, roofs: place.tunnel ? 1 : 0 };
+  scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas, tunnel: place.tunnel };
   Object.assign(ctx, { lines, street: place.street, tunnel: place.tunnel });
   await turn();
   const around = await place.build(ctx, files);
