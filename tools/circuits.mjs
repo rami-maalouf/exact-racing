@@ -206,8 +206,8 @@ async function checkLightsOut(t, formula) {
     (braking) =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent).cars[0].s >= braking,
     // allow the road car 205 m to reach 162 km/h from its standing start.
-    // the start line of austin lies 296 m behind the control line.
-    { spa: formula ? 290 : 324, austin: 540 }[t.key] ?? 365,
+    // austin starts 296 m behind the control line, and at 420 m the field moves right for turn one.
+    { spa: formula ? 290 : 324, austin: formula ? 385 : 510 }[t.key] ?? 365,
   );
   const c = (await read()).cars[0];
   assert.equal(await page.locator("#lights").isVisible(), false);
