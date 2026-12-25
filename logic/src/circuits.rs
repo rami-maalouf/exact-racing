@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{SPA, SPIELBERG};
+use crate::track::{SILVERSTONE, SPA, SPIELBERG};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -19,15 +19,18 @@ fn measured_laps_close_at_the_control_line() {
     for (track, lengths) in [
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
+        (&SILVERSTONE, [1823., 2464., 1604.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
             assert_eq!(track.split(i) - start, length);
         }
     }
-    for (c, distance, start, relief) in
-        [(&SPA, 7004., 122., 102.2), (&SPIELBERG, 4326., 119.7, 63.4)]
-    {
+    for (c, distance, start, relief) in [
+        (&SPA, 7004., 122., 102.2),
+        (&SPIELBERG, 4326., 119.7, 63.4),
+        (&SILVERSTONE, 5891., 134.36, 11.35),
+    ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
         let mut measured = 0.;
@@ -79,7 +82,7 @@ fn hills_change_coasting_and_vertical_load_without_steering_the_car() {
 fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     use crate::models::Model;
     let mut worst = 0.0_f32;
-    for (track, braking) in [(&SPA, 325.), (&SPIELBERG, 380.)] {
+    for (track, braking) in [(&SPA, 325.), (&SPIELBERG, 380.), (&SILVERSTONE, 330.)] {
         for model in Model::ALL {
             for trial in [false, true] {
                 let mut o = grand_prix(track.key, model == Model::Formula, trial);
@@ -132,7 +135,7 @@ fn the_line_respects_which_tyre_is_on_a_kerb() {
 
 #[test]
 fn both_cars_complete_each_session_with_six_correct_splits() {
-    for track in [&SPA, &SPIELBERG] {
+    for track in [&SPA, &SPIELBERG, &SILVERSTONE] {
         for formula in [true, false] {
             for trial in [true, false] {
                 let o = grand_prix(track.key, formula, trial);
@@ -184,7 +187,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
 
 #[test]
 fn recovery_and_restarts_do_not_mix_venues_or_paths() {
-    for track in [&SPA, &SPIELBERG] {
+    for track in [&SPA, &SPIELBERG, &SILVERSTONE] {
         let mut o = grand_prix(track.key, true, true);
         let mut race = Race::grid(&o);
         o.automatic = false;

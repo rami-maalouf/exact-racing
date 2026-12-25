@@ -16,7 +16,9 @@ const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuf
 function driveTrial(track, car, pad, fixedTicks) {
   const game = soloGame(wasm);
   game.launch(track.key, { model: car, trial: true });
-  const decide = testDriver(track, { car, pace: 0.97, pad, paced: true });
+  // a key gives full steering or none, so maggotts and becketts need more time.
+  const pace = track.key === "silverstone" && !pad ? 0.91 : 0.97;
+  const decide = testDriver(track, { car, pace, pad, paced: true });
   const device = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 8 }, () => ({ value: 0 })) };
   game.advance(3 + 1 / 60, [0, 1]);
   let state = JSON.parse(game.frame);
@@ -79,7 +81,7 @@ describe("unassisted road car trials", () => {
     expect(exitSpeed(1)).toBeLessThan(exitSpeed(0.95));
   });
 
-  for (const key of ["spa", "spielberg"]) {
+  for (const key of ["spa", "spielberg", "silverstone"]) {
     const track = circuit(key);
     for (const { id: car } of roadCars) {
       for (const pad of [false, true]) {

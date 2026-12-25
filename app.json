@@ -23,6 +23,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/gp.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/spa.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/spielberg.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/silverstone-course.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/silverstone.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/framing.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/venues.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/sound.js"}},
