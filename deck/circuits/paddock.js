@@ -166,13 +166,14 @@ function garages(ctx, s, span, d, index, old = false) {
 const silver = (i) => (i % 2 ? 0xa2aaae : 0x7c858a);
 const ironDoor = (i) => (i % 2 ? 0x555d62 : 0x848e94);
 
-// a pit wall can stand on a level of its own.
+// a pit wall can stand on a level of its own, and to the left of the road. there it is turned round to face the race.
 export function pitBoxes(ctx, from, to, level) {
   const { track, block, random } = ctx;
   for (let i = 0, s = from; s <= to; i++, s += 22.5) {
     const p = track.at(s),
-      box = anchor(p, p.right.wall + 1.67);
+      box = anchor(p, track.pits < 0 ? -p.left.wall - 1.67 : p.right.wall + 1.67);
     if (level) box.y = level;
+    if (track.pits < 0) box.h += Math.PI;
     const tint = team[i % team.length];
     block(box, 0, 0, -0.46, 2, 1.35, 8.87, 0x373c42);
     block(box, 0, 0, 2.51, 2.76, 0.22, 9.03, ink);

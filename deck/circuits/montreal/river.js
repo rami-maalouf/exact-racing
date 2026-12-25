@@ -101,7 +101,8 @@ export async function river(ctx, grids) {
   });
   const mesh = new T.Mesh(surface(grids), material);
   mesh.matrixAutoUpdate = false;
-  mesh.name = "river";
+  // the shade tool takes the sea away by this name, so that the ground gets the light.
+  mesh.name = "sea";
   ctx.scene.add(mesh);
   return time;
 }

@@ -290,6 +290,10 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
             float rib=sin(tooth)*sharp;
             float block=fract(sin(floor(s*.5+.5)*12.99)*43758.5);
             vec3 slab=mix(coat,red,clamp(.5-(abs(mod(s,4.)-3.)-1.)/far,0.,1.));
+            #ifdef MONTREAL
+              // short blocks, about a metre each.
+              slab=mix(coat,red,clamp(.5-(abs(mod(s,2.2)-1.65)-.55)/far,0.,1.));
+            #endif
             slab=mix(concrete,slab,step(.5,finish.y));
             #ifdef SPA
               // the red outside bead caps the concrete blocks at the gravel traps.
@@ -373,6 +377,31 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
               vec4 field=texture2D(paintwork,vec2(s/lap,d<0.?.25:.75));
               runoff=mix(runoff,green,beyond(x-field.r)*beyond(field.g-x));
               runoff=mix(runoff,vec3(.012,.1,.42),beyond(x-field.b)*beyond(field.a-x));
+            #elif defined(MONTREAL)
+              // no paint beside the lap: the tarmac ends a hand behind the line. the wide places are older and paler,
+              // and new and nearly black at the hairpin. bright bars lie behind the kerbs of the slow corners.
+              float width=verge.x-strip.z-kerb;
+              runoff=width>.6?mix(runoff*.86,runoff*.42,step(2660.,s)*step(s,2790.)*step(d,0.)):colour;
+              if(kerb>.2) {
+                vec3 orange=vec3(.7,.3,.03);
+                bool bar=d<0.?s>2058.&&s<2080.||s>3929.&&s<3950.:s>3901.&&s<3918.;
+                if(bar) runoff=mix(runoff,orange,1.-beyond(outside-.95));
+                if(d<0.&&s>1240.&&s<1300.) runoff=mix(red*.8,runoff,smoothstep(.97,1.,outside/width));
+              }
+              // concrete without a joint to the wall.
+              if(d<0.?s>3214.&&s<3480.:s>2110.&&s<2419.) runoff=mix(runoff,concrete*1.1,.62);
+              // new in 2026: a blue line behind the white one where turn 2 ends, and a wide pair of them after turn 14.
+              if(d<0.?s>480.&&s<556.:s>4033.&&s<4118.) {
+                float pale=d<0.?0.:.2;
+                runoff=mix(vec3(.03,.1,.42),runoff,beyond(outside-pale-.28));
+                runoff=mix(white*.85,runoff,beyond(outside-pale));
+              }
+              // a red field with white borders parts the road from the way out of the pits.
+              if(d<0.&&s>61.&&s<190.) {
+                float field=s<120.?3.1:s<140.?mix(3.1,8.,(s-120.)/20.):s<160.?mix(8.,3.7,(s-140.)/20.):mix(3.7,0.,(s-160.)/30.);
+                runoff=mix(white*.85,runoff,beyond(outside-field));
+                runoff=mix(red*.8,runoff,beyond(outside-field+.16));
+              }
             #else
               runoff=green;
             #endif
@@ -387,6 +416,10 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
             // the mower goes up and down the road, and each way lays the blades over.
             float way=sin(rim*3.14159*floor(room/1.6)/max(1.6,room));
             grass*=1.+.11*clamp(way*1.6/max(wide,.2),-1.,1.);
+            #ifdef MONTREAL
+              // the strips along the walls are thin and full of weeds and dust.
+              grass=mix(grass,vec3(.165,.145,.095)*(.55+.6*tips.g),(.25+.6*smoothstep(.35,.7,used.b))*(1.-smoothstep(2.4,7.,room)));
+            #endif
             // roots, dry stalks and soil show where the grass ends.
             grass=mix(grass,vec3(.15,.112,.06)*(.45+.55*tips.g),.85-.85*smoothstep(0.,.22,rim));
             lit=grass;relief=.5;polish=.6;
@@ -581,7 +614,6 @@ const nets = {
       ? [[0, 608], [714, 896], [1080, 1280], [1400, 1480], [1796, 1880], [2942, 2962], [3166, 3760], [3818, 4004], [4114, 4198], [4386, 4478], [5068, 5300], [5418, 5514]]
       : [[0, 1212], [1336, 1394], [1412, 1730], [1860, 1890], [1928, 2576], [2610, 3784], [3866, 3936], [4152, 4244], [4306, 4360], [4384, 5056], [5240, 5348], [5472, 5514]]
     ).some(([from, to]) => s >= from && s < to),
-  montreal: (s) => s < 1510 || s > 2080,
 };
 const walls = {
   spa: (s) => s < 300 || (s > 517 && s < 1024),

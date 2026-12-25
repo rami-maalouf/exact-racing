@@ -44,6 +44,7 @@ NARROW = {"interlagos": 4}  # a forest roof under twice as many cells wide stays
 BARE = {"interlagos": (1.2, 0.07, 0.2), "austin": (5, 0.13, 0.33)}
 FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56)}  # bearing and height of the sun over the survey plane. a laser makes no shade
 SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28)}  # the same for the sun of the game, from deck/light.js
+THICK = {"montreal"}  # the survey saw these woods without leaves. trees between the tops close them again
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 SMALL = {"austin": 0.006}  # the least height of a free tree as a share of its distance. low bushes dot the open country of austin. at most places 0.012
 GROVE = {name: k for k, name in enumerate(forest.sets["aurelia"]["kinds"])}  # the plants of a warm country, for austin
@@ -66,7 +67,7 @@ KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 3
 MOWN = {"silverstone": 320}
 
 # the lanes of the pits as deck/circuits/paddock.js builds them: from, to, and how far the asphalt reaches from the middle of the road.
-# a lane that leads in or out is six metres wide, with a taper over a third of its length.
+# a lane that leads in or out is six metres wide, with a taper over a third of its length. less than nothing is left of the road.
 LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
@@ -74,7 +75,7 @@ LANES = {
     "silverstone": [(0, 384, 34, 146.5), (2700, 2992, 21)],
     "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
     "interlagos": [],
-    "montreal": [],
+    "montreal": [(-303, 62, -23.4)],  # on the left
 }
 
 
@@ -171,8 +172,10 @@ def sink(ground, road, lanes, x0, z0):
         at = tuple(slice(max(int(a), 0), int(b)) for a, b in zip(low[::-1], high[::-1]))
         z, x = np.mgrid[at] * CELL + np.array([z0, x0])[:, None, None]
         met = cKDTree(line[:, :2]).query(np.stack([x, z], -1))[1]
-        px, pz, y, h, bank, grade, _, right = np.moveaxis(line[met], -1, 0)
+        px, pz, y, h, bank, grade, left, right = np.moveaxis(line[met], -1, 0)
         side, ahead = (x - px) * np.cos(h) + (z - pz) * np.sin(h), (x - px) * np.sin(h) - (z - pz) * np.cos(h)
+        if reach not in ("in", "out") and reach < 0:
+            side, bank, right, reach = -side, -bank, left, -reach
         foot, way = right - 0.36, (n[met] * 2 - first) / (last - first)
         edge = reach if reach not in ("in", "out") else foot + 6.1 * np.minimum(1, 3 * (way if reach == "in" else 1 - way))
         past = np.where((met == 0) | (met == len(n) - 1), np.maximum(np.abs(ahead) - 1, 0), 0)
@@ -600,6 +603,8 @@ class Land:
         self.young = self.grown(x, z, alive)
         self.canopy = np.maximum(self.canopy, self.young * YOUNG)
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
+        if key in THICK:
+            self.fell(stands, x, z)
         ground = sink(ground, self.road, LANES[key], self.x, self.z)
         self.canopy[self.away < 2.5] = 0
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
@@ -608,6 +613,10 @@ class Land:
         self.wood = roof & (self.away > 9)
         if key in NARROW:
             self.wood = nd.binary_opening(self.wood, iterations=NARROW[key])
+        if key in THICK:
+            # a grove in a park is too small for a roof, it would stand as a dark block between its trees.
+            core = nd.distance_transform_edt(self.wood) * CELL > 26
+            self.wood &= nd.distance_transform_edt(~core) * CELL <= 26
         # metres from the edge of the forest, less than nothing outside of it.
         self.inside = (nd.distance_transform_edt(self.dense) - nd.distance_transform_edt(~self.dense)).astype(np.float32) * CELL
         self.ground, self.near = ground, (ground + np.where(self.wood, crowns * 0.72, 0)).astype(np.float32)
@@ -623,6 +632,12 @@ class Land:
         forest, _, crowns = woods(np.nan_to_num(np.clip(high - far, 0, 45)), pace / 2, 0)
         self.far = (far[row, column] - drop + nd.gaussian_filter(np.where(forest, crowns * 0.9, 0), 1)).astype(np.float32)
         self.far_kind = np.where(beyond, 3, forest).astype(np.uint8)
+
+    def fell(self, stands, x, z):
+        """no tree stands where a stand is built for the race, and none behind its last row."""
+        for p in stands:
+            along, side = np.sin(p["h"]) * (x - p["x"]) - np.cos(p["h"]) * (z - p["z"]), np.cos(p["h"]) * (x - p["x"]) + np.sin(p["h"]) * (z - p["z"])
+            self.canopy[(np.abs(along) < p["length"] / 2 + 4) & (side < 8) & (side > -p["depth"] - 6)] = 0
 
     def grown(self, x, z, alive):
         """ground that is dark and alive under the open sky is a forest that is younger than the laser survey."""
@@ -723,6 +738,9 @@ class Land:
         trees = np.stack([x[j, i], foot, z[j, i], soft[j, i], kind], 1).astype(np.float64)
         # a young forest is a close and even one. the survey has no crowns for it.
         random = np.random.default_rng(6)
+        if self.key in THICK:
+            trees = np.concatenate([trees, self.between(trees, np.where(alive & (away > 3), height, 0), leafy, random)])
+            trees = trees[self.at(self.canopy, trees[:, 0], trees[:, 2]) > 0.5]
         row, column = (np.mgrid[: NEAR * CELL : 3, : NEAR * CELL : 3] + random.uniform(-1, 1, (2, NEAR * CELL // 3 + 1, NEAR * CELL // 3 + 1))).reshape(2, -1).clip(0, NEAR * CELL - 1)
         there = self.young[(row / CELL).astype(int), (column / CELL).astype(int)]
         row, column = row[there], column[there]
@@ -936,6 +954,11 @@ class Land:
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
             ground += (np.clip(light, 0.08, 0.13)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
+        if self.key == "montreal":
+            # grass filled the places that a roof, a shade or a car hides. the open picture knows what is asphalt.
+            tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
+            light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
+            ground += (np.clip(light, 0.075, 0.12)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(np.maximum(self.inside, 0))[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)
