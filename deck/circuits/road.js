@@ -9,7 +9,8 @@ import { turf } from "./turf.js";
 // the colour of the gravel, which comes from a quarry nearby.
 const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], monaco: [0.5, 0.48, 0.45] };
 
-function surface({ track, texture, land }) {
+// a place can have a street of its own: glsl for its paint, and for the light under a roof.
+function surface({ track, texture, land, street = { head: "", paint: "", light: "" } }) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -63,6 +64,7 @@ function surface({ track, texture, land }) {
       float across(float d,float r) { return stripe(d,r,wide); }
       float along(float s,float r) { return stripe(s,r,far); }
       float beyond(float d) { return clamp(.5+d/wide,0.,1.); }
+      ${street.head}
       // a bed of gravel. rakes leave furrows along the road, the ground below has soft
       // waves, and cars that came off have ploughed through it. at holds the metres along
       // the lap and from the start of the bed. lean tips the ground along and away.
@@ -235,6 +237,7 @@ function surface({ track, texture, land }) {
             colour=mix(colour,drain,beyond(edge+.6));
           }
         #endif
+        ${street.paint}
         // paint fills the gaps between the stones and wears off where tyres cross it.
         vec3 chalk=white*(.88+.12*rock.z)*(1.12-.22*used.b*used.b)*(1.-.5*rubber);
         colour=mix(colour,chalk,paint);
@@ -347,6 +350,7 @@ function surface({ track, texture, land }) {
         vec3 normal=normalize(up-vec3(tip.x,0.,tip.y));
         float rough=polish+unseen(dx,dy,size)*relief*relief,top=mix(1.,rock.z,min(1.,relief));
         vec3 lit=groundLight(colour,normal,rough,top,max(0.,1.+(rock.w-1.)*relief),world,reach(world,cloud));
+        ${street.light}
         gl_FragColor=vec4(lit*through+added,1.);
         #include <colorspace_fragment>
       }`,
@@ -486,7 +490,7 @@ function wallTexture(padded) {
 
 export async function barriers(ctx) {
   const { track, spa, beam, quad, paint, texture, turn } = ctx;
-  const street = track.key === "monaco";
+  const street = !!ctx.street;
   const worn = (map, color = 0xffffff) =>
     weather(new T.MeshLambertMaterial({ color, map, side: T.DoubleSide }), texture("wear"));
   const steel = worn(panel(864, 144, zinc));
@@ -514,6 +518,8 @@ export async function barriers(ctx) {
     const a = p[i],
       b = p[(i + 1) % p.length],
       s = i * track.step;
+    // a tunnel has walls of its own.
+    if (ctx.tunnel && s >= ctx.tunnel[0] && s < ctx.tunnel[1]) continue;
     for (const sign of [-1, 1]) {
       const left = sign < 0;
       const edge = left ? a.left : a.right,

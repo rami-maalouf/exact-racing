@@ -108,15 +108,21 @@ def mesh(ground, land, coarse):
         points.append(edge[~tunnel])
         heights.append((rows[:, 2] + rows[:, 4] * d)[~tunnel])
     points, heights = np.concatenate(points), np.concatenate(heights)
+    # the tunnel keeps its room under the town.
+    k, d = beside(points)
+    over = tunnel[k] & (np.abs(d) < rows[k, 3] + 4) & (np.linalg.norm(points - rows[k, :2], axis=1) < 12)
+    heights = np.where(over, np.maximum(heights, rows[k, 2] + 6.6), heights)
     # a slope in the wide survey is under water where the sea begins.
     heights = np.where(heights < 0.4, -4, heights)
     faces = Delaunay(points - origin).simplices
     middle = points[faces].mean(1)
     k, d = beside(middle)
     on_road = (np.abs(d) < rows[k, 3] + ROOM + 0.4) & ~tunnel[k] & (np.linalg.norm(middle - rows[k, :2], axis=1) < 12)
+    # at both ends a triangle would hang from the street above down to the road.
+    hangs = (np.abs(d) < rows[k, 3] + 3.5) & tunnel[k] & (heights[faces].min(1) < rows[k, 2] + 5.5)
     # nobody looks at the bottom of the sea.
     drowned = (heights[faces] < -3).all(1)
-    return points, heights, faces[~on_road & ~drowned]
+    return points, heights, faces[~on_road & ~drowned & ~hangs]
 
 
 def simple(ring, slack=0.35):

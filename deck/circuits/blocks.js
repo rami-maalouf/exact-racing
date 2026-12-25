@@ -85,6 +85,8 @@ const fragmentShader = `
       float wall = smoothstep(.86, .97, mark), second = (1. - wall) * smoothstep(.62, .68, mark);
       float lamp = 1. - smoothstep(.06, .11, abs(mark - .25)), glass = 1. - smoothstep(.05, .16, mark);
       vec2 which = floor(coord);
+      // behind most panes hangs a curtain, and a room is never black.
+      colours = mix(colours, vec3(.13, .135, .14) * (.45 + 1.1 * dice(vec3(which, house + 9.))), glass * .7);
       colours *= mix(vec3(1.), paint, wall);
       colours *= mix(vec3(1.), seconds[int(house) & 7] * 1.2, second);
       // the shadow of what stands out of the wall. the ray to the sun climbs over the picture of the depth.

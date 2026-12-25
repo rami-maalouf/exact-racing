@@ -3,7 +3,9 @@ import { blocks } from "../blocks.js";
 import { picture, shape } from "../land.js";
 import { ground } from "./ground.js";
 import { sea } from "./sea.js";
+import { TUNNEL, street, tunnel as tube } from "./tunnel.js";
 export { signals } from "./signals.js";
+export { TUNNEL as tunnel, street };
 import { yachts } from "./yachts.js";
 
 // monaco: the town of the survey, its port and its boats.
@@ -52,6 +54,7 @@ export async function build(ctx, land) {
   // the strip beside the road takes its colour from the same picture.
   ctx.land = { pictures, near: [near[0], near[1], 1 / width / near[2]] };
   ground(ctx, land);
+  tube(ctx);
   await turn();
   const time = await sea(ctx);
   await turn();
