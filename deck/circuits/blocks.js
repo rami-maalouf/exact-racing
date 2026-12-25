@@ -65,8 +65,8 @@ const fragmentShader = `
   flat varying vec3 colour, facing;
   flat varying vec2 look;
   // the second paint: shutters, awnings and signs.
-  const vec3 seconds[8] = vec3[8](vec3(.07, .2, .13), vec3(.2, .36, .4), vec3(.5, .46, .36), vec3(.3, .05, .05),
-    vec3(.05, .09, .2), vec3(.62, .6, .55), vec3(.13, .28, .2), vec3(.45, .25, .08));
+  const vec3 seconds[8] = vec3[8](vec3(.14, .25, .19), vec3(.34, .43, .45), vec3(.5, .46, .36), vec3(.36, .2, .15),
+    vec3(.22, .27, .34), vec3(.62, .6, .55), vec3(.24, .34, .27), vec3(.42, .33, .22));
   float dice(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.7))) * 43758.5); }
   float deep(vec2 at, float layer, float lod) { return (textureLod(shapes, vec3(at.x, -at.y, layer), lod).r - .5) * ${(3.2 / BAY).toFixed(4)}; }
   void main() {
@@ -85,6 +85,8 @@ const fragmentShader = `
       float wall = smoothstep(.86, .97, mark), second = (1. - wall) * smoothstep(.62, .68, mark);
       float lamp = 1. - smoothstep(.06, .11, abs(mark - .25)), glass = 1. - smoothstep(.05, .16, mark);
       vec2 which = floor(coord);
+      // behind most panes hangs a curtain, and a room is never black.
+      colours = mix(colours, vec3(.13, .135, .14) * (.45 + 1.1 * dice(vec3(which, house + 9.))), glass * .7);
       colours *= mix(vec3(1.), paint, wall);
       colours *= mix(vec3(1.), seconds[int(house) & 7] * 1.2, second);
       // the shadow of what stands out of the wall. the ray to the sun climbs over the picture of the depth.
