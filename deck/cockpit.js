@@ -1,6 +1,6 @@
 import { vehicle, vehicleId } from "./models.js";
 import * as T from "./three.js";
-import { fittings, finishes, black, charcoal, steel, ivory } from "./cockpit-kit.js";
+import { fittings, finishes, lamp, black, charcoal, steel, ivory } from "./cockpit-kit.js";
 import { light } from "./light.js";
 import { cabinLight } from "./cabin-light.js";
 import { steering } from "./wheel.js";
@@ -74,7 +74,9 @@ function tub(root, { box, tube }) {
   }
 }
 
-function cabin({ box, tube, knob }) {
+const thread = 0xa3230f;
+
+function cabin({ box, tube, knob, seam }) {
   // the forward cage follows the inside of the glass at the cowl,
   // middle of the a-pillar and upper windscreen rail.
   for (const i of [-1, 1]) {
@@ -86,9 +88,17 @@ function cabin({ box, tube, knob }) {
         [i * 636, 1096, -291],
         [i * 585, 1142, -100],
       ],
-      33,
-      0x1a1c21,
+      30,
+      0x565b61,
+      "satin",
     );
+    // foam where a helmet can hit the cage, held by straps.
+    const foam = [[i * 722, 968, -650], [i * 692, 1016, -529], [i * 636, 1096, -291], [i * 585, 1142, -100]];
+    tube(foam, 36, 0x1e1f22);
+    for (const t of [0.06, 0.36, 0.66]) {
+      const path = new T.CatmullRomCurve3(foam.map((p) => new T.Vector3(...p)));
+      tube([0, 0.012, 0.024].map((step) => path.getPoint(t + step).toArray()), 37.5, 0x08090b, "matte", 2);
+    }
     tube(
       [
         [i * 782, 789, -869],
@@ -111,7 +121,11 @@ function cabin({ box, tube, knob }) {
       0x555b63,
       "satin",
     );
-    box([i * 766, 547, -295], [147, 539, 775], 0x292931, 29);
+    box([i * 766, 547, -295], [147, 539, 775], 0x26272c, 29);
+    // the lower door is a plate of carbon with a strap to pull it shut.
+    box([i * 694, 668, -300], [10, 190, 640], 0x2c3036, 4, undefined, "carbon");
+    seam([[i * 700, 808, -650], [i * 700, 808, -300], [i * 700, 808, 60]], [i * 2.4, -2.4, 0], thread);
+    tube([[i * 688, 742, -470], [i * 672, 716, -420], [i * 668, 706, -350], [i * 672, 716, -280], [i * 688, 742, -230]], 8, 0x8e1d10);
     tube(
       [
         [i * 693, 796, 88],
@@ -123,16 +137,26 @@ function cabin({ box, tube, knob }) {
   }
   tube(
     [
-      [-583, 1120, -134],
-      [0, 1164, -238],
-      [583, 1120, -134],
+      [-583, 1132, -134],
+      [0, 1176, -238],
+      [583, 1132, -134],
     ],
-    33,
-    charcoal,
+    27,
+    0x3b3d42,
   );
+  for (const x of [-430, -215, 0, 215, 430]) {
+    const at = (x) => [x, 1176 - 44 * (x / 583) ** 2, -238 + 104 * (x / 583) ** 2];
+    tube([at(x - 11), at(x), at(x + 11)], 28.5, 0x0d0e10, "matte", 2);
+  }
   box([0, 685, -771], [1520, 286, 502], 0x191e27, 54);
-  box([0, 740, -652], [1452, 163, 257], 0x35383d, 18, undefined, "carbon");
-  for (let x = -716; x < 720; x += 15) box([x, 807, -519], [9, 3, 5], 0xbb240d, 0);
+  box([0, 740, -652], [1452, 163, 257], 0x303237, 18);
+  // the side of the passenger is a plate of carbon, held by four screws.
+  box([428, 748, -520], [556, 104, 12], 0x666c74, 9, undefined, "carbon");
+  for (const x of [164, 692]) for (const y of [708, 788]) knob([x, y, -513], 4.5, 3, steel, "satin", 6);
+  seam([[-716, 817, -530], [0, 817, -530], [716, 817, -530]], [0, 3.6, -3.6], thread);
+  // warm air for the windscreen comes out of a long slot.
+  box([0, 829, -838], [1180, 3, 46], black, 1);
+  for (let x = -580; x <= 580; x += 20) box([x, 831, -838], [3, 4, 42], 0x33363b, 0);
   box([-350, 835, -702], [394, 257, 209], charcoal, 30);
   box([-350, 898, -628], [341, 154, 82], 0x333840, 19, [-0.18, 0, 0], "carbon");
   box([-350, 898, -588], [307, 108, 37], black, 14, [-0.18, 0, 0]);
@@ -144,13 +168,16 @@ function cabin({ box, tube, knob }) {
     for (let i = -3; i <= 3; i++) box([x, 759 + i * 10, -499], [88, 3, 20], 0x2e3036, 0, [-0.17, 0, 0]);
     box([x, 754, -484], [19, 7, 8], steel, 2, undefined, "satin");
   }
-  for (let i = -1; i <= 1; i++) box([235 + 15 * i, 773, -515], [9, 35, 5], ivory, 0, [0, 0, -0.31]);
+  for (let i = -1; i <= 1; i++) box([235 + 15 * i, 760, -511], [9, 35, 5], ivory, 0, [0, 0, -0.31]);
   box([0, 588, -530], [295, 287, 54], charcoal, 12);
   box([0, 676, -495], [244, 50, 28], 0x424550, 8, undefined, "carbon");
   for (let i = -2; i <= 2; i++) {
     const x = i * 44;
     knob([x, 674, -481], 14, 19, steel);
-    knob([x, 674, -470], 12, 17, i === 0 ? 0xcc1e0c : charcoal, "matte");
+    knob([x, 674, -470], 12, 17, [0x2a7ddf, charcoal, 0xcc1e0c, charcoal, 0xe8b21c][i + 2], "matte");
+    // what the switch does, in white paint, and a small lamp beside it.
+    box([x, 655, -480.5], [15, 2.4, 1], ivory, 0);
+    knob([x + 21, 686, -480.5], 2.6, 2, lamp(i % 2 ? 0x21c95f : 0xffa51c), "matte", 8);
   }
 }
 

@@ -58,6 +58,17 @@ def refine(keys, steps):
     ] + [keys[-1]]
 
 
+def through(points, steps):
+    """A smooth path through every point, for a bend that turns back on itself."""
+    points = [V(p) for p in points]
+    line = [2 * points[0] - points[1], *points, 2 * points[-1] - points[-2]]
+    path = []
+    for a, b, c, d in zip(line, line[1:], line[2:], line[3:]):
+        for u in (i / steps for i in range(steps)):
+            path.append((2 * b + u * (c - a) + u * u * (2 * a - 5 * b + 4 * c - d) + u**3 * (3 * b - a - 3 * c + d)) / 2)
+    return path + [points[-1]]
+
+
 class Part:
     """One material batch. Each patch owns its border to preserve sharp creases."""
 
