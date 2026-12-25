@@ -331,6 +331,14 @@ function surface({ track, texture, land }) {
                 if(bar) runoff=mix(runoff,orange,1.-beyond(outside-.95));
                 if(d<0.&&s>1240.&&s<1300.) runoff=mix(red*.8,runoff,smoothstep(.97,1.,outside/width));
               }
+              // concrete without a joint to the wall.
+              if(d<0.?s>3214.&&s<3480.:s>2110.&&s<2419.) runoff=mix(runoff,concrete*1.1,.62);
+              // a red field with white borders parts the road from the way out of the pits.
+              if(d<0.&&s>61.&&s<190.) {
+                float field=s<120.?3.1:s<140.?mix(3.1,8.,(s-120.)/20.):s<160.?mix(8.,3.7,(s-140.)/20.):mix(3.7,0.,(s-160.)/30.);
+                runoff=mix(white*.85,runoff,beyond(outside-field));
+                runoff=mix(red*.8,runoff,beyond(outside-field+.16));
+              }
             #else
               runoff=green;
             #endif
@@ -344,6 +352,10 @@ function surface({ track, texture, land }) {
             // the mower goes up and down the road, and each way lays the blades over.
             float way=sin(rim*3.14159*floor(room/1.6)/max(1.6,room));
             grass*=1.+.11*clamp(way*1.6/max(wide,.2),-1.,1.);
+            #ifdef MONTREAL
+              // the strips along the walls are thin and full of weeds and dust.
+              grass=mix(grass,vec3(.165,.145,.095)*(.55+.6*tips.g),(.25+.6*smoothstep(.35,.7,used.b))*(1.-smoothstep(2.4,7.,room)));
+            #endif
             // roots, dry stalks and soil show where the grass ends.
             grass=mix(grass,vec3(.15,.112,.06)*(.45+.55*tips.g),.85-.85*smoothstep(0.,.22,rim));
             lit=grass;relief=.5;polish=.6;
