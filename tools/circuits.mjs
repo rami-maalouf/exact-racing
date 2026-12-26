@@ -5,6 +5,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { circuits, position, surveyed } from "../deck/track.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
 import { sites } from "../deck/circuits/sites.js";
+import { needs } from "../deck/needs.js";
 import { started } from "./started.mjs";
 
 await Promise.all(circuits.map(({ key }) => surveyed(key)));
@@ -18,6 +19,8 @@ page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text().slice(0, 350));
 });
 page.setDefaultTimeout(20000);
+const asked = new Set();
+page.on("request", (request) => asked.add(new URL(request.url()).pathname.split("/deck/")[1]));
 const click = (name, section = "#garage") => page.locator(section + ' [data-action="' + name + '"]').click();
 const read = () =>
   page.evaluate(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent));
@@ -102,6 +105,13 @@ async function select(t) {
     await page.locator("#minimap .route path").first().getAttribute("d"),
     await page.locator('.venues [aria-pressed=true] path').getAttribute("d"),
   );
+}
+// a circuit that needs another file than those in its list still comes, but later than it could.
+async function checkNeeds(track) {
+  await page.waitForSelector("#racing.drawn");
+  await page.evaluate(async () => (await import("/deck/racing.js")).settled());
+  const late = [...asked].filter((name) => name && !needs[track.key].includes(name));
+  assert.deepEqual(late, [], track.key + " needs other files now. run bun tools/needs.mjs");
 }
 async function checkStand(track) {
   await page.waitForSelector("#racing.drawn");
@@ -367,8 +377,10 @@ try {
   await select(spa);
   for (const t of chosen) {
     checkWarnings(t);
+    asked.clear();
     await click("venue-" + t.key);
     await select(t);
+    await checkNeeds(t);
     if (sites[t.key]) await checkStand(t);
     for (const formula of [true, false]) await checkLightsOut(t, formula);
   }

@@ -1,4 +1,5 @@
 import * as T from "../three.js";
+import { bring } from "../files.js";
 import { local } from "./kit.js";
 import { rise as step, sites, stand, stands, tread } from "./sites.js";
 
@@ -97,8 +98,10 @@ export function bleacher(ctx, people, p) {
 }
 
 export async function loadStand(key) {
-  const file = new URL("./" + sites[key].name + ".glb", import.meta.url).href;
-  return (await new T.GLTFLoader().loadAsync(file)).scene;
+  const file = new URL("./" + sites[key].name + ".glb", import.meta.url),
+    answer = await bring(file);
+  if (!answer.ok) throw Error("The stand did not load");
+  return (await new T.GLTFLoader().parseAsync(await answer.arrayBuffer(), "")).scene;
 }
 
 function featureStand(ctx, people) {

@@ -1,3 +1,5 @@
+import { bring } from "./files.js";
+
 // the simulation and the picture read the road of a circuit from the same file. each circuit has its own, so a visitor loads
 // only the road that they drive. tools/track.mjs writes and packs them.
 const files = new Map();
@@ -43,7 +45,7 @@ export function stations(file) {
 
 export function fetchRoad(key) {
   if (!files.has(key)) {
-    const file = fetch(new URL(`./roads/${key}.road`, import.meta.url), { signal: AbortSignal.timeout(20000) })
+    const file = bring(new URL(`./roads/${key}.road`, import.meta.url), { signal: AbortSignal.timeout(20000) })
       .then(unpack)
       .then((road) => {
         here.set(key, road);

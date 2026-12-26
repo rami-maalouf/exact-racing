@@ -2,6 +2,7 @@ import { vehicle, vehicleId, selectedCar } from "./models.js";
 import { carChoices, carPicker } from "./garage.js";
 import { between } from "./between.js";
 import { circuits, circuit, surveyed } from "./track.js";
+import { ahead } from "./files.js";
 import { framing, reach } from "./framing.js";
 import { selector, shelf, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
@@ -235,6 +236,7 @@ function record() {
 function selectTrack(next) {
   if (track === next) return;
   track = next;
+  ahead(track.key);
   failed = "";
   showCircuit(root, track, dots);
   show(false);
@@ -727,6 +729,7 @@ shelf($(".venues"));
 function status(s) {
   if (s.phase !== "menu" && s.circuit && s.circuit !== track.key) {
     track = circuit(s.circuit);
+    ahead(track.key);
     showCircuit(root, track, dots);
   }
   const phase = s.paused ? "paused" : s.phase;

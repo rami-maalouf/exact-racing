@@ -1,10 +1,11 @@
 import * as T from "../../three.js";
+import { bring } from "../../files.js";
 import { light } from "../../light.js";
 import { water, waves } from "../../aurelia/sea.js";
 
 // the levels of the water at the corners of two grids, one round the island and one for the wide river.
 export async function loadRiver() {
-  const answer = await fetch(new URL("../../survey/montreal-river.bin", import.meta.url));
+  const answer = await bring(new URL("../../survey/montreal-river.bin", import.meta.url));
   if (!answer.ok) throw Error("The river did not load");
   const bytes = await answer.arrayBuffer();
   const grids = [];

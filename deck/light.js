@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { bring } from "./files.js";
 import { skies } from "./sky.js";
 import { lampLight } from "./night.js";
 import { surveyed } from "./track.js";
@@ -332,7 +333,7 @@ shiny.needsUpdate = true;
 
 // five sizes of a cube. each texel is three fractions with one exponent.
 async function softSky(key) {
-  const file = await fetch(new URL(`./sky/${key}.bin`, import.meta.url));
+  const file = await bring(new URL(`./sky/${key}.bin`, import.meta.url));
   if (!file.ok) throw Error("Sky unavailable");
   const texels = new Uint32Array(await file.arrayBuffer());
   let at = 0;

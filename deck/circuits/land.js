@@ -1,11 +1,12 @@
 import * as T from "../three.js";
+import { bring } from "../files.js";
 import { light } from "../light.js";
 import { turf } from "./turf.js";
 
 // tools/land.py writes the land of a circuit: its shape and its trees in one file, a picture
 // of the circuit from above, and a picture that goes once around the horizon.
 async function load(name) {
-  const answer = await fetch(new URL("../survey/" + name, import.meta.url));
+  const answer = await bring(new URL("../survey/" + name, import.meta.url));
   if (!answer.ok) throw Error(name + ": " + answer.status);
   return answer;
 }

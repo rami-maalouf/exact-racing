@@ -13,6 +13,7 @@ import { portraits } from "./crowd.js";
 import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position, surveyed } from "./track.js";
+import { bring } from "./files.js";
 import { framing, reach } from "./framing.js";
 import { warmup } from "./warmup.js";
 
@@ -146,11 +147,11 @@ function address(name) {
 
 // a picture is unpacked beside the game, so that its first draw only has to copy it. a game without one of its
 // pictures is better than none, so after some tries it goes on.
-async function unpack(name, cache) {
+async function unpack(name) {
   for (const pause of [0, 1, 3, 9]) {
     await new Promise((next) => setTimeout(next, pause * 1000));
     try {
-      const file = await fetch(new URL(address(name), import.meta.url), { cache });
+      const file = await bring(new URL(address(name), import.meta.url));
       if (file.ok)
         return await createImageBitmap(await file.blob(), {
           imageOrientation: "flipY",
@@ -175,15 +176,12 @@ export function trackTextures() {
   // file textures stay as long as a circuit needs them. two uses with different repeat settings
   // need a texture object each, and share one picture.
   const textures = new Map(),
-    pictures = new Map(),
-    known = new Set();
+    pictures = new Map();
   function load(name) {
     const picture = pictures.get(name);
     // after a lost context the size of the old picture must not pass for the picture.
     picture.source.data = null;
-    // the browser still has the file of a circuit that comes back.
-    picture.loaded = unpack(name, known.has(name) ? "force-cache" : "default").then((image) => {
-      known.add(name);
+    picture.loaded = unpack(name).then((image) => {
       picture.source.data = image;
       picture.source.needsUpdate = true;
       for (const tex of picture.uses.values()) tex.version++;

@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { bitmap, bring } from "./files.js";
 import { light } from "./light.js";
 import { wind } from "./wind.js";
 
@@ -39,7 +40,7 @@ export function loadCrowd() {
 }
 
 async function fetchOk(url) {
-  const answer = await fetch(url);
+  const answer = await bring(url);
   if (!answer.ok) throw Error(`crowd asset ${url} returned ${answer.status}`);
   return answer;
 }
@@ -49,9 +50,7 @@ async function load() {
   const [table, raw, skin] = await Promise.all([
     fetchOk(at("people.json")).then((answer) => answer.json()),
     fetchOk(at("people.bin")).then((answer) => answer.arrayBuffer()),
-    new T.ImageBitmapLoader()
-      .setOptions({ premultiplyAlpha: "none", colorSpaceConversion: "none" })
-      .loadAsync(at("people.webp")),
+    bitmap(at("people.webp"), { premultiplyAlpha: "none", colorSpaceConversion: "none" }),
   ]);
   const { kinds, points, faces, frames, bones, corners } = table;
   const point = new Uint32Array(raw, 0, points * 4);

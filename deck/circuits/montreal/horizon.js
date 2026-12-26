@@ -1,4 +1,5 @@
 import * as T from "../../three.js";
+import { bring } from "../../files.js";
 import { frame, pairs, route, steps, table } from "./parts.js";
 
 // what stands behind the island: the blocks of the city, the bridges over the river and the masts of the power line.
@@ -13,7 +14,7 @@ const green = 0x5f7a72,
 const houses = [0xb3a694, 0x99705c, 0xc4c0b6, 0x8d8a84, 0xa98f78, 0x9aa3a8, 0x6f7f8b, 0x5b6872, 0xb8b4aa, 0x84594c, 0x515d66];
 
 export async function loadCity() {
-  const answer = await fetch(new URL("../../survey/montreal-city.bin", import.meta.url));
+  const answer = await bring(new URL("../../survey/montreal-city.bin", import.meta.url));
   if (!answer.ok) throw Error("The city did not load");
   return new Int16Array(await answer.arrayBuffer());
 }

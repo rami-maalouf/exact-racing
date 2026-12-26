@@ -20,6 +20,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/grid.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/chassis.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/roads.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/files.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/needs.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/track.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/cards.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/lap.js"}},

@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { bring } from "./files.js";
 import { light } from "./light.js";
 import { wind } from "./wind.js";
 import { layers } from "./layers.js";
@@ -21,7 +22,7 @@ const ROW = 8; // the numbers of a plant. the last one is its number in the surv
 
 export async function loadFlora(folder) {
   const get = async (name, how) => {
-    const answer = await fetch(new URL(name, folder));
+    const answer = await bring(new URL(name, folder));
     if (!answer.ok) throw Error(`plants: ${name} returned ${answer.status}`);
     return answer[how]();
   };
