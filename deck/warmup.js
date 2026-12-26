@@ -124,7 +124,7 @@ export function warmup(renderer, target) {
     if (!picturesOf(material).every(({ image }) => image && image.data !== null)) return false;
     return !!complete.add(material);
   }
-  // how many bytes the first draw of an object has to send. its pictures go before it.
+  // how many bytes the first draw of an object has to send. its large pictures go before it.
   function load({ geometry, instanceMatrix }, materials, pictures) {
     const parts = [geometry.index, ...Object.values(geometry.attributes), instanceMatrix].map((part) => part?.data ?? part);
     let bytes = 0;
@@ -133,8 +133,13 @@ export function warmup(renderer, target) {
       if (loaded.has(material)) continue;
       loaded.add(material);
       for (const picture of picturesOf(material)) {
-        if (!loaded.has(picture.source) && !picture.isRenderTargetTexture) pictures.push(picture);
-        loaded.add(picture.source);
+        const { source } = picture,
+          { width = 0, height = 0, depth = 1 } = source.data ?? {},
+          size = 4 * width * height * depth;
+        if (loaded.has(source) || picture.isRenderTargetTexture) continue;
+        loaded.add(source);
+        if (size > 5e5) pictures.push(picture);
+        else bytes += size;
       }
     }
     for (const part of parts) if (part) loaded.add(part);

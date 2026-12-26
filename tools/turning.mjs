@@ -17,7 +17,9 @@ async function test(car) {
   const go = await patient(page, 1000 / 60);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (line) => line.type() === "error" && errors.push(line.text()));
   // the race stands from the moment that somebody waits for until the next call, so the input in between comes in time.
+  const seen = () => page.evaluate(() => document.querySelector("[data-testid=race-state]").textContent.slice(0, 700));
   const wait = (phase, speed = 0, slowing = false, time = 0, locked = false) =>
     page.waitForFunction(
       ([phase, speed, slowing, time, locked]) => {
@@ -31,7 +33,9 @@ async function test(car) {
       },
       [phase, speed, slowing, time, locked],
       { timeout: 60000 },
-    );
+    ).catch(async (error) => {
+      throw Error(`${car} waits for ${phase} and ${speed} km/h, but the race is at ${await seen()}, errors ${errors.join(" | ") || "none"}`, { cause: error });
+    });
 
   async function drive(kmh, mode, stick) {
     if (stick) await pad(0, 1);
