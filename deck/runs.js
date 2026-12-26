@@ -39,12 +39,19 @@ export const handling = (run) => run.physics ?? 1;
 export const sameEvent = (a, b) =>
   handling(a) === handling(b) && a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
 
+// the last on a grid of twenty has a longer way to the finish than the first, so each place on the grid has its own best
+// time. before there was a choice, every race began on place 4.
+const usualStart = 4;
+const startOf = (run) => (run.trial || run.online ? 0 : run.start ?? usualStart);
+
 export function recordKey(circuit, event) {
   const model = vehicleId(event);
   const id = model === "formula" ? 1 : model === "vector" ? 0 : model;
   const layout = circuit === "aurelia" ? "aurelia2" : circuit;
   const version = handling(event) === 1 ? "" : ":v" + handling(event);
-  return "exact-racing:" + layout + ":" + id + ":" + Number(event.trial) + version;
+  const start = startOf(event);
+  const place = start && start !== usualStart ? ":p" + start : "";
+  return "exact-racing:" + layout + ":" + id + ":" + Number(event.trial) + version + place;
 }
 
 export function savedTime(circuit, options) {
@@ -80,6 +87,7 @@ export function bestRun(runs, event, recordedOnly = true) {
       !run.assisted &&
       (!recordedOnly || run.recorded) &&
       sameEvent(run, event) &&
+      startOf(run) === startOf(event) &&
       run.length === event.length &&
       (!best || run.time < best.time)
     )
