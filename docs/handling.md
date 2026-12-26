@@ -149,7 +149,7 @@ After the full 0.60 s the GT still carries 21.7 km/h, up from 17.6 km/h. Holding
 
 ## Launching on a sloped road
 
-At Spielberg, hold W from the back of the grid in a Vector GT. At `81aa52b` this took the car 4.83 m to the right of its starting lane in 8.93 seconds. On the revised model the car moved 0.54 m right in 9.00 seconds. Both measurements came from the [browser game](http://127.0.0.1:8794/?track=spielberg) with zero steering. The [launch test](../logic/src/circuits.rs) checks both sessions and both classes at Spa and Spielberg.
+At Spielberg, hold W from the back of the grid in a Vector GT. At `81aa52b` this took the car 4.83 m to the right of its starting lane in 8.93 seconds. On the revised model the car moved 0.54 m right in 9.00 seconds. Both measurements came from the [browser game](https://race.opencitystreets.com/?track=spielberg) with zero steering. The [launch test](../logic/src/circuits.rs) checks both sessions and both classes at Spa and Spielberg.
 
 The old tyre model reduced initial cornering stiffness as much as peak force when weight came off the front wheels. On a road tilted sideways, that made the front give way too easily and turned the car downhill. The [vehicle model](../logic/src/vehicle.rs) now estimates the initial response from static axle shares, blending into the loaded tyre curve by one eighth of peak slip angle. Weight transfer uses the lateral force at the tyres, accounting for gravity on the slope. This is an approximation of [load-dependent cornering stiffness](https://research.chalmers.se/publication/513850/file/513850_Fulltext.pdf#page=192). It never reads the racing line or steers the car.
 
