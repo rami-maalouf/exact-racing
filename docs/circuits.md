@@ -258,7 +258,7 @@ The simulated lap follows the game's own grip, power and braking limits. The qua
 
 ### What affects driving
 
-The renderer, tyre contacts, walls, minimap and timing use the same [track geometry](../deck/track.js). The [course model](../logic/src/course.rs) resolves gravity along and across the road and estimates normal load from speed and vertical curvature. The [left and right verge profiles](../deck/gp.js) put kerbs, pavement, grass, gravel and barriers at different distances around the lap. These are hand-fitted. The game simplifies individual kerb shapes and does not resolve suspension travel or airborne motion.
+The renderer, tyre contacts, walls, minimap and timing use the same [track geometry](../tools/courses.js), which reaches them in one [road file](../deck/roads.js). The [course model](../logic/src/course.rs) resolves gravity along and across the road and estimates normal load from speed and vertical curvature. The [left and right verge profiles](../deck/gp.js) put kerbs, pavement, grass, gravel and barriers at different distances around the lap. These are hand-fitted. The game simplifies individual kerb shapes and does not resolve suspension travel or airborne motion.
 
 Each car has its own dry trajectory. The [path solver](../tools/apex.py) varies speed and lateral position together over a complete lap, including the join across the timing stripe. It allows limited use of kerbs and penalises abrupt changes in direction and pedal demand. Only the lateral positions ship. The [runtime planner](../logic/src/line.rs) calculates target speeds using the corresponding car, road and tyre loads. This is a reference for clear conditions. It cannot predict a rival's next move.
 
