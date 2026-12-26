@@ -39,6 +39,7 @@ SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "int
 PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25, "monza": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
 NARROW = {"interlagos": 4, "suzuka": 6}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
+OPEN = {"monza": 24}  # metres behind the barrier that stay free of the closed forest. in the park people stand there between the trees
 # bare ground in the picture: over how many metres its tone runs, and how dark and bright it can be. the bowl of interlagos
 # holds old asphalt with clear edges, and the car parks of both are pale.
 BARE = {"interlagos": (1.2, 0.07, 0.2), "austin": (5, 0.13, 0.33)}
@@ -670,7 +671,7 @@ class Land:
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
         # trees stand free, because its side is made of large triangles.
         roof, self.dense, crowns = woods(self.canopy, CELL, 14, *LOW.get(key, ()))
-        self.wood = roof & (self.away > 9)
+        self.wood = roof & (self.away > OPEN.get(key, 9))
         if key in NARROW:
             self.wood = nd.binary_opening(self.wood, iterations=NARROW[key])
         if key in THICK:

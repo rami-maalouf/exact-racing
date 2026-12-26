@@ -344,7 +344,8 @@ function poles(ctx, ground) {
     for (let s = from; s < to; s += 49) {
       const p = track.at(s),
         q = { ...local(p, side), h: p.h };
-      if (ctx.built(q.x, q.z)) continue;
+      // the run-off after the last turn is wider than the poles are far.
+      if (ctx.built(q.x, q.z) || Math.abs(side) < (side < 0 ? p.left : p.right).wall + 0.6) continue;
       q.y = ground(q.x, q.z);
       beam(local(q, 0, -1), local(q, 0, 11), 0.22, 0x8f9695, true, 900);
       for (let i = 0; i < 6; i++) solid(local(q, i % 2 ? 0.45 : -0.45, 9.4 + 0.6 * Math.floor(i / 2), 0), 0.8, 0.5, 0.8, 0xd9dad5, q.h, 0, i % 2 ? 1.3 : -1.3, 500, horn);

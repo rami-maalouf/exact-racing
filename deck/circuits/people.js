@@ -85,7 +85,8 @@ export function audience({ random, track, built }, set) {
   }
 
   // friends on the grass. they come in groups, with ways between them, and fewer come to the ends and to the top.
-  function slope([from, to, side, inner, outer], ground, wood) {
+  // they need ground that lies this far above the road.
+  function slope([from, to, side, inner, outer, least = 0.4], ground, wood) {
     const places = [];
     for (let s = from; s < to; s += 2.4)
       for (let k = inner; k < outer; k += 2.2) {
@@ -100,7 +101,7 @@ export function audience({ random, track, built }, set) {
           const wall = side < 0 ? p.left.wall : p.right.wall;
           const { x, z } = local(p, side * (wall + k + (i % 3 === 2 ? 0.8 : 0) + loose(0.3)));
           const foot = ground(x, z);
-          if (built(x, z) || wood(x, z) || foot < p.y + 0.4) continue;
+          if (built(x, z) || wood(x, z) || foot < p.y + least) continue;
           const facing = p.h - (side * Math.PI) / 2 + loose(random() < 0.2 ? 1.4 : 0.35);
           const kinds = random() < 0.05 ? set.fans : sits ? sit : stand;
           // they sit on the ground and not on a chair, so their feet go down into the grass.
