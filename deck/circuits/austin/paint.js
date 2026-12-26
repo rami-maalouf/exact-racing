@@ -1,4 +1,5 @@
 import * as T from "../../three.js";
+import { once } from "../../layers.js";
 
 // the paint beside the road of austin, measured in the public picture of august 2024: broad bands in the
 // colours of the flag with stars thrown over them, and the flag of texas outside turn 12. white lies below
@@ -249,7 +250,7 @@ export async function painting(track, turn) {
     }
   }
   for (const { page, left, top, cols, rows } of places) await draw(track, page, data, left, top, cols, rows, turn);
-  const atlas = new T.DataTexture(data, WIDTH, height);
+  const atlas = once(new T.DataTexture(data, WIDTH, height));
   atlas.magFilter = T.LinearFilter;
   atlas.minFilter = T.LinearMipmapLinearFilter;
   atlas.generateMipmaps = true;
