@@ -1,4 +1,4 @@
-use super::{Aids, Controls, Model, Options, Race, field, track};
+use super::{Aids, Controls, Level, Model, Options, Race, field, track};
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -18,6 +18,7 @@ pub extern "C" fn solo_grid(
     index: usize,
     cars: usize,
     place: usize,
+    rivals: usize,
     trial: bool,
     playing: bool,
 ) {
@@ -27,6 +28,7 @@ pub extern "C" fn solo_grid(
         formula: model == Model::Formula,
         vehicle: model.id().to_owned(),
         grid: format!("{cars},{place}"),
+        rivals: Level::ALL[rivals].id().to_owned(),
         trial,
         playing,
         ..Options::default()

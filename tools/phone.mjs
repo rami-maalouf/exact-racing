@@ -242,12 +242,12 @@ try {
   await phone.waitForSelector("#menu");
   await localPad(0, 0);
   await wait(() => document.querySelector("#pad-name").textContent === "PlayStation connected");
-  for (const label of ["Start further ahead", "Time trial"]) {
-    await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = true);
-    await phone.waitForFunction((label) => document.querySelector("#selection").textContent.startsWith(label), label);
-    await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = false);
-    // the pad has to be seen without its button before it can press it again.
-    await game.waitForTimeout(80);
+  // up goes to the rivals, to the grid and then to the sessions. in a switch it finds the choice that is on.
+  for (const [button, label] of [[12, "Pro"], [12, "Start further ahead"], [12, "Race"], [15, "Time trial"]]) {
+    await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = true, button);
+    await phone.waitForFunction(text => document.querySelector("#selection").textContent.startsWith(text), label);
+    await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = false, button);
+    await game.waitForTimeout(100);
   }
   await command("select");
   await wait(() => document.querySelector('[data-action="trial"]').getAttribute("aria-pressed") === "true");

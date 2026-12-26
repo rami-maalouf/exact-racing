@@ -26,6 +26,7 @@
     "test:phone": "bun tools/phone.mjs",
     "test:circuits": "bun tools/circuits.mjs",
     "test:traffic": "cd .shells && cargo test --offline --locked -p exact-racing-logic --lib contact::traffic::race_with_uneven_key_timing -- --ignored --exact --nocapture",
+    "test:rivals": "cd .shells && cargo test --offline --locked -p exact-racing-logic --lib level::tests::measure -- --ignored --nocapture",
     "test:limit": "TRIAL=1 bun tools/driver.mjs && TRIAL=1 PAD=1 bun tools/driver.mjs",
     "test:drive": "bun tools/touch.mjs && bun tools/manual.mjs && bun run test:handling && FULL=1 bun tools/check.mjs && bun tools/driver.mjs && PACED=1 bun tools/driver.mjs && bun run test:pad"
   },

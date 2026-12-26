@@ -258,15 +258,27 @@ corner does that in the garage, so that the first pause does not stop a race. */
   color: #12151b;
   font-weight: 750;
 }
-.details:empty {
+.details:has(span:empty) {
   display: none;
+}
+.levels {
+  grid-template-columns: repeat(4, 1fr);
 }
 .details {
   font-weight: 500;
   font-size: 14px;
   white-space: pre;
   color: #edeeee;
-  margin: 6px 0 13px;
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+.details small {
+  font-size: inherit;
+  color: #c3c9d0;
+}
+.settings .primary {
+  margin-top: 8px;
 }
 .lineup {
   display: grid;
@@ -776,7 +788,10 @@ corner does that in the garage, so that the first pause does not stop a race. */
     top: 2.8vh;
   }
   .details {
-    margin: 3px 0 7px;
+    margin-top: 3px;
+  }
+  .settings .primary {
+    margin-top: 5px;
   }
   #racing {
     --setup: 282px;
@@ -872,7 +887,10 @@ corner does that in the garage, so that the first pause does not stop a race. */
     gap: 6px;
   }
   .details {
-    margin: 4px 0 7px;
+    margin-top: 4px;
+  }
+  .settings .primary {
+    margin-top: 5px;
   }
   #racing .watch {
     justify-self: center;
@@ -970,7 +988,10 @@ corner does that in the garage, so that the first pause does not stop a race. */
   }
   .details {
     font-size: 12px;
-    margin: 1px 0 5px;
+    margin-top: 1px;
+  }
+  .settings .primary {
+    margin-top: 2px;
   }
   #minimap {
     width: 60px;
@@ -1065,7 +1086,10 @@ corner does that in the garage, so that the first pause does not stop a race. */
     gap: 4px;
   }
   .details {
-    margin: 2px 0;
+    margin-top: 2px;
+  }
+  .settings .primary {
+    margin-top: 2px;
   }
   .wordmark {
     font-size: 17px;
@@ -1266,9 +1290,43 @@ corner does that in the garage, so that the first pause does not stop a race. */
     border-left: none;
   }
 }
+@media (max-height: 560px) and (orientation: landscape) {
+  .details:has(+ .levels:not([hidden])) {
+    display: none;
+  }
+}
 @media (max-height: 340px) and (orientation: landscape) {
   .setup {
     top: 56%;
+  }
+  #garage h1 {
+    margin-bottom: 5px;
+  }
+  .settings {
+    gap: 3px;
+  }
+  .switch {
+    padding: 1px;
+  }
+  #racing .settings .primary {
+    min-height: 38px;
+    margin-top: 0;
+  }
+}
+/* a grid, the levels and the title stand one above the other here, and the title gives way first. */
+@media (max-height: 940px) and (min-height: 721px) and (min-aspect-ratio: 24/25) {
+  #garage h1 {
+    font-size: clamp(70px, min(9vw, 11.4vh), 104px);
+    margin: 0.12em 0 0.24em;
+  }
+  .settings {
+    gap: 7px;
+  }
+  .details {
+    margin-top: 0;
+  }
+  .settings .primary {
+    margin-top: 3px;
   }
 }
 @media (min-width: 600px) and (max-aspect-ratio: 24/25) {
@@ -1465,13 +1523,21 @@ corner does that in the garage, so that the first pause does not stop a race. */
 [data-gap="Behind"] {
   color: #ffac87;
 }
-#finish .margin {
+#finish :is(.against, .margin) {
   margin-left: 16px;
   font-size: 14px;
   white-space: pre;
 }
+#finish .against {
+  color: #c3c9d0;
+}
 #finish p {
   margin: 18px 0 4px;
+}
+#racing .next-rivals {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid #ffffff50;
 }
 .save-state {
   font-size: 13px;
@@ -1580,7 +1646,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
   #gap small {
     font-size: 10px;
   }
-  #finish .margin:not([hidden]) {
+  #finish :is(.against, .margin):not([hidden]) {
     display: block;
     margin: 6px 0 0;
   }

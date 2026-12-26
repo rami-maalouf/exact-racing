@@ -52,13 +52,23 @@ async function gamepad(name, id) {
     await tap(1);
     await page.waitForSelector("#garage");
     await wait(page, () => !document.querySelector("dialog[open]"));
-    const focused = () => page.locator("[data-pad-focus]").getAttribute("data-action");
+    // up from the start goes to the rivals, then to the grid and then to the sessions. in a switch it finds the choice
+    // that is on.
+    const at = () => page.locator("[data-pad-focus]").getAttribute("data-action");
     await tap(12);
-    assert.equal(await focused(), "start-ahead");
+    assert.equal(await at(), "rivals-pro");
+    await tap(14);
     await tap(0);
-    assert.equal(await page.locator("#start b").textContent(), "Start P19");
+    assert.equal(await page.locator('.levels [aria-pressed="true"]').getAttribute("data-action"), "rivals-club");
     await tap(12);
-    assert.equal(await focused(), "trial");
+    assert.equal(await at(), "more-cars");
+    await tap(14);
+    await tap(0);
+    assert.equal(await page.locator("#cars b").textContent(), "19 cars");
+    await tap(12);
+    assert.equal(await at(), "race");
+    await tap(15);
+    assert.equal(await at(), "trial");
     await tap(0);
     assert.equal(await page.locator("[data-action=trial]").getAttribute("aria-pressed"), "true");
     await tap(13);
