@@ -40,6 +40,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/survey/montreal.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/monza-course.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/survey/monza.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/miami-course.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/survey/miami.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/framing.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/venues.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/sound.js"}},

@@ -39,6 +39,7 @@ const labels = {
   austin: ["Austin", "Austin"],
   montreal: ["Montreal", "Montreal"],
   monza: ["Monza", "Monza"],
+  miami: ["Miami", "Miami"],
 };
 export const selector = circuits
   .map(

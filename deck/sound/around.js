@@ -127,6 +127,17 @@ const places = {
     // the road runs in a cut between the woods from turn 7 to turn 8.
     cuts: [2990, 3790, 14],
   },
+  miami: {
+    pit: [[-300, 380]],
+    // the board over the start, nine foot bridges and three ramps of the motorway.
+    bridges: [148, 275, 605, 860, 1451, 1744, 2296, 2592, 3018, 3380, 3517, 3570, 3649, 4585, 5299],
+    woods: [],
+    people: [
+      [-10, 218, -21], [334, 408, -24], [940, 1130, 12], [1020, 1130, -12], [1160, 1210, -30], [1566, 1622, 62], [2080, 2120, 45], [3230, 3330, 24],
+      [4988, 5054, 17], [5062, 5160, 38],
+    ],
+    cuts: [0, 0, 0],
+  },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

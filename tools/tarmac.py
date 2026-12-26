@@ -82,6 +82,17 @@ PLACES = {
         "shade": [(254, 350), (3590, 3622)],
         "tone": (0.45, 1.6),
     },
+    # the picture of the usda of november 2025. shade: the start gantry, the foot bridges and the ramps of the motorway.
+    "miami": {
+        "turn": 0,
+        "scale": 1.0011682,
+        "move": (-576892.300234, 2874808.976286),
+        "shade": [
+            (142, 154), (260, 276), (590, 606), (850, 866), (1150, 1166), (1442, 1458), (1730, 1746), (2282, 2298), (2570, 2586), (2997, 3013), (3362, 3378),
+            (3498, 3538), (3626, 3668), (4574, 4590), (5280, 5296),
+        ],
+        "tone": (0.6, 1.5),
+    },
 }
 
 
@@ -160,7 +171,14 @@ def lombardy(folder):
     return np.moveaxis(sheet, 0, -1), np.array(at["corner"]), at["step"]
 
 
+def florida(folder):
+    """the picture of the usda of 17 november 2025 at 0.3 m, public domain. tools/miami/survey.py keeps it."""
+    return np.asarray(Image.open(folder / "air-2025.tif"))[..., :3], np.array([575047.8, -2872600.2]), 0.3
+
+
 def photograph(key, low, high, folder):
+    if key == "miami":
+        return florida(folder)
     if key == "interlagos":
         return paulo(folder)
     if key == "montreal":

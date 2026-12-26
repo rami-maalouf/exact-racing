@@ -26,7 +26,7 @@ const wait = (phase) =>
   );
 // how far the formula car and the road car go straight on from the grid, before they brake. the road car needs 205 m to
 // reach 162 km/h. the first turn of las vegas comes early, the road of interlagos bends at 320 m, and the one of austin
-// at 450 m. in monaco and in montreal the road bends after some metres.
+// at 450 m. in monaco and in montreal the road bends after some metres, and in miami the first turn comes 250 m after the grid.
 const runs = {
   spa: [290, 324],
   spielberg: [365, 365],
@@ -38,10 +38,11 @@ const runs = {
   austin: [440, 510],
   montreal: [30, 30],
   monza: [440, 530],
+  miami: [280, 330],
 };
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29, austin: 20, montreal: 15, monza: 17 }[t.key] ?? 16);
+  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29, austin: 20, montreal: 15, monza: 17, miami: 21 }[t.key] ?? 16);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
@@ -216,7 +217,7 @@ async function checkLightsOut(t, formula) {
   assert.ok(Math.abs(start.cars[0].s - t.start + (formula ? 27 : 3)) < 0.01);
   assert.ok(!start.auto && !start.assisted);
   await shot(id + "-grid");
-  const run = { to: runs[t.key][formula ? 0 : 1], speed: { monaco: 14, montreal: 18 }[t.key] ?? 45 };
+  const run = { to: runs[t.key][formula ? 0 : 1], speed: { monaco: 14, montreal: 18, miami: 40 }[t.key] ?? 45 };
   await page.keyboard.down("w");
   await wait("racing");
   await page.waitForFunction(

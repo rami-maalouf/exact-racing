@@ -40,6 +40,10 @@ export const panels = {
   monza: [
     -2, -422, -784, 1088, -1350, -1582, 1964, -2372, -2818, 3054, 3430, -3540, 3796, 4426, -4972, -5346, -5498,
   ],
+  miami: [
+    -6, -352, -504, -704, -920, -1086, 1420, 1670, -1864, -2144, 2562, 3038, 3186, 3362, 3464, 3572, -3990, 4462, 4878,
+    5032, -5172,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the

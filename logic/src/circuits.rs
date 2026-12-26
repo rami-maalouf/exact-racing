@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, MONZA, SILVERSTONE, SPA, SPIELBERG, SUZUKA, VEGAS};
+use crate::track::{AUSTIN, INTERLAGOS, MIAMI, MONACO, MONTREAL, MONZA, SILVERSTONE, SPA, SPIELBERG, SUZUKA, VEGAS};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -15,7 +15,7 @@ fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
 
 #[test]
 fn measured_laps_close_at_the_control_line() {
-    // fia 2026 competition notes, circuit map on page two.
+    // fia 2026 competition notes, circuit map on page two. miami: the lines on the road, which the text beside its map fits.
     for (track, lengths) in [
         (&SPA, [2254., 2820., 1930.]),
         (&SPIELBERG, [1215., 1697., 1414.]),
@@ -27,6 +27,7 @@ fn measured_laps_close_at_the_control_line() {
         (&AUSTIN, [1658., 2263., 1592.]),
         (&MONTREAL, [1092., 1396., 1873.]),
         (&MONZA, [1909., 1823., 2061.]),
+        (&MIAMI, [1796., 1885., 1731.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
@@ -47,6 +48,7 @@ fn measured_laps_close_at_the_control_line() {
         (&MONTREAL, 4361., 0., 5.2, 0.09, 0.19),
         // turn one is 14 m wide too.
         (&MONZA, 5793., 309., 12.6, 0.09, 0.17),
+        (&MIAMI, 5412., 158., 3.5, 0.09, 0.19),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
@@ -116,6 +118,7 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         // the road bends to the right soon after the stripe.
         (&MONTREAL, 30., 30.),
         (&MONZA, 440., 280.),
+        (&MIAMI, 330., 300.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
@@ -181,6 +184,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
         (&AUSTIN, 80., 65.),
         (&MONTREAL, 80., 65.),
         (&MONZA, 80., 65.),
+        (&MIAMI, 80., 65.),
     ] {
         for formula in [true, false] {
             for trial in [true, false] {
@@ -235,7 +239,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
 
 #[test]
 fn recovery_and_restarts_do_not_mix_venues_or_paths() {
-    // 10 m beside the middle is still in front of the barrier on a permanent circuit, and 4 m in monaco.
+    // 10 m beside the middle is still in front of the barrier on a permanent circuit, 6 m in miami and 4 m in monaco.
     for (track, aside) in [
         (&SPA, 10.),
         (&SPIELBERG, 10.),
@@ -246,6 +250,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
         (&AUSTIN, 10.),
         (&MONTREAL, 10.),
         (&MONZA, 10.),
+        (&MIAMI, 6.),
     ] {
         let mut o = grand_prix(&track.key, true, true);
         let mut race = Race::grid(&o);

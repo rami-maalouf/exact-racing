@@ -14,6 +14,7 @@ const places = {
   austin: () => import("./austin/scenery.js"),
   montreal: () => import("./montreal/scenery.js"),
   monza: () => import("./monza/scenery.js"),
+  miami: () => import("./miami/scenery.js"),
 };
 const countryside = () => import("./countryside.js");
 

@@ -81,7 +81,7 @@ describe("unassisted road car trials", () => {
     expect(exitSpeed(1)).toBeLessThan(exitSpeed(0.95));
   });
 
-  for (const key of ["spa", "spielberg", "vegas", "monaco", "silverstone", "suzuka", "interlagos", "austin", "montreal", "monza"]) {
+  for (const key of ["spa", "spielberg", "vegas", "monaco", "silverstone", "suzuka", "interlagos", "austin", "montreal", "monza", "miami"]) {
     const track = circuit(key);
     for (const { id: car } of roadCars) {
       for (const pad of [false, true]) {

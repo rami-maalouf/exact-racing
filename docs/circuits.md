@@ -1,6 +1,6 @@
 # The Grand Prix circuits
 
-Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas), [Monaco](http://127.0.0.1:8794/?track=monaco), [Silverstone](http://127.0.0.1:8794/?track=silverstone), [Suzuka](http://127.0.0.1:8794/?track=suzuka), [Interlagos](http://127.0.0.1:8794/?track=interlagos), [Austin](http://127.0.0.1:8794/?track=austin), [Montreal](http://127.0.0.1:8794/?track=montreal) or [Monza](http://127.0.0.1:8794/?track=monza) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
+Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas), [Monaco](http://127.0.0.1:8794/?track=monaco), [Silverstone](http://127.0.0.1:8794/?track=silverstone), [Suzuka](http://127.0.0.1:8794/?track=suzuka), [Interlagos](http://127.0.0.1:8794/?track=interlagos), [Austin](http://127.0.0.1:8794/?track=austin), [Montreal](http://127.0.0.1:8794/?track=montreal), [Monza](http://127.0.0.1:8794/?track=monza) or [Miami](http://127.0.0.1:8794/?track=miami) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
 
 In a four-car race, hold your starting lane until there is space to move across. Every circuit except Las Vegas and Interlagos opens with a right-hand turn, so there the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
 
@@ -144,6 +144,18 @@ There is no short way through a chicane. Rows of orange and white foam blocks cl
 
 ![The Formula car in the first chicane, with the foam blocks on the inside and the Alps on the horizon](monza-chicane.jpg)
 
+## Miami
+
+![Three Formula cars at the painted harbour in Turn 7, with the stadium behind the boats](miami.jpg)
+
+The lap goes round a football stadium in a flat suburb. For most of the year this is a car park. For one week in May it has 19 turns, walls, stands and a harbour without water. The land rises by less than four metres on the whole lap, so you find your braking points on the boards, the bridges and the walls.
+
+Turns 4 to 8 are one fast chain. The line through each one decides the next. The painted harbour lies on the inside of Turn 7: boats on trailers, on a picture of water. Then the road bends past the back of the campus, with its white tents and tennis courts, to the slow left of Turn 11.
+
+Then the road goes in between the walls, below the ramps of the motorway. Turns 14 and 15 are a chicane on top of a short rise, and you see its exit late. A careful car is quicker here than a brave one. Turn 16 opens onto the longest straight of the lap, 1.2 km beside a canal to the hairpin of Turn 17. This is the place to pass. Turn 19 is fast, and it brings you back to the stand and the pit house.
+
+![The way into the chicane, between the walls and below the ramps of the motorway](miami-chicane.jpg)
+
 ## Dimensions and timing
 
 The 2026 FIA competition documents set the lap lengths and start offsets. Distance runs from the timing stripe, with the start line further along the lap. The first lap begins at the grid box. The second is a full lap between timing crossings. Sector lengths come directly from the 2026 FIA drawings for [Spa](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2) and [Spielberg](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=2).
@@ -160,6 +172,7 @@ The 2026 FIA competition documents set the lap lengths and start offsets. Distan
 | [Austin, United States](https://www.fia.com/system/files/decision-document/2026_united_states_grand_prix_-_competition_visa.pdf) | 5,513 m | 296 m | 1,658 m, 3,921 m, 5,513 m | 151.1 to 181.9 m |
 | [Montreal, Canada](https://www.fia.com/system/files/decision-document/2026_canadian_grand_prix_-_competition_visa.pdf) | 4,361 m | none | 1,092 m, 2,488 m, 4,361 m | 10.5 to 15.7 m |
 | Monza, Italy | 5,793 m | 309 m | 1,909 m, 3,732 m, 5,793 m | 178.9 to 191.5 m |
+| Miami, United States | 5,412 m | 158 m | 1,796 m, 3,681 m, 5,412 m | 0.9 to 4.4 m |
 
 ### How the road was measured
 
@@ -241,6 +254,14 @@ The trees and the tower at the stripe have their places and heights from the sam
 
 The aerial picture shows the building works of 2024, so the paint, the kerbs and the gravel at Turns 1, 2, 4 and 5 were corrected by eye with photographs taken after the works. The papers of the FIA for 2026 give the length, the start, the sectors, the light panels and what changed since. These parts are estimates: the height and the colours of kerbs and foam blocks, the fronts and the inside of all buildings, the rows of the stands, four of the five large screens, and where people stand between the trees. The names on the boards are our own.
 
+### How Miami was measured
+
+Both white lines come from the [laser survey](https://www.usgs.gov/3d-elevation-program) that the USGS flew in the night of 22 February 2024. The laser records how bright each point is, so the paint shows on the dark asphalt. [The road script](../tools/miami/road.py) follows it. The traced lap is 5,405.9 m long, and the plan was scaled by 0.12% to the official 5,412 m. The heights and the crossfall are the ground points of the same survey, about 90 for each metre of the lap. The road in the game is 8.9 to 16.5 m wide. The control line and the ends of the sectors are the lines painted on the road. The sector lengths on the map of the FIA do not fit its own text, so the game does not use them.
+
+Everything else here stands for a few weeks in a year, so no single source shows all of it. The laser found the barriers, the foot bridges and most stands, because the crews were already building for the race. A [radar picture](https://registry.opendata.aws/umbra-open-data/) of a satellite, taken on the Saturday of the race of 2023, shows the finished site. The [NAIP picture](https://naip-usdaonline.hub.arcgis.com/) of November 2025 gives the paint, the grass and the canal. [Four](../tools/miami/verges.py) [scripts](../tools/miami/paint.py) [read](../tools/miami/survey.py) [them](../tools/miami/country.py). The stadium has its measured plan, roof and masts. The ramps, the pit house, the trees and the houses have measured places and heights.
+
+**These parts are estimates**: the boats and how they lie in the harbour, all signs and the colours of the boards, the seats and the inside of the stadium, the rows of the stands, the places of the large screens, the fronts of the houses, how deep the girders of the ramps are, the palms in pots, and where the crowd stands. We wrote our own words on every board. The stadium carries no name.
+
 ### Elevation check
 
 To check the climbs and dips, we compared the finished roads with one 2026 qualifying lap each from the [OpenF1 position feed](https://openf1.org/docs/#location). The [comparison script](../tools/elevation.py) reads the positions in [decimetres](https://github.com/theOehrly/Fast-F1/blob/main/fastf1/_api.py). It aligns the horizontal coordinates by rotation and translation, preserving scale. It then compares the feed height with the road at each matched position, subtracting one constant per lap to account for the different height origins.
@@ -255,6 +276,7 @@ To check the climbs and dips, we compared the finished roads with one 2026 quali
 | Austin, car 12, lap 14 | 349 | 30.3 m | 30.9 m | 0.09 m | 0.35 m |
 | Montreal, car 63, lap 23 | 288 | 5.2 m | 5.2 m | 0.05 m | 0.35 m |
 | Monza, car 10, lap 17 | 313 | 12.4 m | 12.6 m | 0.06 m | 0.18 m |
+| Miami, car 12, lap 14 | 324 | 3.7 m | 3.5 m | 0.05 m | 0.15 m |
 
 These figures measure agreement between two profiles. OpenF1 describes the positions as approximate and unsuitable for determining a driver's precise lateral placement, so they cannot verify road edges or kerb widths. Run `uv run tools/elevation.py` to repeat the comparison. It fetches one short trace for each of them. The game itself works offline.
 
@@ -274,6 +296,7 @@ We used the qualifying laps as a reference for pace too. To reproduce the game t
 | Austin | [1:34.035](https://api.openf1.org/v1/laps?session_key=11392&driver_number=12&lap_number=14) | 1:41.537 |
 | Montreal | [1:12.578](https://api.openf1.org/v1/laps?session_key=11287&driver_number=63&lap_number=23) | 1:17.854 |
 | Monza | [1:21.786](https://api.openf1.org/v1/laps?session_key=11357&driver_number=10&lap_number=17) | 1:26.234 |
+| Miami | [1:27.798](https://api.openf1.org/v1/laps?session_key=11276&driver_number=12&lap_number=14) | 1:32.009 |
 
 The demonstration in Monaco is 7.4 s slower than the pole lap. It leaves room to the barriers and plans tight corners with 90% of the grip.
 
@@ -295,7 +318,7 @@ At Spielberg, take a look at the outside of the last two turns in the nose camer
 
 The [Austrian competition notes, section 27](https://www.fia.com/system/files/decision-document/2026_austrian_grand_prix_-_race_directors_competition_notes.pdf) record the removal of the high inside kerbs at Turns 3 and 10. The [Belgian notes, section 30](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf) describe the eased kerb entry at Turn 19 and the asphalt behind the Turn 5 kerb. We estimated the heights and used them for the visible profile, rolling resistance, vibration and sound. Painted surfaces keep the same grip on the lower kerbs. The rain grooves on the Kemmel Straight are a visual detail in dry conditions.
 
-The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the locations marked on the FIA drawings, fitted to the barriers. There are 21 panels at Spa, 16 at Spielberg, 29 at Suzuka, 20 at Austin, 15 at Montreal and 17 at Monza. A panel turns yellow upstream of an impact or a car going the wrong way. After the opening seven seconds it also warns of cars moving slower than 4 m/s. The next panel shows green if the road ahead is clear. The [marshals](../deck/circuits/flags.js) do the same by hand: the last post before the trouble waves yellow, and the first one after it green. When the leader comes home, the chequered flag flies over the pit wall just before the line. At Spa, panel 4 repeats yellow warnings from 5 and 6, and panel 5 repeats panel 6, following [section 26.1 of the Belgian notes](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf). That gives drivers approaching Eau Rouge a warning about incidents beyond the blind crest. These warnings carry no automatic penalties.
+The marshal posts and [light panels](../deck/circuits/marshalling.js) follow the locations marked on the FIA drawings, fitted to the barriers. There are 21 panels at Spa, 16 at Spielberg, 29 at Suzuka, 20 at Austin, 15 at Montreal, 17 at Monza and 21 at Miami. A panel turns yellow upstream of an impact or a car going the wrong way. After the opening seven seconds it also warns of cars moving slower than 4 m/s. The next panel shows green if the road ahead is clear. The [marshals](../deck/circuits/flags.js) do the same by hand: the last post before the trouble waves yellow, and the first one after it green. When the leader comes home, the chequered flag flies over the pit wall just before the line. At Spa, panel 4 repeats yellow warnings from 5 and 6, and panel 5 repeats panel 6, following [section 26.1 of the Belgian notes](https://www.fia.com/system/files/decision-document/2026_belgian_grand_prix_-_race_directors_competition_notes.pdf). That gives drivers approaching Eau Rouge a warning about incidents beyond the blind crest. These warnings carry no automatic penalties.
 
 The grandstands, bridges, paddocks, marshal posts, billboards and landmarks are original approximations. Temporary event installations, sponsor positions and individual trees can differ from a given race weekend. The sprint uses the main course with closed pits. These are unofficial reconstructions, with no claim of survey certification or identical handling to a real car.
 
