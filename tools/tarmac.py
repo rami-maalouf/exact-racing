@@ -275,9 +275,10 @@ def photographed(key, points, folder):
 
 
 def stations(key):
-    """the road of a circuit, and as its line the way that the cars take on average."""
+    """the road of a circuit, and as its line the way that the racing cars take on average, as in deck/circuits/road.js."""
     code = f"""import {{ circuit }} from "./tools/courses.js"; import {{ lines }} from "./deck/survey/apex/{key}.js";
-      const paths = Object.values(lines).filter(Array.isArray);
+      import {{ vehicles }} from "./deck/models.js";
+      const paths = vehicles.filter(({{ city }}) => city !== null).map(({{ id }}) => lines[id]);
       const line = (i) => paths.reduce((sum, path) => sum + path[i], 0) / paths.length;
       await Bun.write(Bun.stdout, JSON.stringify(circuit("{key}").points.map((p, i) => ({{ ...p, line: line(i) }}))))"""
     return json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
