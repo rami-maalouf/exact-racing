@@ -545,8 +545,8 @@ export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.16)
     dark = new T.ShaderMaterial({ ...shade(set), uniforms, transparent: true, depthWrite: false, side: T.DoubleSide });
   const long = [];
   let first = 0;
-  await turn();
   for (const block of blocks.values()) {
+    await turn();
     const cards = new T.BufferGeometry();
     for (const name in parts) cards.setAttribute(name, parts[name]);
     cards.setIndex(all).setDrawRange(first * 6, block.length * 6);
@@ -582,6 +582,7 @@ export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.16)
   near_.visible = false;
   scene.add(near_);
 
+  await turn();
   // who asks for less motion sees them stand still.
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   // somebody who walks counts from the middle of the way.

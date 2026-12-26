@@ -178,12 +178,13 @@ function facade(random, roofs) {
 }
 
 // every house of the survey, in one mesh. what is low goes when it is far away, a tower stays.
-export function hotels(ctx, roofs, { screen }) {
-  const { spread, random, track } = ctx;
+export async function hotels(ctx, roofs, { screen }) {
+  const { spread, random, track, turn } = ctx;
   const lap = track.points.filter((_, i) => i % 8 === 0),
     beside = nearest(lap);
   const cells = new Map();
-  for (const [foot, roof, ...line] of blocks) {
+  for (const [n, [foot, roof, ...line]] of blocks.entries()) {
+    if (n % 200 === 199) await turn();
     const corners = [];
     for (let i = 0; i < line.length; i += 2) corners.push(new T.Vector2(line[i] / 10, line[i + 1] / 10));
     if (T.ShapeUtils.area(corners) < 0) corners.reverse();
@@ -203,7 +204,8 @@ export function hotels(ctx, roofs, { screen }) {
   };
   for (const { range, houses } of cells.values()) {
     const start = idx.length;
-    for (const { foot, roof, corners, look } of houses) {
+    for (const [n, { foot, roof, corners, look }] of houses.entries()) {
+      if (n % 40 === 0) await turn();
       const height = roof - foot,
         // the pattern of a wall counts from the street, also on the upper terraces.
         up = Math.max(0, foot - floor(corners[0].x, corners[0].y)),
@@ -240,10 +242,13 @@ export function hotels(ctx, roofs, { screen }) {
     }
     patches.push({ start, count: idx.length - start, range });
   }
+  await turn();
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
   geo.setAttribute("wall", new T.Float32BufferAttribute(wall, 4));
   geo.setIndex(idx);
-  spread(geo, facade(random, roofs), patches);
+  const material = facade(random, roofs);
+  await turn();
+  spread(geo, material, patches);
 }

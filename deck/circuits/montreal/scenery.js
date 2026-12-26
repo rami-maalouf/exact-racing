@@ -134,7 +134,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
     await turn();
     pits(ctx, people);
     await turn();
-    island(ctx);
+    await island(ctx);
     await turn();
     horizon(ctx, blocks);
     await turn();

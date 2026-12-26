@@ -32,7 +32,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   await turn();
   await barriers(ctx);
   await turn();
-  const update = (place.signals ?? signals)(ctx);
+  const update = await (place.signals ?? signals)(ctx);
   await turn();
   await ctx.finish(turn);
   return (time, camera, state) => {

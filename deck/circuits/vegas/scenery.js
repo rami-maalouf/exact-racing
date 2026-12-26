@@ -22,13 +22,15 @@ export async function build(ctx, bodies) {
   land(ctx, above);
   await turn();
   const wall = screens(ctx);
-  hotels(ctx, above, wall);
+  await hotels(ctx, above, wall);
   await turn();
   palms(ctx);
   await turn();
   strip(ctx, wall);
-  landmarks(ctx, wall);
+  await turn();
+  await landmarks(ctx, wall);
   wall.finish();
+  await turn();
   const people = audience(ctx, bodies);
   for (const [s, side, gap, length, rows] of stands) {
     const p = track.at(s),

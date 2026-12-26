@@ -260,11 +260,9 @@ function marmots({ track, solid, stone }) {
   }
 }
 
-export function island(ctx) {
-  bridge(ctx);
-  dome(ctx);
-  casino(ctx);
-  pool(ctx);
-  crossings(ctx);
-  marmots(ctx);
+export async function island(ctx) {
+  for (const raise of [bridge, dome, casino, pool, crossings, marmots]) {
+    raise(ctx);
+    await ctx.turn();
+  }
 }
