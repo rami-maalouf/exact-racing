@@ -106,10 +106,10 @@ async function select(t) {
     await page.locator('.venues [aria-pressed=true] path').getAttribute("d"),
   );
 }
+const settled = () => page.evaluate(async () => (await import("/deck/racing.js")).settled());
 // a circuit that needs another file than those in its list still comes, but later than it could.
 async function checkNeeds(track) {
-  await page.waitForSelector("#racing.drawn");
-  await page.evaluate(async () => (await import("/deck/racing.js")).settled());
+  await settled();
   const late = [...asked].filter((name) => name && !needs[track.key].includes(name));
   assert.deepEqual(late, [], track.key + " needs other files now. run bun tools/needs.mjs");
 }
@@ -377,6 +377,7 @@ try {
   await select(spa);
   for (const t of chosen) {
     checkWarnings(t);
+    await settled();
     asked.clear();
     await click("venue-" + t.key);
     await select(t);
