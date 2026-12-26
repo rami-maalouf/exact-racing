@@ -79,7 +79,7 @@ try {
   await page.waitForTimeout(600);
   await shot("start");
   await phase("racing");
-  assert.equal((await read()).cars.length, 4);
+  assert.equal((await read()).cars.length, 20);
   assert.equal((await read()).auto, true);
   await page.keyboard.press("g");
   await page.keyboard.press("g");

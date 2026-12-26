@@ -4,7 +4,7 @@
 import { haze } from "./haze.js";
 import { light } from "./light.js";
 import * as T from "./three.js";
-import { position } from "./track.js";
+import { gap, position } from "./track.js";
 import { wind } from "./wind.js";
 
 const { clamp, lerp } = T.MathUtils;
@@ -186,7 +186,6 @@ function birds(scene) {
   flock.frustumCulled = false;
   scene.add(flock);
   let nest = null, seen = 0;
-  const gap = (track, from, to) => ((to - from + 1.5 * track.length) % track.length) - 0.5 * track.length;
   // a free strip beside the road, the same for every lap.
   function settle(track, s) {
     const count = Math.floor(track.length / every);

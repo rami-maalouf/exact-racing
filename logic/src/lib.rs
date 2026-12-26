@@ -13,6 +13,7 @@ mod course;
 )]
 mod dynamics;
 mod field;
+mod level;
 mod line;
 mod models;
 mod pilot;
@@ -23,6 +24,7 @@ mod track;
 mod vehicle;
 
 use chassis::Aids;
+use level::Level;
 use models::Model;
 use vehicle::{Car, Controls};
 
@@ -50,6 +52,12 @@ pub struct Options {
     pub trial: bool,
     pub formula: bool,
     pub vehicle: String,
+    // how many cars race and the place where the driver starts, as in "20,8". a race keeps the grid that it began with.
+    #[live]
+    pub grid: String,
+    // how well the rivals drive: rookie, club, pro or elite. a race keeps the level that it began with.
+    #[live]
+    pub rivals: String,
     #[live]
     pub automatic: bool,
     #[live]
@@ -62,6 +70,15 @@ pub struct Options {
     pub paused: bool,
     #[live]
     pub analog: String,
+}
+
+// a grid holds two cars or more. without a word about it there are twenty, and the driver starts last.
+pub const GRID: usize = 20;
+fn lineup(grid: &str) -> (usize, usize) {
+    let mut numbers = grid.split(',').map(|n| n.parse().ok());
+    let mut next = || numbers.next().flatten();
+    let cars = next().unwrap_or(GRID).clamp(2, GRID);
+    (cars, next().unwrap_or(cars).clamp(1, cars))
 }
 
 // the last value counts the driver's gear changes, up minus down. a count
@@ -114,7 +131,11 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> (Controls, i32) {
 
 #[derive(Resource, Default)]
 pub struct Race {
+    // the driver, the other car of the same team, and then team after team from the front of the grid.
     pub cars: Vec<Car>,
+    // where each of them stands among the rivals, 1 for the one ahead of all others and 0 for the driver.
+    ranks: Vec<u32>,
+    level: Level,
     pub ticks: u32,
     pub assisted: bool,
     pub sectors: Vec<f32>,
@@ -139,13 +160,25 @@ impl Race {
         let course = track::named(&o.circuit).unwrap_or_else(track::coast);
         let spec = Model::choice(o.formula, &o.vehicle).spec();
         let slot = |row, side| field::grid_car(course, spec, row, side);
-        let cars = if o.trial {
-            vec![slot(0, 0.)]
+        let (cars, ranks) = if o.trial {
+            (vec![slot(0, 0.)], vec![0])
         } else {
-            vec![slot(3, 2.), slot(0, -2.), slot(1, 2.), slot(2, -2.)]
+            let (count, place) = lineup(&o.grid);
+            let own = place - 1;
+            // a team stands side by side. behind an odd number of cars the last driver joins the one ahead.
+            let mate = if own ^ 1 < count { own ^ 1 } else { own - 1 };
+            let others = (0..count).filter(|&row| row != own && row != mate);
+            let rows: Vec<usize> = [own, mate].into_iter().chain(others).collect();
+            // the fastest rival starts first.
+            let rank = |&row: &usize| if row == own { 0 } else { (row + (row < own) as usize) as u32 };
+            let ranks = rows.iter().map(rank).collect();
+            let car = |&row: &usize| slot(row, if row % 2 == 0 { -2. } else { 2. });
+            (rows.iter().map(car).collect(), ranks)
         };
         Self {
             cars,
+            ranks,
+            level: Level::named(&o.rivals),
             recovery: o.recovery,
             rewind: o.rewind,
             ..Default::default()
@@ -184,7 +217,8 @@ impl Race {
         }
         let model = Model::choice(o.formula, &o.vehicle);
         let spec = model.spec();
-        let line = self.cars[0].circuit().plan(model);
+        let course = self.cars[0].circuit();
+        let line = course.plan(model);
         if self.rewinds(o, line, spec) {
             return;
         }
@@ -209,14 +243,18 @@ impl Race {
             self.shifts -= self.shifts.signum();
         }
         let elapsed = self.elapsed();
-        let mut controls = [Controls::default(); 4];
-        for (i, c) in self.cars.iter().enumerate() {
-            controls[i] = if i == 0 && !o.automatic {
-                manual
+        let rivals = self.cars.len() - 1;
+        let control = |(i, c): (usize, &Car)| {
+            if i > 0 {
+                let hand = self.level.hand(self.ranks[i] as usize, rivals, c);
+                c.controller(course.plan_of(model, self.level), spec, hand, &self.cars, i)
+            } else if o.automatic {
+                c.controller(course.plan(model), spec, 1., &self.cars, i)
             } else {
-                c.controller(line, spec, [1., 0.982, 0.963, 0.944][i], &self.cars, i)
-            };
-        }
+                manual
+            }
+        };
+        let controls: Vec<_> = self.cars.iter().enumerate().map(control).collect();
         // sample player input at the tick boundary. integrate steering, tyres and
         // rigid contacts four times before publishing one coherent set of poses.
         field::advance(
@@ -271,9 +309,9 @@ impl Race {
             .saturating_sub(self.ticks)
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
-        let mut json = String::with_capacity(5000);
-        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"rewinding":{},"trouble":"{}","trial":{},"formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,self.tape.rolling(),self.tape.trouble(),o.trial,o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        let mut json = String::with_capacity(2000 + 900 * self.cars.len());
+        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"rewinding":{},"trouble":"{}","trial":{},"rivals":"{}","formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,self.tape.rolling(),self.tape.trouble(),o.trial,self.level.id(),o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
@@ -330,7 +368,7 @@ impl Game for ExactRacing {
     fn tick(w: &mut World, input: &Input, o: &Options) {
         if !o.playing {
             let course = w.resource::<Race>().cars[0].circuit();
-            return course.study(Model::choice(false, &o.vehicle));
+            return course.study(Model::choice(false, &o.vehicle), Level::named(&o.rivals));
         }
         let (frame, phase) = {
             let mut race = w.resource_mut::<Race>();
@@ -354,7 +392,7 @@ mod tests {
 
     #[test]
     fn finish_order_uses_crossing_time_after_the_checkered_flag() {
-        let mut race = Race::grid(&Options::default());
+        let mut race = Race::grid(&Options { grid: "4".into(), ..Default::default() });
         assert_eq!(race.position(), 4);
         race.cars[0].s = 2. * AURELIA.length();
         race.cars[0].finish = 145.;
@@ -365,12 +403,48 @@ mod tests {
     }
 
     #[test]
+    fn the_driver_chooses_how_many_cars_race_and_where_to_start() {
+        let of = |grid: &str| Race::grid(&Options { grid: grid.into(), ..Default::default() });
+        // a garage that says nothing, or nonsense, shows the usual grid.
+        for (grid, cars, place) in [
+            ("", 20, 20),
+            ("x,y", 20, 20),
+            ("99,99", 20, 20),
+            ("0,0", 2, 1),
+            ("12", 12, 12),
+            ("20,1", 20, 1),
+        ] {
+            let race = of(grid);
+            assert_eq!((race.cars.len(), race.position()), (cars, place), "{grid}");
+        }
+        for count in 2..=GRID {
+            for place in 1..=count {
+                let race = of(&format!("{count},{place}"));
+                assert_eq!((race.cars.len(), race.position()), (count, place));
+                // the cars of a team stand beside each other, and every place is taken once.
+                let row = |car: &Car| (-car.s / 5.).round() as usize;
+                let rows: Vec<_> = race.cars.iter().map(row).collect();
+                assert!(rows.chunks_exact(2).all(|team| team[0].abs_diff(team[1]) == 1));
+                let mut places = rows.clone();
+                places.sort();
+                assert!(places.into_iter().eq(0..count));
+                // who starts further ahead has the lower number.
+                let mut rivals: Vec<_> = (1..count).map(|i| (rows[i], race.ranks[i])).collect();
+                rivals.sort_by_key(|rival| rival.0);
+                assert!(rivals.into_iter().map(|rival| rival.1).eq(1..count as u32));
+                assert_eq!(race.ranks[0], 0);
+            }
+        }
+    }
+
+    #[test]
     fn manual_steering_is_independent_of_the_guide_and_nearby_cars() {
         for formula in [false, true] {
             for trial in [false, true] {
                 let o = Options {
                     formula,
                     trial,
+                    grid: "4".into(),
                     playing: true,
                     ..Default::default()
                 };
@@ -410,6 +484,7 @@ mod tests {
             let o = Options {
                 playing: true,
                 formula,
+                grid: "2".into(),
                 ..Default::default()
             };
             let setup = |gap: f32| {

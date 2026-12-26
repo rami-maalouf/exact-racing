@@ -56,10 +56,16 @@ try {
     (car) => localStorage.setItem("exact-racing:aurelia2:1:0:v" + car, "119"),
     (await state()).physics,
   );
+  // every race of that time began on the last of four places.
+  await page.evaluate(() => localStorage.setItem("exact-racing:setup", JSON.stringify({ drivers: 4 })));
   await page.reload();
   await garage();
   assert.equal(await page.textContent("#record"), "", "a formula time must never count for a gt3");
   await click("formula");
+  await page.waitForFunction(() => document.querySelector("#record").textContent.includes("1:59.000"));
+  await click("start-ahead");
+  await page.waitForFunction(() => document.querySelector("#record").textContent === "");
+  await click("start-behind");
   await page.waitForFunction(() => document.querySelector("#record").textContent.includes("1:59.000"));
   await click("gt");
   await page.waitForFunction(() => document.querySelector("#record").textContent === "");

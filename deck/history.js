@@ -5,12 +5,15 @@ import { outline } from "./venues.js";
 import { playback } from "./recording.js";
 import { handling, sameEvent } from "./runs.js";
 import { aids } from "./chassis.js";
+import { level } from "./levels.js";
 import { physics } from "./grid.js";
 import { lapTable, lapTime, time } from "./timing.js";
 
 const car = (run) => modelInfo(vehicleId(run)).label;
 const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
-const session = (run) => mode(run) + (run.trial || run.legacy ? "" : " · P" + run.place);
+const rivals = (run) => (run.rivals ? level(run.rivals).label : "");
+const session = (run) =>
+  [mode(run), rivals(run), run.trial || run.legacy ? "" : "P" + run.place].filter(Boolean).join(" · ");
 const date = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   month: "short",
@@ -27,7 +30,7 @@ const when = (run) => (run.legacy ? "Earlier record · time only" : date.format(
 
 function download(runs) {
   const lines = [
-    "Date (UTC),Circuit,Car,Mode,Place,Assisted,Contacts,Peak km/h,Handling,Aids,Gears,Time (s),Lap 1,Lap 2,L1 S1,L1 S2,L1 S3,L2 S1,L2 S2,L2 S3",
+    "Date (UTC),Circuit,Car,Mode,Rivals,Place,Assisted,Contacts,Peak km/h,Handling,Aids,Gears,Time (s),Lap 1,Lap 2,L1 S1,L1 S2,L1 S3,L2 S1,L2 S2,L2 S3",
   ];
   for (const run of runs) {
     const sec = run.sectors;
@@ -40,6 +43,7 @@ function download(runs) {
         circuit(run.circuit).name,
         car(run),
         mode(run),
+        rivals(run),
         run.trial ? "" : run.place,
         run.assisted,
         run.hits,

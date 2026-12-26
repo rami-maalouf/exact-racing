@@ -10,7 +10,7 @@
 
 [![The Formula car at the foot of Eau Rouge, with three rivals ahead on the way up to Raidillon](docs/eau-rouge.webp)](https://race.opencitystreets.com/?track=spa)
 
-There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race three rivals for two laps, drive alone against your own ghost, or open a private room for up to four drivers.
+There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race nineteen rivals in teams of two for two laps, drive alone against your own ghost, or open a private room for up to four drivers. The garage lets you choose how many cars race, from 2 to 20, and your place on the grid.
 
 The cars are not on rails. Each wheel has its own speed and grip, and the racing line gives advice but never steers. The same simulation runs in your browser and on the server that decides an online race.
 
@@ -59,7 +59,18 @@ The nine Grand Prix circuits use height surveys, air pictures and measured road 
 
 In the [garage](docs/garage.jpg), use the row of track maps or the left and right arrow keys to change the circuit. The [arrow beside the name of the car](docs/road-cars.jpg) opens the other road cars. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
 
-**Race** puts you at the back of a grid of four. **Time trial** gives you two laps alone. Both begin with a standing start and time three sectors in each lap.
+**Race** puts you at the back of a grid of twenty. You choose how many cars race, where you start, and how well your rivals drive. The cars drive in teams of two. They always have the same car as you.
+
+| Rivals | How they drive | Time behind the reference driver |
+| --- | --- | ---: |
+| **Rookie** | They brake early, use part of the road and make mistakes | 18 to 23% |
+| **Club** | Quicker in the bends, with half as many mistakes | 8 to 12% |
+| **Pro** | The usual choice. They drive the whole racing line without mistakes | 2 to 6% |
+| **Elite** | The first of them drives as fast as the reference driver in [Telemetry](docs/telemetry.md) | 0 to 2% |
+
+No level gives the rivals more power, more grip or a push when they fall behind. The [notes on the rivals](docs/rivals.md) show how we measured them. After a win the finish screen offers the next level, and after a place in the last quarter an easier one.
+
+**Time trial** gives you two laps alone. Both sessions begin with a standing start and time three sectors in each lap.
 
 ## Drive the first corner
 
@@ -90,7 +101,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Show or hide live tyres | T |
 | Open telemetry on the finish screen | T, or the Telemetry button |
 
-**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
+**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser, also the one for the rivals. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
 
 **Rewind** helps after a mistake. When you crash, spin or run off the track, a short note shows the key. Press R, tap the note, or press Circle or B on a controller. The whole race goes back to the last calm place on the road, with the clock, your tyres and your rivals. Press again to go back further, up to about 20 seconds. The note leaves when you drive on normally. Set **Rewind** to Off in the pause menu to hide the note. R then restarts the race. An online race has no rewind.
 

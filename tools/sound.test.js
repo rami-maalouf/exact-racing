@@ -161,6 +161,22 @@ test("a paused game is silent, and an old recording without its springs still so
   expect([...left, ...right].some(Boolean)).toBe(false);
 });
 
+test("the ear follows the three nearest cars of a full grid, and a voice is silent while it changes its car", () => {
+  const write = score(), all = [0, ...Array.from({ length: 19 }, (_, i) => 30 * (i + 1))];
+  const car = (s, i) => ({ s: 1000 + s, offset: 0, h: suzuka.at(1000 + s).h, speed: 60, rpm: 6000 + i, gear: 5, ride: ride(vehicle("gt3"), axles), impact: 0 });
+  const hear = (time) => {
+    const row = write({ time, model: "gt3", cars: all.map(car) }, { camera: "chase" }, suzuka, 1 / 60);
+    return rivals.map((at) => row[at.rpm] && Math.round(row[at.rpm] - 6000));
+  };
+  expect(hear(0)).toEqual([1, 2, 3]);
+  // the fourth car is hardly nearer than the third, and then it passes.
+  all[3] = 92;
+  all[4] = 88;
+  expect(hear(1 / 60)).toEqual([1, 2, 3]);
+  all[4] = 70;
+  expect([2, 3, 4].map((tick) => hear(tick / 60))).toEqual([[1, 2, 0], [1, 2, 0], [1, 2, 4]]);
+});
+
 test("at the crossing the ear hears that the other car is on the bridge", () => {
   const car = (s) => ({ s, offset: 0, h: suzuka.at(s).h, speed: 60, rpm: 6000, gear: 5, ride: ride(vehicle("gt3"), axles), impact: 0 });
   const row = score()({ time: 0, model: "gt3", cars: [car(2556), car(4932)] }, { camera: "cockpit" }, suzuka, 1 / 60);

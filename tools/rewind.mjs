@@ -59,7 +59,7 @@ async function keyboard(name) {
   assert.match(await page.innerText("#rescue"), /^(Off the track|Spun around|Crash)\s+R\s*Rewind\s+Shift R\s*Restart$/);
   await page.keyboard.press("r");
   const place = await back(crash);
-  assert.equal(place.cars.length, 4);
+  assert.equal(place.cars.length, crash.cars.length);
   // the same mistake again, and a click this time.
   const again = await trouble();
   await page.click(label);

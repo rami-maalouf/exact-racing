@@ -25,7 +25,7 @@ const best = 0.11;
 const far = 170;
 
 export function tyreTraces(scene) {
-  const lines = marks(scene), air = particles(scene), cars = [];
+  const lines = marks(scene), air = particles(scene), cars = [], places = [];
   let lastTime = -1;
 
   // a number of births in this frame that keeps its remainder for the next one.
@@ -168,8 +168,8 @@ export function tyreTraces(scene) {
       const p = track.at(c.s), sn = Math.sin(c.h), cs = Math.cos(c.h), turn = c.h - p.h;
       const x = p.x + c.offset * Math.cos(p.h), z = p.z + c.offset * Math.sin(p.h);
       const vx = sn * c.speed + cs * c.lateral, vz = -cs * c.speed + sn * c.lateral;
-      wind.windCars.value[i].set(x, z, vx, vz);
-      const near = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < far ** 2;
+      const away = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2, near = away < far ** 2;
+      places[i] = { x, z, vx, vz, away };
       const floor = p.y + c.offset * p.bank;
       air.along(vx, p.grade * c.speed + p.bank * c.lateral, vz, 0);
       if (near && c.fire.size) burst(c.fire, x, floor, z, vx, vz, sn, cs, p);
@@ -190,13 +190,15 @@ export function tyreTraces(scene) {
         // the electronics let a wheel go fourteen times in a second, so its line breaks into dashes.
         const { help } = c.ride, bites = (14 * state.time + 0.23 * k) % 1 < 0.5;
         const dash = bites * 0.14 * (t.x < 0 ? help.gas : help.brake) * smoothstep(c.speed, 3, 12);
-        const mark = loose
+        const mark = !near ? 0 : loose
           ? 0.34 + 0.3 * Math.min(1, slip / 8)
           : t.grass > 0.4 ? 0 : Math.max(dash, 0.6 * smoothstep(use, 1.12, 2.4) * smoothstep(slip, 1.2, 7) * weight ** 0.7);
         lines.draw(w, a, y + (loose ? 0.03 : 0.012), b, cs * width, width * (p.bank * Math.cos(turn) - p.grade * Math.sin(turn)), sn * width, 1 - (1 - Math.min(0.85, mark)) ** (loose ? 1.4 : 2.2), loose ? stones[track.key] : null, dt * (Math.hypot(vx, vz) + 8));
       });
     });
-    for (let i = state.cars.length; i < 4; i++) wind.windCars.value[i].setScalar(0);
+    places.length = state.cars.length;
+    places.sort((a, b) => a.away - b.away);
+    wind.windCars.value.forEach((air, i) => (places[i] ? air.set(places[i].x, places[i].z, places[i].vx, places[i].vz) : air.setScalar(0)));
     air.draw(Math.min(0.1, dt), camera, track.at(state.cars[0].s));
   };
 }

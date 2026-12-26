@@ -48,6 +48,7 @@ fn drive(model: Model, run: u32) -> (bool, bool, f32) {
         playing: true,
         formula: model == Model::Formula,
         vehicle: model.id().to_owned(),
+        grid: "4".into(),
         ..Default::default()
     };
     let mut race = Race::grid(&options);

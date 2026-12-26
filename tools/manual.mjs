@@ -40,6 +40,8 @@ async function drive(car) {
     assert.equal(grid.assisted, false);
   };
   try {
+    // the contact is aimed at one car of a small grid.
+    await page.addInitScript(() => localStorage.setItem("exact-racing:setup", '{"drivers":4}'));
     const go = await patient(page);
     await page.goto(url);
     await page.waitForSelector("#garage", { timeout: 35000 });
@@ -54,7 +56,7 @@ async function drive(car) {
     const approach = await page.waitForFunction(
       () => {
         const state = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
-        const [driver, , rival] = state.cars;
+        const [driver, , , rival] = state.cars;
         // the pack squeezes a gt before it draws level, so aim at the corner
         // of the car ahead as soon as there is an angle to it.
         const alongside = state.formula
@@ -69,7 +71,7 @@ async function drive(car) {
       { timeout: 15000 },
     );
     const launch = await approach.jsonValue();
-    assert.ok(launch.cars[2].s > launch.cars[0].s);
+    assert.ok(launch.cars[3].s > launch.cars[0].s);
     assert.equal(launch.cars[0].steer, 0);
     assert.equal(launch.cars[0].wheel, 0);
     assert.ok(launch.cars.every((c) => c.hits === 0));
@@ -115,7 +117,7 @@ async function drive(car) {
     await shot("contact");
     assert.ok(steer > 0.8 && hit.cars[0].steer < 0);
     const rival = hit.cars.findIndex((c, i) => i > 0 && c.hits && c.impact > 0);
-    assert.equal(rival, 2);
+    assert.equal(rival, 3);
     const driver = hit.cars[0],
       other = hit.cars[rival];
     assert.ok(Math.abs(driver.s - other.s) < 5.5);

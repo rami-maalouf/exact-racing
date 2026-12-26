@@ -99,7 +99,7 @@ fn the_whole_race_goes_back_to_the_same_moment() {
     let earlier = race.tape.moments.clone();
     rewind(&mut race, &mut o);
     let then = earlier.iter().find(|m| m.ticks == race.ticks).unwrap();
-    assert_eq!(race.cars.len(), 4);
+    assert_eq!(race.cars.len(), 20);
     for (car, was) in race.cars.iter().zip(&then.cars) {
         assert_eq!((car.s, car.offset, car.speed), (was.s, was.offset, was.speed));
         assert_eq!((car.gear, car.hits, car.finish), (was.gear, was.hits, was.finish));
@@ -186,10 +186,12 @@ fn a_clean_race_is_never_called_trouble() {
     for track in CIRCUITS.iter() {
         for formula in [false, true] {
             let mut o = options(&track.key, formula, false);
+            // twenty cars sometimes do hit each other hard. four never do.
+            o.grid = "4".into();
             o.automatic = true;
             let mut race = Race::grid(&o);
             let spec = if formula { Spec::FORMULA } else { Spec::GT };
-            let mut tapes: [Tape; 4] = Default::default();
+            let mut tapes: Vec<Tape> = race.cars.iter().map(|_| Tape::default()).collect();
             for _ in 0..COUNTDOWN + 100 * HZ {
                 race.advance(&o, FLAT);
                 for (tape, car) in tapes.iter_mut().zip(&race.cars) {

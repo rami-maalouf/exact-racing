@@ -138,7 +138,7 @@ const going = `
     // they do not all get up at the same moment.
     seed /= eager;
     float up = 0.;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < ${wind.windCars.value.length}; i++) {
       float speed = length(windCars[i].zw);
       vec2 away = place.xz - windCars[i].xy;
       float far = length(away);
