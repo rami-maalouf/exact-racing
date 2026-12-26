@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { vehicle } from "../deck/models.js";
 import { roadContact } from "../deck/ground.js";
 import { ride } from "../deck/ride.js";
-import { circuit } from "../deck/track.js";
+import { surveyed } from "../deck/track.js";
 
 const axles = { front: 1.24, rear: 1.217, halfTrack: 0.79 };
-const spa = circuit("spa");
+const spa = await surveyed("spa");
 
 // a car on rails: it holds one line beside the middle of the road at one speed.
 function rails({ from, to, offset, speed, hz = 60, id = "gt3", each }) {

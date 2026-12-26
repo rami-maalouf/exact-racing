@@ -3,10 +3,10 @@ import { between } from "../deck/between.js";
 import { readFrame } from "../deck/chassis.js";
 import { fetchRoad } from "../deck/roads.js";
 import { soloGame } from "../deck/solo.js";
-import { circuit, position } from "../deck/track.js";
+import { position, surveyed } from "../deck/track.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
-const spa = circuit("spa");
+const spa = await surveyed("spa");
 const road = await fetchRoad("spa");
 
 // one demonstration drive, seen by a screen of its own rate from the start to the first corner.

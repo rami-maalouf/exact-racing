@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { people } from "../deck/aurelia/people.js";
 import { lay } from "../deck/aurelia/plan.js";
-import { circuits } from "../deck/track.js";
+import { surveyed } from "../deck/track.js";
 
 // laps and ghosts depend on the road of costa aurelia and its barriers, so all that stands beside it stays out of the
 // space of the cars.
-const track = circuits[0];
+const track = await surveyed("aurelia");
 const BARRIER = 12.2;
 const read = (name) => Bun.file(new URL(`../deck/aurelia/${name}.json`, import.meta.url)).json();
 const [ground, town, garden] = await Promise.all(["ground", "town", "garden"].map(read));

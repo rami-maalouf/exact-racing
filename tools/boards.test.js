@@ -1,7 +1,9 @@
 // the boards of the sponsors on the walls beside the road.
 import { expect, test } from "bun:test";
 import { walls } from "../deck/circuits/signals.js";
-import { circuit } from "../deck/track.js";
+import { circuit, circuits, surveyed } from "../deck/track.js";
+
+await Promise.all(circuits.map(({ key }) => surveyed(key)));
 
 // every piece of a board: its picture, its two lower corners, and the part of the picture that it shows.
 function pieces(key, signs, own) {

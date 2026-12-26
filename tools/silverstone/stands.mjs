@@ -2,7 +2,7 @@
 // an open stand rises towards its back in the laser survey, and that slope is the slope of its rows. of a covered stand
 // the survey only knows the roof: the rows below it are an estimate that fills the room.
 import { roofs, newer } from "../../deck/survey/silverstone-roofs.js";
-import { circuit } from "../../deck/track.js";
+import { circuit } from "../courses.js";
 import { local } from "../../deck/circuits/kit.js";
 
 const open = [238, 500, 690, 864, 5406, 5642];

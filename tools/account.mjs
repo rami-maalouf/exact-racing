@@ -42,8 +42,8 @@ try {
   await first.evaluate(async () => {
     const { raceBook } = await import("/deck/runs.js");
     const { recorder } = await import("/deck/recording.js");
-    const { circuit } = await import("/deck/track.js");
-    const track = circuit("aurelia");
+    const { surveyed } = await import("/deck/track.js");
+    const track = await surveyed("aurelia");
     const capture = recorder();
     const state = (await import("/deck/racing.js")).telemetry();
     Object.assign(state, { formula: false, model: "m3", place: 3, time: 0, sectors: Array(6).fill(65), trial: false });

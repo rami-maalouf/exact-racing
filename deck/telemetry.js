@@ -6,7 +6,7 @@ import { playback } from "./recording.js";
 import { reference } from "./reference.js";
 import { sameEvent } from "./runs.js";
 import { gap, lapTime, time } from "./timing.js";
-import { circuit, position } from "./track.js";
+import { position, surveyed } from "./track.js";
 
 const degree = "°C";
 const gears = { ticks: [1, 4, 7], range: [0.4, 8.6], step: true };
@@ -567,11 +567,11 @@ export function telemetryScreen(root, book, icon) {
   // a run and its frames. rejects when the recording is missing or damaged.
   async function open(chosen) {
     const token = ++session;
-    const drive = playback(chosen, await book.read(chosen));
-    await document.fonts.load("600 12px Archivo");
+    const [frames, course] = await Promise.all([book.read(chosen), surveyed(chosen.circuit), document.fonts.load("600 12px Archivo")]);
+    const drive = playback(chosen, frames);
     if (token !== session) return;
     run = chosen;
-    track = circuit(run.circuit);
+    track = course;
     model = vehicleId(run);
     laps = [0, 1].map((lap) => trace(drive, lap, track));
     a = b = at = focus = parts = undefined;

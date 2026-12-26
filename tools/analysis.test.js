@@ -4,15 +4,15 @@ import { maxRunBytes, pack, unpack } from "../deck/archive.js";
 import { readFrame, tread, tyreWindow } from "../deck/chassis.js";
 import { playback, recorder } from "../deck/recording.js";
 import { drive } from "../deck/reference.js";
-import { fetchRoad, road } from "../deck/roads.js";
+import { road } from "../deck/roads.js";
 import { bestRun, recordKey, sameEvent } from "../deck/runs.js";
 import { driverSetup } from "../deck/setup.js";
 import { soloGame } from "../deck/solo.js";
-import { circuits } from "../deck/track.js";
+import { circuits, surveyed } from "../deck/track.js";
 import { vehicles } from "../deck/models.js";
 
 const module = await WebAssembly.compile(await Bun.file(new URL("../deck/grid.wasm", import.meta.url)).arrayBuffer());
-await Promise.all(circuits.map(({ key }) => fetchRoad(key)));
+await Promise.all(circuits.map(({ key }) => surveyed(key)));
 const store = (value) => ({
   value,
   getItem() { return this.value ?? null; },

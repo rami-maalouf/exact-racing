@@ -16,16 +16,17 @@ const WIDE = 1536, TALL = 96;
 
 async function scan({ WIDE, TALL, RING }) {
   const T = await import("/deck/three.js");
-  const { circuits } = await import("/deck/track.js");
+  const { surveyed } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
   const { buildCircuit } = await import("/deck/circuit.js");
-  const { bindShade, daylight } = await import("/deck/light.js");
+  const { bindShade, daylight, fillLight } = await import("/deck/light.js");
   const { layGround } = await import("/deck/surface.js");
   const { portraits } = await import("/deck/crowd.js");
   const { warmup } = await import("/deck/warmup.js");
-  const track = circuits[0], scene = new T.Scene(), renderer = new T.WebGLRenderer();
+  const track = await surveyed("aurelia"), scene = new T.Scene(), renderer = new T.WebGLRenderer();
   const { texture, textures, loaded } = trackTextures();
   daylight(scene, track.key, texture);
+  await fillLight(track.key);
   const { paint } = warmup(renderer);
   await Promise.all([layGround(paint, textures), portraits(paint)]);
   const update = await buildCircuit(scene, track, texture);

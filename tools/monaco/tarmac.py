@@ -18,7 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tarmac import ACROSS, ALONG, D, ROOT, driven, save  # noqa: E402
 
-code = """import { circuits } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js";
+code = """import { circuits } from "./tools/courses.js"; import { driven } from "./deck/circuits/road.js";
   const track = circuits.find(({ key }) => key === "monaco");
   await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
 tone = driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT)))

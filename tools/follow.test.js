@@ -3,7 +3,7 @@ import * as T from "../deck/three.js";
 import { vehicle } from "../deck/models.js";
 import { roadContact, slope } from "../deck/ground.js";
 import { ride } from "../deck/ride.js";
-import { circuit } from "../deck/track.js";
+import { surveyed } from "../deck/track.js";
 
 let calm = false;
 globalThis.window ??= {};
@@ -11,7 +11,7 @@ window.matchMedia = () => ({ get matches() { return calm; } });
 const { follower } = await import("../deck/follow.js");
 const { neck } = await import("../deck/neck.js");
 beforeEach(() => (calm = false));
-const spa = circuit("spa"), axles = { front: 1.24, rear: 1.217, halfTrack: 0.79 };
+const spa = await surveyed("spa"), axles = { front: 1.24, rear: 1.217, halfTrack: 0.79 };
 
 // a car on rails with one camera on it. each is called with the place of the camera in
 // the frame of the car: metres to the right, up and ahead, then its lean to the left.

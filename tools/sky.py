@@ -6,8 +6,9 @@
 # the sun comes out of the picture, because the game draws it as a light: sky,
 # shade, reflections and haze then agree to the degree.
 #   SKIES=<folder for the photographs> uv run tools/sky.py [spa spielberg ...]
-# writes deck/sky/<circuit>.webp, what the eye sees, and its line in deck/sky.js, the soft light. without a name it makes all.
-import base64, json, os, pathlib, re, sys, urllib.request
+# writes deck/sky/<circuit>.webp, what the eye sees, deck/sky/<circuit>.bin, the soft light, and its line in deck/sky.js.
+# without a name it makes all.
+import json, os, pathlib, re, sys, urllib.request
 import cv2
 import numpy as np
 from scipy.optimize import nnls
@@ -275,7 +276,8 @@ def build(circuit):
     numbers = lambda a: np.round(a, 3).tolist()
     soft = np.concatenate([packed(level).reshape(-1) for level in levels]).astype("<u4").tobytes()
     print(circuit, "air", numbers(sky.air), "warm", numbers(sky.warm), "glow", numbers(sky.glow), "fill", numbers(fill), path.stat().st_size // 1024, "KB")
-    return dict(air=numbers(sky.air), warm=numbers(sky.warm), glow=numbers(sky.glow), shape=numbers(shape), soft=base64.b64encode(soft).decode())
+    path.with_suffix(".bin").write_bytes(soft)
+    return dict(air=numbers(sky.air), warm=numbers(sky.warm), glow=numbers(sky.glow), shape=numbers(shape))
 
 
 if __name__ == "__main__":
@@ -283,4 +285,4 @@ if __name__ == "__main__":
     made = dict(re.findall(r"^  (\w+): (.*),$", file.read_text(), re.M))
     made |= {circuit: json.dumps(build(circuit)) for circuit in sys.argv[1:] or skies}
     rows = "".join(f"  {circuit}: {made[circuit]},\n" for circuit in skies if circuit in made)
-    file.write_text(f"// made by tools/sky.py.\nexport const skies = {{\n{rows}}};\n")
+    file.write_text(f"// made by tools/sky.py. the soft light of each sky is in deck/sky/<circuit>.bin.\nexport const skies = {{\n{rows}}};\n")

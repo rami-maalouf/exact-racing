@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { skies } from "./sky.js";
 import { lampLight } from "./night.js";
+import { surveyed } from "./track.js";
 
 // one hour of one day for each circuit. light is linear, and one is a white
 // matte surface that faces the sun. distances are in metres. the haze takes
@@ -330,8 +331,10 @@ shiny.mapping = T.CubeUVReflectionMapping;
 shiny.needsUpdate = true;
 
 // five sizes of a cube. each texel is three fractions with one exponent.
-function softSky(text) {
-  const texels = new Uint32Array(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer);
+async function softSky(key) {
+  const file = await fetch(new URL(`./sky/${key}.bin`, import.meta.url));
+  if (!file.ok) throw Error("Sky unavailable");
+  const texels = new Uint32Array(await file.arrayBuffer());
   let at = 0;
   const sides = (size) =>
     Array.from({ length: 6 }, () => {
@@ -376,11 +379,18 @@ function cover() {
 const clouds = { map: cover(), scale: [1 / 2048, 1 / 2048], take: 0.7 };
 // what stands between the light and the ground: clouds that drift, or the lamps of a circuit at night.
 let above = clouds;
+function hang(next) {
+  if (above !== clouds) above.map.dispose();
+  above = next;
+  light.cloudCover.value = above.map;
+  light.cloudTile.value.set(...above.scale, above.take);
+  moveSky(0);
+}
 
-// set the hour before the circuit is built.
+// set the hour before the circuit is built. fillLight() brings the rest.
 export function daylight(scene, key, texture) {
-  const { bearing, height, sunlight, haze, floor, depth, exposure, usual, lamps } = hours[key];
-  const { air, warm, glow, shape, soft } = skies[key];
+  const { bearing, height, sunlight, haze, floor, depth, exposure, usual } = hours[key];
+  const { air, warm, glow, shape } = skies[key];
   const { degToRad } = T.MathUtils;
   sun.setFromSphericalCoords(1, degToRad(90 - height), degToRad(180 - bearing));
   const flat = Math.hypot(sun.x, sun.z);
@@ -396,14 +406,8 @@ export function daylight(scene, key, texture) {
   else light.skyPart.value.set(0.3, 1 / 0.3);
   light.skyGlow.value.set(...glow[0]);
   light.skyFlare.value.set(...glow[1]);
-  light.skySoft.value?.dispose();
-  light.skySoft.value = softSky(soft);
   light.skyPicture.value = texture("sky-" + key);
-  if (above !== clouds) above.map.dispose();
-  above = lamps ? { ...lampLight(key, lamps), take: 1 } : clouds;
-  light.cloudCover.value = above.map;
-  light.cloudTile.value.set(...above.scale, above.take);
-  moveSky(0);
+  hang(clouds);
 
   // the sky on a matte surface, as nine numbers for each colour. the shader
   // gets them with their constants already in place.
@@ -457,6 +461,16 @@ export function daylight(scene, key, texture) {
   sky.renderOrder = 1;
   sky.frustumCulled = false;
   scene.add(sky);
+}
+
+// what comes a little later: the soft light of the sky is a file, and at night the lamps stand along the road.
+export async function fillLight(key, turn = async () => {}) {
+  const [soft, track] = await Promise.all([softSky(key), surveyed(key)]),
+    { lamps } = hours[key];
+  await turn();
+  light.skySoft.value?.dispose();
+  light.skySoft.value = soft;
+  if (lamps) hang({ ...(await lampLight(track, lamps, turn)), take: 1 });
 }
 
 // clouds go east with the wind. the sky turns a few degrees to and fro, and

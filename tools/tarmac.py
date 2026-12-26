@@ -304,7 +304,7 @@ if __name__ == "__main__":
           await Bun.write(Bun.stdout, JSON.stringify(paths[0].map((_, i) => paths.reduce((sum, p) => sum + p[i], 0) / paths.length)))"""
         line = json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
         save(track["key"], driven([{**p, "line": v} for p, v in zip(track["points"], line)]))
-    code = """import { track } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js";
-      await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
+    code = """import { circuits } from "./tools/courses.js"; import { driven } from "./deck/circuits/road.js";
+      const [track] = circuits; await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
     if "aurelia" in wanted:
         save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))

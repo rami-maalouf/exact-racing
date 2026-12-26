@@ -6,11 +6,11 @@ import { engines } from "../deck/sound/engine.js";
 import { Mix } from "../deck/sound/mix.js";
 import { rivals } from "../deck/sound/row.js";
 import { score } from "../deck/sound/score.js";
-import { circuit } from "../deck/track.js";
+import { surveyed } from "../deck/track.js";
 
 const rate = 48000;
 const axles = { front: 1.24, rear: 1.217, halfTrack: 0.79 };
-const spa = circuit("spa"), suzuka = circuit("suzuka");
+const spa = await surveyed("spa"), suzuka = await surveyed("suzuka");
 
 // a car on rails at one speed, heard through the whole mix. late: seconds by which the
 // row of each picture misses its time. each: called after every block of 128 samples.
