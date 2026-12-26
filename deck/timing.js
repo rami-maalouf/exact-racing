@@ -19,20 +19,34 @@ export function gap(seconds, precision = 2) {
 
 export const lapTime = (sectors, i) => sectors[i] + sectors[i + 1] + sectors[i + 2];
 
+export const lapTimes = (sectors) =>
+  Array.from({ length: sectors.length / 3 }, (_, i) => lapTime(sectors, 3 * i));
+
+export function lapAt(sectors, elapsed) {
+  let lap = 1;
+  for (let i = 0; i + 3 < sectors.length; i += 3) {
+    elapsed -= lapTime(sectors, i);
+    if (elapsed < 0) break;
+    lap++;
+  }
+  return lap;
+}
+
 function change(seconds) {
   const { label, value } = gap(seconds, 3);
   return `<small data-gap="${label}">${value}</small>`;
 }
 
 export function lapTable(sec, previous) {
-  const rows = [0, 3].map((start, j) => {
+  const fastest = [0, 1, 2].map((i) => Math.min(...sec.filter((_, k) => k % 3 === i)));
+  const rows = lapTimes(sec).map((lap, j) => {
+    const start = j * 3;
     const row = sec.slice(start, start + 3);
     const cells = row.map((n, i) => {
-      const fast = !previous && n <= sec[3 - start + i];
+      const fast = !previous && sec.length > 3 && n === fastest[i];
       const delta = previous ? change(n - previous[start + i]) : "";
       return `<td class="${fast ? "fast" : ""}"><span>${n.toFixed(3)}</span>${delta}</td>`;
     });
-    const lap = lapTime(sec, start);
     const delta = previous ? change(lap - lapTime(previous, start)) : "";
     return `<tr><th>${j + 1}</th>${cells.join("")}<td><span>${time(lap)}</span>${delta}</td></tr>`;
   });

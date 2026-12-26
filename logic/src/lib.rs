@@ -54,6 +54,8 @@ pub struct Options {
     // how many cars race and the place where the driver starts, as in "20,8". a race keeps the grid that it began with.
     #[live]
     pub grid: String,
+    #[live]
+    pub laps: String,
     // how well the rivals drive: rookie, club, pro or elite. a race keeps the level that it began with.
     #[live]
     pub rivals: String,
@@ -135,6 +137,7 @@ pub struct Race {
     level: Level,
     pub ticks: u32,
     pub assisted: bool,
+    pub laps: u32,
     pub sectors: Vec<f32>,
     pub last: f32,
     pub best: f32,
@@ -173,6 +176,7 @@ impl Race {
         Self {
             cars,
             ranks,
+            laps: o.laps.parse().ok().filter(|n| (1..=10).contains(n)).unwrap_or(LAPS),
             level: Level::named(&o.rivals),
             recovery: o.recovery,
             ..Default::default()
@@ -248,6 +252,7 @@ impl Race {
             &controls,
             spec,
             elapsed,
+            self.laps,
             &mut [self.sectors.len()],
             |_, index, time| {
                 self.sectors.push(time - self.sector_start);
@@ -290,10 +295,10 @@ impl Race {
         let countdown = COUNTDOWN
             .saturating_sub(self.ticks)
             .div_ceil(ExactRacing::HZ);
-        let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
+        let lap = (1 + self.sectors.len() as u32 / SECTORS).min(self.laps);
         let mut json = String::with_capacity(2000 + 900 * self.cars.len());
-        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"rivals":"{}","formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,self.level.id(),o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"rivals":"{}","formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"laps":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,self.level.id(),o.formula,model.id(),countdown,elapsed,lap,self.laps,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
@@ -309,7 +314,7 @@ impl Race {
         }
         json.push_str("],\"guide\":[");
         // nobody drives in the garage, so nobody needs the panels of the guide there.
-        let panels = o.playing.then(|| advice::forecast(player, model));
+        let panels = o.playing.then(|| advice::forecast(player, model, self.laps));
         for (i, panel) in panels.into_iter().flatten().enumerate() {
             if i > 0 {
                 json.push(',');

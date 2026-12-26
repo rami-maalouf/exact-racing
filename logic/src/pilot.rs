@@ -478,7 +478,7 @@ mod tests {
                 let time = frame as f32 / field::HZ as f32;
                 tick(&mut alone, spec, line);
                 let lead = cars[0].controller(line, spec, 1., &cars, 0);
-                field::advance(&mut cars, &[lead, pass], spec, time, &mut [], |_, _, _| {});
+                field::advance(&mut cars, &[lead, pass], spec, time, field::LAPS, &mut [], |_, _, _| {});
                 worst = worst.max((cars[0].offset - alone.offset).abs());
             }
             println!("austin g63, pass on side {side}, peak deviation {worst:.3} m");

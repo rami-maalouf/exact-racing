@@ -21,12 +21,14 @@ pub extern "C" fn solo_grid(
     rivals: usize,
     trial: bool,
     playing: bool,
+    laps: u32,
 ) {
     let model = Model::ALL[index];
     let options = Options {
         circuit: track::numbered(venue as u8).key.clone(),
         formula: model == Model::Formula,
         vehicle: model.id().to_owned(),
+        laps: laps.to_string(),
         grid: format!("{cars},{place}"),
         rivals: Level::ALL[rivals].id().to_owned(),
         trial,

@@ -274,8 +274,26 @@ body {
   font-size: inherit;
   color: #c3c9d0;
 }
-.settings .primary {
+.settings .launch-row {
   margin-top: 8px;
+}
+.launch-row {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 6px;
+}
+#garage .launch-row .primary {
+  padding: 0 clamp(9px, 1vw, 18px);
+  font-size: clamp(14px, 1.35vw, 19px);
+}
+#laps {
+  grid-template-columns: 28% 1fr 28%;
+}
+#laps button {
+  height: 100%;
+}
+#laps button::after {
+  inset: 0 -3px;
 }
 .lineup {
   display: grid;
@@ -358,12 +376,10 @@ body {
   width: 100%;
 }
 #garage .primary small {
-  margin-left: auto;
-  font-size: 14px;
-  font-weight: 600;
+  display: none;
 }
 #garage .primary svg {
-  margin-left: 14px;
+  margin-left: 4px;
 }
 #racing .primary:hover {
   background: #ff744c;
@@ -801,7 +817,7 @@ body {
   .details {
     margin-top: 3px;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 5px;
   }
   #racing {
@@ -900,7 +916,7 @@ body {
   .details {
     margin-top: 4px;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 5px;
   }
   #racing .watch {
@@ -1018,7 +1034,7 @@ body {
     font-size: 12px;
     margin-top: 1px;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 2px;
   }
   #minimap {
@@ -1189,7 +1205,7 @@ body {
   .details {
     display: none;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 2px;
   }
   .wordmark {
@@ -1432,7 +1448,7 @@ body {
   .details {
     margin-top: 0;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 3px;
   }
 }

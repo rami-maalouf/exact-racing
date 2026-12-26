@@ -5,7 +5,7 @@ import { gripCircle, inks, plots, signed } from "./plots.js";
 import { playback } from "./recording.js";
 import { reference } from "./reference.js";
 import { sameEvent } from "./runs.js";
-import { gap, lapTime, time } from "./timing.js";
+import { gap, lapTime, lapTimes, time } from "./timing.js";
 import { position, surveyed } from "./track.js";
 
 const degree = "°C";
@@ -47,7 +47,10 @@ const views = {
 };
 const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const official = (run, lap) => lapTime(run.sectors, 3 * lap);
-const quickest = (run) => (official(run, 0) <= official(run, 1) ? 0 : 1);
+const quickest = (run) => {
+  const times = lapTimes(run.sectors);
+  return times.indexOf(Math.min(...times));
+};
 
 export function telemetryScreen(root, book, icon) {
   const dialog = document.createElement("dialog");
@@ -116,7 +119,8 @@ export function telemetryScreen(root, book, icon) {
     const lap = Number(mine.value);
     const list = [
       new Option("Reference driver", "reference"),
-      new Option(`Your lap ${2 - lap} · ${time(laps[1 - lap].time)}`, "self"),
+      ...laps.filter((other) => other.lap !== lap).map((other) =>
+        new Option("Your lap " + (other.lap + 1) + " · " + time(other.time), "self:" + other.lap)),
       ...choices.map((other) => new Option(label(other, quickest(other)), other.id)),
       new Option("Nothing", "none"),
     ];
@@ -133,7 +137,7 @@ export function telemetryScreen(root, book, icon) {
     $(".verdict strong").textContent = "…";
     delete $(".verdict").dataset.gap;
     if (id === "none") b = null;
-    else if (id === "self") b = laps[1 - a.lap];
+    else if (id.startsWith("self:")) b = laps[Number(id.slice(5))];
     else {
       $(".verdict small").textContent = id === "reference" ? "Driving the reference lap" : "Loading the other lap";
       try {
@@ -142,7 +146,7 @@ export function telemetryScreen(root, book, icon) {
           : await book.read(choices.find((other) => other.id === id)).then((frames) => playback(choices.find((other) => other.id === id), frames));
         if (token !== session || !dialog.open) return;
         // the reference has a standing and a flying lap too. match yours.
-        b = trace(drive, id === "reference" ? a.lap : quickest(drive.run), track);
+        b = trace(drive, id === "reference" ? Math.min(1, a.lap) : quickest(drive.run), track);
       } catch {
         if (token !== session || !dialog.open) return;
         b = null;
@@ -218,9 +222,9 @@ export function telemetryScreen(root, book, icon) {
     else if (!tips.length) say("No corner costs you more than 0.03 seconds.");
     const standing = rows.find((row) => row.standing && row.lost > 0.5);
     if (standing) say(`The start from rest costs ${standing.lost.toFixed(2)} s. It is not counted above.`, "quiet");
-    if (laps[0].time && !run.reference) {
+    if (laps.length > 1 && !run.reference) {
       const ideal = bestCorners(laps, parts);
-      const best = Math.min(laps[0].time, laps[1].time);
+      const best = Math.min(...laps.map((lap) => lap.time));
       if (best - ideal > 0.02)
         say(`Your best corners together make ${time(ideal)}. That is ${(best - ideal).toFixed(2)} s faster than your best lap.`, "quiet");
     }
@@ -573,7 +577,7 @@ export function telemetryScreen(root, book, icon) {
     run = chosen;
     track = course;
     model = vehicleId(run);
-    laps = [0, 1].map((lap) => trace(drive, lap, track));
+    laps = Array.from({ length: run.laps ?? 2 }, (_, lap) => trace(drive, lap, track));
     a = b = at = focus = parts = undefined;
     const setup = run.aids && !run.online ? `${aids.find(({ id }) => id === run.aids).label} aids / ${run.manual ? "Manual" : "Automatic"}` : "";
     $(".eyebrow").textContent = [track.name, vehicle(model).label, setup].filter(Boolean).join(" / ");

@@ -170,7 +170,7 @@ mod tests {
                 let line = course.plan_of(model, line);
                 controls[i] = cars[i].controller(line, spec, hand, cars, i);
             }
-            field::advance(cars, &controls, spec, time, &mut [], |_, _, _| {});
+            field::advance(cars, &controls, spec, time, field::LAPS, &mut [], |_, _, _| {});
             assert!(time < 900., "{} {}", course.key, model.id());
             for (car, driver) in cars.iter().zip(drivers) {
                 let Rival(level, rival) = driver else {

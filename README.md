@@ -51,11 +51,11 @@ The nine Grand Prix circuits use height surveys, air pictures and measured road 
 
 | Car | What it is like |
 | --- | --- |
-| **Porsche 911 GT3** | The car you start with. It drives the rear wheels and has a large wing |
+| **Porsche 911 GT3** | It drives the rear wheels and has a large wing |
 | **Porsche 911 GT3 Touring** | The GT3 without the large wing |
 | **BMW M3 Competition** | A sedan that drives the rear wheels |
 | **Mercedes-AMG G 63** | Tall and heavy. Brake earlier than in the other cars |
-| **Formula** | An open-wheel car of our own, and the fastest one here |
+| **Formula** | The default car, an open-wheel racer of our own |
 
 In the [garage](docs/garage.jpg), use the row of track maps or the left and right arrow keys to change the circuit. The [arrow beside the name of the car](docs/road-cars.jpg) opens the other road cars. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
 
@@ -70,7 +70,9 @@ In the [garage](docs/garage.jpg), use the row of track maps or the left and righ
 
 No level gives the rivals more power, more grip or a push when they fall behind. The [notes on the rivals](docs/rivals.md) show how we measured them. After a win the finish screen offers the next level, and after a place in the last quarter an easier one.
 
-**Time trial** gives you two laps alone. Both sessions begin with a standing start and time three sectors in each lap.
+**Time trial** gives you the circuit to yourself. Both sessions begin with a standing start and time three sectors in each lap.
+
+The garage opens at **Spa-Francorchamps** with **Formula** and **two laps** selected. Use the **−** and **+** beside Start to choose 1 to 10 laps. The garage remembers the distance for solo races and time trials. Personal bests and ghosts match that distance. Multiplayer stays at two laps.
 
 ## Drive the first corner
 

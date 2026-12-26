@@ -33,7 +33,7 @@ async function exitRace() {
 }
 
 try {
-  await page.goto(url);
+  await page.goto(new URL("?track=aurelia&car=gt3", url).href);
   await garage();
   await click("history");
   await page.waitForSelector(".log-empty");

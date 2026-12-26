@@ -190,9 +190,9 @@ test("both sets of front wishbones and rods enter the painted Formula nose", asy
   for (const n of counts) expect(n).toBeGreaterThanOrEqual(6 * 8);
 });
 
-test("new road events default to the GT3 while older ghosts retain their chassis", () => {
-  expect(selectedCar(null)).toBe("gt3");
-  for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("gt3");
+test("new events default to Formula while older ghosts retain their chassis", () => {
+  expect(selectedCar(null)).toBe("formula");
+  for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("formula");
   for (const [i, id] of [
     "vector", "formula", "gt3", "touring", "m3", "g63", "mcqueen",
     "jackson-storm", "cruz-ramirez", "snot-rod", "dj", "shu-todoroki",

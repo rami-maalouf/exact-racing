@@ -53,7 +53,7 @@ try {
     }
     return route.continue();
   });
-  await page.goto(new URL("?track=spa", base).href);
+  await page.goto(base);
   await page.waitForSelector("#racing.drawn");
   await started(page);
   assert.deepEqual(
@@ -66,7 +66,7 @@ try {
         "leak-less-52.glb", "rpm-64.glb",
       ].includes(name),
     ),
-    ["porsche-911-gt3.glb"],
+    ["formula.glb"],
   );
   // inspect the actual world render before the dashboard pass. the solid
   // exterior must not sit in front of the driver's windscreen.
@@ -100,7 +100,9 @@ try {
       return before.call(this, renderer, scene, camera, ...rest);
     };
   });
+  assert.equal(await page.getAttribute("#racing", "data-venue"), "spa");
   await click("gt");
+  await selected("gt3");
   assert.ok(!(await picker.isVisible()));
   await click("models");
   await picker.waitFor();

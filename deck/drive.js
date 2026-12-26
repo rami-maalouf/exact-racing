@@ -86,7 +86,7 @@ function racingLine(scene, camera) {
     mesh.count = 0;
     for (let i = 0; i < guide.length - 1; i++) {
       const [s, side, , effort] = guide[i];
-      if (s < player.s + 4 || s > track.length * 2) continue;
+      if (s < player.s + 4 || s > track.length * (state.laps ?? 2)) continue;
       const [nextS, nextOffset] = guide[i + 1];
       const p = position(track, s, side),
         next = position(track, nextS, nextOffset);

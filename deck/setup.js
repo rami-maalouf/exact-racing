@@ -2,6 +2,7 @@ import { aids, aidIndex } from "./chassis.js";
 import { fewest, most, placeOn } from "./lineup.js";
 import { levels, usualLevel } from "./levels.js";
 
+export const maxLaps = 10;
 const store = "exact-racing:setup";
 // how long the eye takes in light for one picture, in seconds. a film camera takes half of
 // the time between two pictures.
@@ -14,6 +15,7 @@ const calm = () => !globalThis.matchMedia || matchMedia("(pointer: coarse), (pre
 export function driverSetup(storage = globalThis.localStorage) {
   const setup = {
     // how many cars race, and the place where the driver starts. 0 stands for the last one.
+    laps: 2,
     drivers: most,
     start: 0,
     rivals: usualLevel,
@@ -28,6 +30,10 @@ export function driverSetup(storage = globalThis.localStorage) {
     remote: false,
     get gears() {
       return setup.manual && !setup.remote;
+    },
+    addLaps(step) {
+      setup.laps = Math.max(1, Math.min(maxLaps, setup.laps + step));
+      save();
     },
     addCars(step) {
       setup.drivers = Math.max(fewest, Math.min(most, setup.drivers + step));
@@ -69,13 +75,14 @@ export function driverSetup(storage = globalThis.localStorage) {
     },
   };
   function save() {
-    const { drivers, start, rivals, aids, manual, live, blur } = setup;
+    const { laps, drivers, start, rivals, aids, manual, live, blur } = setup;
     try {
-      storage.setItem(store, JSON.stringify({ drivers, start, rivals, aids, manual, live, blur }));
+      storage.setItem(store, JSON.stringify({ laps, drivers, start, rivals, aids, manual, live, blur }));
     } catch {}
   }
   try {
     const saved = JSON.parse(storage.getItem(store));
+    if (Number.isInteger(saved?.laps) && saved.laps >= 1 && saved.laps <= maxLaps) setup.laps = saved.laps;
     if (Number.isInteger(saved?.drivers) && saved.drivers >= fewest && saved.drivers <= most) setup.drivers = saved.drivers;
     if (Number.isInteger(saved?.start) && saved.start > 0 && saved.start < setup.drivers) setup.start = saved.start;
     if (levels.some(({ id }) => id === saved?.rivals)) setup.rivals = saved.rivals;

@@ -12,7 +12,7 @@ pub struct Panel {
     pub pressure: f32,
 }
 
-pub(crate) fn forecast(player: Car, model: impl Into<Model>) -> impl Iterator<Item = Panel> {
+pub(crate) fn forecast(player: Car, model: impl Into<Model>, laps: u32) -> impl Iterator<Item = Panel> {
     let course = player.circuit();
     let model = model.into();
     let line = course.plan(model);
@@ -36,7 +36,7 @@ pub(crate) fn forecast(player: Car, model: impl Into<Model>) -> impl Iterator<It
         let difference = speed - limit;
         let phase = (difference + 1.).clamp(0., 1.);
         let correction = difference.max(0.) / 0.55;
-        let pressure = if s < 2. * course.length() {
+        let pressure = if s < laps as f32 * course.length() {
             spec.brake_input(speed, phase * (drop + correction))
         } else {
             0.
@@ -105,7 +105,7 @@ mod tests {
         let (spec, line) = (model.spec(), car[0].circuit().plan(model));
         let mut controls = car[0].controller(line, spec, 1., &car[..], 0);
         controls.pedal = pedal.unwrap_or(controls.pedal);
-        field::advance(car, &[controls], spec, 0., &mut [], |_, _, _| {});
+        field::advance(car, &[controls], spec, 0., field::LAPS, &mut [], |_, _, _| {});
     }
 
     // flat out to a place, and there the whole brake until the car is as slow as the plan. says how long the way to the end
@@ -151,7 +151,7 @@ mod tests {
                     rivals.get_or_insert(now.s);
                 }
                 // the tile right before the car. deck/drive.js paints it orange from here on.
-                let near = forecast(now, model).find(|p| p.s >= now.s + 0.06 * now.speed);
+                let near = forecast(now, model, field::LAPS).find(|p| p.s >= now.s + 0.06 * now.speed);
                 if near.is_some_and(|panel| panel.pressure > 0.4) {
                     tile.get_or_insert(now.s);
                 }
@@ -225,11 +225,11 @@ mod tests {
                     Spec::GT.max
                 };
             car.throttle = 1.;
-            let high = forecast(car, formula).collect::<Vec<_>>();
+            let high = forecast(car, formula, field::LAPS).collect::<Vec<_>>();
             car.speed = 16.;
             car.throttle = 0.;
             car.brake = 0.8;
-            let low = forecast(car, formula).collect::<Vec<_>>();
+            let low = forecast(car, formula, field::LAPS).collect::<Vec<_>>();
             assert!(high.iter().any(|p| p.pressure > 0.65));
             for (fast, slow) in high.iter().zip(low) {
                 assert_eq!(fast.s, slow.s);

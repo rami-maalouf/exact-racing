@@ -1,7 +1,7 @@
 // only gameplay choices travel to a second screen. never expose an account,
 // saved races, private invite links, text fields or the pairing panel.
 const remoteChoices = new Set([
-  "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
+  "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-laps", "more-laps", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
   "camera", "line", "audio", "aids", "gears", "live", "recover", "pause", "restart", "menu",
 ]);
 const remoteLobby = new Set(["quick", "host", "ready", "close", "leave"]);

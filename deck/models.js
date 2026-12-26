@@ -646,5 +646,5 @@ export function vehicle(id) {
 
 export function selectedCar(value) {
   const car = catalog.get(value);
-  return car && car.id !== "vector" ? car.id : "gt3";
+  return car && car.id !== "vector" ? car.id : "formula";
 }

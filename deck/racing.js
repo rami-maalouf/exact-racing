@@ -16,7 +16,7 @@ import { physics } from "./session.js";
 import { loaded, parts, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
-import { driverSetup, exposures } from "./setup.js";
+import { driverSetup, exposures, maxLaps } from "./setup.js";
 import { fewest, most, markOf, placeOn, standing } from "./lineup.js";
 import { neighbours, order } from "./near.js";
 import { gridCheck } from "./agree.js";
@@ -52,7 +52,7 @@ const glyphs = {
 function icon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${glyphs[name]}</svg>`;
 }
-let track = circuit(new URL(location.href).searchParams.get("track"));
+let track = circuit(new URL(location.href).searchParams.get("track") ?? "spa");
 const controls =
   "<span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>Q</kbd> Look back</span><span><kbd>Esc</kbd> Pause</span>";
 // two buttons around a number. a held button goes on by itself.
@@ -86,7 +86,10 @@ root.innerHTML = `
         </div>
         <div class="details" role="status"><span></span><small></small></div>
         <div class="switch levels" role="group" aria-label="Rivals">${levels.map(({ id, label }) => `<button data-action="rivals-${id}">${label}</button>`).join("")}</div>
-        ${action("launch", "Start race", "2 laps")}
+        <div class="launch-row">
+          ${stepper("laps", "fewer-laps", "more-laps")}
+          ${action("launch", "Start race", "2 laps")}
+        </div>
         <div class="secondary">
           <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
           <button data-action="ghost">${icon("ghost")}Ghost <b></b></button>
@@ -175,7 +178,8 @@ const options = {
   trial: false,
   physics: handling,
   setup: driverSetup(),
-  // whoever chases a ghost starts from its place, among as many cars.
+  // a ghost brings its own distance, grid size and starting place.
+  get laps() { return pinned ? pinned.run.laps ?? 2 : this.setup.laps; },
   get grid() {
     if (pinned) {
       const { drivers = 4, start = drivers } = pinned.run;
@@ -308,7 +312,7 @@ function startAttempt(s) {
   if (pinned) return;
   const best = bestRun(book.runs, { ...s, start: options.start, length: track.length });
   if (!best) return;
-  // keep a single reference throughout both laps, including after a pause.
+  // keep a single reference throughout the run, including after a pause.
   session.loading = true;
   book
     .read(best)
@@ -373,12 +377,12 @@ function updateGhost(s) {
   set("#gap strong", delta.value);
   set("#gap small", delta.label);
 }
-// the time of the last sector, or of the whole first lap, and how it compares with the best run.
+// the time of the last sector, or of the last completed lap, and how it compares with the best run.
 function updateSplit(s) {
   const k = s.sectors.length,
-    lap = k === 3,
+    lap = k > 0 && k % 3 === 0,
     best = attempt?.best;
-  const last = (sectors) => (lap ? lapTime(sectors, 0) : sectors[k - 1]);
+  const last = (sectors) => (lap ? lapTime(sectors, k - 3) : sectors[k - 1]);
   set(
     "#split span",
     k === 0
@@ -386,7 +390,7 @@ function updateSplit(s) {
         ? "Best   " + time(best.time)
         : vehicle(vehicleId(s)).short
       : lap
-        ? "Lap 1   " + time(s.last)
+        ? "Lap " + k / 3 + "   " + time(s.last)
         : "S" + (((k - 1) % 3) + 1) + "   " + s.sectors[k - 1].toFixed(3),
   );
   const change = k && best?.sectors?.length ? gap(last(s.sectors) - last(best.sectors), 3) : undefined;
@@ -452,6 +456,11 @@ function finishOrder(s, alone) {
 function lineUp() {
   hide("#garage .lineup", options.trial);
   const { cars, place } = options.grid;
+  const laps = options.laps;
+  const distance = laps + (laps === 1 ? " lap" : " laps");
+  set("#laps b", distance);
+  set("#laps small", (track.length * laps / 1000).toFixed(2) + " km");
+  set("#garage .primary small", distance);
   const where = place === 1 ? "first" : place === cars ? "last" : "P" + place;
   const teams = Math.ceil(cars / 2);
   set("#cars b", cars + " cars");
@@ -459,6 +468,8 @@ function lineUp() {
   set("#start b", "Start P" + place);
   set("#start small", place === 1 ? "Pole position" : place === cars ? "Last" : cars - place + " behind you");
   for (const [id, off, label] of [
+    ["fewer-laps", laps === 1, "Fewer laps. Now " + laps],
+    ["more-laps", laps === maxLaps, "More laps. Now " + laps],
     ["fewer-cars", cars === fewest, "Fewer cars. Now " + cars],
     ["more-cars", cars === most, "More cars. Now " + cars],
     ["start-ahead", place === 1, "Start further ahead. Now " + where],
@@ -703,6 +714,10 @@ function act(id) {
     case "race":
       options.trial = id === "trial";
       break;
+    case "fewer-laps":
+    case "more-laps":
+      options.setup.addLaps(id === "more-laps" ? 1 : -1);
+      break;
     case "fewer-cars":
     case "more-cars":
       options.setup.addCars(id === "more-cars" ? 1 : -1);
@@ -722,6 +737,7 @@ function act(id) {
       give("selected-car", options.model);
       launched = options.grid.cars + "," + options.grid.place;
       give("selected-grid", launched);
+      give("selected-laps", String(options.laps));
       give("selected-rivals", options.setup.rivals);
       // a ghost can call from the finish line of one circuit straight to the grid of another.
       steps = state.circuit === track.key ? [] : laying(road(track.key));
@@ -861,6 +877,7 @@ function follow() {
   if (!raw) return;
   give("selected-car", options.model);
   give("selected-rivals", options.setup.rivals);
+  give("selected-laps", String(options.laps));
   const late = !steps.length && performance.now() > patience;
   if (state.circuit === track.key) {
     if (going) steps = [() => test("forget-road").click()];
@@ -979,7 +996,7 @@ function status(s) {
     if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
   } else {
     // a race that begins again with another car or another field needs its own ghost, best time and recording.
-    const line = (r) => [r.model, r.cars.length, r.place].join(),
+    const line = (r) => [r.model, r.cars.length, r.place, r.laps].join(),
       fresh = s.phase === "grid" && (previous?.phase !== "grid" || line(previous) !== line(s));
     if (!attempt || fresh || (previous?.auto && !s.auto)) {
       startAttempt(s);
@@ -1013,7 +1030,7 @@ function status(s) {
   hide("#takeover", !s.auto);
   hide(".touch", s.auto);
   set("#place", s.trial ? "Solo" : "P" + s.place + " / " + s.cars.length);
-  set("#lap", s.lap === 2 ? "Final lap" : "Lap 1 / 2");
+  set("#lap", s.lap === s.laps && s.laps > 1 ? "Final lap" : "Lap " + s.lap + " / " + s.laps);
   set("#clock", time(s.time));
   updateSplit(s);
   updateNear(s);
@@ -1250,7 +1267,7 @@ function tick(now) {
     syncState();
     if (!solo) {
       if (state.phase === "menu") follow();
-      agree(state, { model: options.model, rivals: options.setup.rivals, grid: launched });
+      agree(state, { model: options.model, rivals: options.setup.rivals, grid: launched, laps: options.laps });
     }
     if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
   }

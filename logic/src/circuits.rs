@@ -311,9 +311,9 @@ fn cars_on_the_two_roads_of_a_crossing_never_meet() {
             let mut pair = [start, car(other, 0.)];
             while alone[0].s < own + 40. {
                 let solo = alone[0].controller(line, spec, 1., &alone, 0);
-                field::advance(&mut alone, &[solo], spec, 0., &mut [], |_, _, _| {});
+                field::advance(&mut alone, &[solo], spec, 0., field::LAPS, &mut [], |_, _, _| {});
                 let same = pair[0].controller(line, spec, 1., &pair, 0);
-                field::advance(&mut pair, &[same, Controls::default()], spec, 0., &mut [], |_, _, _| {});
+                field::advance(&mut pair, &[same, Controls::default()], spec, 0., field::LAPS, &mut [], |_, _, _| {});
                 let state = |c: Car| [c.s, c.offset, c.relative, c.speed, c.lateral, c.yaw, c.chassis.tow];
                 assert_eq!(state(alone[0]), state(pair[0]));
             }

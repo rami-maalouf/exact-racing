@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { gridCheck } from "../deck/agree.js";
 
-const asked = { model: "formula", rivals: "elite", grid: "5,3" };
+const asked = { model: "formula", rivals: "elite", laps: 3, grid: "5,3" };
 
 // a small world: it takes each word except the ones that it knows nothing about, and begins again at a restart.
 function world(first, known = () => true) {
   const values = {},
-    s = { phase: "grid", paused: false, trial: false, model: "formula", rivals: "elite", cars: Array(5).fill(0), place: 3, ...first };
+    s = { phase: "grid", paused: false, trial: false, laps: 3, model: "formula", rivals: "elite", cars: Array(5).fill(0), place: 3, ...first };
   const log = [];
   const say = (name, value) => {
     log.push(name + "=" + value);
@@ -16,6 +16,7 @@ function world(first, known = () => true) {
     log.push(id);
     s.paused = false;
     if (known(values["selected-car"])) s.model = values["selected-car"];
+    s.laps = Number(values["selected-laps"]);
     s.rivals = values["selected-rivals"];
     const [cars, place] = values["selected-grid"].split(",").map(Number);
     Object.assign(s, { cars: Array(cars).fill(0), place });
@@ -32,6 +33,7 @@ test("a grid that is right stays as it is", () => {
 });
 
 for (const [name, first] of Object.entries({
+  distance: { laps: 2, trial: true },
   car: { model: "gt3" },
   rivals: { rivals: "pro" },
   field: { cars: Array(20).fill(0), place: 20 },

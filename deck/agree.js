@@ -1,7 +1,7 @@
 // a world that has just started can miss a word, and nobody tells the page. so the grid is compared with what the driver
 // asked for, and the lights leave time to begin again with the right car, the right rivals and the right field.
-const agrees = (s, { model, rivals, grid }) =>
-  s.model === model && s.rivals === rivals && (s.trial || !grid || s.cars.length + "," + s.place === grid);
+const agrees = (s, { model, rivals, grid, laps }) =>
+  s.model === model && s.laps === laps && s.rivals === rivals && (s.trial || !grid || s.cars.length + "," + s.place === grid);
 
 // say gives a value to the simulation, and send presses one of its buttons. the check runs once for each picture.
 export function gridCheck(say, send) {
@@ -28,6 +28,7 @@ export function gridCheck(say, send) {
     wrong = -40;
     tries++;
     const words = [["selected-car", asked.model], ["selected-rivals", asked.rivals]];
+    if (asked.laps) words.push(["selected-laps", String(asked.laps)]);
     if (asked.grid) words.push(["selected-grid", asked.grid]);
     // only a word that differs from the last one arrives, so each of them is empty for a moment.
     steps = [

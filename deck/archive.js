@@ -2,6 +2,7 @@ import { aids } from "./chassis.js";
 import { courses } from "./grid.js";
 import { fewest, most } from "./lineup.js";
 import { levels } from "./levels.js";
+import { maxLaps } from "./setup.js";
 import { vehicle } from "./models.js";
 
 // a length-prefixed summary followed by the original float32 recording.
@@ -24,6 +25,10 @@ export function summary(input) {
     !positive(time) || !positive(length)
   ) throw Error("Invalid result");
   const base = { id, circuit, formula, trial, time, length, assisted, recorded };
+  if (input.laps !== undefined) {
+    if (!integer(input.laps, 1, maxLaps) || ((online || input.legacy) && input.laps !== 2)) throw Error("Invalid laps");
+    base.laps = input.laps;
+  }
   if (input.model !== undefined) {
     const { id } = vehicle(input.model);
     if (formula !== (id === "formula")) throw Error("Invalid class");
@@ -41,7 +46,7 @@ export function summary(input) {
     !integer(date, 1, 8640000000000000) ||
     !integer(place, 1, drivers) ||
     !integer(hits, 0, 10000000) || !integer(peak, 0, 2000) ||
-    !Array.isArray(sectors) || sectors.length !== 6 || !sectors.every(positive) ||
+    !Array.isArray(sectors) || sectors.length !== 3 * (base.laps ?? 2) || !sectors.every(positive) ||
     Math.abs(sectors.reduce((total, t) => total + t, 0) - time) > 0.1 ||
     (assisted && recorded) ||
     (!trial && !online && !integer(drivers, fewest, most)) ||
