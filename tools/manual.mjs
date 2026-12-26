@@ -59,11 +59,11 @@ async function drive(car) {
       () => {
         const state = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
         const [driver, , , rival] = state.cars;
-        // the pack squeezes a gt before it draws level, so aim at the corner
-        // of the car ahead as soon as there is an angle to it.
+        // a rival holds its line while a faster car passes in a clear lane. so the gt waits until it is beside the other
+        // car and turns into its side. who turns in earlier drives past behind it.
         const alongside = state.formula
           ? rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5
-          : rival.s - driver.s < 5.8 && rival.offset < driver.offset - 1.2;
+          : rival.s - driver.s < 3 && rival.offset < driver.offset - 1.2;
         if (state.phase !== "racing" || !alongside) return false;
         // the race stands until the key is down.
         window.hold();
