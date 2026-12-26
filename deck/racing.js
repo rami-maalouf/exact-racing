@@ -4,7 +4,7 @@ import { carChoices, carPicker } from "./garage.js";
 import { between } from "./between.js";
 import { circuits, circuit, surveyed } from "./track.js";
 import { ahead } from "./files.js";
-import { framing, reach } from "./framing.js";
+import { framing, reach, room } from "./framing.js";
 import { selector, shelf, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
 import { recorder, playback } from "./recording.js";
@@ -206,7 +206,7 @@ export function telemetry() {
 
 // three.js and the circuits follow the page. the renderer works for the last car and circuit that it was asked for.
 let view, asked, prepared, prepareSeq = 0;
-const renderer = import("./drive.js").then(({ createView }) => (view = createView($("#asphalt"), $("#garage .settings"))));
+const renderer = import("./drive.js").then(({ createView }) => (view = createView($("#asphalt"), $("#garage"))));
 async function prepare(id, key = track.key) {
   const seq = ++prepareSeq;
   const name = (asked = key + "/" + id);
@@ -1055,7 +1055,7 @@ async function startSolo() {
 let drawn;
 function lay() {
   const { clientWidth, clientHeight } = root;
-  const { span, x, y } = framing(clientWidth, clientHeight, $("#garage .settings").getBoundingClientRect().right);
+  const { span, x, y } = framing(clientWidth, clientHeight, room(garage));
   const unit = clientWidth / 2 / span;
   Object.assign($("#still").style, {
     width: (reach.left + reach.right) * unit + "px",
@@ -1070,9 +1070,8 @@ function show(picture) {
   root.classList.toggle("drawn", drawn);
   if (drawn) $("#frost")?.remove();
 }
-window.addEventListener("resize", () => {
-  if (!drawn && !garage.hidden) lay();
-});
+const laid = new ResizeObserver(() => !drawn && !garage.hidden && lay());
+for (const part of [root, $("#garage h1"), $("#garage .settings")]) laid.observe(part);
 
 // the garage lives while somebody is there. when nobody has touched anything for a while, and behind a dialog, its time
 // runs out slowly. then its picture stands still, and the view has nothing to draw.

@@ -92,7 +92,7 @@ component ExactRacing
     analog = value
 
   view
-    main width="100%" height="100%"
+    main width="100%" height="100%" viewport-fit="cover"
       input testId="selected-car" value=vehicle input=selectCar display="none"
       input testId="selected-grid" value=grid input=selectGrid display="none"
       input testId="selected-rivals" value=rivals input=selectRivals display="none"

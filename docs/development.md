@@ -49,6 +49,12 @@ The [SDK baseline](../pins.json) covers the garage and save checks in [proof.mjs
 
 The track, cars and HUD use WebGL 2, and they cover the picture that Exact draws of its own world with WebGPU. So the game asks for a plain one, and [the page](../deck/unseen.js) lets the engine build a shader only when it draws with it. A new player would wait two seconds for all of them. When a browser cannot start the Exact WebGPU world, [the local driver](../deck/solo.js) runs the same Rust game from [the grid module](../grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
+## On a phone
+
+The page reaches under the camera and the round corners of a phone. The scene lies there, and each section keeps what a player reads or presses between the ends of the screen. The engine writes this rule into the page too, but only once it runs, and Safari then finds each finger 62 points beside the place that it touches, on iOS 26 and 27. So [the head of the page](../tools/preload.mjs) says it before anything is laid out. `bun tools/touch.mjs` checks it with the ends of an iPhone's screen.
+
+To see a build on an iPhone or an iPad, run `bun exact.mjs serve target/web-dist --port 8794` and open the address in the Safari of a simulator. An [Expo Simulator](https://docs.expo.dev/eas/simulators/introduction/) reaches the Mac when its session starts with `--egress local --egress-allow localhost:8794`. No simulator of iOS has WebGPU, so races run there from [the local driver](../deck/solo.js), and their speed says nothing about a real phone.
+
 ## Personal development sync
 
 Use this only with your own browser profile. The helper merges the **guest history at http://localhost:8794** with one real driver account. Races played at 127.0.0.1 or another port have separate storage. Use a separate browser profile for test laps.

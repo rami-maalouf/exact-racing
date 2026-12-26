@@ -284,8 +284,8 @@
 .review-head {
   position: absolute;
   top: max(3vh, 12px, env(safe-area-inset-top));
-  left: 3vw;
-  right: 3vw;
+  left: max(3vw, env(safe-area-inset-left));
+  right: max(3vw, env(safe-area-inset-right));
   gap: 9px;
 }
 .review-title {
@@ -499,7 +499,8 @@
 @media (max-height: 560px) and (orientation: landscape) {
   #history .log {
     height: 100dvh;
-    padding: 10px 4vw;
+    padding: 10px max(4vw, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(4vw, env(safe-area-inset-left));
   }
   #history {
     width: 100%;

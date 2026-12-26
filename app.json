@@ -5,6 +5,7 @@
   "host": {
     "web": {
       "head": [
+        {"script":{"text":"document.querySelector(\"meta[name=viewport]\").content = \"width=device-width, initial-scale=1, viewport-fit=cover\""}},
         {"link":{"rel":"stylesheet","href":"./deck/history.css"}},
         {"link":{"rel":"stylesheet","href":"./deck/garage.css"}},
         {"link":{"rel":"stylesheet","href":"./deck/online.css"}},

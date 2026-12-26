@@ -16,7 +16,7 @@ import { tyreTraces } from "./traces.js";
 import { circuit, position, surveyed } from "./track.js";
 import { bring } from "./files.js";
 import { most, teamOf } from "./lineup.js";
-import { framing, reach } from "./framing.js";
+import { framing, reach, room } from "./framing.js";
 import { warmup } from "./warmup.js";
 
 const clamp = T.MathUtils.clamp;
@@ -242,7 +242,7 @@ function parking(track) {
   return { s, offset, angle };
 }
 
-export function createView(canvas, settings) {
+export function createView(canvas, garagePage) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: false,
@@ -287,13 +287,20 @@ export function createView(canvas, settings) {
     previewTime = 0;
 
   // to ask for the size in each picture would cost a layout each time.
-  let panelEdge = 0,
+  let free,
     stale = true;
   const measure = () => (stale = true);
   window.addEventListener("resize", measure);
   new ResizeObserver(measure).observe(canvas);
+  // a time trial has fewer choices than a race, and the car moves to the middle of the space that they leave.
+  let stand;
+  const choices = new ResizeObserver(() => {
+    free = undefined;
+    lost = true;
+  });
+  for (const part of ["h1", ".settings"]) choices.observe(garagePage.querySelector(part));
   function resize() {
-    panelEdge = 0;
+    free = stand = undefined;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     // with less than half of the samples along each side the picture itself gets smaller.
@@ -547,15 +554,17 @@ export function createView(canvas, settings) {
       if (!options.previewAngle) previewTime += dt;
       const m = cars[0];
       m.wear(0);
-      if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
-      const { distance, span, x, y } = framing(width, height, panelEdge);
+      if (lastPhase !== "menu") free = stand = undefined;
+      free ??= room(garagePage);
+      const { distance, span, x, y } = framing(width, height, free);
+      stand = stand === undefined || !dt ? y : y + (stand - y) * Math.exp(-dt * 9);
       const { pos, s, offset } = lookAtCar(camera, track, distance);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
       m.stand(pos, s, offset);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
-      camera.setViewOffset(width, height, -x, -y, width, height);
+      camera.setViewOffset(width, height, -x, -stand, width, height);
       chase.reset();
     } else {
       if (state.phase === "grid" || back) chase.reset();

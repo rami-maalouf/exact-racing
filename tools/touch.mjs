@@ -12,6 +12,9 @@ try {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() =>
+    addEventListener("DOMContentLoaded", () => (window.fit = document.querySelector("meta[name=viewport]").content)),
+  );
   const shot = async (name) => {
     if (process.env.SHOTS)
       await page.screenshot({ path: join(process.env.SHOTS, "touch-" + name + ".jpg"), quality: 94 });
@@ -28,6 +31,9 @@ try {
   await page.goto(process.argv[2] || "http://127.0.0.1:8794/");
   await page.waitForSelector("#garage");
   await started(page);
+  // safari finds a finger beside the place that it touches when the page reaches under the camera only later.
+  const [first, now] = await page.evaluate(() => [window.fit, document.querySelector("meta[name=viewport]").content]);
+  assert(first.includes("viewport-fit=cover") && first === now, "the page reaches under the camera too late: " + first);
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [
     [390, 844],
@@ -175,9 +181,80 @@ try {
   await page.waitForTimeout(150);
   assert((await read()).cars[0].brake > 0.9);
   await touch("touchEnd");
+  // a phone on its side gives the ends of its screen to a camera, round corners and the bar of the system. the scene lies
+  // under them, and nothing that a player presses does.
+  const screen = { width: 874, height: 338 },
+    ends = { left: 62, right: 62, bottom: 21 };
+  await page.setViewportSize(screen);
+  await session.send("Emulation.setSafeAreaInsetsOverride", { insets: ends });
+  const clear = async (group) => {
+    await page.waitForTimeout(250);
+    const covered = await page.locator(group + " button:visible").evaluateAll(
+      (buttons, { left, right, bottom }) =>
+        buttons
+          .filter((button) => {
+            if (button.closest(".venues")) return false;
+            const box = button.getBoundingClientRect();
+            return box.left < left || box.right > innerWidth - right || box.bottom > innerHeight - bottom || box.top < 0;
+          })
+          .map((button) => button.getAttribute("aria-label") || button.textContent),
+      ends,
+    );
+    assert.deepEqual(covered, [], "the end of the screen covers a button of " + group);
+  };
+  assert.equal(await page.evaluate(() => document.querySelector("#asphalt").getBoundingClientRect().width), screen.width);
+  await clear("#hud");
+  await button("pause", "#hud").tap();
+  await clear("#pause");
+  await shot("pause-side");
+  await button("menu", "#pause").tap();
+  await page.waitForSelector("#racing.drawn");
+  await button("race").tap();
+  await clear("#garage");
+  await shot("garage-side");
+  await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  // upright, the car stands between the name of the circuit and the choices, for a race and for the shorter list of a trial.
+  const car = () =>
+    page.evaluate(async () => {
+      const { Box3, Scene, Vector3 } = await import("/deck/three.js");
+      const previous = Scene.prototype.onAfterRender;
+      let rows;
+      Scene.prototype.onAfterRender = function (renderer, scene, camera, ...rest) {
+        this.traverseVisible((mesh) => {
+          if (mesh.name !== "Chassis" || rows) return;
+          const { min, max } = new Box3().setFromObject(mesh);
+          rows = [min.y, max.y].map(
+            (y) => ((1 - new Vector3((min.x + max.x) / 2, y, (min.z + max.z) / 2).project(camera).y) / 2) * innerHeight,
+          );
+        });
+        previous.call(this, renderer, scene, camera, ...rest);
+      };
+      try {
+        for (let i = 0; i < 10 && !rows; i++) await new Promise(requestAnimationFrame);
+        return rows;
+      } finally {
+        Scene.prototype.onAfterRender = previous;
+      }
+    });
+  for (const [width, height] of [
+    [402, 714],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const id of ["race", "trial"]) {
+      await button(id).tap();
+      await page.waitForTimeout(900);
+      const [low, high] = await car();
+      const name = await page.locator("#garage h1").boundingBox();
+      const choices = await page.locator("#garage .settings").boundingBox();
+      const where = `${id} at ${width} by ${height}: ${[name.y + name.height, high, low, choices.y].map(Math.round)}`;
+      assert(high > name.y + name.height - 4 && low < choices.y + 4, "the page covers the car, " + where);
+      await shot(`car-${id}-${height}`);
+    }
+  }
   assert.deepEqual(errors, []);
   console.log(
-    "touch launch, reverse, steering and pedal slides, brake priority, release, pause and rotation passed",
+    "touch launch, reverse, steering and pedal slides, brake priority, release, pause, rotation and the ends of the screen passed",
   );
 } finally {
   await browser.close();
