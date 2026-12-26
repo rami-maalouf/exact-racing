@@ -64,6 +64,12 @@ export const street = {
 // from the foot of the left wall over the roof to the foot of the right one: how far outside the barrier, and how high.
 const ring = [[0, -0.05], [0, 0.95], [0.5, 0.95], [0.5, 4.3], [-0.6, 5.3]];
 
+// the hotel stands over the road, and on the side of the sea this wall of stone carries its corner.
+export function footing({ track }) {
+  const inner = [1511, 1520, 1530, 1540].map((s) => track.at(s)).map((p) => onRoad(p, -p.left.wall - 1.2)).map(({ x, z }) => [x, z]);
+  return { plan: [...inner, [722.4, -583.9], [726.4, -589.8], [712.1, -618]], base: -1, top: track.at(TUNNEL[0]).y + 6.5, style: "wall", tone: [214, 206, 190] };
+}
+
 export function tunnel(ctx) {
   const { track, spread } = ctx, step = track.step;
   const first = Math.round(TUNNEL[0] / step), last = Math.round(TUNNEL[1] / step);

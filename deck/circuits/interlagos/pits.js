@@ -224,8 +224,6 @@ export function pits(ctx) {
   block(from(8.5), 37.5, 15.2, 0, 18.6, 3.7, 0.5, 0xb3b4b0, 0, 1400);
   block(from(8.5), 53.5, 15, -12, 8, 29.6, 0.5, white, 0, 1400);
   storeys(ctx, from(33), 37.5, 0, 19.5, 17, 3, 4.1, wall);
-  // this hall is in the picture of 2020 but not in the laser points of 2017, so its height is an estimate.
-  storeys(ctx, from(-46), 32, 0, 15, 32, 1, 4, 0xb4b7b8);
 
   // the footbridge at the end of the straight: a closed box 6.4 m over the road, with stairs on the right.
   const p = track.at(322);

@@ -38,7 +38,7 @@ GAIN = 4  # the pictures store reflectance times this
 SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330, "austin": 330}  # metres around the circuit in the near picture
 PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
-NARROW = {"interlagos": 4}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
+NARROW = {"interlagos": 4, "suzuka": 6}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
 # bare ground in the picture: over how many metres its tone runs, and how dark and bright it can be. the bowl of interlagos
 # holds old asphalt with clear edges, and the car parks of both are pale.
 BARE = {"interlagos": (1.2, 0.07, 0.2), "austin": (5, 0.13, 0.33)}
@@ -972,8 +972,10 @@ class Land:
             light = ground @ [0.21, 0.72, 0.07]
             wet = 0.85 * np.clip((0.8 - ground[..., 2] / ground[..., 1]) / 0.12, 0, 1)[..., None]
             # nobody mows between the paddock and the back straight, and long grass lies in its own shade.
-            wild = np.clip(away / 6, 0, 1) * ((x > 185) & (x < 560) & (z > -330) & (z < 300))
-            ground += (np.clip(light, 0.03 - 0.008 * wild, 0.06 - 0.024 * wild)[..., None] * LAWN - ground) * wet
+            edge = np.minimum(np.minimum(x - 185, 560 - x), np.minimum(z + 330, 300 - z))
+            wild = np.clip(away / 6, 0, 1) * np.clip(edge / 45, 0, 1)
+            # where the winter was dry, the new grass is thin and pale.
+            ground += (np.interp(light, (0.035, 0.13), (0.034, 0.066))[..., None] * (1 - 0.38 * wild[..., None]) * LAWN - ground) * wet
             # old asphalt and dry soil have one hue there, but the laser survey knows them apart.
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)

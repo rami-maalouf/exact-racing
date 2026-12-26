@@ -30,6 +30,9 @@ const fragmentShader = `
   void main() {
     vec2 at = (world.xz - nearBox.xy) * nearBox.zw, edge = min(at, 1. - at) / nearBox.zw;
     vec3 colour = texture2D(far, (world.xz - farBox.xy) * farBox.zw).rgb * .9;
+    // from the air the bare limestone of the mountain is almost white, and from the port it would look like snow.
+    float bright = max(colour.g, .001);
+    colour *= mix(1., (.13 + .3 * max(0., bright - .13)) / bright, step(.13, bright) * smoothstep(60., 140., world.y));
     float inside = smoothstep(0., 40., min(edge.x, edge.y));
     if (inside > 0.) {
       vec3 seen = texture2D(near, at).rgb;
@@ -38,15 +41,18 @@ const fragmentShader = `
       colour = mix(colour, seen * (.62 + .37 * grain), inside);
     }
     vec3 n = normalize(facing), side = normalize(cross(dFdx(world), dFdy(world)));
-    // from above a wall is only a line, so it has the pale stone of the quays, in courses.
-    float steep = 1. - smoothstep(.35, .55, abs(side.y));
+    // from above a steep slope is only a line, so it has the pale stone of the walls, in courses. a rock is made of
+    // triangles some metres wide, so one that lies flat between steep ones is stone too.
+    float steep = 1. - smoothstep(.5, .72, min(abs(side.y), n.y));
     if (steep > 0. && world.y < 90.) {
       vec2 on = vec2(abs(side.x) > abs(side.z) ? world.z : world.x, world.y);
       float row = floor(on.y / .45), joint = min(stripeless(on.y / .45), stripeless(on.x / 1.1 + .5 * row));
       float grain = texture2D(lawn, on / 2.3).g;
       vec3 stone = vec3(.42, .38, .31) * (.7 + .55 * grain) * mix(.78, 1., joint);
       colour = mix(colour, stone * mix(.55, 1., smoothstep(.2, 1.1, world.y)), steep);
-      n = normalize(mix(n, side * sign(dot(side, cameraPosition - world)), steep));
+      // a wall takes the light of its own plane, and a rock the soft light over all its triangles.
+      vec3 plane = side * sign(dot(side, cameraPosition - world));
+      n = normalize(mix(n, plane, steep * smoothstep(.55, .8, n.y)));
     }
     vec2 open = reach(world);
     vec3 shine = ambient(n) * open.y + sunlight * (max(0., dot(n, sun)) * open.x);

@@ -2,10 +2,11 @@ import * as T from "../../three.js";
 import { SEA } from "./sea.js";
 
 // the boats of the port. a row of berths: its two ends, the way that a bow points as metres east and south, how many boats
-// lie there, and their length. the berths come from the air photograph of ign france.
+// lie there, and their length. the berths come from the air photograph of ign france,
+// and those along the road lie far enough out that no stern comes through the barrier.
 const berths = [
-  [114, -198, 165, -200, 0.05, 1, 7, 34], [203, -206, 260, -214, 0.2, 1, 5, 62], [62, -178, 98, -188, 0.6, 1, 7, 17],
-  [276, -202, 292, -102, 1, 0.05, 12, 38], [50, -140, 49, -60, 1, 0, 14, 12],
+  [116, -187, 166, -193, 0.05, 1, 7, 34], [203, -206, 260, -214, 0.2, 1, 5, 62], [65, -173, 101, -183, 0.6, 1, 7, 17],
+  [276, -202, 292, -102, 1, 0.05, 12, 38], [52, -140, 51, -60, 1, 0, 14, 12],
   [88, -108, 106, 22, -1, 0.08, 22, 10], [95, -108, 113, 22, 1, -0.08, 22, 11],
   [132, -112, 161, -44, 1, 0.15, 11, 31], [128, -112, 153, -38, -1, -0.15, 12, 13], [166, -22, 179, 44, 1, 0, 8, 56],
   [183, 70, 193, 106, 1, -0.1, 6, 30], [136, 60, 159, 172, 1, -0.1, 20, 11], [130, 62, 153, 172, -1, 0.1, 20, 10],
