@@ -13,12 +13,20 @@ thread_local! {
 }
 
 #[no_mangle]
-pub extern "C" fn solo_grid(venue: usize, index: usize, trial: bool, playing: bool) {
+pub extern "C" fn solo_grid(
+    venue: usize,
+    index: usize,
+    cars: usize,
+    place: usize,
+    trial: bool,
+    playing: bool,
+) {
     let model = Model::ALL[index];
     let options = Options {
         circuit: track::numbered(venue as u8).key.clone(),
         formula: model == Model::Formula,
         vehicle: model.id().to_owned(),
+        grid: format!("{cars},{place}"),
         trial,
         playing,
         ..Options::default()

@@ -1,4 +1,4 @@
-use crate::course::Circuit;
+use crate::course::{Circuit, Verge};
 use crate::line::{Line, traction, wrap};
 use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
@@ -29,7 +29,7 @@ impl Car {
             || self.gear == 0
             || self.speed < -1.
         {
-            return self.rejoin();
+            return self.rejoin(spec);
         }
         let v = self.speed.max(0.);
         let mut spec = road.loaded(spec, v);
@@ -70,14 +70,25 @@ impl Car {
                 continue;
             }
             let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
-            // a car that stands between the walls of a street leaves one way: round it, on its wider side
-            // or on the side where this car already is.
+            // a car that stands on the road leaves one way: round it, on its wider side or on the side where this
+            // car already is. the road ends at the kerbs, and between the walls of a street at the walls.
             let there = course.at(other.s);
-            let walls = (there.left.wall, there.right.wall);
-            // at the start of a race everyone stands for a moment, with the foot down.
-            let stands = other.speed.abs() < 2. && (v > 8. || (v > 0. && other.throttle < 0.1));
-            if course.walled() && stands && (-60.0..170.0).contains(&distance) {
-                let gap = self.offset - other.offset;
+            let edge = |side: &Verge| {
+                if course.walled() { side.wall } else { side.wall.min(there.half + side.kerb) }
+            };
+            let walls = (edge(&there.left), edge(&there.right));
+            // at the start of a race everyone stands for a moment, with the foot down. behind a car that stays there,
+            // this one has stopped with the foot on the brake.
+            let stands = other.speed.abs() < 2.
+                && (v > 8. || (other.throttle < 0.1 && (v > 0. || self.brake > 0.)));
+            let gap = self.offset - other.offset;
+            // nobody slows for a car that stands beside the road or away from the line.
+            let close = |apart: f32| apart.abs() < 2. * spec.half_width + 1.1;
+            let blocks = course.walled()
+                || (other.offset.abs() < there.half + 1.
+                    && (close(line.at(other.s).offset - other.offset)
+                        || (close(gap) && (0.0..25. + 2.2 * v).contains(&distance))));
+            if stands && blocks && (-60.0..170.0).contains(&distance) {
                 let room = |side: f32| if side < 0. { walls.0 } else { walls.1 } - spec.half_width - 0.45 - side.signum() * other.offset;
                 let side = if gap.abs() > 0.8 && room(gap) > 2. * spec.half_width + 0.6 {
                     gap.signum()
@@ -384,10 +395,15 @@ impl Car {
         (lo + hi) * 0.5
     }
 
-    fn rejoin(&self) -> Controls {
+    fn rejoin(&self, spec: Spec) -> Controls {
         let side = self.relative.signum();
-        // back out of a blocked turn until there is room to steer forward.
-        let threshold = if self.gear == 0 { -2. } else { 4.5 };
+        // back out of a blocked turn until there is room to steer forward. on a street the nose meets the wall early.
+        let nose = spec.half_length * math::sin_cos(self.relative).0.abs();
+        let threshold = if self.gear == 0 {
+            -2.
+        } else {
+            4.5_f32.min(self.road().side(side).wall - nose - 0.4)
+        };
         let reverse = self.offset * side > threshold && self.relative.abs() > 0.42;
         let sign = if reverse { -1. } else { 1. };
         let pedal = if self.speed * sign < -1. {

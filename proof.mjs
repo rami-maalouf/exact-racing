@@ -75,8 +75,8 @@ if (import.meta.main)
     const node = (tree, id) => tree.nodes.find((n) => n.props?.testId === id);
     const tree = await garage.tree();
     const frame = JSON.parse(node(tree, "race-state").props.text);
-    check("the garage starts with four cars on the grid", frame.phase === "menu" && frame.cars.length === 4);
-    check("the driver starts behind three opponents", frame.place === 4 && frame.cars[0].s < 0);
+    check("the garage starts with twenty cars on the grid", frame.phase === "menu" && frame.cars.length === 20);
+    check("the driver starts behind nineteen opponents", frame.place === 20 && frame.cars[0].s < 0);
     check(
       "the guide looks ahead in track order",
       frame.guide.length === 48 &&

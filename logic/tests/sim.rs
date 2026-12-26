@@ -7,6 +7,7 @@ fn start(formula: bool, trial: bool, automatic: bool) -> Options {
         formula,
         trial,
         automatic,
+        grid: "4".into(),
         ..Default::default()
     }
 }
@@ -194,36 +195,35 @@ fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
     }
 }
 
-#[test]
-fn every_grand_prix_grid_can_pass_a_stalled_player() {
-    for key in [
-        "spa",
-        "spielberg",
-        "vegas",
-        "monaco",
-        "silverstone",
-        "suzuka",
-        "interlagos",
-        "austin",
-        "montreal",
-        "monza",
-        "miami",
-    ] {
-        for formula in [false, true] {
-            let mut options = start(formula, false, false);
-            options.circuit = key.into();
-            lay(&mut options, key);
-            let mut sim = Sim::<ExactRacing>::new(options).unwrap();
-            sim.run(395_000.);
-            let race = state(&sim);
-            assert_eq!(race.cars[0].finish, 0.);
-            for car in &race.cars[1..] {
-                assert!(car.finish > 0., "stranded at {} on {key}", car.s);
-                assert_eq!(car.hits, 0, "contact at {key}, formula={formula}");
-            }
+// a driver who never leaves the grid must not hold up the race, neither from the last place nor from the middle.
+fn pass_a_stalled_player(key: &str) {
+    for (grid, formula) in [("4", false), ("4", true), ("20,10", false), ("20,10", true)] {
+        let mut options = start(formula, false, false);
+        options.grid = grid.into();
+        options.circuit = key.into();
+        lay(&mut options, key);
+        let mut sim = Sim::<ExactRacing>::new(options).unwrap();
+        sim.run(395_000.);
+        let race = state(&sim);
+        let case = format!("{key}, grid={grid}, formula={formula}");
+        assert_eq!(race.cars[0].finish, 0.);
+        assert_eq!(race.position(), race.cars.len());
+        for car in &race.cars[1..] {
+            assert!(car.finish > 0., "stranded at {} on {case}", car.s);
+            assert!(grid != "4" || car.hits == 0, "contact on {case}");
         }
     }
 }
+
+// one test for each circuit, so that they run side by side.
+macro_rules! circuits {
+    ($($key:ident)*) => {
+        mod a_grid_passes_a_stalled_player_on {
+            $(#[test] fn $key() { super::pass_a_stalled_player(stringify!($key)); })*
+        }
+    };
+}
+circuits!(aurelia spa spielberg vegas monaco silverstone suzuka interlagos austin montreal monza miami);
 
 #[test]
 fn a_flat_launch_leaves_room_for_the_driver_in_both_classes() {

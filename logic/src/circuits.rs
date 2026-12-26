@@ -9,6 +9,7 @@ fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
         playing: true,
         automatic: true,
         trial,
+        grid: "4".into(),
         ..Default::default()
     }
 }
