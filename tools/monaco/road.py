@@ -79,7 +79,7 @@ def right(line, reach=2):
 
 
 def bend(line):
-    # as deck/track.js works it out, positive to the right.
+    # as tools/courses.js works it out, positive to the right.
     side = right(line)
     h = np.arctan2(side[:, 1], side[:, 0])
     turn = np.roll(h, 2) - np.roll(h, -2)
