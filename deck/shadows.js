@@ -6,7 +6,7 @@ import { light } from "./light.js";
 const receiver = new T.PlaneGeometry(2, 2, 4, 8).rotateX(-Math.PI / 2);
 
 export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { wheels, body, wing }) {
-  const tall = id === "g63";
+  const tall = id === "g63" || id === "sarge" || id === "fillmore" || id === "larry-rv" || id === "tow-mater";
   const { widths } = body.userData;
   const material = new T.ShaderMaterial({
     transparent: true,
@@ -25,7 +25,7 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
         value: new T.Vector3(
           halfWidth,
           halfLength,
-          tall ? 1.97 : id === "m3" ? 1.43 : id === "formula" ? 1.04 : 1.28,
+          tall ? 1.97 : id === "mcqueen" ? 1.59 : id === "m3" ? 1.43 : id === "formula" ? 1.04 : 1.28,
         ),
       },
       radius: { value: body.userData.radius },

@@ -13,21 +13,25 @@ export function carPicker(root, options, prepare, changed) {
   const dialog = document.createElement("dialog");
   dialog.id = "road-cars";
   dialog.setAttribute("aria-labelledby", "cars-heading");
+  const stock = roadCars.filter((car) => car.city);
+  const cast = roadCars.filter((car) => !car.city);
+  const row = ({ id, label, mass, frontDrive, top, gears }) => `
+      <button data-action="pick-${id}">
+        <span>${label}<small>${frontDrive ? "AWD" : "RWD"} · ${gears.length}-speed · ${mass} kg</small></span>
+        <b>${top}<small>km/h</small></b>
+      </button>`;
   dialog.innerHTML = `
-    <header><h2 id="cars-heading">Road cars</h2>
+    <header><h2 id="cars-heading">Cars</h2>
       <button data-action="cancel-car" aria-label="Close car selection">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
       </button>
     </header>
-    ${roadCars
-      .map(
-        ({ id, label, mass, frontDrive, top, gears }) => `
-      <button data-action="pick-${id}">
-        <span>${label}<small>${frontDrive ? "AWD" : "RWD"} · ${gears.length}-speed · ${mass} kg</small></span>
-        <b>${top}<small>km/h</small></b>
-      </button>`,
-      )
-      .join("")}
+    <div class="car-list">
+      <h3>Road cars</h3>
+      ${stock.map(row).join("")}
+      <h3>Pixar Cars</h3>
+      ${cast.map(row).join("")}
+    </div>
     <p role="status" hidden></p>`;
   root.append(dialog);
   const choice = root.querySelector(".vehicle-choice");

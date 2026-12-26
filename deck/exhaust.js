@@ -15,7 +15,14 @@ const pipes = {
 };
 
 export function exhaust(id) {
-  const { ends, wild } = pipes[id], { rpm: redline } = vehicle(id);
+  const spec = vehicle(id);
+  const { ends, wild } = pipes[id] ?? {
+    wild: spec.top >= 280 ? 0.85 : 0.35,
+    ends: spec.top >= 280
+      ? [[-0.25, 0.32, -(spec.halfLength ?? 2.2)], [0.25, 0.32, -(spec.halfLength ?? 2.2)]]
+      : [[0.32, 0.34, -(spec.halfLength ?? 2.2)]],
+  };
+  const { rpm: redline } = spec;
   // size: from 0 to 1, only in the frame of the bang. ago: seconds before its end. warm: how hot the pipes are.
   const fire = { ends, size: 0, ago: 0, warm: 0 };
   const wait = [];

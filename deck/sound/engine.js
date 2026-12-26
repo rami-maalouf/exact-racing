@@ -57,6 +57,23 @@ export const engines = {
     dark: 1900, bright: 4800, intake: [600, 1.1, 280, 0.9, 0.3],
     whine: [0.0779, 19], turbo: 0.8, crackle: 0.55, valves: 0.2, shift: 0.035, level: 1,
   },
+  // stock-car v8s, grand tourers and radiator springs locals.
+  mcqueen: { like: "vector", redline: 8600, shift: 0.1, crackle: 0.75 },
+  "jackson-storm": { like: "vector", redline: 8600, shift: 0.1, turbo: 0.18, crackle: 0.65 },
+  "cruz-ramirez": { like: "vector", redline: 8600, shift: 0.1, crackle: 0.6 },
+  "snot-rod": { like: "g63", redline: 7200, shift: 0.1, crackle: 1.0, level: 0.72 },
+  dj: { like: "m3", redline: 6800, shift: 0.1, turbo: 0.35 },
+  "shu-todoroki": { like: "gt3", redline: 9500, shift: 0.08, crackle: 0.7 },
+  "bobby-swift": { like: "vector", redline: 8600, shift: 0.1, crackle: 0.65 },
+  "tow-mater": { like: "g63", redline: 4200, shift: 0.16, odd: 0.35, wild: 0.08, crackle: 0.8 },
+  "doc-hudson": { like: "g63", redline: 6200, shift: 0.12, odd: 0.4, wild: 0.1, crackle: 0.55 },
+  sally: { like: "gt3", redline: 7200, shift: 0.1, crackle: 0.35 },
+  sarge: { like: "m3", redline: 5000, shift: 0.16, turbo: 0, crackle: 0.4 },
+  fillmore: { like: "m3", redline: 4800, shift: 0.16, turbo: 0, crackle: 0.25 },
+  guido: { like: "m3", redline: 3200, shift: 0.1, turbo: 0, crackle: 0.2 },
+  "larry-rv": { like: "g63", redline: 4500, shift: 0.16, odd: 0.35, wild: 0.08, crackle: 0.3 },
+  "leak-less-52": { like: "vector", redline: 8600, shift: 0.1, crackle: 0.65 },
+  "rpm-64": { like: "vector", redline: 8600, shift: 0.1, crackle: 0.65 },
 };
 for (const [id, kind] of Object.entries(engines)) {
   if (kind.like) engines[id] = { ...engines[kind.like], ...kind };
