@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # the drivers of these cars cannot brake as hard in a turn as the point mass
 # does. with this share of its grip the line keeps braking and turning apart.
 TRAIL = {
+    "aurelia": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "silverstone": {"vector": 0.6, "g63": 0.6},
     "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
@@ -28,6 +29,8 @@ TRAIL = {
 }
 # a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
 FLOW = {
+    # twenty bends in 2.4 km leave no straight that lasts, so the cars turn, brake and turn again all the time.
+    "aurelia": 10,
     # maggotts, becketts and chapel turn a car five times in 700 m. it costs 0.3 s a lap.
     "silverstone": 12,
     # at turn 8 and in 130r the cars turn in at speed, without a brake before it.
@@ -43,12 +46,17 @@ FLOW = {
 }
 # a tall car rolls before it turns. this many metres more stay free at both edges of the road.
 ROOM = {
+    # two cars drive side by side through every bend here, so the outer one needs a part of the road beside the line.
+    "aurelia": {"vector": 0.5, "formula": 0.5, "gt3": 0.5, "touring": 0.5, "m3": 0.5, "g63": 1},
     "suzuka": {"g63": 1.2},
     # the bump behind turn 5 lifts the car, and it runs 0.1 m wide there.
     "austin": {"formula": 0.3, "g63": 1.2},
     "monza": {"g63": 1.2},
     # the walls stand close behind the lines, so the fast and the tall car keep more of the road free.
     "miami": {"formula": 0.5, "g63": 0.6},
+    # an elite driver ran wide here: in the last bend but one, and at a wall after sainte devote.
+    "spielberg": {"jackson-storm": 1.6},
+    "monaco": {"mcqueen": 0.8},
 }
 # a part of the road only: from and to along the lap, and how far to the left and to the right.
 LANES = {
@@ -239,7 +247,7 @@ def bake():
                     extra = 0.7
                 else:
                     extra = 0.45
-                room = max(room_map.get("g63", 0) if tall else 0, extra)
+                room = max(room_map.get("g63", 0) if tall else 0, room_map.get(model, 0), extra)
                 flow = max(FLOW.get(name, 1), 14 if extra >= 1.5 else 8) if name == "spa" and extra > 1 else FLOW.get(name, 1)
             else:
                 trail = trail_map.get(model, 1)

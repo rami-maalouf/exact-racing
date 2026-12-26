@@ -56,13 +56,12 @@ async function gamepad(name, id) {
     // that is on.
     const at = () => page.locator("[data-pad-focus]").getAttribute("data-action");
     await tap(12);
-    assert.equal(await at(), "rivals-pro");
+    assert.equal(await at(), "rivals-club");
     await tap(14);
     await tap(0);
-    assert.equal(await page.locator('.levels [aria-pressed="true"]').getAttribute("data-action"), "rivals-club");
+    assert.equal(await page.locator('.levels [aria-pressed="true"]').getAttribute("data-action"), "rivals-rookie");
     await tap(12);
-    assert.equal(await at(), "more-cars");
-    await tap(14);
+    assert.equal(await at(), "fewer-cars");
     await tap(0);
     assert.equal(await page.locator("#cars b").textContent(), "19 cars");
     await tap(12);

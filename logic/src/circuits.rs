@@ -10,6 +10,8 @@ fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
         automatic: true,
         trial,
         grid: "4".into(),
+        // the distances of these tests were measured behind them.
+        rivals: "pro".into(),
         ..Default::default()
     }
 }
@@ -106,7 +108,7 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     use crate::models::Model;
     let mut worst = 0.0_f32;
     for (track, alone, behind) in [
-        // behind the rivals the 5.1 m leak less 52 reaches the car in front at 220 m.
+        // behind the rivals the leak less 52 reaches the car in front at 220 m.
         (&SPA, 325., 210.),
         (&SPIELBERG, 380., 280.),
         // behind the rivals the 6.1 m rv reaches the car in front at 183 m.

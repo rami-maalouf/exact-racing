@@ -91,14 +91,9 @@ mod tests {
         assert!(std::ptr::eq(road, lay(file)) && std::ptr::eq(road, numbered(road.id)));
         assert!(std::ptr::eq(road, named("spielberg").unwrap()));
         assert_eq!((road.length(), road.start), (4326., 119.7));
-        assert!(
-            road.paths
-                .as_ref()
-                .is_some_and(|lines| lines.iter().all(|line| line.len() == road.rows.len()))
-        );
+        assert!([road, coast()].iter().all(|c| c.paths.iter().all(|line| line.len() == c.rows.len())));
         assert!(named("nowhere").is_none());
         assert_eq!((coast().id, coast().key.as_str()), (0, "aurelia"));
-        assert!(coast().paths.is_none());
     }
 
     #[test]

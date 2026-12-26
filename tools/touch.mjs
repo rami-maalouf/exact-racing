@@ -28,6 +28,8 @@ try {
   await page.goto(process.argv[2] || "http://127.0.0.1:8794/");
   await page.waitForSelector("#garage");
   await started(page);
+  // before the first picture the car still stands as its file has it.
+  await page.waitForSelector("#racing.drawn");
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [
     [390, 844],

@@ -241,7 +241,7 @@ try {
   await localPad(0, 0);
   await wait(() => document.querySelector("#pad-name").textContent === "PlayStation connected");
   // up goes to the rivals, to the grid and then to the sessions. in a switch it finds the choice that is on.
-  for (const [button, label] of [[12, "Pro"], [12, "Start further ahead"], [12, "Race"], [15, "Time trial"]]) {
+  for (const [button, label] of [[12, "Club"], [12, "More cars"], [12, "Race"], [15, "Time trial"]]) {
     await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = true, button);
     await phone.waitForFunction(text => document.querySelector("#selection").textContent.startsWith(text), label);
     await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = false, button);
