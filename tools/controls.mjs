@@ -52,8 +52,13 @@ async function gamepad(name, id) {
     await tap(1);
     await page.waitForSelector("#garage");
     await wait(page, () => !document.querySelector("dialog[open]"));
+    const focused = () => page.locator("[data-pad-focus]").getAttribute("data-action");
     await tap(12);
-    assert.equal(await page.locator("[data-pad-focus]").getAttribute("data-action"), "trial");
+    assert.equal(await focused(), "start-ahead");
+    await tap(0);
+    assert.equal(await page.locator("#start b").textContent(), "Start P19");
+    await tap(12);
+    assert.equal(await focused(), "trial");
     await tap(0);
     assert.equal(await page.locator("[data-action=trial]").getAttribute("aria-pressed"), "true");
     await tap(13);

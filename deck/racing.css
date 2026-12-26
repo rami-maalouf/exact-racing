@@ -348,12 +348,12 @@ corner does that in the garage, so that the first pause does not stop a race. */
   font-weight: 800;
   width: 100%;
 }
-.primary small {
+#garage .primary small {
   margin-left: auto;
   font-size: 14px;
   font-weight: 600;
 }
-#racing .primary svg {
+#garage .primary svg {
   margin-left: 14px;
 }
 #racing .primary:hover {

@@ -55,7 +55,7 @@ const controls =
 const stepper = (id, less, more) =>
   `<div class="stepper" id="${id}"><button data-action="${less}" data-held>−</button><span><b></b><small></small></span><button data-action="${more}" data-held>+</button></div>`;
 const action = (id, label, note = "") =>
-  `<button data-action="${id}" class="primary"><span>${label}</span><small>${note}</small>${icon("arrow")}</button>`;
+  `<button data-action="${id}" class="primary"><span>${label}</span>${note && `<small>${note}</small>`}${icon("arrow")}</button>`;
 root.innerHTML = `
   <div id="still"></div>
   <canvas id="asphalt"></canvas>

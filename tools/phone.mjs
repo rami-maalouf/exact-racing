@@ -116,6 +116,8 @@ async function duel() {
     await command(direction);
     await phone.waitForFunction(text => document.querySelector("#selection").textContent === text, label);
   };
+  await choose("up", "Start further ahead. Now last");
+  await choose("select", "Start further ahead. Now P19");
   await choose("up", "Time trial");
   await choose("right", "Multiplayer");
   await choose("select", "Quick race");
@@ -240,9 +242,13 @@ try {
   await phone.waitForSelector("#menu");
   await localPad(0, 0);
   await wait(() => document.querySelector("#pad-name").textContent === "PlayStation connected");
-  await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = true);
-  await phone.waitForFunction(() => document.querySelector("#selection").textContent === "Time trial");
-  await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = false);
+  for (const label of ["Start further ahead", "Time trial"]) {
+    await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = true);
+    await phone.waitForFunction((label) => document.querySelector("#selection").textContent.startsWith(label), label);
+    await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = false);
+    // the pad has to be seen without its button before it can press it again.
+    await game.waitForTimeout(80);
+  }
   await command("select");
   await wait(() => document.querySelector('[data-action="trial"]').getAttribute("aria-pressed") === "true");
   await command("down");
