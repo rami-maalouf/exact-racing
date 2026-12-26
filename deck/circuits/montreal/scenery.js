@@ -18,14 +18,16 @@ export const load = ({ key }, turn) =>
 // the survey counts every top. one old poplar has many of them, so of the tallest trees only the highest one stays where
 // several stand together. none is higher than 27 m, and a birch does not get that tall: it becomes a beech. what is
 // higher than 38 m is a mast, and the tops inside the round lattice are its bars.
-function thinned(survey) {
+async function thinned(survey, turn) {
   const cell = 8,
     kept = new Map(),
     gone = new Set();
   const trees = survey.filter(([x, , z, tall]) => tall < 38 && Math.hypot(x + 680.6, z + 1555.4) > 39);
   // the ferns behind the walls stand below the trees, so the sun reaches only their tips.
   for (const plant of trees) if (Math.floor(plant[4]) === 11) plant[6] = Math.max(plant[6], 0.85);
-  for (const tree of trees.filter((t) => t[3] > 18).sort((a, b) => b[3] - a[3])) {
+  await turn();
+  for (const [n, tree] of trees.filter((t) => t[3] > 18).sort((a, b) => b[3] - a[3]).entries()) {
+    if (n % 2048 === 2047) await turn();
     const [i, j] = [Math.floor(tree[0] / cell), Math.floor(tree[2] / cell)],
       room = Math.min(0.24 * tree[3], cell);
     let free = true;
@@ -42,6 +44,7 @@ function thinned(survey) {
     tree[3] = Math.min(tree[3], 27);
     if (Math.floor(tree[4]) === 6) tree[4] += 2;
   }
+  await turn();
   return trees.filter((tree) => !gone.has(tree));
 }
 
@@ -50,11 +53,12 @@ const spread = { 6: 0.26, 7: 0.26, 9: 0.33, 10: 0.64 };
 
 // the survey knows the top of a plant, not its width. where the low branches would hang through the fence and over the
 // boards, the plant stands farther behind the wall.
-function apart(trees, track, ground) {
+async function apart(trees, track, ground, turn) {
   const cell = 10,
     walls = new Map(),
     key = (x, z) => Math.floor(x / cell) * 65536 + Math.floor(z / cell);
   for (let s = 0; s < track.length; s += 2) {
+    if (s % 512 === 0) await turn();
     const p = track.at(s);
     for (const [side, { wall }] of [
       [-1, p.left],
@@ -70,7 +74,8 @@ function apart(trees, track, ground) {
         }
     }
   }
-  for (const tree of trees) {
+  for (const [n, tree] of trees.entries()) {
+    if (n % 4096 === 0) await turn();
     const [x, , z, tall, kind] = tree;
     // how far it stands behind the nearest wall, and the way out from there.
     let [least, gap, out] = [cell, cell];
@@ -88,7 +93,7 @@ function apart(trees, track, ground) {
 
 export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   const { scene, turn } = ctx;
-  land.trees = apart(thinned(land.trees), ctx.track, land.ground);
+  land.trees = await apart(await thinned(land.trees, turn), ctx.track, land.ground, turn);
   // in june the crowns of the island are a calm, deep green. the mean of photographs is (82, 100, 53).
   Object.assign(ctx, { land, forest, leaves: [0.84, 0.88, 1.9] });
   ctx.signs = {
@@ -128,6 +133,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
     await seating(ctx, people);
     await turn();
     pits(ctx, people);
+    await turn();
     island(ctx);
     await turn();
     horizon(ctx, blocks);

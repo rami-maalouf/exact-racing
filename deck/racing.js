@@ -616,18 +616,27 @@ function give(name, value) {
 }
 const analog = (held) => give("analog", options.setup.packet(held));
 // the text of a road is long, and it would hold up the start of a race. so the simulation gets it in the garage, and it
-// stands on the chosen circuit before a race can begin.
-let going;
+// stands on the chosen circuit before a race can begin. each step waits for the next picture, so that none of them stops.
+let going,
+  steps = [];
 function follow() {
   if (state.circuit === track.key) {
     if (going) give("road", "");
     going = undefined;
+    steps = [];
   } else if (raw && going !== track.key && loaded(track.key)) {
-    going = track.key;
-    test("venue-" + going).click();
-    give("road", text(road(going)));
-    test("menu").click();
+    const key = (going = track.key);
+    let letters;
+    steps = [
+      () => (letters = text(road(key))),
+      () => {
+        test("venue-" + key).click();
+        give("road", letters);
+      },
+      () => test("menu").click(),
+    ];
   }
+  steps.shift()?.();
 }
 function release() {
   online?.release();

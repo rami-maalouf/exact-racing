@@ -1,5 +1,6 @@
 import { loadCrowd } from "../../crowd.js";
 import { flora, loadFlora } from "../../flora.js";
+import { nearest } from "../../lap.js";
 import { blocks } from "../blocks.js";
 import { picture, shape } from "../land.js";
 import { ground } from "./ground.js";
@@ -39,12 +40,12 @@ const house = (styles, road) => ([style, tone, flags, base, top, ...ring]) => ({
 
 // the laser knows where a tree stands and how tall it is, but not its kind. palms line the port, and pines and oaks the hill.
 function* grove(bytes, names, high, points) {
-  const rows = new Int16Array(bytes.slice().buffer);
+  const rows = new Int16Array(bytes.slice().buffer),
+    beside = nearest(points);
   for (let i = 0; i < rows.length; i += 5) {
     const [x, z, y, tall] = [rows[i], rows[i + 1], rows[i + 2], rows[i + 3]].map((v) => v / 10);
-    let least = Infinity;
-    for (const p of points) least = Math.min(least, (p.x - x) ** 2 + (p.z - z) ** 2);
-    const away = Math.sqrt(least);
+    const p = points[beside(x, z)],
+      away = Math.hypot(p.x - x, p.z - z);
     // a low crown would hang through the fence, which stands 5 m from the middle of the road.
     if (tall < 8 && away < 5.4 + 0.6 * tall) continue;
     const luck = Math.abs(Math.sin(x * 12.99 + z * 78.23) * 43758.5) % 1;

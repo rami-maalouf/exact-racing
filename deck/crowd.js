@@ -503,14 +503,17 @@ export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.16)
     chosen: { value: new T.Vector3(Infinity, Infinity, 0) },
   };
   const blocks = new Map();
-  for (const [x, foot, z, facing, kind, sun = -1, sky = 1, walk = 0] of people) {
-    const key = Math.floor(x / BLOCK) + " " + Math.floor(z / BLOCK);
+  for (const person of people) {
+    const key = Math.floor(person[0] / BLOCK) * 65536 + Math.floor(person[2] / BLOCK);
     if (!blocks.has(key)) blocks.set(key, []);
-    blocks.get(key).push([x, foot, z, facing, kind, sun, sky, walk]);
+    blocks.get(key).push(person);
   }
+  await turn();
   const rows = [...blocks.values()].flat();
-  // the eight numbers of each person, for those who come near.
-  const crew = new Float32Array(rows.length * 8);
+  // the eight numbers of each person, for those who come near: a place, the way they look, who they are, their share of
+  // the sun and of the sky, and how far they walk.
+  const usual = [0, 0, 0, 0, 0, -1, 1, 0],
+    crew = new Float32Array(rows.length * 8);
   const spot = (i) => crew.subarray(i * 8, i * 8 + 4),
     looks = (i) => crew.subarray(i * 8 + 4, i * 8 + 8);
 
@@ -519,15 +522,22 @@ export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.16)
     places = new Float32Array(rows.length * 16),
     whos = new Float32Array(rows.length * 16),
     index = new Uint32Array(rows.length * 6);
+  const card = [0, 1, 2, 0, 2, 3];
   for (let i = 0; i < rows.length; i++) {
     if (i % 1000 === 0) await turn();
-    crew.set(rows[i], i * 8);
+    const row = rows[i],
+      own = i * 8;
+    for (let n = 0; n < 8; n++) crew[own + n] = row[n] ?? usual[n];
     for (let k = 0; k < 4; k++) {
-      corner.set([k % 3 ? 1 : -1, k > 1 ? 1 : 0], (i * 4 + k) * 4);
-      places.set(spot(i), (i * 4 + k) * 4);
-      whos.set(looks(i), (i * 4 + k) * 4);
+      const at = (i * 4 + k) * 4;
+      corner[at] = k % 3 ? 1 : -1;
+      corner[at + 1] = k > 1 ? 1 : 0;
+      for (let n = 0; n < 4; n++) {
+        places[at + n] = crew[own + n];
+        whos[at + n] = crew[own + 4 + n];
+      }
     }
-    for (let k = 0; k < 6; k++) index[i * 6 + k] = i * 4 + [0, 1, 2, 0, 2, 3][k];
+    for (let k = 0; k < 6; k++) index[i * 6 + k] = i * 4 + card[k];
   }
   const parts = { position: new T.BufferAttribute(corner, 4), place: new T.BufferAttribute(places, 4), who: new T.BufferAttribute(whos, 4) };
   const all = new T.BufferAttribute(index, 1);
@@ -535,14 +545,21 @@ export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.16)
     dark = new T.ShaderMaterial({ ...shade(set), uniforms, transparent: true, depthWrite: false, side: T.DoubleSide });
   const long = [];
   let first = 0;
+  await turn();
   for (const block of blocks.values()) {
     const cards = new T.BufferGeometry();
     for (const name in parts) cards.setAttribute(name, parts[name]);
     cards.setIndex(all).setDrawRange(first * 6, block.length * 6);
     first += block.length;
-    const box = new T.Box3().setFromPoints(block.map(([x, y, z]) => new T.Vector3(x, y, z)));
+    const box = new T.Box3(),
+      seat = new T.Vector3();
+    let walk = 0;
+    for (const row of block) {
+      box.expandByPoint(seat.fromArray(row));
+      walk = Math.max(walk, row[7] ?? 0);
+    }
     cards.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    cards.boundingSphere.radius += 4 + Math.max(...block.map((row) => row[7]));
+    cards.boundingSphere.radius += 4 + walk;
     const shadows = new T.Mesh(cards, dark);
     shadows.renderOrder = -0.4;
     long.push(shadows);
@@ -569,8 +586,10 @@ export async function crowd(scene, set, people, turn, tops = TOPS, eager = 0.16)
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   // somebody who walks counts from the middle of the way.
   const middle = new Float64Array(rows.length * 2);
-  rows.forEach(([x, , z, facing, , , , walk], i) =>
-    middle.set([x + Math.sin(facing) * walk * 0.5, z - Math.cos(facing) * walk * 0.5], i * 2));
+  for (const [i, [x, , z, facing, , , , walk = 0]] of rows.entries()) {
+    middle[i * 2] = x + Math.sin(facing) * walk * 0.5;
+    middle[i * 2 + 1] = z - Math.cos(facing) * walk * 0.5;
+  }
   const chosen = uniforms.chosen.value;
   return (seconds, eye) => {
     uniforms.clock.value = calm.matches ? 0 : seconds;

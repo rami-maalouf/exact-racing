@@ -28,7 +28,7 @@ export async function buildGrandPrix(scene, track, texture, turn = async () => {
   await turn();
   const around = await place.build(ctx, files);
   await turn();
-  const roll = asphalt(ctx);
+  const roll = await asphalt(ctx);
   await turn();
   await barriers(ctx);
   await turn();

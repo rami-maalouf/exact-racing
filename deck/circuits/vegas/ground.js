@@ -40,7 +40,6 @@ export function land({ mesh }, { map, frame }) {
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
   mesh(geo, new T.MeshBasicMaterial({ map }));
 
   // behind the survey the city goes on to the mountains: a ring of lights, and the dark ridges over it.

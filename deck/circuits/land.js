@@ -47,14 +47,25 @@ export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, 
     row = new Uint16Array(total),
     height = new Float64Array(total),
     slope = new Float32Array(3 * total);
-  const places = new Map();
-  const place = (i, j) => i * (size + 1) + j;
+  // where to find a corner by its column and its row: a table with more than twice as many seats as corners. each seat
+  // holds the number of a corner, counted from one.
+  const last = 2 ** Math.ceil(Math.log2(2 * total + 2)) - 1,
+    seats = new Uint32Array(last + 1);
+  function seat(i, j) {
+    const mixed = Math.imul(i, 0x9e3779b1) ^ Math.imul(j, 0x85ebca6b);
+    for (let at = (mixed ^ (mixed >>> 15)) & last; ; at = (at + 1) & last) {
+      const k = seats[at] - 1;
+      if (k < 0 || (col[k] === i && row[k] === j)) return at;
+    }
+  }
+  let known = 0;
   let sum = 0;
   const next = levels.map((count) => (sum += count) - count);
   function corner(i, j, guess, level) {
-    let k = places.get(place(i, j));
-    if (k !== undefined) return k;
-    places.set(place(i, j), (k = places.size));
+    const at = seat(i, j);
+    if (seats[at]) return seats[at] - 1;
+    const k = known++;
+    seats[at] = known;
     const n = next[level]++,
       step = low[n] + 256 * high[n],
       away = Math.max(Math.abs(i - size / 2), Math.abs(j - size / 2)),
@@ -98,19 +109,33 @@ export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, 
       slope[3 * k + 2] += vx * uy - vy * ux;
     }
   }
-  const stack = [d, a, b, 1, a, d, c, 1];
-  let steps = 0;
-  while (stack.length) {
+  // the triangles that wait: three corners and a level each, no more than one for every level and one beside it.
+  const stack = new Uint32Array(4 * (levels.length + 4));
+  let steps = 0,
+    top = 0;
+  const push = (a, b, c, level) => {
+    stack[top] = a;
+    stack[top + 1] = b;
+    stack[top + 2] = c;
+    stack[top + 3] = level;
+    top += 4;
+  };
+  push(d, a, b, 1);
+  push(a, d, c, 1);
+  while (top) {
     if (steps++ % 4096 === 0) await turn();
-    const level = stack.pop(),
-      c = stack.pop(),
-      b = stack.pop(),
-      a = stack.pop();
-    const i = (col[a] + col[b]) / 2,
-      j = (row[a] + row[b]) / 2;
-    if (i % 1 === 0 && j % 1 === 0 && (splits[bit >> 3] >> (bit++ & 7)) & 1) {
-      const m = corner(i, j, (height[a] + height[b]) / 2, level);
-      stack.push(b, c, m, level + 1, c, a, m, level + 1);
+    top -= 4;
+    const a = stack[top],
+      b = stack[top + 1],
+      c = stack[top + 2],
+      level = stack[top + 3];
+    // twice the middle of the longest side. an odd number has no corner of its own.
+    const across = col[a] + col[b],
+      down = row[a] + row[b];
+    if (!((across | down) & 1) && (splits[bit >> 3] >> (bit++ & 7)) & 1) {
+      const m = corner(across >> 1, down >> 1, (height[a] + height[b]) / 2, level);
+      push(b, c, m, level + 1);
+      push(c, a, m, level + 1);
     } else triangle(a, b, c);
   }
   starts.push(drawn);
@@ -119,21 +144,37 @@ export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, 
   const corners = new Uint16Array(4 * total),
     normals = new Int8Array(4 * total);
   for (let k = 0; k < total; k++) {
+    if (k % 16384 === 0) await turn();
     corners[4 * k] = col[k];
     corners[4 * k + 1] = Math.max(0, height[k] * 16 + 0.5);
     corners[4 * k + 2] = row[k];
     corners[4 * k + 3] = kinds[k] === 1;
-    const [nx, ny, nz] = slope.subarray(3 * k, 3 * k + 3);
-    const length = Math.hypot(nx, ny, nz) / 127;
-    normals.set(length ? [nx / length, ny / length, nz / length] : [0, 127, 0], 4 * k);
-  }
-  const blocks = starts.slice(1).map((end, n) => {
-    const box = new T.Box3(),
-      spot = new T.Vector3();
-    for (let i = starts[n]; i < end; i++) {
-      const k = index[i];
-      box.expandByPoint(spot.set(x + col[k] * cell, height[k], z + row[k] * cell));
+    const nx = slope[3 * k],
+      ny = slope[3 * k + 1],
+      nz = slope[3 * k + 2],
+      length = Math.sqrt(nx * nx + ny * ny + nz * nz) / 127;
+    if (!length) normals[4 * k + 1] = 127;
+    else {
+      normals[4 * k] = nx / length;
+      normals[4 * k + 1] = ny / length;
+      normals[4 * k + 2] = nz / length;
     }
+  }
+  await turn();
+  const blocks = starts.slice(1).map((end, n) => {
+    const box = new T.Box3(new T.Vector3(Infinity, Infinity, Infinity), new T.Vector3(-Infinity, -Infinity, -Infinity)),
+      { min, max } = box;
+    for (let i = starts[n]; i < end; i++) {
+      const k = index[i],
+        y = height[k];
+      if (col[k] < min.x) min.x = col[k];
+      if (col[k] > max.x) max.x = col[k];
+      if (y < min.y) min.y = y;
+      if (y > max.y) max.y = y;
+      if (row[k] < min.z) min.z = row[k];
+      if (row[k] > max.z) max.z = row[k];
+    }
+    for (const end of [min, max]) end.set(x + end.x * cell, end.y, z + end.z * cell);
     return { start: starts[n], count: end - starts[n], sphere: box.getBoundingSphere(new T.Sphere()) };
   });
 
@@ -141,22 +182,21 @@ export async function unfold({ x, z, cell, size, levels, runs, parts: { splits, 
   function ground(px, pz) {
     const i = (px - x) / cell,
       j = (pz - z) / cell;
-    let corners = i > j ? [d, a, b] : [a, d, c];
+    let [p, q, r] = i > j ? [d, a, b] : [a, d, c];
     for (;;) {
-      const [a, b, c] = corners;
-      const u = (col[a] + col[b]) / 2,
-        v = (row[a] + row[b]) / 2;
-      const m = u % 1 === 0 && v % 1 === 0 ? places.get(place(u, v)) : undefined;
-      if (m === undefined) {
+      const across = col[p] + col[q],
+        down = row[p] + row[q],
+        m = (across | down) & 1 ? -1 : seats[seat(across >> 1, down >> 1)] - 1;
+      if (m < 0) {
         const rise = (k) => {
-          const u = col[k] - col[c],
-            v = row[k] - row[c];
-          return (((i - col[c]) * u + (j - row[c]) * v) / (u * u + v * v)) * (height[k] - height[c]);
+          const u = col[k] - col[r],
+            v = row[k] - row[r];
+          return (((i - col[r]) * u + (j - row[r]) * v) / (u * u + v * v)) * (height[k] - height[r]);
         };
-        return height[c] + rise(a) + rise(b);
+        return height[r] + rise(p) + rise(q);
       }
-      const ahead = (i - u) * (col[b] - col[a]) + (j - v) * (row[b] - row[a]) > 0;
-      corners = ahead ? [b, c, m] : [c, a, m];
+      const ahead = (i - across / 2) * (col[q] - col[p]) + (j - down / 2) * (row[q] - row[p]) > 0;
+      [p, q, r] = ahead ? [q, r, m] : [r, p, m];
     }
   }
   return { corners, normals, index: index.subarray(0, drawn), blocks, ground };

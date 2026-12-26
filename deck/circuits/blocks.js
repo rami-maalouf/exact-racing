@@ -220,22 +220,24 @@ export async function masonry(houses, { range = 0, size = 130, turn = async () =
     lots.get(key).push([house, i]);
   }
   const position = [], normal = [], paint = [], bay = [], index = [], patches = [];
+  // a town has a hundred thousand corners, so nothing here makes a list of its own.
   const put = (corners, out, layer, spans, tone, second, leans) => {
     const first = position.length / 3;
-    corners.forEach(([x, y, z], i) => {
-      position.push(x, y, z);
-      normal.push(...out.map((v) => Math.round(v * 127)), 0);
-      paint.push(...tone, second);
-      const [u, v, w, h] = spans ?? [x / BAY, z / BAY, 0, 0];
-      bay.push(u + (i === 1 || i === 2 ? w : 0), v + (i > 1 ? h : 0), layer);
-    });
+    const nx = Math.round(out[0] * 127), ny = Math.round(out[1] * 127), nz = Math.round(out[2] * 127);
+    for (let i = 0; i < corners.length; i++) {
+      const corner = corners[i];
+      position.push(corner[0], corner[1], corner[2]);
+      normal.push(nx, ny, nz, 0);
+      paint.push(tone[0], tone[1], tone[2], second);
+      if (spans) bay.push(spans[0] + (i === 1 || i === 2 ? spans[2] : 0), spans[1] + (i > 1 ? spans[3] : 0), layer);
+      else bay.push(corner[0] / BAY, corner[2] / BAY, layer);
+    }
     // the first three corners tell which side is the front.
-    const [a, b, c] = corners, cross = [
-      (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
-      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
-      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
-    ];
-    const front = cross.reduce((sum, v, i) => sum + v * out[i], 0) > 0;
+    const [a, b, c] = corners;
+    const front =
+      ((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) * out[0] +
+      ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])) * out[1] +
+      ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * out[2] > 0;
     for (let k = 2; k < corners.length; k++) index.push(first, first + (front ? k - 1 : k), first + (front ? k : k - 1));
     if (leans) for (let k = 2; k < corners.length; k++) index.push(first, first + (front ? k : k - 1), first + (front ? k - 1 : k));
   };

@@ -325,7 +325,9 @@ export async function flora(scene, set, plants, turn, sees, tone) {
     first += count;
     grove.core = new T.Mesh(geometry, solid);
     grove.edge = ragged(geometry, edges, 0.5);
-    fill(grove);
+    // where a stretch of road knows what it sees, the first look fills them.
+    if (sees) geometry.instanceCount = 0;
+    else fill(grove);
     scene.add(grove.core, grove.edge);
     groves.push(grove);
   }
@@ -365,7 +367,7 @@ export async function flora(scene, set, plants, turn, sees, tone) {
 
   let x = Infinity,
     z = Infinity,
-    shown,
+    shown = null,
     waiting = [];
   const last = new T.Vector3(Infinity, 0, 0);
   return (eye, stretch) => {

@@ -113,32 +113,55 @@ function starry(dx, dz, r, turn) {
   return (q * Math.sin(a) * x - (q * Math.cos(a) - r) * y) / Math.hypot(x, y);
 }
 
-// the distance to the edge of a field with straight sides.
-function fenced(x, z, points) {
-  let inside = false,
-    least = 1e9;
+// the distances to the edge of a field with straight sides, for a row of places that starts at x, z and goes along rx, rz.
+// they are positive inside, and one is as far as anybody asks. so a side only matters where the row comes near it, and
+// between two sides the whole row is inside or outside.
+function fenced(points, x, z, rx, rz, near, deep) {
+  deep.fill(1);
+  const crossed = [];
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [ax, az] = points[j],
-      [bx, bz] = points[i],
-      ux = bx - ax,
-      uz = bz - az;
-    const t = Math.min(1, Math.max(0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)));
-    least = Math.min(least, Math.hypot(x - ax - ux * t, z - az - uz * t));
-    if (az > z !== bz > z && x < ax + (ux * (z - az)) / uz) inside = !inside;
+    const ax = points[j][0] - x,
+      az = points[j][1] - z,
+      ux = points[i][0] - points[j][0],
+      uz = points[i][1] - points[j][1];
+    // both ends of the side: how far to the left of the row, and how far along it.
+    const from = ax * rz - az * rx,
+      over = ux * rz - uz * rx,
+      along = ax * rx + az * rz,
+      ahead = ux * rx + uz * rz;
+    if (Math.min(from, from + over) > 1 || Math.max(from, from + over) < -1) continue;
+    if (from > 0 !== from + over > 0) crossed.push(along - (ahead * from) / over);
+    const ends = [0, 1].map((end) => Math.min(1, Math.max(0, over ? ((end ? 1 : -1) * Math.sign(over) - from) / over : end)) * ahead + along);
+    const first = Math.max(0, Math.ceil((Math.min(...ends) - 1 - near) / ASIDE - 0.5)),
+      last = Math.min(deep.length - 1, Math.floor((Math.max(...ends) + 1 - near) / ASIDE - 0.5));
+    for (let k = first; k <= last; k++) {
+      const d = near + (k + 0.5) * ASIDE,
+        px = rx * d - ax,
+        pz = rz * d - az,
+        t = Math.min(1, Math.max(0, (px * ux + pz * uz) / (ux * ux + uz * uz)));
+      deep[k] = Math.min(deep[k], Math.hypot(px - ux * t, pz - uz * t));
+    }
   }
-  return inside ? least : -least;
+  crossed.sort((a, b) => a - b);
+  let n = 0;
+  for (let k = 0; k < deep.length; k++) {
+    while (n < crossed.length && crossed[n] < near + (k + 0.5) * ASIDE) n++;
+    if (n % 2 === 0) deep[k] = -deep[k];
+  }
 }
 
 // each texel holds how far the edge of each colour is, from one metre outside to one metre inside. so an edge
 // stays sharp close to the eye, although a texel covers 25 by 20 cm.
-function draw(track, page, data, left, top, cols, rows) {
-  const values = new Float32Array(cols * rows * 4).fill(-1);
+async function draw(track, page, data, left, top, cols, rows, turn) {
+  const values = new Float32Array(cols * rows * 4).fill(-1),
+    deep = new Float64Array(rows);
   const put = (at, d, own) => {
     if (d <= -1) return;
     for (let c = 1; c < 4; c++) values[at + c] = c === own ? Math.max(values[at + c], d) : Math.min(values[at + c], -d);
     values[at] = own < 0 ? Math.min(values[at], -d) : Math.max(values[at], d);
   };
   for (let i = 0; i < cols; i++) {
+    if (i % 100 === 0) await turn();
     const s = page.from + (i + 0.5) * ALONG,
       p = track.at(s),
       rx = Math.cos(p.h) * page.side,
@@ -159,10 +182,8 @@ function draw(track, page, data, left, top, cols, rows) {
     }
     for (const [points, own] of [[page.field?.slice(1), channel[page.field?.[0]]], [page.bare, -1]]) {
       if (!points) continue;
-      for (let j = 0; j < rows; j++) {
-        const d = page.near + (j + 0.5) * ASIDE;
-        put((j * cols + i) * 4, fenced(p.x + rx * d, p.z + rz * d, points), own);
-      }
+      fenced(points, p.x, p.z, rx, rz, page.near, deep);
+      for (let j = 0; j < rows; j++) put((j * cols + i) * 4, deep[j], own);
     }
     for (const [colour, x, z, r, turn] of page.stars ?? []) {
       // a white edge of 45 cm surrounds each star, and its tips reach out farther.
@@ -184,9 +205,10 @@ function draw(track, page, data, left, top, cols, rows) {
     }
   }
   for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      for (let c = 0; c < 4; c++) data[((top + j) * WIDTH + left + i) * 4 + c] = 255 * (0.5 + 0.5 * Math.max(-1, Math.min(1, values[(j * cols + i) * 4 + c])));
-    }
+    if (j % 40 === 0) await turn();
+    const from = 4 * j * cols,
+      to = 4 * ((top + j) * WIDTH + left);
+    for (let k = 0; k < 4 * cols; k++) data[to + k] = 255 * (0.5 + 0.5 * Math.max(-1, Math.min(1, values[from + k])));
   }
 }
 
@@ -226,10 +248,7 @@ export async function painting(track, turn) {
       );
     }
   }
-  for (const { page, left, top, cols, rows } of places) {
-    draw(track, page, data, left, top, cols, rows);
-    await turn();
-  }
+  for (const { page, left, top, cols, rows } of places) await draw(track, page, data, left, top, cols, rows, turn);
   const atlas = new T.DataTexture(data, WIDTH, height);
   atlas.magFilter = T.LinearFilter;
   atlas.minFilter = T.LinearMipmapLinearFilter;

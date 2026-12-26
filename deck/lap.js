@@ -37,6 +37,35 @@ export function lap(track) {
   return track;
 }
 
+// finds the point of a line that lies nearest to a place, by its number. it asks for whole stretches first and looks only
+// into those that can hold a nearer one.
+export function nearest(points) {
+  const stretches = [];
+  for (let first = 0; first < points.length; first += 16) {
+    const part = points.slice(first, first + 16),
+      { x, z } = part[part.length >> 1];
+    stretches.push({ first, end: first + part.length, x, z, reach: Math.max(...part.map((p) => Math.hypot(p.x - x, p.z - z))) });
+  }
+  let last = stretches[0];
+  return (x, z) => {
+    let best = 0,
+      least = Infinity;
+    const look = (stretch) => {
+      for (let i = stretch.first; i < stretch.end; i++) {
+        const away = (points[i].x - x) ** 2 + (points[i].z - z) ** 2;
+        if (away < least) [best, least, last] = [i, away, stretch];
+      }
+    };
+    // the next place is often close to the one before it.
+    look(last);
+    for (const stretch of stretches) {
+      const gap = Math.sqrt((stretch.x - x) ** 2 + (stretch.z - z) ** 2) - stretch.reach;
+      if (gap < 0 || gap * gap < least) look(stretch);
+    }
+    return best;
+  };
+}
+
 export function position(track, s, offset = 0) {
   const p = track.at(s);
   p.x += Math.cos(p.h) * offset;
