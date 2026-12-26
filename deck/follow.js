@@ -71,7 +71,7 @@ export function follower(camera, renderer) {
     const lookBack = options.behind;
     if (options.camera !== "chase") {
       chase.reset();
-      const tall = formula ? 0.88 : state.model === "g63" ? 1.61 : state.model === "m3" ? 1.19 : 1.1;
+      const tall = formula ? 0.88 : ["g63", "larry-rv", "tow-mater", "fillmore", "sarge"].includes(state.model) ? 1.61 : state.model === "m3" ? 1.19 : 1.1;
       bolt(still ? player.root : player.rig.body, options, tall, (lookBack ? -1 : 1) * (formula ? 0.6 : 1.05));
       camera.fov = 69 + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
       return;

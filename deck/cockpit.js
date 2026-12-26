@@ -243,7 +243,7 @@ export function driverSeat(renderer) {
     eye.z -= head.ahead * 1000;
     // the detailed interior has its own fixed coordinates. translate its eye
     // into the seating position inside each exterior for the road view.
-    const raise = id === "g63" ? 0.57 : id === "m3" ? 0.116 : 0;
+    const raise = ["g63", "larry-rv", "tow-mater", "fillmore", "sarge"].includes(id) ? 0.57 : id === "m3" ? 0.116 : 0;
     camera.userData.head = eye.y * 0.001 + raise;
     view.rotation.set(0, 0, 0);
     view.rotateY(-(options.pan || 0) * 1.13 - head.yaw);

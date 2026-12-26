@@ -1,3 +1,5 @@
+import { vehicle } from "./models.js";
+
 // names for the values in logic/src/chassis.rs, in the order it writes them.
 // both the published frame and the network snapshot carry this list.
 export const wheels = ["FL", "FR", "RL", "RR"];
@@ -36,10 +38,11 @@ export const aids = [
 export const aidIndex = (id) => Math.max(0, aids.findIndex((aid) => aid.id === id));
 
 // tread temperatures in degrees celsius where each compound gives all of its
-// grip. these mirror Spec::window in logic/src/chassis.rs.
+// grip. these mirror Spec::window in logic/src/chassis.rs, where a car that
+// leans on downforce runs the harder track compound.
 export function tyreWindow(model) {
   if (model === "formula") return [82, 112];
-  return ["gt3", "vector"].includes(model) ? [72, 106] : [58, 98];
+  return model === "vector" || vehicle(model).aero > 0.0003 ? [72, 106] : [58, 98];
 }
 export const tread = (car, wheel) => 0.6 * car["surface" + wheel] + 0.4 * car["core" + wheel];
 

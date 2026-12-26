@@ -15,6 +15,7 @@ import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position, surveyed } from "./track.js";
 import { bring } from "./files.js";
+import { most, teamOf } from "./lineup.js";
 import { framing, reach } from "./framing.js";
 import { warmup } from "./warmup.js";
 
@@ -34,6 +35,8 @@ export function placeCars(fleet, state, dt, track) {
     const model = fleet[car.slot ?? i];
     model.root.visible = (car.finish ?? 0) >= 0;
     if (!model.root.visible) continue;
+    // on a shared grid everybody drives alone.
+    model.wear(state.online ? car.slot : teamOf(i));
     const road = roadContact(track, car.s, car.offset);
     pose(model.root, road, car.h);
     model.root.translateZ(model.offset);
@@ -419,24 +422,28 @@ export function createView(canvas, settings) {
     return disposeCircuit(scene, textures);
   }
 
-  // the four cars of one model, hidden until they are drawn.
+  // the cars of one model, hidden until they are drawn. the first one is for the garage, and nobody there waits for the
+  // others.
   const crews = new Map();
   function crew(id) {
     if (!crews.has(id)) {
-      const task = (async () => {
-        await loadCar(id, warm.turn);
-        const cars = [];
-        for (let i = 0; i < 4; i++) {
-          await warm.turn();
-          cars.push(buildCar(id, i));
-          cars[i].root.visible = false;
-          fleetGroup.add(cars[i].root);
-        }
+      const cars = [];
+      const build = async () => {
+        await warm.turn();
+        const car = buildCar(id, cars.length);
+        car.root.visible = false;
+        fleetGroup.add(car.root);
+        cars.push(car);
+      };
+      const first = loadCar(id, warm.turn).then(build).then(() => {
         teams.set(id, cars);
-        return cars;
-      })();
-      crews.set(id, task);
-      task.catch(() => crews.delete(id));
+        return cars[0];
+      });
+      const all = first.then(async () => {
+        while (cars.length < most) await build();
+      });
+      crews.set(id, { first, all });
+      all.catch(() => crews.delete(id));
     }
     return crews.get(id);
   }
@@ -449,11 +456,14 @@ export function createView(canvas, settings) {
   async function dress(own, id) {
     const { scene } = own,
       formula = id === "formula",
-      cars = await crew(id);
+      { first, all } = crew(id),
+      { root } = await first;
     still(own);
-    await warm.add(cars[0].root.children, scene, () => true);
+    await warm.add(root.children, scene, () => true);
     still(own);
     own.shown.add(id);
+    await all;
+    still(own);
     await warm.add(field(id), scene);
     await own.standing;
     if (own.seats.has(formula)) return;
@@ -536,6 +546,7 @@ export function createView(canvas, settings) {
     if (menu) {
       if (!options.previewAngle) previewTime += dt;
       const m = cars[0];
+      m.wear(0);
       if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
       const { distance, span, x, y } = framing(width, height, panelEdge);
       const { pos, s, offset } = lookAtCar(camera, track, distance);
@@ -584,10 +595,13 @@ export function createView(canvas, settings) {
     const seconds = menu ? previewTime : state.time;
     moveSky(calm.matches ? 0 : seconds);
     stage.update(seconds, camera, state);
+    // the picture follows a few things that move, and the nearest ones matter most.
     const moving = [];
     if (player?.root.visible) moving.push(player.rig.body);
-    for (const car of cars) if (car !== player && car.root.visible) moving.push(car.rig.body);
     for (const model of ghosts.values()) if (model.root.visible) moving.push(model.body);
+    const away = ({ root }) => root.position.distanceToSquared(camera.position);
+    const rivals = cars.filter((car) => car !== player && car.root.visible).sort((a, b) => away(a) - away(b));
+    for (const { rig } of rivals) moving.push(rig.body);
     film.draw(
       () => {
         if (cockpit) cockpit.draw(renderer, scene, camera, now, scale);

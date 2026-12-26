@@ -21,13 +21,36 @@
   cursor: progress;
 }
 #road-cars {
-  width: min(390px, 94vw);
-  max-height: 96dvh;
+  width: min(410px, 94vw);
+  max-height: min(680px, 92dvh);
   color: var(--cream);
   background: #0e131bf7;
-  padding: 12px 18px 18px;
+  padding: 12px 18px 16px;
   border: 1px solid #ffffff36;
+  overflow: hidden;
   touch-action: pan-y;
+}
+#road-cars[open] {
+  display: flex;
+  flex-direction: column;
+}
+#road-cars .car-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 6px 0 0;
+  padding: 0 2px 2px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff44 transparent;
+}
+#road-cars h3 {
+  margin: 14px 0 6px;
+  font: 600 11px/1.2 Archivo, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffffff8a;
+}
+#road-cars h3:first-child {
+  margin-top: 4px;
 }
 #road-cars::backdrop {
   background: #05090f99;

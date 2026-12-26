@@ -2,7 +2,7 @@ import * as T from "./three.js";
 
 // rubber that carries weight. the road presses each tyre flat under its own load, the
 // side walls give way beside that place, and a tread that turns fast is only a band.
-export function tyre(rubber) {
+export function tyre(rubber, procedural = true) {
   const material = rubber.clone();
   // the sine and cosine of the spin, the height of the axle and the lean of the road.
   const stand = { value: new T.Vector4(0, 1, 1, 0) };
@@ -27,23 +27,25 @@ export function tyre(rubber) {
           transformed.yz = p * turn;
         }`,
       );
-    shader.fragmentShader =
-      "uniform float smear;\n" +
-      shader.fragmentShader
-        .replace(
-          "#include <map_fragment>",
-          `vec4 tread = texture2D(map, vMapUv);
-          diffuseColor.rgb *= mix(tread.rgb, tread.aaa, smear);`,
-        )
-        .replace(
-          "#include <roughnessmap_fragment>",
-          `#include <roughnessmap_fragment>
-          #ifdef USE_ROUGHNESSMAP
-            roughnessFactor = mix(roughnessFactor, roughness * tread.a, smear);
-          #endif`,
-        );
+    if (procedural) {
+      shader.fragmentShader =
+        "uniform float smear;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            `vec4 tread = texture2D(map, vMapUv);
+            diffuseColor.rgb *= mix(tread.rgb, tread.aaa, smear);`,
+          )
+          .replace(
+            "#include <roughnessmap_fragment>",
+            `#include <roughnessmap_fragment>
+            #ifdef USE_ROUGHNESSMAP
+              roughnessFactor = mix(roughnessFactor, roughness * tread.a, smear);
+            #endif`,
+          );
+    }
   };
-  material.customProgramCacheKey = () => "tyre";
+  material.customProgramCacheKey = () => (procedural ? "tyre" : "tyre-film");
   return {
     material,
     // way is what the tread travels while the eye collects one picture, in metres.

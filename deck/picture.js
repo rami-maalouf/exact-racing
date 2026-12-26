@@ -25,8 +25,9 @@ const part = 0.72;
 // that count as alike, and how far the past may lie outside of what they show.
 const film = { memory: 6, moving: 3, narrow: 4, alike: 0.1, slack: 1.6, rest: 0.12, sharp: 0.42 };
 
-// the most cars that can move in front of the world: a grid and a ghost.
-const most = 5;
+// how many things that move the picture follows. a phone has room for little more, and a car behind the first seven is so
+// small that it can go with the world.
+const most = 8;
 const tiles = [16, 9];
 
 // light of any strength between zero and one, so that one very bright sample
@@ -686,6 +687,8 @@ export function picture(renderer) {
         high = given.high.value[i].copy(it.box.max).addScalar(beside);
       given.close.value[i] = cover(low, high, given.area.value[i]) * (1 - given.seat.value) * 0.999;
     }
+    // the others keep their last place, for the picture in which they come near.
+    for (const body of moving.slice(most)) move(boxOf(body), body);
     given.depth.value = depths[k];
     given.pastDepth.value = depths[1 - k];
     given.past.value = history[1 - k].texture;

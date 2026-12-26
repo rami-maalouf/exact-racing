@@ -1,6 +1,7 @@
 // a test-only input driver. check manual finishes and personal best
 // isolation, including less frequent, uneven corrections closer to the limit.
 import { circuit, circuits, surveyed } from "../deck/track.js";
+import { level, nextLevel } from "../deck/levels.js";
 import { selectedCar } from "../deck/models.js";
 import { connectGamepad } from "./gamepad.mjs";
 import { patient } from "./patient.mjs";
@@ -19,6 +20,7 @@ const pad = process.env.PAD === "1";
 const paced = trial || pad || process.env.PACED === "1";
 const scenario = trial ? (pad ? "pad-trial" : "keys-trial") : pad ? "pad" : paced ? "paced" : "keys";
 const compare = process.env.HISTORY === "1";
+const rivals = level(process.env.RIVALS);
 const webglOnly = process.env.WEBGL_ONLY === "1";
 const gp = track.corners.length > 0;
 const intervals =
@@ -77,11 +79,17 @@ async function race(context, car, reference) {
 
   try {
     if (webglOnly) await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined }));
+    // this driver sees no other car, so it cannot find a way through a full grid.
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("exact-racing:setup")) localStorage.setItem("exact-racing:setup", '{"drivers":4}');
+    });
     await page.goto(url);
     await garage();
     if (webglOnly) assert.equal(await page.locator("[data-gpu-refusal]").count(), 1);
     await click(choice);
     await click(trial ? "trial" : "race");
+    assert.equal(await page.isVisible("#garage .levels"), !trial);
+    if (!trial) await click("rivals-" + rivals.id);
     assert.equal(await page.textContent("#record"), reference ? "Personal best   " + reference.time : "");
     await click("launch");
     await phase("grid");
@@ -91,6 +99,7 @@ async function race(context, car, reference) {
     assert.equal(grid.model, car);
     assert.equal(grid.cars.length, trial ? 1 : 4);
     assert.equal(grid.trial, trial);
+    if (!trial) assert.equal(grid.rivals, rivals.id);
     assert.equal(grid.auto, false);
     if (reference) {
       await page.waitForFunction(
@@ -213,7 +222,8 @@ async function race(context, car, reference) {
     assert.equal(await page.locator("#finish tbody tr").count(), 2);
     assert.equal(
       await page.textContent("#finish p"),
-      reference && !quicker ? "Personal best   " + reference.time : "New personal best",
+      (trial || state.place === 4 ? "" : 4 - state.place + (state.place === 3 ? " place" : " places") + " gained   /   ") +
+      (reference && !quicker ? "Personal best   " + reference.time : "New personal best"),
     );
     const time = await page.textContent("#finish .final-time");
     const best = reference && !quicker ? reference.time : time;
@@ -266,9 +276,13 @@ async function race(context, car, reference) {
       trailBraking,
       powerExits,
     });
-    await click("restart", "finish");
+    // who wins or comes last can go on against other rivals.
+    const next = trial ? undefined : nextLevel(state);
+    assert.equal(await page.isVisible("#finish .next-rivals"), !!next);
+    await click(next ? "next-rivals" : "restart", "finish");
     await phase("grid");
     const retry = await read();
+    if (!trial) assert.equal(retry.rivals, (next ?? rivals).id);
     assert.equal(retry.time, 0);
     assert.deepEqual(retry.sectors, []);
     assert.equal(retry.formula, grid.formula);

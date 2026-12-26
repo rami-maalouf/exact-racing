@@ -2,7 +2,7 @@ import * as T from "./three.js";
 import { brush } from "./brush.js";
 
 const cache = new Map();
-const numbers = ["07", "21", "36", "12"];
+const numbers = ["07", "21", "36", "12", "05", "09", "14", "17", "24", "28", "33", "39", "42", "46", "51", "58", "63", "72", "85", "96"];
 const ivory = "#fffdf8";
 const carbon = "#10141d";
 let bands;

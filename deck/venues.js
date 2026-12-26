@@ -76,10 +76,11 @@ export function showCircuit(root, track, dots) {
   const map = outline(track);
   $("#minimap").innerHTML = map + '<small id="turn"></small>';
   const scale = Math.max(box[2], box[3]) / 640;
-  for (const dot of dots) {
-    dot.setAttribute("r", 23 * scale);
-    dot.setAttribute("stroke-width", 6 * scale);
-  }
+  // the driver has to find their own car in the crowd.
+  dots.forEach((dot, i) => {
+    dot.setAttribute("r", (i ? 20 : 29) * scale);
+    dot.setAttribute("stroke-width", (i ? 4 : 8) * scale);
+  });
   $("#minimap svg").append(...dots.toReversed());
   const marker = document.createElementNS("http://www.w3.org/2000/svg", "rect");
   marker.id = "ghost-dot";

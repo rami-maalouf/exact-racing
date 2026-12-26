@@ -1,14 +1,14 @@
 // only gameplay choices travel to a second screen. never expose an account,
 // saved races, private invite links, text fields or the pairing panel.
 const remoteChoices = new Set([
-  "formula", "gt", "models", "pick-gt3", "pick-touring", "pick-m3", "pick-g63", "cancel-car", "race", "trial", "online", "launch", "watch", "ghost",
+  "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
   "camera", "line", "audio", "aids", "gears", "live", "recover", "pause", "restart", "menu",
 ]);
 const remoteLobby = new Set(["quick", "host", "ready", "close", "leave"]);
 
 function allowed(button) {
   const { action, room } = button.dataset;
-  return remoteChoices.has(action) || action?.startsWith("venue-") || remoteLobby.has(room);
+  return remoteChoices.has(action) || action?.startsWith("venue-") || action?.startsWith("pick-") || remoteLobby.has(room);
 }
 
 const visible = el => !el.disabled && el.getClientRects().length > 0;
@@ -20,7 +20,7 @@ function move(current, buttons, direction) {
     const y = rect.top + rect.height / 2;
     let row = rows.find(row => Math.abs(row.y - y) < 15);
     if (!row) rows.push(row = { y, entries: [] });
-    row.entries.push({ button, x: rect.left + rect.width / 2 });
+    row.entries.push({ button, left: rect.left, right: rect.right, x: rect.left + rect.width / 2 });
   }
   rows.sort((a, b) => a.y - b.y);
   const r = rows.findIndex(row => row.entries.some(entry => entry.button === current));
@@ -31,9 +31,17 @@ function move(current, buttons, direction) {
     const i = (c + (direction === "left" ? -1 : 1) + entries.length) % entries.length;
     return entries[i].button;
   }
-  const next = rows[(r + (direction === "up" ? -1 : 1) + rows.length) % rows.length];
-  const distance = entry => Math.abs(entry.x - entries[c].x);
-  return next.entries.sort((a, b) => distance(a) - distance(b))[0].button;
+  // stay in the column while it goes on in this direction. the circuits stand beside the settings at other heights.
+  const from = entries[c];
+  const ahead = direction === "up" ? rows.slice(0, r).reverse() : rows.slice(r + 1);
+  const column = row => row.entries.some(entry => entry.left < from.right && from.left < entry.right);
+  const next = ahead.find(column) || ahead[0] || rows.at(direction === "up" ? -1 : 0);
+  const distance = entry => Math.abs(entry.x - from.x);
+  const nearest = next.entries.sort((a, b) => distance(a) - distance(b))[0].button;
+  // come into a switch at the choice that is on, so that one press of select never changes it.
+  const group = nearest.closest(".switch");
+  if (!group || group.contains(current)) return nearest;
+  return buttons.find(button => group.contains(button) && button.getAttribute("aria-pressed") === "true") || nearest;
 }
 
 export function navigation(root) {

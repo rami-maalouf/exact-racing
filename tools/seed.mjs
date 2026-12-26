@@ -28,6 +28,7 @@ export async function seed(races) {
         trial,
         assisted,
         time: (total * i) / 120,
+        place: trial ? 1 : 4,
         phase: i === 120 ? "finished" : i ? "racing" : "grid",
         cars,
         sectors: Array(6).fill(total / 6),

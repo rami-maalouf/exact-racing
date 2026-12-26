@@ -5,14 +5,17 @@
 // car drags the air behind it along, so smoke rolls and grass shakes when it has passed.
 import * as T from "./three.js";
 
+// how many cars move the air and the crowd: the nearest ones. every leaf and every blade of grass asks all of them.
+const strong = 6;
+
 export const wind = {
   // which way the air moves and how hard it pushes. one is a fresh breeze of 8 m/s.
   breeze: { value: new T.Vector2(0.33, 0.27) },
   // how far the pattern of the gusts has travelled, and the clock of the small motion.
   drift: { value: new T.Vector2() },
   flutter: { value: 0 },
-  // x and z of each car, and the way it moves in metres per second.
-  windCars: { value: Array.from({ length: 4 }, () => new T.Vector4()) },
+  // x and z of these cars, and the way it moves in metres per second.
+  windCars: { value: Array.from({ length: strong }, () => new T.Vector4()) },
 };
 
 // the pattern repeats after this many metres, the clock after this many seconds.
@@ -23,7 +26,7 @@ T.ShaderChunk.wind = `
 #define WIND
   uniform vec2 breeze, drift;
   uniform float flutter;
-  uniform vec4 windCars[4];
+  uniform vec4 windCars[${strong}];
 
   // the push of the air at a place, between nothing and twice its mean.
   float gust(vec2 ground) {
@@ -36,7 +39,7 @@ T.ShaderChunk.wind = `
   // wider and dies within two seconds. reach: square metres beside the car.
   vec2 wake(vec2 ground, float reach) {
     vec2 air = vec2(0.);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < ${strong}; i++) {
       float speed = length(windCars[i].zw);
       if (speed < 4.) continue;
       vec2 ahead = windCars[i].zw / speed, side = vec2(-ahead.y, ahead.x), away = ground - windCars[i].xy;

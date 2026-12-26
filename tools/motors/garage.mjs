@@ -7,7 +7,11 @@ const root = resolve(import.meta.dir, "../..");
 const city = resolve(process.env.CITY_GAME || join(root, "../toronto-drive"));
 for (const asset of new Set(roadCars.map((car) => car.asset))) {
   const name = asset + ".glb";
-  const input = await Bun.file(join(city, "deck", name)).bytes();
+  const source = Bun.file(join(city, "deck", name));
+  // the film cars are licensed fan models local to this repository; the
+  // city game does not carry them.
+  if (!(await source.exists())) continue;
+  const input = await source.bytes();
   assert.equal(new TextDecoder().decode(input.subarray(0, 4)), "glTF");
   const output = Bun.file(join(root, "deck", name));
   if (!process.argv.includes("--check")) await Bun.write(output, input);

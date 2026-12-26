@@ -3,7 +3,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function chaseLens(id, speed, aspect, reduced = false) {
-  const tall = id === "trail" || id === "g63";
+  const tall = id === "trail" || id === "g63" || id === "larry-rv" || id === "tow-mater" || id === "fillmore" || id === "sarge";
   const sedan = id === "sedan" || id === "m3";
   const open = id === "formula";
   const fast = reduced ? 0 : clamp((speed - 8) / 65, 0, 1);
