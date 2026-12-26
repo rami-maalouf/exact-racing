@@ -188,11 +188,21 @@ async function prepare(id, key = track.key) {
   try {
     await Promise.all([renderer.then((view) => view.prepare(id, key)), surveyed(key)]);
     if (seq === prepareSeq) prepared = name;
+    misses = 0;
   } catch (error) {
     // the loop asks again after a while.
     setTimeout(() => { if (seq === prepareSeq && asked === name) asked = undefined; }, 3000);
+    if (seq === prepareSeq && ++misses === 2) renew();
     throw error;
   }
+}
+// after a release the files of the server do not fit to a page that is still open, and it could never build another circuit.
+// so when two tries in a row have failed and the server answers, an old page loads itself again in the garage.
+let misses = 0;
+async function renew() {
+  if (performance.now() < 60000) return;
+  const { ok } = await fetch(location.href, { method: "HEAD", cache: "no-store" }).catch(() => ({}));
+  if (ok && state.phase === "menu" && !root.querySelector("dialog[open]")) location.reload();
 }
 const picker = carPicker(root, options, prepare, choices);
 // a race, the account and the history need more than the page. a click on them counts as soon as that is there.

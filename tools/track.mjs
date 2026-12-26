@@ -1,7 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { roadCars, vehicles } from "../deck/models.js";
-import { split } from "../deck/roads.js";
 import { checkBarriers } from "./barriers.mjs";
 import { circuits } from "./courses.js";
 import { createHash } from "node:crypto";
@@ -130,7 +129,7 @@ for (const course of circuits) {
   check(course);
   const file = road(course, await racingLines(course));
   await keep(place("logic", key), file);
-  await Bun.write(place("deck", key), gzipSync(split(file), { level: 9 }));
+  await Bun.write(place("deck", key), gzipSync(file, { level: 9 }));
   console.log(key, length.toFixed(2) + " m", points.length + " stations");
 }
 await keep(new URL("../deck/cards.js", import.meta.url), cards);

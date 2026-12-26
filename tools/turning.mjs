@@ -112,6 +112,8 @@ async function test(car) {
       await page.keyboard.up("d");
       await page.keyboard.up("s");
     }
+    // the new race stands on the grid until somebody waits for it.
+    await page.evaluate(() => window.hold());
     await page.keyboard.press("r");
     return result;
   }

@@ -3,33 +3,11 @@
 const files = new Map();
 const here = new Map();
 
-// neighbours in a road are almost the same. so a file travels as the steps from number to number, first all lowest bytes, then
-// all second ones, and so on. that packs a third smaller.
-export function split(road) {
-  const numbers = new Int32Array(new Uint8Array(road).buffer),
-    n = numbers.length,
-    bytes = new Uint8Array(4 * n);
-  for (let i = 0; i < n; i++) {
-    const step = numbers[i] - (i && numbers[i - 1]);
-    for (let k = 0; k < 4; k++) bytes[k * n + i] = step >> (8 * k);
-  }
-  return bytes;
-}
-function join(bytes) {
-  const n = bytes.length / 4,
-    numbers = new Int32Array(n);
-  for (let i = 0; i < n; i++) {
-    const step = bytes[i] | (bytes[n + i] << 8) | (bytes[2 * n + i] << 16) | (bytes[3 * n + i] << 24);
-    numbers[i] = step + (i && numbers[i - 1]);
-  }
-  return new Uint8Array(numbers.buffer);
-}
-
 // the server of the rooms reads its roads with this, too.
 export async function unpack(answer) {
   if (!answer.ok) throw Error("Road unavailable");
   const plain = answer.body.pipeThrough(new DecompressionStream("gzip"));
-  return join(new Uint8Array(await new Response(plain).arrayBuffer()));
+  return new Uint8Array(await new Response(plain).arrayBuffer());
 }
 
 // what the picture takes from a file: every station of the road, and the lines of the drivers as distances from its middle.

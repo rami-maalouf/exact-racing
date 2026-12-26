@@ -158,6 +158,42 @@ try {
     await shot("garage-" + width);
   }
   assert.deepEqual(errors, []);
+
+  // a release arrives while a page is open. what the page has loaded does not fit to the new files, so it cannot build another
+  // circuit. it loads itself again, and there the chosen circuit stands.
+  const old = await browser.newPage({ viewport: { width: 1120, height: 700 } });
+  let loads = 0,
+    newer = 'export { later as buildGrandPrix } from "../patches.js";';
+  old.setDefaultTimeout(30000);
+  old.on("load", () => loads++);
+  // its clock says that it has been open for a minute.
+  await old.addInitScript(() => {
+    const now = performance.now.bind(performance),
+      ask = window.requestAnimationFrame;
+    performance.now = () => now() + 60000;
+    window.requestAnimationFrame = (draw) => ask((time) => draw(time + 60000));
+  });
+  // the page keeps a file that it could not use, so it asks for it only once.
+  await old.route("**/circuits/venue.js", (route) => {
+    if (!newer) return route.continue();
+    const body = newer;
+    newer = "";
+    return route.fulfill({ contentType: "text/javascript", body });
+  });
+  await old.goto(new URL("?track=aurelia&car=gt3", base).href);
+  await old.waitForSelector("#racing.drawn");
+  await started(old);
+  await old.locator('#garage [data-action="venue-monaco"]').click();
+  await old.waitForFunction(() => document.querySelector(".details").textContent.startsWith("Couldn’t load Monaco"));
+  await old.waitForEvent("load");
+  await old.waitForSelector("#racing.drawn");
+  await old.locator('#garage [data-action="launch"]').click();
+  await old.waitForFunction(() => {
+    const { phase, circuit } = JSON.parse(document.querySelector("[data-testid=race-state]").textContent || "{}");
+    return phase === "grid" && circuit === "monaco";
+  });
+  assert.equal(loads, 2);
+  console.log("an old page loads itself again");
 } catch (e) {
   await shot("failure");
   console.log(errors, requests);
