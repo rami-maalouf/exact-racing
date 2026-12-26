@@ -39,6 +39,7 @@ impl Model {
             return Self::Formula;
         }
         match model {
+            "formula" => Self::Formula,
             "gt3" => Self::Gt3,
             "touring" => Self::Touring,
             "m3" => Self::M3,

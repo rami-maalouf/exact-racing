@@ -36,9 +36,16 @@ pub struct Options {
     pub restart: bool,
     pub playing: bool,
     pub circuit: String,
-    // the file of its road as text. the page gives it once, before the first race on a circuit.
+    // the file of its road as text, in four parts. the page gives them before the first race on a circuit, one after the
+    // other, because so much text at once would stop the picture.
     #[live]
-    pub road: String,
+    pub road1: String,
+    #[live]
+    pub road2: String,
+    #[live]
+    pub road3: String,
+    #[live]
+    pub road4: String,
     pub trial: bool,
     pub formula: bool,
     pub vehicle: String,
@@ -120,8 +127,8 @@ pub struct Race {
 
 impl Race {
     pub fn grid(o: &Options) -> Self {
-        if track::named(&o.circuit).is_none() && !o.road.is_empty() {
-            track::lay(&track::unpack(&o.road));
+        if track::named(&o.circuit).is_none() && !o.road1.is_empty() {
+            track::lay(&track::unpack([&o.road1, &o.road2, &o.road3, &o.road4]));
         }
         // a race on a circuit without its road is on the coast, and the page follows it there.
         let course = track::named(&o.circuit).unwrap_or_else(track::coast);
@@ -265,7 +272,9 @@ impl Race {
             json.push_str("]}");
         }
         json.push_str("],\"guide\":[");
-        for (i, panel) in advice::forecast(player, model).enumerate() {
+        // nobody drives in the garage, so nobody needs the panels of the guide there.
+        let panels = o.playing.then(|| advice::forecast(player, model));
+        for (i, panel) in panels.into_iter().flatten().enumerate() {
             if i > 0 {
                 json.push(',');
             }
@@ -303,9 +312,13 @@ impl Game for ExactRacing {
         w.spawn_named("camera", (Transform::at(0., 3., 5.), Camera::default()));
     }
     fn tick(w: &mut World, input: &Input, o: &Options) {
+        if !o.playing {
+            let course = w.resource::<Race>().cars[0].circuit();
+            return course.study(Model::choice(false, &o.vehicle));
+        }
         let (frame, phase) = {
             let mut race = w.resource_mut::<Race>();
-            if !o.playing || race.cars[0].finish > 0. {
+            if race.cars[0].finish > 0. {
                 return;
             }
             let (controls, lever) = manual(input, &o.analog, o.reverse && !o.automatic);

@@ -32,23 +32,36 @@ pub fn lay(file: &[u8]) -> &'static Circuit {
         .expect("a place for every circuit")
 }
 
-// text carries three bytes in four letters. a road comes to the world of the page like this.
-pub fn unpack(text: &str) -> Vec<u8> {
-    let value = |letter: u8| match letter {
-        b'A'..=b'Z' => letter - b'A',
-        b'a'..=b'z' => letter - b'a' + 26,
-        b'0'..=b'9' => letter - b'0' + 52,
-        b'+' => 62,
-        _ => 63,
-    };
-    let text = text.trim_end_matches('=').as_bytes();
-    let bytes = text.chunks(4).flat_map(|four| {
-        let bits = (0..4).fold(0, |bits, i| {
-            bits << 6 | u32::from(four.get(i).map_or(0, |&letter| value(letter)))
-        });
-        bits.to_be_bytes().into_iter().skip(1).take(four.len() - 1)
-    });
-    bytes.collect()
+// what each letter counts in a text of bytes.
+const LETTERS: [u8; 256] = {
+    let (mut values, mut i) = ([0; 256], 0);
+    while i < 64 {
+        values[b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[i] as usize] = i as u8;
+        i += 1;
+    }
+    values
+};
+
+// text carries three bytes in four letters. a road comes to the world of the page like this, in some parts. each of them
+// ends with whole bytes, and only the last one may be filled up with signs that count nothing.
+pub fn unpack<'a>(parts: impl IntoIterator<Item = &'a String>) -> Vec<u8> {
+    let mut bytes = vec![];
+    for part in parts {
+        let text = part.trim_end_matches('=').as_bytes();
+        let start = bytes.len();
+        bytes.resize(start + text.len() * 3 / 4, 0);
+        for (three, four) in bytes[start..].chunks_mut(3).zip(text.chunks(4)) {
+            let mut bits = 0;
+            for &letter in four {
+                bits = bits << 6 | u32::from(LETTERS[letter as usize]);
+            }
+            bits <<= 6 * (4 - four.len());
+            for (i, byte) in three.iter_mut().enumerate() {
+                *byte = (bits >> (16 - 8 * i)) as u8;
+            }
+        }
+    }
+    bytes
 }
 
 #[cfg(test)]
@@ -97,7 +110,9 @@ mod tests {
             ("Zm9vYmE=", b"fooba"),
             ("AP/+gA==", &[0, 255, 254, 128]),
         ] {
-            assert_eq!(unpack(text), bytes);
+            assert_eq!(unpack([&text.to_string()]), bytes);
         }
+        let parts = ["Zm9v", "", "YmFy", "Zg=="].map(String::from);
+        assert_eq!(unpack(&parts), b"foobarf");
     }
 }

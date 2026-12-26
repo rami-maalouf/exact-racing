@@ -11,7 +11,7 @@ import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
-import { loaded, road, text } from "./roads.js";
+import { loaded, parts, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
@@ -530,7 +530,8 @@ function act(id) {
       }
       give("selected-car", options.model);
       // a ghost can call from the finish line of one circuit straight to the grid of another.
-      if (state.circuit !== track.key) give("road", text(road(track.key)));
+      steps = state.circuit === track.key ? [] : laying(road(track.key));
+      for (const step of steps.splice(0)) step();
       test("venue-" + track.key).click();
       send(
         (id === "watch" ? "demo-" : "") +
@@ -616,25 +617,20 @@ function give(name, value) {
 }
 const analog = (held) => give("analog", options.setup.packet(held));
 // the text of a road is long, and it would hold up the start of a race. so the simulation gets it in the garage, and it
-// stands on the chosen circuit before a race can begin. each step waits for the next picture, so that none of them stops.
+// stands on the chosen circuit before a race can begin. it hears of the chosen car too, because the pilots study the road
+// with it. each step waits for the next picture, so that none of them stops.
+const laying = (file) => Array.from({ length: parts }, (_, i) => () => give("road" + (i + 1), text(file, i)));
 let going,
   steps = [];
 function follow() {
+  if (raw) give("selected-car", options.model);
   if (state.circuit === track.key) {
-    if (going) give("road", "");
+    if (going) steps = [() => test("forget-road").click()];
     going = undefined;
-    steps = [];
   } else if (raw && going !== track.key && loaded(track.key)) {
     const key = (going = track.key);
-    let letters;
-    steps = [
-      () => (letters = text(road(key))),
-      () => {
-        test("venue-" + key).click();
-        give("road", letters);
-      },
-      () => test("menu").click(),
-    ];
+    // it looks for the road when it begins again on another circuit.
+    steps = [...laying(road(key)), () => test("venue-" + key).click(), () => test("menu").click()];
   }
   steps.shift()?.();
 }
@@ -743,7 +739,7 @@ function status(s) {
     // a pedal held on the grid must carry through the green light.
     if (phase !== "racing" || previousPhase !== "grid") release();
     // the simulation has read the road once the cars stand on it. so much text would slow down every frame.
-    if (phase !== "menu") give("road", "");
+    if (phase !== "menu" && keep("road1", test)?.value) test("forget-road").click();
     $("#loading").hidden = true;
     garage.hidden = phase !== "menu";
     if (garage.hidden) {

@@ -4,6 +4,7 @@ use crate::models::Model;
 use crate::track::AURELIA;
 use crate::vehicle::{Loads, Spec};
 use exact_game::math;
+use std::sync::Mutex;
 
 pub fn wrap(angle: f32) -> f32 {
     use std::f32::consts::{PI, TAU};
@@ -44,14 +45,38 @@ impl Line {
             curve: a.curve + (b.curve - a.curve) * f,
         }
     }
+}
 
-    pub(crate) fn plan(course: &'static Circuit, model: Model) -> Self {
+// the plan of one car for one circuit, which grows by a part at a time. it takes ten milliseconds, and nobody should wait
+// for it: neither a picture in the garage nor the start of a race.
+pub struct Draft {
+    course: &'static Circuit,
+    model: Model,
+    fraction: f32,
+    // what is left to try: shares of the measured line, or on a road without one what a metre more may cost.
+    tries: std::vec::IntoIter<f32>,
+    search: Option<Search>,
+    profile: Option<Profile>,
+    done: Vec<Profile>,
+}
+
+// the one that grows while the driver is still in the garage.
+static DRAFT: Mutex<Option<Draft>> = Mutex::new(None);
+
+impl Draft {
+    // goes on with the draft of this car on this circuit, or begins it.
+    pub(crate) fn of(course: &'static Circuit, model: Model) -> Self {
+        let own = |draft: &mut Self| std::ptr::eq(draft.course, course) && draft.model == model;
+        let kept = DRAFT.lock().unwrap().take_if(own);
+        kept.unwrap_or_else(|| Self::new(course, model))
+    }
+    pub(crate) fn keep(self) {
+        *DRAFT.lock().unwrap() = Some(self);
+    }
+
+    fn new(course: &'static Circuit, model: Model) -> Self {
         let spec = model.spec();
-        if let Some(paths) = &course.paths {
-            let offsets = &paths[model as usize];
-            // running two abreast leaves less track for each car. plan a
-            // second speed profile so braking starts before a contested apex.
-            assert_eq!(offsets.len(), course.rows.len());
+        let (fraction, tries) = if course.paths.is_some() {
             // the gt needs steering reserve on the long loaded turns.
             let fraction = match model {
                 Model::Formula => 0.91,
@@ -63,46 +88,114 @@ impl Line {
                     0.89 - 0.32 * roll * roll
                 }
             };
-            let mut line = Self::profile(course, spec, offsets.to_vec(), fraction).0;
-            // a chicane between walls is quick only for a car that cuts all of it. who dares
-            // less drives a tighter turn, so hold the lower one of the two speeds.
-            if course.cut < 1. {
-                let shorter = offsets.iter().map(|d| d * course.cut).collect();
-                let careful = Self::profile(course, spec, shorter, fraction).0;
-                for (node, other) in line.nodes.iter_mut().zip(&careful.nodes) {
-                    node.speed = node.speed.min(other.speed);
-                }
-            }
-            line.traffic = Self::profile(
-                course,
-                spec,
-                offsets.iter().map(|d| d * 0.52).collect(),
-                fraction,
-            )
-            .0
-            .nodes;
-            return line;
+            // running two abreast leaves less track for each car. plan a
+            // second speed profile so braking starts before a contested apex.
+            // and a chicane between walls is quick only for a car that cuts all of it.
+            let shorter = (course.cut < 1.).then_some(course.cut);
+            let shares = [Some(1.), Some(0.52), shorter];
+            (fraction, shares.into_iter().flatten().collect())
+        } else {
+            // carrying speed matters more as aero load rises. score multiple
+            // curvature/distance tradeoffs on the actual car's speed profile.
+            let weight = spec.grip_at(0.) / spec.grip_at(40.);
+            let costs = [0.00005, 0.0001, 0.00016, 0.00025, 0.00035];
+            (0.91, costs.map(|cost| cost * weight).to_vec())
+        };
+        Self {
+            course,
+            model,
+            fraction,
+            tries: Vec::into_iter(tries),
+            search: None,
+            profile: None,
+            done: vec![],
         }
-        // carrying speed matters more as aero load rises. score multiple
-        // curvature/distance tradeoffs on the actual car's speed profile.
-        let weight = spec.grip_at(0.) / spec.grip_at(40.);
-        [0.00005, 0.0001, 0.00016, 0.00025, 0.00035]
-            .into_iter()
-            .map(|cost| Self::profile(course, spec, racing_path(course, cost * weight), 0.91))
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .unwrap()
-            .0
     }
 
+    // looks at some more stations of the road. true when nothing is left to do.
+    pub(crate) fn advance(&mut self, stations: usize) -> bool {
+        let course = self.course;
+        let mut left = stations;
+        while left > 0 {
+            if let Some(profile) = &mut self.profile {
+                left -= 1;
+                if !profile.advance() {
+                    self.done.extend(self.profile.take());
+                }
+            } else if let Some(search) = &mut self.search {
+                // a round of the search does little at each station of the lap.
+                left = left.saturating_sub(course.rows.len() / 8);
+                if search.round() {
+                    let path = self.search.take().map(Search::path).unwrap_or_default();
+                    self.profile = Some(Profile::new(course, self.model, path, self.fraction));
+                }
+            } else if let Some(next) = self.tries.next() {
+                if let Some(paths) = &course.paths {
+                    let path = paths[self.model as usize].iter().map(|d| d * next).collect();
+                    self.profile = Some(Profile::new(course, self.model, path, self.fraction));
+                } else {
+                    self.search = Some(Search::new(course, next));
+                }
+            } else {
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn finish(mut self) -> Line {
+        while !self.advance(usize::MAX) {}
+        let course = self.course;
+        let mut done = self.done.into_iter();
+        if course.paths.is_none() {
+            let nodes = done
+                .min_by(|a, b| a.time().total_cmp(&b.time()))
+                .unwrap()
+                .nodes;
+            let traffic = vec![];
+            return Line { course, nodes, traffic };
+        }
+        let mut next = || done.next().map(|profile| profile.nodes);
+        let (mut nodes, traffic) = (next().unwrap(), next().unwrap());
+        // who dares less in a chicane drives a tighter turn, so hold the lower one of the two speeds.
+        for (node, other) in nodes.iter_mut().zip(next().iter().flatten()) {
+            node.speed = node.speed.min(other.speed);
+        }
+        Line { course, nodes, traffic }
+    }
+}
+
+// how fast a car can follow a path across the road.
+struct Profile {
+    course: &'static Circuit,
+    spec: Spec,
+    fraction: f32,
+    path: Vec<[f32; 3]>,
+    careful: Option<Vec<[f32; 3]>>,
+    segments: Vec<f32>,
+    nodes: Vec<Node>,
+    seen: usize,
+}
+
+fn distance(path: &[[f32; 3]], i: usize, j: usize) -> f32 {
+    let dx = path[i][0] - path[j][0];
+    let dz = path[i][1] - path[j][1];
+    let dy = path[i][2] - path[j][2];
+    (dx * dx + dz * dz + dy * dy).sqrt()
+}
+
+fn bend(path: &[[f32; 3]], i: usize, reach: usize) -> f32 {
+    let n = path.len();
+    let (a, b) = ((i + n - reach) % n, (i + reach) % n);
+    let [x, z, _] = path[i];
+    let cross = (x - path[a][0]) * (path[b][1] - z) - (z - path[a][1]) * (path[b][0] - x);
+    2. * cross / (distance(path, i, a) * distance(path, i, b) * distance(path, a, b))
+}
+
+impl Profile {
     // work in metres along the chosen path, not centreline metres. a wide
     // corner and a cut apex cover different distances between two stations.
-    fn profile(
-        course: &'static Circuit,
-        spec: Spec,
-        offsets: Vec<f32>,
-        fraction: f32,
-    ) -> (Self, f32) {
-        let n = course.rows.len();
+    fn new(course: &'static Circuit, model: Model, offsets: Vec<f32>, fraction: f32) -> Self {
         let trace = |share: f32| -> Vec<[f32; 3]> {
             let point = |(road, &offset): (&Station, &f32)| {
                 let (d, (sin, cos)) = (offset * share, math::sin_cos(road.h));
@@ -110,91 +203,94 @@ impl Line {
             };
             course.rows.iter().zip(&offsets).map(point).collect()
         };
-        let distance = |path: &[[f32; 3]], i: usize, j: usize| {
-            let dx = path[i][0] - path[j][0];
-            let dz = path[i][1] - path[j][1];
-            let dy = path[i][2] - path[j][2];
-            (dx * dx + dz * dz + dy * dy).sqrt()
+        let node = |&offset: &f32| Node { offset, ..Default::default() };
+        Self {
+            course,
+            spec: model.spec(),
+            fraction,
+            path: trace(1.),
+            // people keep away from the edges and use about three quarters of the line. where a wide road
+            // straightens a bend much, theirs is far tighter, and the speed must leave them the grip for it.
+            careful: course.wide.then(|| trace(0.75)),
+            segments: vec![0.; offsets.len()],
+            nodes: offsets.iter().map(node).collect(),
+            seen: 0,
+        }
+    }
+
+    // looks at the next station. false when the speed is known all round the lap.
+    fn advance(&mut self) -> bool {
+        let n = self.nodes.len();
+        let (pass, k) = (self.seen / n, self.seen % n);
+        self.seen += 1;
+        match pass {
+            0 => self.corner(k),
+            // propagate constraints across the lap seam in both directions, twice.
+            1 | 3 => self.carry(true, n - 1 - k),
+            _ => self.carry(false, k),
+        }
+        self.seen < 5 * n
+    }
+
+    // the speed at which the tyres hold this bend.
+    fn corner(&mut self, i: usize) {
+        let (spec, path) = (self.spec, &self.path);
+        self.segments[i] = distance(path, i, (i + 1) % path.len());
+        let curve = bend(path, i, 3);
+        let tighter = self.careful.as_ref().map_or(0., |path| bend(path, i, 10));
+        let road = self.course.rows[i];
+        // in a street hairpin the wheels stand across the road and lose a part of
+        // their force. no bend of a permanent circuit is this tight.
+        let fraction = if road.bend.abs() > 0.09 {
+            self.fraction * 0.9
+        } else {
+            self.fraction
         };
-        let bend = |path: &[[f32; 3]], i: usize, reach: usize| {
-            let (a, b) = ((i + n - reach) % n, (i + reach) % n);
-            let [x, z, _] = path[i];
-            let cross = (x - path[a][0]) * (path[b][1] - z) - (z - path[a][1]) * (path[b][0] - x);
-            2. * cross / (distance(path, i, a) * distance(path, i, b) * distance(path, a, b))
-        };
-        let path = trace(1.);
-        // people keep away from the edges and use about three quarters of the line. where a wide road
-        // straightens a bend much, theirs is far tighter, and the speed must leave them the grip for it.
-        let careful = course.wide.then(|| trace(0.75));
-        let mut segments = Vec::with_capacity(n);
-        let mut nodes = Vec::with_capacity(n);
-        for i in 0..n {
-            segments.push(distance(&path, i, (i + 1) % n));
-            let curve = bend(&path, i, 3);
-            let tighter = careful.as_ref().map_or(0., |path| bend(path, i, 10));
-            // in a street hairpin the wheels stand across the road and lose a part of
-            // their force. no bend of a permanent circuit is this tight.
-            let fraction = if course.rows[i].bend.abs() > 0.09 {
-                fraction * 0.9
+        let node = &mut self.nodes[i];
+        let mut lo = 0.;
+        let mut hi = spec.max;
+        for _ in 0..12 {
+            let v = (lo + hi) * 0.5;
+            let load = |curve: f32| (v * v * curve + road.cross_slope()).abs();
+            let grip = spec.on_path(road, node.offset, v, curve).grip_at(v);
+            if load(curve) <= grip * fraction && load(tighter) <= grip {
+                lo = v;
             } else {
-                fraction
-            };
-            let mut lo = 0.;
-            let mut hi = spec.max;
-            for _ in 0..12 {
-                let v = (lo + hi) * 0.5;
-                let road = course.rows[i];
-                let load = |curve: f32| (v * v * curve + road.cross_slope()).abs();
-                let grip = spec.on_path(road, offsets[i], v, curve).grip_at(v);
-                if load(curve) <= grip * fraction && load(tighter) <= grip {
-                    lo = v;
-                } else {
-                    hi = v;
-                }
-            }
-            nodes.push(Node {
-                offset: offsets[i],
-                speed: lo,
-                curve,
-            });
-        }
-        // propagate constraints across the lap seam in both directions.
-        for _ in 0..2 {
-            for braking in [true, false] {
-                for k in 0..n {
-                    let i = if braking { n - 1 - k } else { k };
-                    let j = if braking {
-                        (i + 1) % n
-                    } else {
-                        (i + n - 1) % n
-                    };
-                    let ds = segments[if braking { i } else { j }];
-                    let v = nodes[j].speed;
-                    // the rack is already turning towards the next few metres as
-                    // brake pressure comes off. reserve grip for that direction.
-                    let mut node = nodes[j];
-                    if braking && spec.production() {
-                        let k = (j + (v * 0.17 / course.step).round() as usize) % n;
-                        if nodes[k].curve.abs() > node.curve.abs() {
-                            node.curve = nodes[k].curve;
-                        }
-                    }
-                    let limit = budget(spec, course.rows[j], node, braking, course.ease);
-                    nodes[i].speed = nodes[i].speed.min((v * v + 2. * ds * limit).max(0.).sqrt());
-                }
+                hi = v;
             }
         }
-        let time = (0..n)
-            .map(|i| 2. * segments[i] / (nodes[i].speed + nodes[(i + 1) % n].speed))
-            .sum();
-        (
-            Line {
-                course,
-                nodes,
-                traffic: vec![],
-            },
-            time,
-        )
+        node.speed = lo;
+        node.curve = curve;
+    }
+
+    // no station is faster than its neighbour allows, by the brakes or by the engine.
+    fn carry(&mut self, braking: bool, i: usize) {
+        let (n, spec, nodes) = (self.nodes.len(), self.spec, &mut self.nodes);
+        let j = if braking {
+            (i + 1) % n
+        } else {
+            (i + n - 1) % n
+        };
+        let ds = self.segments[if braking { i } else { j }];
+        let v = nodes[j].speed;
+        // the rack is already turning towards the next few metres as
+        // brake pressure comes off. reserve grip for that direction.
+        let mut node = nodes[j];
+        if braking && spec.production() {
+            let k = (j + (v * 0.17 / self.course.step).round() as usize) % n;
+            if nodes[k].curve.abs() > node.curve.abs() {
+                node.curve = nodes[k].curve;
+            }
+        }
+        let limit = budget(spec, self.course.rows[j], node, braking, self.course.ease);
+        nodes[i].speed = nodes[i].speed.min((v * v + 2. * ds * limit).max(0.).sqrt());
+    }
+
+    fn time(&self) -> f32 {
+        let (n, nodes) = (self.nodes.len(), &self.nodes);
+        (0..n)
+            .map(|i| 2. * self.segments[i] / (nodes[i].speed + nodes[(i + 1) % n].speed))
+            .sum()
     }
 }
 
@@ -254,45 +350,80 @@ fn budget(spec: Spec, road: Station, node: Node, braking: bool, ease: f32) -> f3
     }
 }
 
-fn racing_path(course: &Circuit, distance_cost: f32) -> Vec<f32> {
-    // solve for lateral displacement d. to first order the path curvature
-    // is k + d'' + k²d. minimize its squared magnitude plus path length,
-    // projecting every step back inside the available tarmac. the wider
-    // stencil keeps the optimization sensitive to corners, not sample noise.
+// solve for lateral displacement d. to first order the path curvature
+// is k + d'' + k²d. minimize its squared magnitude plus path length,
+// projecting every step back inside the available tarmac. the wider
+// stencil keeps the optimization sensitive to corners, not sample noise.
+struct Search {
+    course: &'static Circuit,
+    distance_cost: f32,
+    offset: Vec<f32>,
+    guess: Vec<f32>,
+    curvature: Vec<f32>,
+    rounds: usize,
+}
+
+impl Search {
     const SPAN: usize = 6;
-    let n = course.rows.len();
-    let h = course.step * SPAN as f32;
-    let scale = 1. / (h * h);
-    let rate = 0.92 / (16. * scale * scale + 4. * scale * distance_cost);
-    let mut offset = vec![0.; n];
-    let mut guess = vec![0.; n];
-    let mut curvature = vec![0.; n];
-    let second =
-        |v: &[f32], i: usize| (v[(i + n - SPAN) % n] + v[(i + SPAN) % n] - 2. * v[i]) * scale;
-    for step in 0..124 {
+
+    fn new(course: &'static Circuit, distance_cost: f32) -> Self {
+        let flat = || vec![0.; course.rows.len()];
+        Self {
+            course,
+            distance_cost,
+            offset: flat(),
+            guess: flat(),
+            curvature: flat(),
+            rounds: 0,
+        }
+    }
+
+    // goes round the lap once. true when the path is good.
+    fn round(&mut self) -> bool {
+        let Self {
+            course,
+            distance_cost,
+            offset,
+            guess,
+            curvature,
+            rounds,
+        } = self;
+        let (distance_cost, n) = (*distance_cost, course.rows.len());
+        let h = course.step * Self::SPAN as f32;
+        let scale = 1. / (h * h);
+        let rate = 0.92 / (16. * scale * scale + 4. * scale * distance_cost);
+        let second = |v: &[f32], i: usize| {
+            (v[(i + n - Self::SPAN) % n] + v[(i + Self::SPAN) % n] - 2. * v[i]) * scale
+        };
         for (i, c) in curvature.iter_mut().enumerate() {
             let k = course.rows[i].bend;
-            *c = k + second(&guess, i) + k * k * guess[i];
+            *c = k + second(guess, i) + k * k * guess[i];
         }
-        let momentum = step as f32 / (step + 3) as f32;
+        let momentum = *rounds as f32 / (*rounds + 3) as f32;
         for i in 0..n {
             let k = course.rows[i].bend;
-            let gradient = second(&curvature, i) + k * k * curvature[i]
+            let gradient = second(curvature, i) + k * k * curvature[i]
                 - distance_cost * (curvature[i] - k * k * guess[i]);
             let edge = course.rows[i].half - 1.6;
             let d = (guess[i] - rate * gradient).clamp(-edge, edge);
             guess[i] = d + momentum * (d - offset[i]);
             offset[i] = d;
         }
+        *rounds += 1;
+        *rounds == 124
     }
+
     // blend neighbouring stencils and smooth the entry to active bounds.
-    for _ in 0..3 {
-        for (i, d) in guess.iter_mut().enumerate() {
-            *d = (0..=10).map(|j| offset[(i + n - 5 + j) % n]).sum::<f32>() / 11.;
+    fn path(self) -> Vec<f32> {
+        let (mut offset, mut guess, n) = (self.offset, self.guess, self.course.rows.len());
+        for _ in 0..3 {
+            for (i, d) in guess.iter_mut().enumerate() {
+                *d = (0..=10).map(|j| offset[(i + n - 5 + j) % n]).sum::<f32>() / 11.;
+            }
+            std::mem::swap(&mut offset, &mut guess);
         }
-        std::mem::swap(&mut offset, &mut guess);
+        offset
     }
-    offset
 }
 
 #[cfg(test)]
@@ -327,6 +458,23 @@ mod tests {
                 let turning = traction(spec, v, 0.80 * spec.grip_at(v), braking);
                 assert!(turning > 0. && turning < flat);
             }
+        }
+    }
+
+    #[test]
+    fn a_plan_that_grows_in_parts_is_the_same_as_one_made_at_once() {
+        for course in [*AURELIA, *MONTREAL] {
+            let (mut draft, mut parts) = (Draft::new(course, Model::Gt3), 1);
+            while !draft.advance(3_000) {
+                parts += 1;
+            }
+            assert!(parts > 5);
+            let (grown, whole) = (draft.finish(), Draft::new(course, Model::Gt3).finish());
+            let numbers = |line: &Line| -> Vec<[f32; 3]> {
+                let nodes = line.nodes.iter().chain(&line.traffic);
+                nodes.map(|n| [n.offset, n.speed, n.curve]).collect()
+            };
+            assert!(numbers(&grown) == numbers(&whole));
         }
     }
 

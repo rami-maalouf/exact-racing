@@ -9,7 +9,7 @@ import { raceBook } from "../deck/runs.js";
 import { driverInput, session } from "../deck/session.js";
 import { soloGame } from "../deck/solo.js";
 import { playback } from "../deck/recording.js";
-import { lay, nameOf, road, text } from "../deck/roads.js";
+import { lay, nameOf, parts, road, text } from "../deck/roads.js";
 import { circuit, circuits, surveyed } from "../deck/track.js";
 import { circuits as surveys } from "./courses.js";
 
@@ -213,7 +213,9 @@ test("every circuit has a road, and the page packs it as it stands in the simula
     const file = await Bun.file(`logic/roads/${key}.road`).bytes();
     expect(nameOf(file)).toBe(key);
     expect(Buffer.compare(road(key), file)).toBe(0);
-    expect(text(file) === Buffer.from(file).toString("base64")).toBe(true);
+    const letters = Array.from({ length: parts }, (_, i) => text(file, i));
+    expect(letters.join("") === Buffer.from(file).toString("base64")).toBe(true);
+    expect(letters.slice(0, -1).every((part) => part.length % 4 === 0 && !part.endsWith("="))).toBe(true);
   }
 });
 

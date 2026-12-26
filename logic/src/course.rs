@@ -1,4 +1,4 @@
-use crate::line::{Line, wrap};
+use crate::line::{Draft, Line, wrap};
 use crate::models::Model;
 use crate::track;
 use crate::vehicle::{Car, Spec};
@@ -174,7 +174,20 @@ impl Circuit {
     }
     pub(crate) fn plan(&'static self, model: impl Into<Model>) -> &'static Line {
         let model = model.into();
-        self.plans[model as usize].get_or_init(|| Line::plan(self, model))
+        self.plans[model as usize].get_or_init(|| Draft::of(self, model).finish())
+    }
+    // the pilots study the road while the driver is still in the garage, a part of it in each tick. so a race starts at once.
+    pub(crate) fn study(&'static self, model: Model) {
+        let plan = &self.plans[model as usize];
+        if plan.get().is_some() {
+            return;
+        }
+        let mut draft = Draft::of(self, model);
+        if draft.advance(3000) {
+            let _ = plan.set(draft.finish());
+        } else {
+            draft.keep();
+        }
     }
     pub fn length(&self) -> f32 {
         self.rows.len() as f32 * self.step
@@ -211,6 +224,23 @@ impl Circuit {
             half: lerp(a.half, b.half),
             left: a.left.between(b.left, t),
             right: a.right.between(b.right, t),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pilots_know_the_road_after_a_moment_in_the_garage() {
+        // a circuit of its own, because other tests ask for the plans of the shared ones.
+        let file = include_bytes!("../roads/monaco.road");
+        let road: &'static Circuit = Box::leak(Box::new(Circuit::read(63, file)));
+        for model in [Model::Gt3, Model::Formula] {
+            assert!(road.plans[model as usize].get().is_none());
+            (0..60).for_each(|_| road.study(model));
+            assert!(road.plans[model as usize].get().is_some());
         }
     }
 }

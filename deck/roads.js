@@ -96,9 +96,13 @@ export function lay(sim, file) {
   return sim.lay();
 }
 
-// the world of the page takes only text: three bytes in four letters.
-export function text(file) {
+// the world of the page takes only text: three bytes in four letters. so much text at once would stop the picture, so a road
+// comes in parts. this one is a part of the file, and each of them holds whole bytes.
+export const parts = 4;
+export function text(file, part) {
+  const long = 3 * Math.ceil(file.length / 3 / parts),
+    end = Math.min(file.length, (part + 1) * long);
   let letters = "";
-  for (let i = 0; i < file.length; i += 24576) letters += btoa(String.fromCharCode(...file.subarray(i, i + 24576)));
+  for (let i = part * long; i < end; i += 24576) letters += btoa(String.fromCharCode(...file.subarray(i, Math.min(end, i + 24576))));
   return letters;
 }
