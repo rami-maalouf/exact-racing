@@ -11,18 +11,30 @@ fn start(formula: bool, trial: bool, automatic: bool) -> Options {
     }
 }
 
-// the road of a circuit as the page gives it: the file as text, with three bytes in four letters.
-fn road(key: &str) -> String {
+// gives the simulation the road of a circuit as the page does it: the file as text, with three bytes in four letters, and
+// a quarter of it in each argument.
+fn lay(options: &mut Options, key: &str) {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../logic/roads/");
     let file = std::fs::read(format!("{folder}{key}.road")).unwrap_or_default();
     let letters = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let text = file.chunks(3).flat_map(|three| {
+    let encode = |three: &[u8]| -> String {
         let bits = (0..3).fold(0, |bits, i| {
             bits << 8 | three.get(i).map_or(0, |&b| b as usize)
         });
-        (0..=three.len()).map(move |i| letters[bits >> (18 - 6 * i) & 63] as char)
-    });
-    text.collect()
+        (0..=three.len())
+            .map(|i| letters[bits >> (18 - 6 * i) & 63] as char)
+            .collect()
+    };
+    let quarter = 3 * file.len().div_ceil(12).max(1);
+    let mut parts = file.chunks(quarter).map(|part| part.chunks(3).map(encode).collect());
+    for road in [
+        &mut options.road1,
+        &mut options.road2,
+        &mut options.road3,
+        &mut options.road4,
+    ] {
+        *road = parts.next().unwrap_or_default();
+    }
 }
 
 fn state(sim: &Sim<ExactRacing>) -> exact_game::Ref<'_, Race> {
@@ -163,7 +175,7 @@ fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
         ("unknown", 0.),
     ] {
         options.circuit = key.into();
-        options.road = road(key);
+        lay(&mut options, key);
         options.restart = !options.restart;
         sim.bind(&options.values(), None).unwrap();
         assert_eq!(state(&sim).ticks, 0);
@@ -196,7 +208,7 @@ fn every_grand_prix_grid_can_pass_a_stalled_player() {
         for formula in [false, true] {
             let mut options = start(formula, false, false);
             options.circuit = key.into();
-            options.road = road(key);
+            lay(&mut options, key);
             let mut sim = Sim::<ExactRacing>::new(options).unwrap();
             sim.run(395_000.);
             let race = state(&sim);
