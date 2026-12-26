@@ -52,8 +52,17 @@ const common = `
     float away = .5 - .5 * dot(eye, normalize(sun.xz));
     return ambient(vec3(0., .25, 0.)) + through * sunlight * (smoothstep(.3, .8, away) * cloudReach(root));
   }
-  // no two trees of a kind have the same green.
-  vec3 own(vec3 root) { return mix(vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06), fract(root.x * .371 + root.z * .713)); }
+  // no two trees of a kind have the same green. a circuit in another season has greens of its own.
+  #ifndef GREENS
+    #define GREENS vec3(1.14, 1.02, .8), vec3(.84, .94, 1.06)
+  #endif
+  vec3 own(vec3 root) { return mix(GREENS, fract(root.x * .371 + root.z * .713)); }
+  // a place can give its leaves a tone. bark keeps its own colour: it has almost as much blue as green, and a leaf less than half.
+  #ifdef TONE
+    vec3 toned(vec3 c) { return c * mix(TONE, vec3(1.), smoothstep(.45, .68, c.b / max(c.g, .001))); }
+  #else
+    #define toned(c) c
+  #endif
   // the top of a tree moves by a seventieth of its height, and loose leaves shake.
   vec3 sway(vec3 root, float height, float up, float loose) {
     float phase = root.x * .7 + root.z;
@@ -143,7 +152,7 @@ const card = {
       float lit = textureLod(shine, at, level).r;
       if (vSecond.z > 0.) lit = mix(lit, textureLod(shine, to, level).r, vSecond.z);
       float reach = smoothstep(vSky.w - .08, vSky.w + .08, vAt.y + step(vSky.w, 0.));
-      gl_FragColor = vec4(c.rgb * (vSky.rgb * (.5 + .5 * reach) + vSun * (lit * lit * reach)) + vAdded, 1.);
+      gl_FragColor = vec4(toned(c.rgb) * (vSky.rgb * (.5 + .5 * reach) + vSun * (lit * lit * reach)) + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -189,7 +198,7 @@ const leafy = {
       float cover = c.a * (1. + small * .3);
       // the leaves grow in while the picture still stands.
       if (cover < mix(1.02, .36, vGlow.w)) discard;
-      gl_FragColor = vec4(c.rgb * vGlow.rgb + vAdded, 1.);
+      gl_FragColor = vec4(toned(c.rgb) * vGlow.rgb + vAdded, 1.);
       #include <colorspace_fragment>
     }`,
 };
@@ -200,7 +209,8 @@ function ragged(geometry, material, order) {
 }
 
 // `sees` tells whether an eye on a stretch of road sees a plant. without it every plant is always there.
-export async function flora(scene, set, plants, turn, sees) {
+// `tone` is the green of the place: how much red, green and blue its leaves keep of the pictures.
+export async function flora(scene, set, plants, turn, sees, tone) {
   const names = Object.keys(set.kinds);
   const [sheet, shine] = await Promise.all([
     picture(set.sheet, T.RGBAFormat, T.SRGBColorSpace),
@@ -231,8 +241,8 @@ export async function flora(scene, set, plants, turn, sees) {
     warm: { value: new T.Vector3(...set.warm) },
     through: { value: new T.Vector3(...set.through) },
   };
-  const material = (shader, defines = {}) =>
-    new T.ShaderMaterial({ ...shader, uniforms, defines, side: T.DoubleSide });
+  const own = { ...(set.greens && { GREENS: set.greens }), ...(tone && { TONE: `vec3(${tone.map((v) => v.toFixed(3))})` }) };
+  const material = (shader, defines) => new T.ShaderMaterial({ ...shader, uniforms, defines: { ...defines, ...own }, side: T.DoubleSide });
   const solid = material(card, { FULL: 1 }),
     edges = material(card),
     twigs = material(leafy);
@@ -347,8 +357,10 @@ export async function flora(scene, set, plants, turn, sees) {
     // the leaves hide much of what stands behind them, so they go first.
     const mesh = ragged(geometry, twigs, 0.3);
     mesh.frustumCulled = false;
+    // without plants it stays hidden. an empty one would still ask for its shader, and the page would wait for that.
+    mesh.visible = false;
     scene.add(mesh);
-    stands.push({ mine, room, parts, geometry });
+    stands.push({ mine, room, parts, geometry, mesh });
   }
 
   let x = Infinity,
@@ -372,7 +384,7 @@ export async function flora(scene, set, plants, turn, sees) {
     if (Math.hypot(eye.x - x, eye.z - z) < AGAIN) return;
     ({ x, z } = eye);
     for (const { core, geometry, box } of groves) core.visible = geometry.instanceCount > 0 && box.distanceToPoint(eye) < CORE;
-    for (const { mine, room, parts, geometry } of stands) {
+    for (const { mine, room, parts, geometry, mesh } of stands) {
       let n = 0;
       for (let k = 0; k < mine.length && n < room; k++) {
         const i = mine[k],
@@ -381,6 +393,7 @@ export async function flora(scene, set, plants, turn, sees) {
         if (east * east + south * south < (NEAR + AGAIN) ** 2) put(parts, i, n++);
       }
       upload(parts, geometry, n);
+      mesh.visible = n > 0;
     }
   };
 }

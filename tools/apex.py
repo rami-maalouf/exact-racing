@@ -2,10 +2,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2.2,<3", "casadi==3.8.2", "scipy>=1.14,<2"]
 # ///
-"""Bake dry racing paths. Run uv run tools/apex.py, then bun tools/track.mjs."""
+"""Bake dry racing paths. Run uv run tools/apex.py [spa|spielberg|...], then bun tools/track.mjs."""
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import casadi as ca
@@ -15,6 +16,49 @@ from scipy.ndimage import gaussian_filter1d as gauss
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# the drivers of these cars cannot brake as hard in a turn as the point mass
+# does. with this share of its grip the line keeps braking and turning apart.
+TRAIL = {
+    "silverstone": {"vector": 0.6, "g63": 0.6},
+    "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "montreal": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+}
+# a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
+FLOW = {
+    # maggotts, becketts and chapel turn a car five times in 700 m. it costs 0.3 s a lap.
+    "silverstone": 12,
+    # at turn 8 and in 130r the cars turn in at speed, without a brake before it.
+    "suzuka": 10,
+    # turns 3 to 6 change the side four times in 450 m.
+    "austin": 10,
+    # the chicanes turn a car twice within 60 m.
+    "montreal": 12,
+}
+# a tall car rolls before it turns. this many metres more stay free at both edges of the road.
+ROOM = {
+    "suzuka": {"g63": 1.2},
+    # the bump behind turn 5 lifts the car, and it runs 0.1 m wide there.
+    "austin": {"formula": 0.3, "g63": 1.2},
+}
+# a part of the road only: from and to along the lap, and how far to the left and to the right.
+LANES = {
+    "suzuka": [
+        # the white line of the pit exit. before it the line passes left of the last place on the grid, where a car can stand.
+        (215, 610, -20, -1.6),
+        # the exits of turn 8, turn 9 and 130r. gravel or grass begins behind the kerb there, so the line keeps off the kerb.
+        (2318, 2400, -3.4, 20),
+        (2480, 2560, -3.4, 20),
+        (5020, 5175, -20, 3.4),
+    ],
+    # the line passes left of the last place on the grid, where a car can stand.
+    "austin": [(225, 305, -20, -1)],
+    "montreal": [(4290, 4346, -20, -1.6)],
+}
+# las vegas brakes in long bends. a path that turns less under the brakes leaves force
+# for a car that must slow down behind another one.
+SPLIT = {"vegas": 0.06}
+
 
 def periodic(x, y, u):
     return CubicSpline(np.r_[x, 1], np.r_[y, y[0]], bc_type="periodic")(u)
@@ -23,10 +67,11 @@ def periodic(x, y, u):
 # the offline solve estimates lap time with a point mass and a friction
 # circle. only lateral offsets survive. the game computes actual speeds,
 # braking and throttle with its current axle and powertrain model.
-def trajectory(raw, model, cars):
+def trajectory(raw, model, cars, street=False, trail=1, flow=1, room=0, lanes=(), split=0):
     formula = model == "formula"
     car = cars.get(model)
-    spacing, apex, margin = 4, 0.65, 1.25
+    # behind the line of a street there is a barrier and no kerb that forgives.
+    spacing, apex, margin = 4, 0.65, (1.6 if street else 1.25) + room
     N = len(raw)
     n = round(N * 2 / spacing)
     xs = np.arange(N) / N
@@ -50,6 +95,13 @@ def trajectory(raw, model, cars):
         return sample(width + apex * gauss(usable, 3, mode="wrap"))
 
     lo, hi = -bound("left"), bound("right")
+    if street:
+        # with the barrier at the edge of the road, the corners of a turning car need room on the outside of each bend.
+        swing = 6 * sample(gauss(road("bend"), 6, mode="wrap"))
+        lo, hi = lo + np.maximum(swing, 0), hi + np.minimum(swing, 0)
+    for start, end, left, right in lanes:
+        inside = (x * N * 2 > start) & (x * N * 2 < end)
+        lo[inside], hi[inside] = np.maximum(lo[inside], left), np.minimum(hi[inside], right)
     # solve position and kinetic energy together on a closed ring. a change
     # to a single corner can affect braking far back down the previous straight.
     opt = ca.Opti()
@@ -93,6 +145,10 @@ def trajectory(raw, model, cars):
     sx = dx / length
     sz = dz / length
     curve = (behind(sx) * sz - behind(sz) * sx) / (0.5 * (length + behind(length)))
+    if street:
+        # the hairpin of a street asks for most of the steering of a long car, and at its limit it runs wide.
+        axle, lock = (car["axle"], car["lock"]) if car else ((3.42, 0.43) if formula else (2.72, 0.56))
+        opt.subject_to(opt.bounded(-1, curve * axle / (0.64 * np.tan(lock)), 1))
     ax = 0.5 * delta(v2) / length + 9.81 * dy / length + 0.19 + drag * mean(v2)
     ay = curve * v2 + 9.81 * param("bank")
     load = grip * (1 - 0.5 * param("grade") ** 2 + param("sag") * v2 / 9.81) + aero * v2
@@ -108,17 +164,19 @@ def trajectory(raw, model, cars):
     opt.subject_to(-ax / brakes <= 1)
     lat = ay / ((0.91 if formula else 0.875) * load)
     # friction circle over a segment including the two ends
-    accel = ax / (brake_grip * 0.945 * mean(load))
+    accel = ax / (brake_grip * 0.945 * trail * mean(load))
     opt.subject_to(accel**2 + mean(lat**2) <= 1)
     lap = ca.sum1(length / mean(v))
     # discourage sudden curvature, steering and pedal changes at the limit.
     loss = (
         ca.sumsqr(1e2 * curve) * spacing * 0.00008
-        + ca.sumsqr(100 * delta(curve)) * 0.002 * (4 / spacing) ** 2
+        + ca.sumsqr(100 * delta(curve)) * 0.002 * flow * (4 / spacing) ** 2
     )
-    loss += ca.sumsqr(delta(lat)) * 0.08 * (4 / spacing) + ca.sumsqr(
+    loss += ca.sumsqr(delta(lat)) * 0.08 * min(flow, 8) * (4 / spacing) + ca.sumsqr(
         delta(accel)
     ) * 0.022 * (4 / spacing)
+    if split:
+        loss += split * ca.sumsqr(ca.fmin(accel, 0) * lat) * (spacing / 4)
     opt.minimize(lap + loss)
     opt.set_initial(energy, 0.25 if car else 1.0)
     opt.set_initial(d, 0)
@@ -143,27 +201,29 @@ def bake():
     params = json.loads(data)
     courses = params["survey"]
     cars = {item["id"]: item for item in params["roadCars"]}
-    output = [
-        "// generated by uv run tools/apex.py. lateral offsets in metres.",
-        "export const paths = {",
-    ]
     for course in courses:
         name = course["key"]
+        if len(sys.argv) > 1 and name not in sys.argv[1:]:
+            continue
         print("solving", name, flush=True)
-        output.append(f"  {name}: {{")
-        output.append(f'    fingerprint: "{course["fingerprint"]}",')
+        output = [
+            "// generated by uv run tools/apex.py. lateral offsets in metres.",
+            "export const lines = {",
+            f'  fingerprint: "{course["fingerprint"]}",',
+        ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            offset = trajectory(course["points"], model, cars)
-            output.append(f"    {model}: [")
+            own = {key: table.get(name, {}).get(model, usual) for key, table, usual in [("trail", TRAIL, 1), ("room", ROOM, 0)]}
+            own |= {"flow": FLOW.get(name, 1), "lanes": LANES.get(name, ()), "split": SPLIT.get(name, 0)}
+            offset = trajectory(course["points"], model, cars, "room" in course, **own)
+            output.append(f"  {model}: [")
             for i in range(0, len(offset), 12):
                 output.append(
-                    "      " + ", ".join(f"{d:.6f}" for d in offset[i : i + 12]) + ","
+                    "    " + ", ".join(f"{d:.6f}" for d in offset[i : i + 12]) + ","
                 )
-            output.append("    ],")
-        output.append("  },")
-    output.append("};")
-    (ROOT / "deck/survey/apex.js").write_text("\n".join(output) + "\n")
+            output.append("  ],")
+        output.append("};")
+        (ROOT / f"deck/survey/apex/{name}.js").write_text("\n".join(output) + "\n")
 
 
 if __name__ == "__main__":

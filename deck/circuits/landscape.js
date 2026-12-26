@@ -2,13 +2,13 @@ import { flora } from "../flora.js";
 import { layLand, sight } from "./land.js";
 
 // a plant for every tree of the survey that somebody on the lap can see.
-async function vegetation({ scene, forest, land, turn }, blocked) {
+async function vegetation({ scene, forest, land, turn, leaves }, blocked) {
   const plants = [];
   for (const [i, tree] of land.trees.entries()) {
     if (i % 512 === 0) await turn();
     if (!blocked(tree[0], tree[2])) plants.push(tree);
   }
-  return flora(scene, forest, plants, turn, sight(land.parts));
+  return flora(scene, forest, plants, turn, sight(land.parts), leaves);
 }
 
 // people keep out of the trees.

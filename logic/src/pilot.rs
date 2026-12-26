@@ -1,6 +1,13 @@
+use crate::course::Circuit;
 use crate::line::{Line, traction, wrap};
 use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
+
+// a wide start leads far from one side of the road to the other. there a pilot looks farther back, and does not
+// return in front of a faster car that took the free way behind it.
+fn watchful(course: &Circuit) -> bool {
+    course.key == "austin"
+}
 
 impl Car {
     // opponents and demonstration runs use only the driver's pedals and rack.
@@ -15,7 +22,8 @@ impl Car {
         let course = self.circuit();
         let road = self.road();
         let lap = course.length();
-        let margin = road.half - 1.5;
+        // beside another car, a barrier at the edge of a street asks for more room than a kerb.
+        let margin = (road.half - 1.5).min(road.left.wall.min(road.right.wall) - 2.55);
         if self.relative.abs() > 0.78
             || (self.offset.abs() > road.half - 0.4 && self.speed < 12.)
             || self.gear == 0
@@ -45,19 +53,58 @@ impl Car {
         speed += 28. * self.chassis.tow * straight * building;
         // leave room for a car beside us. compare displacement from a narrower
         // copy of the line so a turn alone does not reverse the passing side.
+        let watchful = watchful(course);
+        let rear = if watchful { 24. } else { 15. };
         let mut lane = 0_f32;
         let mut holding = 0_f32;
         let mut traffic = 0_f32;
         let mut blocked = 0_f32;
+        let mut around = None;
+        let mut care = 0_f32;
         let paired = line.paired(self.s + look);
         let mut left = f32::NEG_INFINITY;
         let mut right = f32::INFINITY;
+        let file = course.single_file(self.s, v);
         for (i, other) in others.iter().enumerate() {
             if i == id || other.finish > 0. {
                 continue;
             }
             let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
-            if !(-15.0..42.).contains(&distance) {
+            // a car that stands between the walls of a street leaves one way: round it, on its wider side
+            // or on the side where this car already is.
+            let there = course.at(other.s);
+            let walls = (there.left.wall, there.right.wall);
+            // at the start of a race everyone stands for a moment, with the foot down.
+            let stands = other.speed.abs() < 2. && (v > 8. || (v > 0. && other.throttle < 0.1));
+            if course.walled() && stands && (-60.0..170.0).contains(&distance) {
+                let gap = self.offset - other.offset;
+                let room = |side: f32| if side < 0. { walls.0 } else { walls.1 } - spec.half_width - 0.45 - side.signum() * other.offset;
+                let side = if gap.abs() > 0.8 && room(gap) > 2. * spec.half_width + 0.6 {
+                    gap.signum()
+                } else {
+                    (walls.1 - walls.0 - 2. * other.offset).signum()
+                };
+                let aim = other.offset + side * (2. * spec.half_width + 1.1).min(room(side));
+                let near = ((25. + 2.2 * v - distance) / 25.).clamp(0., 1.);
+                // slow, as for a yellow flag, until the car is back on the line.
+                care = care.max(0.5 * near.min((60. + distance) / 25.));
+                if distance > -2. * spec.half_length && near > 0. {
+                    around = Some((aim, near));
+                    // the sideways way that is left takes its time, so come slowly enough to have it.
+                    let left = 2. * spec.half_width + 0.6 - side * gap;
+                    let ahead = distance - 2. * spec.half_length - 1.;
+                    if left > 0. && ahead > -1. {
+                        speed = speed.min((ahead / (1.6 * left.sqrt())).max(3.));
+                    }
+                }
+                continue;
+            }
+            if !(-rear..course.sight()).contains(&distance) {
+                continue;
+            }
+            // in single file the car in front keeps its line until the other one is beside it.
+            let apart = file && distance.abs() > 2. * spec.half_length;
+            if apart && distance < 0. {
                 continue;
             }
             let gap = self.offset - other.offset;
@@ -72,11 +119,16 @@ impl Car {
             // use actual sideways travel here, including a neighbour moving away.
             // a car arriving quickly from behind needs that room sooner.
             let notice = if distance < 0. {
-                10. + (5. * (other.speed - v - 0.7)).clamp(0., 6.)
+                let gain = other.speed - v - 0.7;
+                10. + if watchful {
+                    (8. * gain).clamp(0., 14.)
+                } else {
+                    (5. * gain).clamp(0., 6.)
+                }
             } else {
                 10.
             };
-            if side.abs() > 0.75 && distance.abs() < notice {
+            if side.abs() > 0.75 && distance.abs() < notice && !apart {
                 // when braking with a faster car close behind, open the gap
                 // before its nose reaches the outside corner of the bumper.
                 let closing_from_rear = if distance < 0. && spec.production() {
@@ -111,7 +163,7 @@ impl Car {
             let range = if distance < 0. {
                 10.
             } else {
-                (17. + closing * 1.25).min(42.)
+                (17. + closing * 1.25).min(course.sight())
             };
             let clearance = ((0.91
                 - here.curve.abs() * here.speed * here.speed / spec.grip_at(here.speed))
@@ -120,7 +172,7 @@ impl Car {
             let committed = ((side.abs() - 0.9) * 0.8).clamp(0., 1.);
             let weight =
                 clearance.max(committed) * ((range - distance.abs()) / (range - 5.5)).clamp(0., 1.);
-            if weight > lane.abs() && (side.abs() > 1.0 || closing > 0.3) {
+            if weight > lane.abs() && (side.abs() > 1.0 || closing > 0.3) && !apart {
                 let pass = if side.abs() > 0.5 {
                     side.signum()
                 } else if other.offset > 0. {
@@ -141,7 +193,7 @@ impl Car {
                 0.
             };
             let behind = distance > spec.half_length
-                && gap.abs() < 2. * spec.half_width + 0.9 + 3. * approach;
+                && (apart || gap.abs() < 2. * spec.half_width + 0.9 + 3. * approach);
             if distance > 0. && (side.abs() < 2.65 || behind) {
                 // leave time to scrub off 1.5 m/s of closing speed even
                 // when the car has little downforce to help it brake.
@@ -171,6 +223,24 @@ impl Car {
         let width = 1. - lane.abs().max(traffic) * 0.45;
         let mut offset = here.offset * width + lane * 1.95;
         let mut heading = math::atan2(slope * width, length);
+        speed *= 1. - care;
+        if let Some((aim, near)) = around {
+            offset += (aim - offset) * near;
+            heading *= 1. - near;
+        }
+        if care > 0. {
+            // a late turn back to the line overshoots it, so keep more room to both walls there.
+            let spare = if around.is_some() { 0.45 } else { 1. };
+            for place in [road, course.at(self.s + 0.5 * v)] {
+                let room = |wall: f32| wall - spec.half_width - spare;
+                offset = offset.clamp(-room(place.left.wall), room(place.right.wall));
+            }
+        }
+        if watchful && left > right {
+            // cars come up on both sides and want more room than there is: stay in the middle between them.
+            left = 0.5 * (left + right);
+            right = left;
+        }
         let alongside = left <= right && (left.is_finite() || right.is_finite());
         if alongside {
             // the racing line can cross an occupied lane even when the target
@@ -196,7 +266,13 @@ impl Car {
         // curvature feedforward, leaving feedback to correct the tracking error.
         // close a large gap at a shallow angle. a sudden swerve would need more
         // grip to straighten up again than the corner leaves.
-        let reach = if alongside { 0.2 } else { 0.06 };
+        let reach = if around.is_some() {
+            (3. / v.max(1.)).min(0.3)
+        } else if alongside {
+            0.2
+        } else {
+            0.06
+        };
         let error = (offset - self.offset).clamp(-reach * horizon, reach * horizon);
         let angle = wrap(heading - self.relative - slip);
         // the solo line can unwind while an outside car is still beside

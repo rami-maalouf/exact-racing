@@ -6,6 +6,8 @@ T.ShaderChunk.turf = `
   uniform sampler2D lawn;
   #ifdef AURELIA
     vec3 meadow(vec2 p) { return vec3(.3, .38, .09); }
+  #elif defined(VEGAS)
+    vec3 meadow(vec2 p) { return vec3(.3, .26, .2); }
   #else
     uniform sampler2D near;
     uniform vec4 nearBox;

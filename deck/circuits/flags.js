@@ -10,7 +10,7 @@ import { advisories } from "./marshalling.js";
 // uv says which part of the cloth a point is. x runs from the pole to the loose edge, and y from the lower to the
 // upper edge. y also carries twice the number of the design, and x twice the height above the ground in metres, or
 // twice the number of the marshal.
-const designs = { belgium: 0, austria: 1, holland: 2, cloth: 3, stick: 4 };
+const designs = { belgium: 0, austria: 1, holland: 2, cloth: 3, stick: 4, britain: 5, america: 6, texas: 7 };
 const most = 48,
   finish = 3;
 
@@ -32,7 +32,7 @@ const vertexShader = `
     float design = floor(uv.y * .5), number = floor(uv.x * .5);
     float end = uv.x - 2. * number, up = uv.y - 2. * design;
     place = position;
-    if (design < 2.5) {
+    if (design < 2.5 || design > 4.5) {
       vec2 along = vec2(.776, .631), across = vec2(-.631, .776);
       // a passing car pulls at the cloth as well.
       float push = length(breeze * gust(place.xz) + .1 * wake(place.xz, 220.)) * 2.3;
@@ -70,10 +70,42 @@ const fragmentShader = `
   #include <light>
   varying vec4 cloth;
   varying vec3 place, face;
+  // two crosses over one another, the red one of saint patrick turned like a pinwheel.
+  vec3 jack(vec2 uv) {
+    vec2 p = (uv - .5) * vec2(1.23, 1.);
+    float soft = max(fwidth(p.y), .004), slope = .813;
+    float one = (p.y - slope * p.x) * .776, two = (p.y + slope * p.x) * .776, turn = p.x * p.y > 0. ? one : two;
+    float diagonal = min(abs(one), abs(two)), upright = min(abs(p.x), abs(p.y));
+    float way = p.x > 0. ? -1. : 1.;
+    #define under(d, r) (1. - smoothstep((r) - soft, (r) + soft, d))
+    vec3 c = mix(vec3(.012, .03, .2), vec3(.8, .8, .76), under(diagonal, .1));
+    c = mix(c, vec3(.6, .012, .03), under(abs(turn - way * .033), .033));
+    c = mix(c, vec3(.8, .8, .76), under(upright, .167));
+    return mix(c, vec3(.6, .012, .03), under(upright, .1));
+  }
+  // more than nothing inside a star of five points that reaches so far from its middle.
+  float star(vec2 p, float reach) {
+    float turn = mod(atan(p.x, p.y) + .6283, 1.2566) - .6283;
+    p = length(p) * vec2(sin(abs(turn)), cos(turn)) - vec2(0., reach);
+    return (p.x * -.691 - p.y * .2245) / .7266;
+  }
+  // thirteen stripes with fifty stars in the corner, or the one star beside white and red.
+  vec3 states(vec2 uv, bool lone) {
+    vec3 red = vec3(.45, .012, .03), white = vec3(.8, .8, .76), blue = vec3(.012, .02, .11);
+    float soft = max(fwidth(uv.y), .003);
+    if (lone) return uv.x < .333 ? mix(blue, white, smoothstep(-soft, soft, star((uv - vec2(.1667, .5)) * vec2(1.443, 1.), .19))) : uv.y > .5 ? white : red;
+    vec3 c = mix(mod(floor(uv.y * 13.), 2.) < .5 ? red : white, .55 * red + .45 * white, smoothstep(.03, .09, soft));
+    if (uv.x > .4 || uv.y < .4615) return c;
+    vec2 at = vec2(uv.x * 30., (uv.y - .4615) * 18.57), cell = floor(at + .5), off = (at - cell) * vec2(.0481, .0539);
+    bool row = cell.x > .5 && cell.x < 11.5 && cell.y > .5 && cell.y < 9.5 && mod(cell.x + cell.y, 2.) < .5;
+    return mix(blue, white, mix(row ? smoothstep(-soft, soft, star(off, .031)) : 0., .16, smoothstep(.006, .02, soft)));
+  }
   void main() {
     vec3 red = vec3(.62, .012, .025), white = vec3(.8, .8, .76), black = vec3(.018), yellow = vec3(.86, .5, .008);
     float design = floor(cloth.z + .5);
     vec3 paint = cloth.y > .666 ? red : cloth.y > .333 ? white : design > 1.5 ? vec3(.015, .06, .27) : red;
+    if (design > 4.5 && design < 5.5) paint = jack(cloth.xy);
+    if (design > 5.5 && design < 7.5) paint = states(cloth.xy, design > 6.5);
     if (design < .5) paint = cloth.x < .333 ? black : cloth.x < .667 ? yellow : red;
     if (design > 8.5) paint = design < 9.5 ? vec3(.5) : design < 11.5 ? vec3(.01, .36, .06) : yellow;
     if (design > 12.5) {
@@ -100,16 +132,16 @@ export function flags(ctx) {
     news = [],
     clock = 0;
 
-  // a flag on a pole. on a roof nothing takes its sun away.
-  function hoist(p, height, size, design, roof = false) {
-    beam(local(p, 0, -0.18), local(p, 0, height), 0.066, 0xb1b4b7, true, 425);
+  // a flag on a pole. on a roof nothing takes its sun away. a very large one can be seen from farther away.
+  function hoist(p, height, size, design, roof = false, range = 425) {
+    beam(local(p, 0, -0.18), local(p, 0, height), Math.max(0.066, height / 130), 0xb1b4b7, true, range);
     const point = (u, v) => new T.Vector3(p.x + size * 1.12 * u, p.y + height - 0.06 + (v - 1) * size, p.z + size * 0.91 * u);
     // ten strips, so that the cloth can fold.
     for (let k = 0; k < 10; k++) {
       const a = k / 10,
         b = (k + 1) / 10,
         above = roof ? 0 : Math.round(height - size / 2);
-      quad(cloth, point(a, 0), point(b, 0), point(b, 1), point(a, 1), a + 2 * above, 2 * designs[design], 0.1, 1, 425);
+      quad(cloth, point(a, 0), point(b, 0), point(b, 1), point(a, 1), a + 2 * above, 2 * designs[design], 0.1, 1, range);
     }
   }
 

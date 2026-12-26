@@ -200,7 +200,8 @@ const lights = `
   // the direct light has crossed the clouds already.
   cloud = directLight.color.r / directionalLight.color.r;
   float solar = seen * cloud;
-  irradiance *= open;
+  vec3 roomy = skyReach(vAirWorld);
+  irradiance *= open * roomy;
   // the sun outshines a glowing brake.
   totalEmissiveRadiance += glow * (1. - .7 * solar);
   vec3 look = inverseTransformDirection(reflect(-geometryViewDir, normalize(geometryNormal + bent)), viewMatrix);
@@ -215,10 +216,10 @@ const lights = `
       reflectedLight.directDiffuse *= 0.;
       reflectedLight.directSpecular *= 0.;
       irradiance *= 0.;
-      totalEmissiveRadiance = within(vPanel, normalize(vEye), solar, aim, tint);
+      totalEmissiveRadiance = roomy * within(vPanel, normalize(vEye), solar, aim, tint);
     }
   #endif
-  vec3 mirror = tint * about(aim.xyz, aim.w, solar);
+  vec3 mirror = roomy * tint * about(aim.xyz, aim.w, solar);
   if (covered) totalEmissiveRadiance += mirror;
   else radiance += mirror;
   #ifdef USE_CLEARCOAT

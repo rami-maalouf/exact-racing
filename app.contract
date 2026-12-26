@@ -5,6 +5,7 @@ component ExactRacing
   state again = false
   state playing = false
   state circuit = "aurelia"
+  state road = ""
   state trial = false
   state formula = false
   state vehicle = "gt3"
@@ -20,6 +21,9 @@ component ExactRacing
 
   action choose(venue: string)
     circuit = venue
+
+  action lay(file: string)
+    road = file
 
   action start(openWheel: bool, solo: bool, demo: bool)
     formula = openWheel
@@ -65,6 +69,7 @@ component ExactRacing
     main width="100%" height="100%"
       input testId="selected-car" value=vehicle input=selectCar display="none"
       input testId="analog" value=analog input=setAnalog display="none"
+      input testId="road" value=road input=lay display="none"
       row display="none"
         button testId="venue-aurelia" press=choose("aurelia")
           text "Costa Aurelia"
@@ -72,6 +77,20 @@ component ExactRacing
           text "Spa-Francorchamps"
         button testId="venue-spielberg" press=choose("spielberg")
           text "Red Bull Ring"
+        button testId="venue-vegas" press=choose("vegas")
+          text "Las Vegas"
+        button testId="venue-monaco" press=choose("monaco")
+          text "Monaco"
+        button testId="venue-silverstone" press=choose("silverstone")
+          text "Silverstone"
+        button testId="venue-suzuka" press=choose("suzuka")
+          text "Suzuka"
+        button testId="venue-interlagos" press=choose("interlagos")
+          text "Interlagos"
+        button testId="venue-austin" press=choose("austin")
+          text "Austin"
+        button testId="venue-montreal" press=choose("montreal")
+          text "Montreal"
         button testId="start-gt" press=start(false, false, false)
           text "Race GT"
         button testId="start-formula" press=start(true, false, false)
@@ -100,5 +119,5 @@ component ExactRacing
           text "Toggle reverse"
         button testId="recover" press=recover
           text "Recover car"
-      canvas surface=world(restart=again, playing=playing, circuit=circuit, trial=trial, formula=formula, vehicle=vehicle, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, playing=playing, circuit=circuit, road=road, trial=trial, formula=formula, vehicle=vehicle, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
         text hud.frame testId="race-state" aria-hidden=true font-size=0

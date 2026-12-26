@@ -9,7 +9,7 @@ Half grey is the usual tone of that lap. The lap is folded into rows of 1360 m w
 road and four across. The road shader in deck/circuits/road.js reads it back. Costa Aurelia is not a real place, so its
 cars wear the road where the shortest bends and the braking zones are.
 
-uv run tools/tarmac.py <folder for the photographs>
+uv run tools/tarmac.py <folder for the photographs> [spa spielberg silverstone ... aurelia]
 """
 
 import json
@@ -43,6 +43,36 @@ PLACES = {
         "scale": 0.680858929325,
         "move": (-1127245.709241, 4068031.513417),
         "shade": [],
+    },
+    # web mercator stretches this place a little more to the north than to the east. shade: gantries, bridges and the pit building.
+    "suzuka": {
+        "frame": ((1.217574, 0.000025, 15199409.138), (-0.000103, 1.223109, -4142839.137)),
+        "shade": [(36, 46), (212, 252), (302, 326), (336, 374), (3380, 3390), (4407, 4417), (4521, 4531), (5334, 5352), (5752, 5772)],
+        # the range that tarmac can have. in the deep shade of the pit building and of trees it is darker.
+        "tone": (0.5, 1.7),
+    },
+    # the frame of tools/survey.py. tone is the range that tarmac can have: deep shade is darker, a kerb or paint is brighter.
+    "interlagos": {
+        "turn": 0,
+        "scale": 1.0011925,
+        "move": (-327059.822676, 7386395.354746),
+        "shade": [(321, 333)],
+        "tone": (0.45, 1.6),
+    },
+    # the frame of tools/survey.py. the picture has a hole at turn eleven.
+    "austin": {
+        "turn": 0,
+        "scale": 1.0022332,
+        "move": (-632190.600433, 3341805.442210),
+        "shade": [(2560, 2660)],
+    },
+    # two weeks after the race of 2018, with leaves on the trees. the new tarmac of the hairpin has a tone of 0.38.
+    "montreal": {
+        "turn": 0,
+        "scale": 0.9998431,
+        "move": (-302977.710489, 5039228.460466),
+        "shade": [],
+        "tone": (0.3, 1.5),
     },
 }
 
@@ -78,8 +108,49 @@ def austria(low, high):
     return places, lambda at: fetch(f"{url}/{level}/{round((at[1] + world) / side)}/{round((at[0] + world) / side)}.jpeg"), 256, side / 256, a * side - world
 
 
+def japan(low, high):
+    """the open picture of the national survey in web mercator tiles, about 0.5 m."""
+    world, level = 20037508.342789244, 18
+    side = 2 * world / 2**level
+    a, b = (np.floor((v + world) / side).astype(int) for v in (low, high))
+    tiles = [(x, y) for x in range(a[0], b[0] + 1) for y in range(a[1], b[1] + 1)]
+    url = "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto"
+    places = [(x * side - world, y * side - world) for x, y in tiles]
+    return places, lambda at: fetch(f"{url}/{level}/{round((at[0] + world) / side)}/{round((at[1] + world) / side)}.jpg"), 256, side / 256, a * side - world
+
+
+def paulo(folder):
+    """the picture of the city of são paulo of 2020 at 0.1 m, cc by-sa 4.0. tools/interlagos/survey.py keeps it."""
+    sheet = np.load(folder / "air-2020.npy", mmap_mode="r")
+    return np.moveaxis(sheet, 0, -1), np.array([326440, -7378480]), 0.1
+
+
+def texas(low, high):
+    """the picture of the state of january 2021 at 0.15 m, cc0."""
+    size, step = 2000, 0.15
+    tiles = [(x, y) for x in np.arange(low[0], high[0], size * step) for y in np.arange(low[1], high[1], size * step)]
+    url = "https://imagery.geographic.texas.gov/server/rest/services/StratMap/StratMap21_NCCIR_CapArea_Brazos_Kerr/ImageServer/exportImage"
+
+    def tile(at):
+        x, y = at
+        box = f"{x},{-y - size * step},{x + size * step},{-y}"
+        return fetch(f"{url}?bbox={box}&bboxSR=26914&imageSR=26914&size={size},{size}&bandIds=0,1,2&format=png&f=image")
+
+    return tiles, tile, size, step, low
+
+
+def quebec(folder):
+    """the picture of the province of june 2018 at 0.2 m, cc by 4.0. tools/montreal/survey.py keeps it as an array."""
+    sheet = np.load(folder / "picture-2018.npy", mmap_mode="r")
+    return np.moveaxis(sheet, 0, -1), np.array([302000, -5042100]), 0.2
+
+
 def photograph(key, low, high, folder):
-    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria}[key](low, high)
+    if key == "interlagos":
+        return paulo(folder)
+    if key == "montreal":
+        return quebec(folder)
+    places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "suzuka": japan, "austin": texas}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():
         at = np.rint((np.array(places) - corner) / step).astype(int)
@@ -120,19 +191,25 @@ def photographed(key, points, folder):
     """the tone of the road along the lap, on a grid of ALONG by ACROSS texels per metre, from the real circuit."""
     place = PLACES[key]
     n = len(points)
-    s = np.arange(n * 2 * ALONG) / ALONG
+    # two metres from one station to the next, or a little more where the lap has an odd length.
+    way = np.diff([[points[k % n][name] for name in "xyz"] for k in range(n + 1)], axis=0)
+    lap = round(float(np.sqrt((way**2).sum(1)).sum()))
+    s = np.arange(lap * ALONG) / ALONG
     i = np.arange(-2, n + 2)
-    at = lambda name: np.interp(s, i * 2, [points[k % n][name] for k in i])
-    h = np.interp(s, np.arange(n + 1) * 2, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
+    at = lambda name: np.interp(s, i * lap / n, [points[k % n][name] for k in i])
+    h = np.interp(s, np.arange(n + 1) * lap / n, np.unwrap([points[k % n]["h"] for k in range(n + 1)]))
     half = at("half")
-    cs, sn = np.cos(place["turn"]), np.sin(place["turn"])
-    real = lambda x, z: np.stack(
-        [
-            (cs * (x - place["move"][0]) + sn * (z - place["move"][1])) / place["scale"],
-            (-sn * (x - place["move"][0]) + cs * (z - place["move"][1])) / place["scale"],
-        ],
-        -1,
-    )
+    if "frame" in place:
+        real = lambda x, z: np.stack([a * x + b * z + c for a, b, c in place["frame"]], -1)
+    else:
+        cs, sn = np.cos(place["turn"]), np.sin(place["turn"])
+        real = lambda x, z: np.stack(
+            [
+                (cs * (x - place["move"][0]) + sn * (z - place["move"][1])) / place["scale"],
+                (-sn * (x - place["move"][0]) + cs * (z - place["move"][1])) / place["scale"],
+            ],
+            -1,
+        )
     road = real(at("x"), at("z"))
     photo, corner, step = photograph(key, road.min(0) - 60, road.max(0) + 60, folder)
 
@@ -155,6 +232,8 @@ def photographed(key, points, folder):
     odd = (light > 1.2 * usual) | (light < 0.7 * usual)
     for a, b in place["shade"]:
         odd[(s > a) & (s < b)] = True
+    dark, bright = np.median(light[inside]) * np.array(place.get("tone", (0, np.inf)))
+    odd |= (light < dark) | (light > bright)
     good = ~maximum_filter(odd, (7, 5), mode=("wrap", "nearest"))
     print(f"{good[inside].mean():.0%} of the road at {key} is visible")
     return fill(light / np.median(light[good & inside]), good)
@@ -208,8 +287,24 @@ if __name__ == "__main__":
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
     survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
+    wanted = sys.argv[2:] or [
+        # a circuit with a tool of its own, as tools/monaco/tarmac.py, is not made here.
+        *(k for k in (track["key"] for track in survey) if not (ROOT / f"tools/{k}/tarmac.py").exists()),
+        "aurelia",
+    ]
     for track in survey:
-        save(track["key"], photographed(track["key"], track["points"], folder))
+        if track["key"] not in wanted:
+            continue
+        if track["key"] in PLACES:
+            save(track["key"], photographed(track["key"], track["points"], folder))
+            continue
+        # no open photograph shows the road of today: silverstone got a new surface after the laser survey of 2019.
+        code = f"""import {{ lines }} from "./deck/survey/apex/{track["key"]}.js";
+          const paths = Object.values(lines).filter(Array.isArray);
+          await Bun.write(Bun.stdout, JSON.stringify(paths[0].map((_, i) => paths.reduce((sum, p) => sum + p[i], 0) / paths.length)))"""
+        line = json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
+        save(track["key"], driven([{**p, "line": v} for p, v in zip(track["points"], line)]))
     code = """import { track } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js";
       await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
-    save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))
+    if "aurelia" in wanted:
+        save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))

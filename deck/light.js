@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { skies } from "./sky.js";
+import { lampLight } from "./night.js";
 
 // one hour of one day for each circuit. light is linear, and one is a white
 // matte surface that faces the sun. distances are in metres. the haze takes
@@ -40,11 +41,99 @@ const hours = {
     exposure: 1.2,
     usual: -2.05,
   },
+  // ten at night in november. the lamps stand high beside the road, white and a little cold. a mast stands every pitch
+  // metres. fall is how far behind the wall a third of the light is left, and stray is what gets everywhere.
+  vegas: {
+    bearing: 200,
+    height: 58,
+    sunlight: [0.86, 0.88, 0.9],
+    haze: [0.00009, 0.0001, 0.00012],
+    floor: 600,
+    depth: 500,
+    exposure: 1.1,
+    usual: -2.4,
+    lamps: { pitch: 42, fall: 12, stray: 0.05 },
+  },
+  // eleven in the morning in late may. the sun stands over the sea, so the harbour glitters and the fronts of the town
+  // are bright.
+  monaco: {
+    bearing: 113,
+    height: 50,
+    sunlight: [1.1, 1.01, 0.88],
+    haze: [0.00007, 0.0001, 0.00014],
+    floor: 0,
+    depth: 900,
+    exposure: 1,
+    usual: -2.2,
+  },
+  // the end of qualifying on a saturday in july. the sun is at the back of the cars out of the last corner and lights
+  // the front of the pit building, and rain has washed the air.
+  silverstone: {
+    bearing: 257,
+    height: 39,
+    sunlight: [1.1, 0.98, 0.82],
+    haze: [0.00009, 0.00012, 0.00017],
+    floor: 140,
+    depth: 500,
+    exposure: 1.08,
+    usual: -2.3,
+  },
+  // half an hour into the race on a clear sunday at the end of march. the sun stands to the right of the grid, and the
+  // air of spring lies over the hills.
+  suzuka: {
+    bearing: 236,
+    height: 43,
+    sunlight: [1.09, 0.99, 0.85],
+    haze: [0.0001, 0.00013, 0.00018],
+    floor: 17,
+    depth: 500,
+    exposure: 1.05,
+    usual: -2.28,
+  },
+  // half past three on the day of the race of 2026. the sun stands in the west, beside the driver on the climb to
+  // the line, and the air over the big city is never quite clear.
+  interlagos: {
+    bearing: 266.8,
+    height: 38,
+    sunlight: [1.11, 0.99, 0.82],
+    haze: [0.00009, 0.00012, 0.00016],
+    floor: 740,
+    depth: 900,
+    exposure: 1.1,
+    usual: -2.27,
+  },
+  // twenty past four on the sunday of the race, some laps before the flag. the sun stands to the right of the climb to
+  // turn one and ahead on the back straight, and the dry air lets the eye go to the horizon.
+  austin: {
+    bearing: 233.5,
+    height: 28.3,
+    sunlight: [1.13, 0.985, 0.79],
+    haze: [0.00006, 0.000085, 0.00012],
+    floor: 150,
+    depth: 700,
+    exposure: 1.12,
+    usual: -2.3,
+  },
+  // the flag falls at almost half past five on the sunday of the race. the sun stands over the city in the west. it lights
+  // the pits and the trees along the basin, and the air over the river is clear.
+  montreal: {
+    bearing: 271,
+    height: 29,
+    sunlight: [1.14, 0.985, 0.78],
+    haze: [0.00007, 0.0001, 0.00014],
+    floor: 0,
+    depth: 800,
+    exposure: 1.12,
+    usual: -2.3,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the
 // circuit projects its shadows along it.
 export const sun = new T.Vector3();
+
+// the middle of a bridge, how far it reaches, and the height from which a point lies on it. most circuits have none.
+const flat = new T.Vector4(0, 0, 0, 1e6);
 
 // every material of the world reads these same objects, so a new hour reaches
 // all of them at once.
@@ -53,7 +142,10 @@ export const light = {
   sunlight: { value: new T.Vector3() },
   sunShade: { value: null },
   sunAtlas: { value: new T.Vector4() },
+  sunBridge: { value: flat.clone() },
   skyPart: { value: new T.Vector2() },
+  // one where the road goes under a roof. only there a car asks how much of the sky it sees.
+  underRoof: { value: 0 },
   skySoft: { value: null },
   skyPicture: { value: null },
   // what the sun adds to the sky far around it, and close to its disc.
@@ -68,6 +160,8 @@ export const light = {
   // how far the clouds have turned, and how far their shadows have gone.
   skyTurn: { value: new T.Vector4(1, 0, 0, 0) },
   cloudCover: { value: null },
+  // one over the size of a tile of clouds, and how much of the sun they take. at night the picture holds the lamps.
+  cloudTile: { value: new T.Vector3() },
   // from the frame of the scene to the world. only the seat of the driver has its own.
   lightFrame: { value: new T.Matrix3() },
   airHaze: { value: new T.Vector3() },
@@ -86,8 +180,10 @@ T.ShaderChunk.light = `
   uniform vec3 sun, sunlight, skyAbove, skyGlow, skyFlare, airHaze, airCool, airWarm;
   uniform samplerCube skySoft;
   uniform sampler2D skyPicture, cloudCover, sunShade;
-  uniform vec4 sunAtlas, skyTurn, airLayer;
+  uniform vec4 sunAtlas, sunBridge, skyTurn, airLayer;
   uniform vec2 skyPart;
+  uniform vec3 cloudTile;
+  uniform float underRoof;
   uniform mat3 skyShapeA, skyShapeB, skyShapeC, lightFrame;
   #ifdef gl_FragDepthEXT
     uniform float lodShift;
@@ -113,16 +209,24 @@ T.ShaderChunk.light = `
   }
 
   // the share of the sun that the clouds let through.
-  float cloudReach(vec3 world) { return 1. - .7 * texture2D(cloudCover, world.xz / 2048. + skyTurn.zw).r; }
+  float cloudReach(vec3 world) { return 1. - cloudTile.z * texture2D(cloudCover, world.xz * cloudTile.xy + skyTurn.zw).r; }
 
   // the share of the sun, and of the open sky, that gets past the trees and the stands.
   // the picture has one number for both: the sky fills its lower part, and the sun the rest.
   vec2 reach(vec3 world, float cloud) {
     float all = texture2D(sunShade, (world.xz - sunAtlas.xy) * sunAtlas.zw).r;
+    // the picture knows the ground below a bridge. what lies on the bridge has the open sky.
+    if (world.y > sunBridge.w && distance(world.xz, sunBridge.xy) < sunBridge.z) all = 1.;
     all *= all;
     return vec2(max(0., all - skyPart.x) / (1. - skyPart.x) * cloud, 1. - max(0., skyPart.x - all) * skyPart.y);
   }
   vec2 reach(vec3 world) { return reach(world, cloudReach(world)); }
+  // the light of the sky at a car. under a roof it is the light of lamps, which is warmer.
+  vec3 skyReach(vec3 world) {
+    if (underRoof < .5) return vec3(1.);
+    float open = reach(world, 1.).y;
+    return open * mix(vec3(1.35, 1., .66), vec3(1.), smoothstep(.45, .9, open));
+  }
   // the share of the sun that gets past the trees and the stands, for a point above the ground.
   float shadeReach(vec3 world, float height) { return reach(world - sun * (height / sun.y), 1.).x; }
   // the share of the sun that reaches a point on the ground, or a point that
@@ -269,9 +373,13 @@ function cover() {
   return tile;
 }
 
+const clouds = { map: cover(), scale: [1 / 2048, 1 / 2048], take: 0.7 };
+// what stands between the light and the ground: clouds that drift, or the lamps of a circuit at night.
+let above = clouds;
+
 // set the hour before the circuit is built.
 export function daylight(scene, key, texture) {
-  const { bearing, height, sunlight, haze, floor, depth, exposure, usual } = hours[key];
+  const { bearing, height, sunlight, haze, floor, depth, exposure, usual, lamps } = hours[key];
   const { air, warm, glow, shape, soft } = skies[key];
   const { degToRad } = T.MathUtils;
   sun.setFromSphericalCoords(1, degToRad(90 - height), degToRad(180 - bearing));
@@ -291,7 +399,11 @@ export function daylight(scene, key, texture) {
   light.skySoft.value?.dispose();
   light.skySoft.value = softSky(soft);
   light.skyPicture.value = texture("sky-" + key);
-  light.cloudCover.value ??= cover();
+  if (above !== clouds) above.map.dispose();
+  above = lamps ? { ...lampLight(key, lamps), take: 1 } : clouds;
+  light.cloudCover.value = above.map;
+  light.cloudTile.value.set(...above.scale, above.take);
+  moveSky(0);
 
   // the sky on a matte surface, as nine numbers for each colour. the shader
   // gets them with their constants already in place.
@@ -352,11 +464,13 @@ export function daylight(scene, key, texture) {
 export function moveSky(seconds) {
   const turn = 0.1 * Math.sin(seconds / 190),
     way = (seconds * 8) / 2048;
-  light.skyTurn.value.set(Math.cos(turn), Math.sin(turn), (-0.9 * way) % 1, (0.44 * way) % 1);
+  light.skyTurn.value.set(Math.cos(turn), Math.sin(turn), ...(above.corner ?? [(-0.9 * way) % 1, (0.44 * way) % 1]));
 }
 
 // the circuit's own picture of where the sun reaches the ground.
-export function bindShade({ shade, atlas }) {
+export function bindShade({ shade, atlas, tunnel, bridge = flat }) {
+  light.underRoof.value = tunnel ? 1 : 0;
   light.sunShade.value = shade;
   light.sunAtlas.value.copy(atlas);
+  light.sunBridge.value.copy(bridge);
 }

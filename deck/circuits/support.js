@@ -11,7 +11,7 @@ const teams = [white, 0x17476c, 0x8c1321, 0x37393d, 0xe98323, 0xa9b1b8, 0x202531
 
 // rolling-stock and workshop positions use the adjacent service yard height.
 // the trucks share the scenery's instanced meshes and never enter the race.
-function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
+export function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
   const { block, clear, random } = ctx;
   const p = { x, z, h, y: 0 };
   clear(p, spacing * count, 23);
@@ -32,7 +32,26 @@ function transport(ctx, ground, x, z, h, count, spacing = 4.5) {
   }
 }
 
-function hall(ctx, ground, x, z, h, length, depth, height) {
+// a row of parked cars, side by side like the lorries above.
+export function parkedRow(ctx, ground, x, z, h, count, full, spacing = 2.65) {
+  const { block, random } = ctx;
+  const paints = [0xe1e3e2, 0xd4d7d8, 0xb8bcbf, 0x7b8186, 0x3a4044, 0x1c1f22, 0x24406e, 0x8e1d22];
+  const p = { x, z, h, y: 0 };
+  for (let i = 0; i < count; i++) {
+    if (random() > full) continue;
+    const q = { ...local(p, (i - (count - 1) / 2) * spacing, 0, random() * 0.6 - 0.3), h };
+    q.y = ground(q.x, q.z);
+    // every sixth one is a van. the glass runs around the cabin.
+    const van = random() < 0.16,
+      color = paints[Math.floor(random() * paints.length)];
+    block(q, 0, 0, 0.08, 1.66, 0.3, 3.7, black, 0, 420);
+    block(q, 0, 0, 0.3, 1.78, 0.62, 4.3, color, 0, 420);
+    block(q, 0, -0.25, 0.9, 1.6, van ? 0.75 : 0.42, van ? 3.6 : 2.4, 0x1d262c, 0, 420);
+    block(q, 0, -0.3, van ? 1.62 : 1.31, 1.5, 0.08, van ? 3.5 : 1.7, color, 0, 420);
+  }
+}
+
+export function hall(ctx, ground, x, z, h, length, depth, height) {
   const { block, clear, facade, glass } = ctx;
   const p = { x, z, y: ground(x, z), h };
   clear(p, depth + 2, length + 2);
@@ -47,6 +66,35 @@ function hall(ctx, ground, x, z, h, length, depth, height) {
       block(p, edge, j, height + 0.48, 3.6, 0.4, 1.3, alloy);
     }
   }
+}
+
+const spot = (x, z) => Math.floor(x / 5) * 4096 + Math.floor(z / 5);
+// the ground between the barriers and a little more.
+export function course(track) {
+  const cells = new Set();
+  for (const p of track.points)
+    for (let d = -p.left.wall - 9; d < p.right.wall + 9; d += 2.5) {
+      const { x, z } = local(p, d);
+      cells.add(spot(x, z));
+    }
+  return cells;
+}
+
+// cars of the people who came. a park is full to its rim, with ways between the rows.
+export function parked(ctx, ground, road, [x, z, h, length, depth], share) {
+  const { block, random, built } = ctx;
+  const paints = [0xd9dbdb, 0x1c1f22, 0x7b8186, 0x9b1e22, 0x24406e, 0x3a4044, 0xb8bcbf, 0x53646b];
+  const p = { x, z, h, y: 0 };
+  for (let side = 3 - depth / 2; side < depth / 2 - 2; side += 7.6)
+    for (let a = 2 - length / 2; a < length / 2 - 1; a += 2.7) {
+      if (random() > share) continue;
+      const q = { ...local(p, side, 0, a), h };
+      if (built(q.x, q.z) || road.has(spot(q.x, q.z))) continue;
+      q.y = ground(q.x, q.z);
+      const van = random() < 0.12;
+      block(q, 0, 0, 0.25, 4.3, van ? 1.5 : 0.62, 1.78, paints[Math.floor(random() * paints.length)], 0, 360);
+      block(q, 0.2, 0, van ? 1.75 : 0.87, van ? 3.9 : 2.3, 0.5, 1.6, van ? 0xe0e2e0 : 0x20272d, 0, 360);
+    }
 }
 
 function marshalPost(ctx, ground, s, boards, slot) {
@@ -98,7 +146,7 @@ function marshalPost(ctx, ground, s, boards, slot) {
 
 // a low frequency update is enough for the spectator screens. share the
 // texture across both sides of the circuit and leave the rest of the scene static.
-function screens(ctx, ground, sites) {
+export function screens(ctx, ground, sites) {
   const { track, block, clear, sign, beam } = ctx;
   const map = panel(512, 288, () => {});
   const screen = new T.MeshBasicMaterial({ map, side: T.DoubleSide });
@@ -115,15 +163,16 @@ function screens(ctx, ground, sites) {
   });
   outline.closePath();
 
-  for (const [x, z, h] of sites) {
-    const p = { x, z, y: ground(x, z), h };
-    clear(p, 16, 7);
+  // a screen stands on the ground, or at this height on a building. it is as large as its last number says.
+  for (const [x, z, h, y = ground(x, z), k = 1] of sites) {
+    const p = { x, z, y, h };
+    clear(p, 16 * k, 7 * k);
     for (const i of [-1, 1]) {
-      block(p, 5.98 * i, 0, -4, 0.83, 17, 0.83, steel);
-      beam(local(p, 5.98 * i, 0, 4.2), local(p, 5.98 * i, 9.1, 0), 0.34, alloy);
+      block(p, 5.98 * i * k, 0, -4 * k, 0.83 * k, 17 * k, 0.83 * k, steel);
+      beam(local(p, 5.98 * i * k, 0, 4.2 * k), local(p, 5.98 * i * k, 9.1 * k, 0), 0.34 * k, alloy);
     }
-    block(p, 0, 0, 5.2, 15.5, 8.94, 0.92, black);
-    sign(p, 0, -0.475, 5.45, 15, 8.4375, screen);
+    block(p, 0, 0, 5.2 * k, 15.5 * k, 8.94 * k, 0.92 * k, black);
+    sign(p, 0, -0.475 * k, 5.45 * k, 15 * k, 8.4375 * k, screen);
   }
   let last;
   return (state) => {
@@ -163,8 +212,25 @@ function screens(ctx, ground, sites) {
   };
 }
 
+// the posts of the marshals: how far along the lap, less than nothing on the left, and the number.
+export function marshalPosts(ctx, ground, posts) {
+  const map = panel(1024, 384, (c) => {
+    c.fillStyle = "#eee9df";
+    c.fillRect(0, 0, 1024, 384);
+    c.fillStyle = "#141e26";
+    c.font = "900 35px Archivo,Arial";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    posts.forEach(([, number], i) =>
+      c.fillText("M" + number, (i % 8) * 128 + 64, Math.floor(i / 8) * 48 + 26, 118),
+    );
+  });
+  const boards = board({ map });
+  posts.forEach(([s], i) => marshalPost(ctx, ground, s, boards, i));
+}
+
 export function support(ctx, ground) {
-  // approximate post locations from the event diagrams. the sign encodes side.
+  // approximate post locations from the event diagrams.
   const posts = ctx.spa
     ? [
         [-292, "19C"],
@@ -234,19 +300,7 @@ export function support(ctx, ground) {
         [4114, 26],
         [-4202, 27],
       ];
-  const map = panel(1024, 384, (c) => {
-    c.fillStyle = "#eee9df";
-    c.fillRect(0, 0, 1024, 384);
-    c.fillStyle = "#141e26";
-    c.font = "900 35px Archivo,Arial";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    posts.forEach(([, number], i) =>
-      c.fillText("M" + number, (i % 8) * 128 + 64, Math.floor(i / 8) * 48 + 26, 118),
-    );
-  });
-  const boards = board({ map });
-  posts.forEach(([s], i) => marshalPost(ctx, ground, s, boards, i));
+  marshalPosts(ctx, ground, posts);
   if (ctx.spa) {
     transport(ctx, ground, -20, -168, 1.03, 19);
     transport(ctx, ground, 49, -82, 1.03, 14);

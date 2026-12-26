@@ -10,7 +10,7 @@ async function load(name) {
   return answer;
 }
 
-async function shape(key) {
+export async function shape(key) {
   const { body } = await load(key + "-land.bin");
   const plain = new Response(body.pipeThrough(new DecompressionStream("gzip")));
   return read(new Uint8Array(await plain.arrayBuffer()));
@@ -25,7 +25,7 @@ export function read(bytes) {
   return head;
 }
 
-async function picture(name) {
+export async function picture(name) {
   const plain = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
   const image = await createImageBitmap(await (await load(name)).blob(), plain);
   const map = new T.Texture(image);
@@ -218,6 +218,14 @@ const fragmentShader = `
   #include <turf>
   uniform sampler2D far;
   uniform vec4 farRing;
+  // the hue of pale grass, and how much greyer than a lawn the grass of this season is.
+  uniform vec4 pale;
+  // the two tones of a meadow.
+  #ifdef WINTER
+    #define PATCHES vec3(1.1, 1.03, 1.08), vec3(.92, .97, 1.)
+  #else
+    #define PATCHES vec3(1.17, 1.04, .86), vec3(.83, .96, .9)
+  #endif
   varying vec3 world;
   varying vec3 facing;
   varying float roof;
@@ -240,7 +248,7 @@ const fragmentShader = `
     if (wood < 1.) {
       // some metres of dry grass, then some of clover. on a slope the mower goes along it, there and back.
       float patches = textureLod(lawn, p / 170., level - 1.4).g;
-      vec3 grass = tone * mix(vec3(1.17, 1.04, .86), vec3(.83, .96, .9), smoothstep(.18, .32, patches));
+      vec3 grass = tone * mix(PATCHES, smoothstep(.18, .32, patches));
       // nobody mows a dry meadow. its old grass stands in dark tufts, and between them lies pale straw and bare ground.
       float dry = smoothstep(.95, 1.12, tone.r / tone.g) * (1. - smoothstep(.6, .8, tone.b / tone.g));
       grass *= 1. + (1. - dry) * .08 * sin(world.y * 3.4 + 9. * patches) * smoothstep(.01, .05, 1. - n.y) * (1. - smoothstep(.2, .7, rise));
@@ -250,11 +258,20 @@ const fragmentShader = `
       }
       colour = sward(grass * .52 * blades(p, u, v), world);
       // where the survey is grey the ground is bare. it has one colour for some metres, so stones and tufts break the edge.
-      float grey = tone.b / tone.g;
+      float grey = tone.b / tone.g - pale.a;
       if (grey > .42) {
         float light = dot(tone, vec3(.21, .72, .07)), stones = textureLod(lawn, p / 9.7, max(1., level + 2.7)).g / .514;
-        colour = mix(colour, colour * light * vec3(.94, 1.17, .4) / tone, smoothstep(.42, .55, grey));
-        colour = mix(colour, light * vec3(1.08, 1., .85) * (.24 + .3 * stones), smoothstep(.56, .66, grey + .4 * (stones - 1.)));
+        colour = mix(colour, colour * light * pale.rgb / tone, smoothstep(.42, .55, grey));
+        #ifdef PAVED
+          float worn = textureLod(lawn, p.yx / 61., level).g * 2.;
+          colour = mix(colour, light * vec3(1.02, 1., .97) * (.6 + .2 * stones + .2 * worn), smoothstep(.52, .6, grey) * smoothstep(.93, .97, n.y));
+        #else
+          colour = mix(colour, light * vec3(1.08, 1., .85) * (.24 + .3 * stones), smoothstep(.56, .66, grey + .4 * (stones - 1.)));
+        #endif
+        #ifdef WINTER
+          // tools/land.py gives asphalt more blue than green.
+          colour = mix(colour, light * vec3(.95, 1., 1.06) * (.36 + .12 * stones), smoothstep(.88, .97, tone.b / tone.g));
+        #endif
       }
       colour *= 1. - wood;
     }
@@ -279,7 +296,10 @@ export function layLand(ctx, land) {
       cell: { value: cell },
       far: { value: pictures.far },
       farRing: { value: new T.Vector4(far[0], far[1], far[2], 1 / Math.log(far[3] / far[2])) },
+      pale: { value: new T.Vector4(...(ctx.pale ?? [0.94, 1.17, 0.4, 0])) },
     },
+    // the grass of a winter has other tones. an old airfield is paved where the survey is grey and level, and nothing grows in there.
+    defines: { ...(ctx.winter && { WINTER: 1 }), ...(ctx.track.key === "silverstone" && { PAVED: 1 }) },
     vertexShader,
     fragmentShader,
   });

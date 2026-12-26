@@ -1,6 +1,6 @@
 import * as T from "../three.js";
 import { local } from "./kit.js";
-import { rise, sites, stand, stands, tread } from "./sites.js";
+import { rise as step, sites, stand, stands, tread } from "./sites.js";
 
 const silver = 0xb5b9b9,
   white = 0xdbdcdb,
@@ -10,7 +10,7 @@ const rows = { steel: 0x767e88, blue: 0x265f9b, red: 0x952a27, black: 0x263641 }
 
 function roof(ctx, p, length, depth, level, type) {
   const { block, beam } = ctx;
-  const top = type === "red" ? 0xb92a2d : silver;
+  const top = { red: 0xb92a2d, white }[type] ?? silver;
   const front = 3.5;
   const back = -depth - 1.5;
   const pitch = type === "red" ? 0.094 : 0.045;
@@ -40,13 +40,13 @@ function roof(ctx, p, length, depth, level, type) {
   }
 }
 
-function bleacher(ctx, people, p) {
+export function bleacher(ctx, people, p) {
   // p is the front edge of a level bank, looking into the direction of travel.
   const { block, beam, clear, random } = ctx;
-  const { length, depth, rows: count, first: height, seats: style } = p;
+  const { length, depth, rows: count, first: height, seats: style, rise = step, room = 5.1 } = p;
   const half = length / 2;
   const level = height + count * rise;
-  const top = level + 5.1;
+  const top = level + room;
   const centre = { ...local(p, -depth * 0.5), h: p.h };
   clear(centre, depth + 5, length);
   const darkSeat = 0x333b45;
@@ -65,7 +65,7 @@ function bleacher(ctx, people, p) {
   }
   const incline = -Math.atan(rise / tread);
   const width = depth / Math.cos(incline);
-  block(p, -depth / 2, 0, (height + level) * 0.5 - 0.98, width, 0.49, length + 0.17, 0x767c80, incline, 930);
+  block(p, -depth / 2, 0, (height + level) * 0.5 - 0.98, width, 0.49, length + 0.17, p.below ?? 0x767c80, incline, 930);
   block(p, -depth, 0, level - 0.35, 0.17, 1.61, length, silver);
   block(p, 0.04, 0, height - 0.78, 0.24, 0.68, length, silver);
   for (const y of [0.41, 1.05]) block(p, 0, 0, height + y, 0.065, 0.07, length, iron);

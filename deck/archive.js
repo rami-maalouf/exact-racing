@@ -1,4 +1,5 @@
 import { aids } from "./chassis.js";
+import { courses } from "./grid.js";
 import { vehicle } from "./models.js";
 
 // a length-prefixed summary followed by the original float32 recording.
@@ -14,7 +15,7 @@ export function summary(input) {
   if (
     typeof id !== "string" ||
     !validId.test(id) ||
-    !["aurelia", "spa", "spielberg"].includes(circuit) ||
+    !courses.includes(circuit) ||
     ![formula, trial, assisted, recorded].every((v) => typeof v === "boolean") ||
     !positive(time) || !positive(length)
   ) throw Error("Invalid result");

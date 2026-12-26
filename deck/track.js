@@ -59,13 +59,13 @@ function makeTrack() {
   const n = Math.ceil(length / 2),
     step = length / n;
   let j = 1;
-  const points = Array.from({ length: n }, (_, i) => {
+  const plan = Array.from({ length: n }, (_, i) => {
     const s = i * step;
     while (arc[j].s < s) j++;
     const a = arc[j - 1],
       b = arc[j],
       t = (s - a.s) / (b.s - a.s);
-    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+    return [a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t];
   });
   return course(
     {
@@ -76,20 +76,21 @@ function makeTrack() {
       sectors: [length / 3, (2 * length) / 3],
       corners: [],
     },
-    points,
+    n,
     step,
+    () => plan,
   );
 }
 
 // all side offsets are positive distances measured from the centre.
-function verge(profile, s, half, bend) {
-  const { walls, kerbs, runoff } = profile;
+function verge(profile, s, half, bend, room = 1.7) {
+  const { walls, kerbs, runoff, closest = room } = profile;
   const j = walls.findIndex(([station]) => station > s);
   const [start, a] = walls[j - 1],
     [end, b] = walls[j];
   const f = (s - start) / (end - start);
   // clip the inside of the tightest turns before adjacent normals intersect.
-  const wall = Math.max(half + 1.7, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
+  const wall = Math.max(half + closest, Math.min(a + (b - a) * f, bend > 0 ? 0.8 / bend : Infinity));
   const slab = kerbs.find(([from, to]) => s >= from && s < to);
   const kerb = slab ? (slab[2] ?? 1.25) : 0;
   let rise = slab ? (slab[3] ?? 0.052) : 0;
@@ -110,21 +111,28 @@ function verge(profile, s, half, bend) {
 }
 
 const beach = { wall: 11.9, kerb: 1.3, rise: 0.052, paved: 9.4, gravel: 1, strip: 0 };
-function course(data, points, step) {
-  const n = points.length,
-    length = n * step;
-  const p = (i) => points[(i + n) % n];
-  points.forEach((v, i) => (v.h = Math.atan2(p(i + 2).x - p(i - 2).x, p(i - 2).z - p(i + 2).z)));
-  points.forEach((v, i) => (v.bend = wrap(p(i + 2).h - p(i - 2).h) / (4 * step)));
-  points.forEach((v, i) => {
-    v.y ??= 0;
-    v.bank ??= 0;
-    v.half ??= 7.5;
-    v.grade = data.stations ? (p(i + 2).y - p(i - 2).y) / (4 * step) : 0;
-    v.sag = data.stations ? (p(i + 5).y - 2 * v.y + p(i - 5).y) / (5 * step) ** 2 : 0;
-    v.left = data.left ? verge(data.left, i * step, v.half, -v.bend) : beach;
-    v.right = data.right ? verge(data.right, i * step, v.half, v.bend) : beach;
-  });
+// plan() gives the middle of the road as [east, south], and more(i) what the survey knows about station i beside it.
+function course(data, n, step, plan, more = () => ({})) {
+  const length = n * step;
+  // the garage shows every circuit, but a visitor drives one. so a road is worked out when somebody first asks for it.
+  let points;
+  function road() {
+    if (points) return points;
+    points = plan().map(([x, z], i) => ({ x, z, ...more(i) }));
+    const p = (i) => points[(i + n) % n];
+    points.forEach((v, i) => (v.h = Math.atan2(p(i + 2).x - p(i - 2).x, p(i - 2).z - p(i + 2).z)));
+    points.forEach((v, i) => (v.bend = wrap(p(i + 2).h - p(i - 2).h) / (4 * step)));
+    points.forEach((v, i) => {
+      v.y ??= 0;
+      v.bank ??= 0;
+      v.half ??= 7.5;
+      v.grade = data.stations ? (p(i + 2).y - p(i - 2).y) / (4 * step) : 0;
+      v.sag = data.stations ? (p(i + 5).y - 2 * v.y + p(i - 5).y) / (5 * step) ** 2 : 0;
+      v.left = data.left ? verge(data.left, i * step, v.half, -v.bend, data.room) : beach;
+      v.right = data.right ? verge(data.right, i * step, v.half, v.bend, data.room) : beach;
+    });
+    return points;
+  }
   const side = (a, b, t) => ({
     wall: a.wall + (b.wall - a.wall) * t,
     kerb: a.kerb + (b.kerb - a.kerb) * t,
@@ -137,8 +145,8 @@ function course(data, points, step) {
     const index = (((s % length) + length) % length) / step,
       i = Math.floor(index),
       t = index - i;
-    const a = p(i),
-      b = p(i + 1);
+    const a = road()[i % n],
+      b = road()[(i + 1) % n];
     return {
       x: a.x + (b.x - a.x) * t,
       z: a.z + (b.z - a.z) * t,
@@ -153,8 +161,15 @@ function course(data, points, step) {
       right: side(a.right, b.right, t),
     };
   }
-  const { key, name, country, start, corners, sectors } = data;
-  return { points, at, step, length, key, name, country, start, corners, sectors };
+  // the pits lie to the right of the road, or to the left at -1. concrete stands round the lap of a street circuit.
+  // room is the least space between the road and a barrier, where a circuit has less than the others.
+  const { key, name, country, start, corners, sectors, room, pits = 1, street = false, ease = 0, cut = 1, wide = false } = data;
+  return {
+    get points() {
+      return road();
+    },
+    plan, at, step, length, key, name, country, start, corners, sectors, room, pits, street, ease, cut, wide,
+  };
 }
 
 export const track = makeTrack();
@@ -162,17 +177,11 @@ export const circuits = [
   track,
   ...grandsPrix.map((data) => {
     const values = data.stations,
-      points = [];
-    for (let i = 0; i < values.length; i += 5) {
-      points.push({
-        x: values[i] / 1000,
-        z: values[i + 1] / 1000,
-        y: values[i + 2] / 1000,
-        half: values[i + 3] / 100,
-        bank: values[i + 4] / 10000,
-      });
-    }
-    return course(data, points, 2);
+      n = values.length / 5;
+    const plan = () => Array.from({ length: n }, (_, i) => [values[i * 5] / 1000, values[i * 5 + 1] / 1000]);
+    const more = (i) => ({ y: values[i * 5 + 2] / 1000, half: values[i * 5 + 3] / 100, bank: values[i * 5 + 4] / 10000 });
+    // an odd official length needs a step beside two metres.
+    return course(data, n, data.length ? data.length / n : 2, plan, more);
   }),
 ];
 
