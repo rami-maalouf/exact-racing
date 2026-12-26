@@ -1,5 +1,5 @@
 <h1 align="center">Exact Racing</h1>
-<p align="center">A free, open-source racing game in your browser. Ten circuits, nine of them measured from real survey data.</p>
+<p align="center">A free, open-source racing game in your browser. Twelve circuits, eleven of them measured from real survey data.</p>
 <p align="center">
   <strong><a href="https://race.opencitystreets.com/">Race&nbsp;now</a></strong> ·
   <a href="#pick-a-circuit">Pick&nbsp;a&nbsp;circuit</a> ·
@@ -34,6 +34,10 @@ Select a picture to open that circuit. All of them run in their racing direction
   <tr>
     <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=austin"><img src="docs/circuits/austin.webp" alt="The start straight of Austin with the climb to Turn 1 ahead"><br><strong>Austin</strong></a> · 5.513 km<br>Climb to Turn 1, which you cannot see before you brake, and use the whole width of the road.</td>
     <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=montreal"><img src="docs/circuits/montreal.webp" alt="The pit building of Montreal at the end of the lap"><br><strong>Montreal</strong></a> · 4.361 km<br>Brake late from the long straight into the last chicane and leave room for the wall at its exit.</td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=monza"><img src="docs/circuits/monza.webp" alt="Four road cars at the bridge of the old oval, between the trees of the park"><br><strong>Monza</strong></a> · 5.793 km<br>Stay flat out between the old trees, then brake from top speed for the two chicanes.</td>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=miami"><img src="docs/circuits/miami.webp" alt="The full stand of the last corners, with the masts of the stadium behind it"><br><strong>Miami</strong></a> · 5.412 km<br>Creep through the chicane below the motorway, then hold the throttle down the long straight.</td>
   </tr>
   <tr>
     <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=spielberg"><img src="docs/circuits/spielberg.webp" alt="The green hills of Styria behind the start of the climb to Turn 3"><br><strong>Red Bull Ring</strong></a> · 4.326 km<br>Brake uphill for Turn 3 and compare the downhill stop into Turn 4.</td>
