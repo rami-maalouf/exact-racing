@@ -35,10 +35,11 @@ const blocked = ([me, ...others]) =>
 
 async function race(context, car, reference) {
   const page = await context.newPage();
-  // vary pace in both directions to cover the live gap and the slower retry.
+  // vary pace in both directions to cover the live gap and the slower retry. between walls the driver keeps to 0.8 at most,
+  // so the slower run stays well below that.
   const quicker = car === "formula";
   const choice = car === "formula" ? "formula" : "gt";
-  const pace = compare ? (quicker === !!reference ? 0.97 : 0.9) : trial ? 0.97 : paced ? 0.9 : 0.72;
+  const pace = compare ? (quicker === !!reference ? 0.97 : 0.72) : trial ? 0.97 : paced ? 0.9 : 0.72;
   const decide = testDriver(track, { car, pace, pad, paced });
   const gamepad = pad && (await connectGamepad(page));
   const errors = [];
