@@ -802,6 +802,17 @@ corner does that in the garage, so that the first pause does not stop a race. */
     background: none;
     padding: 0;
   }
+  /* the choices reach down to the edge here. the controls button shows the keys. */
+  #garage .keys {
+    display: none;
+  }
+  /* the best time stands below the choices, and they make room for it. */
+  #garage footer {
+    bottom: max(1.5%, env(safe-area-inset-bottom));
+  }
+  #garage:has(#record:not(:empty)) .setup {
+    bottom: calc(max(1.5%, env(safe-area-inset-bottom)) + 24px);
+  }
   #place {
     margin: 0 0 4px;
   }
