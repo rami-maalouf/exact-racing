@@ -623,6 +623,12 @@ class Land:
         self.young = self.grown(x, z, alive)
         self.canopy = np.maximum(self.canopy, self.young * YOUNG)
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
+        if key == "miami":
+            # flat land lies so close below the wide asphalt that large triangles of it came through. at the edge only a place
+            # with higher ground behind the barrier goes deeper, because elsewhere it would leave a gap there.
+            within = nd.binary_closing(self.under, iterations=6)
+            deeper = np.where(nd.binary_erosion(within), 0.35, np.clip(2 * (nd.maximum_filter(ground, 5) - ground) - 0.6, 0, 1))
+            ground = np.where(within, ground - deeper, ground).astype(np.float32)
         if key in THICK:
             self.fell(stands, x, z)
         ground = sink(ground, self.road, LANES[key], self.x, self.z)

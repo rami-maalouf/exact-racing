@@ -232,8 +232,9 @@ export function trackTextures() {
 
 // the car waits on the grid. at spa the stand takes the sun from it, so there it waits beyond.
 // in monaco it waits beside the pool, with the harbour behind it, at interlagos in the sun below the pits, in austin on the
-// climb, with the tower behind it, and in montreal in the hairpin, before the stands.
-const waits = ({ key, start }) => start + ({ spa: 78, monaco: 2600, interlagos: 620, austin: 329, montreal: 2722 }[key] ?? -41);
+// climb, with the tower behind it, in montreal in the hairpin, before the stands, and in miami before the painted harbour, with
+// the stadium behind it.
+const waits = ({ key, start }) => start + ({ spa: 78, monaco: 2600, interlagos: 620, austin: 329, montreal: 2722, miami: 1387 }[key] ?? -41);
 // the camera looks at the car from this angle and swings a little to each side of it.
 const look = { angle: 0.84, swing: 0.085, distance: 9.25 };
 // where the car stands, and the angle that keeps the camera on this side of the barrier.

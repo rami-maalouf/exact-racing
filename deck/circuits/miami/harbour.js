@@ -114,7 +114,13 @@ export function beach(ctx, people, ground) {
     corner.push(local(p, p.right.wall + 1.6).setY(p.y - 0.02));
   }
   const heart = new T.Vector3(806, track.at(3300).y + 0.06, 192);
-  for (let i = 1; i < corner.length; i++) quad(paint(sand), corner[i - 1], corner[i], heart, heart, 0, 0, 1, 1, 900);
+  // the sand lies on the ground as it is, in rings around its middle.
+  const lie = (p, t) => {
+    const v = p.clone().lerp(heart, t);
+    return v.setY(Math.max(v.y, ground(v.x, v.z) + 0.13));
+  };
+  for (let i = 1; i < corner.length; i++)
+    for (let k = 0; k < 12; k++) quad(paint(sand), lie(corner[i - 1], k / 12), lie(corner[i], k / 12), lie(corner[i], (k + 1) / 12), lie(corner[i - 1], (k + 1) / 12), 0, 0, 1, 1, 900);
   const map = panel(512, 512, water),
     pool = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
   const here = plan(790, 190, heart.y, 90);

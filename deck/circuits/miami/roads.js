@@ -1,6 +1,6 @@
 import * as T from "../../three.js";
 import { panel } from "../../armco.js";
-import { concrete, deep, ink, plan, steel, teal, white } from "./site.js";
+import { concrete, deep as shade, ink, plan, steel, teal, white } from "./site.js";
 
 // the ramps of the motorway and the foot bridges. their lines, heights and widths come from the laser points, the
 // turquoise girders from photographs.
@@ -18,14 +18,14 @@ const ramps = [
   },
   {
     width: 13.2,
-    open: 2,
+    open: 1.84,
     line: [
       [815, 43.5, 8.2], [838, 45.5, 9.6], [861, 45.2, 10.5], [881.3, 41.1, 10.9], [903.9, 33, 11.6], [923, 21.8, 12], [942.4, 6.7, 12.2], [958.3, -11.4, 12.1],
       [970.7, -31.3, 11.7], [979, -53.3, 11], [984.7, -76.8, 10.1], [985.8, -100.7, 8.8], [983.6, -124.6, 7.9], [980, -136, 7.4],
     ],
   },
-  { width: 13.4, open: 0, line: [[812, -30.5, 6.6], [823.5, -36.4, 6.8], [836, -43.2, 6.9], [847, -49.5, 6.8], [857, -57, 6.4]] },
-  { width: 13.2, open: 0, line: [[862, -69, 5.7], [874, -84, 5], [886, -102, 4.4], [896, -126, 3.6]] },
+  { width: 13.4, open: 0, deep: 1.4, line: [[812, -30.5, 6.6], [823.5, -36.4, 6.8], [836, -43.2, 6.9], [847, -49.5, 6.8], [857, -57, 6.4]] },
+  { width: 13.2, open: 0, deep: 1.4, line: [[862, -69, 5.7], [874, -84, 5], [886, -102, 4.4], [896, -126, 3.6]] },
 ];
 
 // blocks of pale stone in rows, as the walls of the ramps have them.
@@ -41,7 +41,7 @@ const masonry = (c) => {
     }
 };
 
-function ramp(ctx, ground, stone, { width, open, line }) {
+function ramp(ctx, ground, stone, { width, open, line, deep = 2.3 }) {
   const { quad, paint, block, track, clear } = ctx;
   const spots = line.map(([x, z, y]) => new T.Vector3(x, y, z)),
     curve = new T.CatmullRomCurve3(spots),
@@ -54,7 +54,21 @@ function ramp(ctx, ground, stone, { width, open, line }) {
       way = curve.getTangentAt(t);
     return { t, m: curve.getPointAt(t), side: new T.Vector3(-way.z, 0, way.x).normalize(), h: Math.atan2(way.x, -way.z) };
   });
-  const at = ({ m, side }, out, up) => m.clone().addScaledVector(side, out).setY(m.y + up);
+  // a bank stands beside the lap for 250 m, and its wall may not come in front of the barrier.
+  const beside = (v) => {
+    for (const p of track.points) {
+      const dx = v.x - p.x, dz = v.z - p.z;
+      if (dx * dx + dz * dz > 900 || Math.abs(dx * Math.sin(p.h) - dz * Math.cos(p.h)) > 1.1) continue;
+      const side = dx * Math.cos(p.h) + dz * Math.sin(p.h),
+        past = side > 0 ? p.right.wall + 0.45 - side : -p.left.wall - 0.45 - side;
+      if (side > 0 ? past > 0 : past < 0) v.set(v.x + past * Math.cos(p.h), v.y, v.z + past * Math.sin(p.h));
+    }
+    return v;
+  };
+  const at = ({ m, side, t }, out, up) => {
+    const v = m.clone().addScaledVector(side, out).setY(m.y + up);
+    return t <= edge + 1e-6 && Math.abs(out) > width / 4 ? beside(v) : v;
+  };
   const half = width / 2,
     far = 1400;
   rows.slice(1).forEach((q, i) => {
@@ -78,17 +92,17 @@ function ramp(ctx, ground, stone, { width, open, line }) {
     }
     // girders: the outer ones carry the colour of the town, and the light hardly reaches the ones between them.
     for (const s of [-1, 1]) {
-      strip(teal, s * (half - 1.1), s * (half - 1.1), -0.75, -2.3);
-      strip(deep, s * (half - 1.1), s * (half - 1.7), -2.3);
+      strip(teal, s * (half - 1.1), s * (half - 1.1), -0.75, -deep);
+      strip(shade, s * (half - 1.1), s * (half - 1.7), -deep);
       strip(0x9b9a92, s * half, s * (half - 1.1), -0.75);
     }
     strip(0x5f625f, -half + 1.1, half - 1.1, -0.8);
-    for (const s of [-0.36, 0, 0.36]) strip(0x0a4d57, s * (half - 1.1), s * (half - 1.1), -0.8, -2.2, 500);
+    for (const s of [-0.36, 0, 0.36]) strip(0x0a4d57, s * (half - 1.1), s * (half - 1.1), -0.8, 0.1 - deep, 500);
   });
   // the end of the bank below the first girder.
-  const first = rows.find(({ t }) => t >= edge);
+  const first = rows.findLast(({ t }) => t <= edge + 1e-6);
   if (open) {
-    const [a, b] = [-half, half].map((s) => at(first, s, 0));
+    const [a, b] = [-half, half].map((s) => beside(at(first, s, 0)));
     quad(stone, a.clone().setY(-1), b.clone().setY(-1), b.setY(first.m.y - 0.8), a.setY(first.m.y - 0.8), 0, 0, width / 8, first.m.y / 6, far);
   }
   // a pier every thirty metres, but never on the road or in front of its walls.
@@ -106,7 +120,7 @@ function ramp(ctx, ground, stone, { width, open, line }) {
     };
     if (![-4, 0, 4].every(clearing)) continue;
     const p = { x: row.m.x, z: row.m.z, y: 0, h: row.h },
-      top = row.m.y - 2.3,
+      top = row.m.y - deep,
       low = Math.min(ground(p.x, p.z), top) - 1;
     if (top - low < 2.5) continue;
     block(p, 0, 0, top - 1.5, width - 1.6, 1.5, 1.7, concrete, 0, 1100);

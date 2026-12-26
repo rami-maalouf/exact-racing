@@ -68,7 +68,7 @@ export function hall(ctx, ground, x, z, h, length, depth, height) {
   }
 }
 
-const spot = (x, z) => Math.floor(x / 5) * 4096 + Math.floor(z / 5);
+export const spot = (x, z) => Math.floor(x / 5) * 4096 + Math.floor(z / 5);
 // the ground between the barriers and a little more.
 export function course(track) {
   const cells = new Set();

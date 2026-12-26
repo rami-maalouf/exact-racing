@@ -166,8 +166,13 @@ export function painting(track) {
               // the asphalt goes on to the wall. where nobody races it is older and paler.
               float room=verge.y-strip.z;
               runoff=mix(colour,vec3(.125,.123,.118)*rock.z*(.62+.38*used.b),smoothstep(3.5,6.,edge)*smoothstep(6.,9.,room));
-              ivec2 cell=ivec2(int(fract(s/lap)*2706.),d<0.?0:1);
-              vec4 field=texelFetch(fields,cell,0);
+              // one sample for each two metres. a field goes straight from one to the next, and ends where it has no neighbour.
+              float place=fract(s/lap)*2706.-.5;
+              int first=int(floor(place)),low=d<0.?0:1;
+              vec4 here=texelFetch(fields,ivec2((first+2706)%2706,low),0),next=texelFetch(fields,ivec2((first+1)%2706,low),0),field=mix(here,next,fract(place));
+              vec4 near=fract(place)<.5?here:next;
+              if(min(here.g,next.g)<=0.) field.rg=near.rg;
+              if(min(here.a,next.a)<=0.) field.ba=near.ba;
               float cover=max(field.g>0.?beyond(x-field.r)*beyond(field.g-x):0.,field.a>0.?beyond(x-field.b)*beyond(field.a-x):0.);
               // a narrow field is a band of 90 cm along the white line, with a second thin line behind it.
               float slim=step(field.r,.01)*step(field.g-strip.z-kerb,2.6)*step(.01,field.g);

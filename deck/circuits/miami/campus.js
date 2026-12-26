@@ -1,6 +1,6 @@
 import * as T from "../../three.js";
 import { local } from "../kit.js";
-import { course, parked } from "../support.js";
+import { course, parked, spot } from "../support.js";
 import { umbrella } from "./pits.js";
 import { box, gable, ink, pane, plan, steel, teal, white } from "./site.js";
 
@@ -10,8 +10,8 @@ import { box, gable, ink, pane, plan, steel, teal, white } from "./site.js";
 // x, z, turn, length, width, eaves and ridge.
 const tents = [
   [-148.7, 350.9, 127, 25, 15.9, 3.6, 5.1], [-165.1, 384.5, 125, 31.4, 10.9, 3.6, 4.8], [-211, 377.8, 0, 10.5, 15, 3.6, 4.8], [-209.8, 416.8, 0, 11, 15, 3.6, 4.8],
-  [-187, 128.5, 90, 15.5, 10.5, 3.5, 4.9], [-325.5, 356.4, 162, 37.6, 16.8, 2.7, 3.9], [-227, 178, 0, 11, 12.4, 4.2, 6], [-37.5, 410.8, 0, 12.5, 7, 3, 3.9],
-  [-245, 424, 88, 7, 34, 3, 4.6], [-309.5, 424.8, 0, 27.5, 7, 3, 4.6], [-280, 423.8, 0, 14, 6, 3, 4.5], [-243.8, 519.3, 83, 10.7, 7.5, 3, 4],
+  [-187, 128.5, 90, 15.5, 10.5, 3.5, 4.9], [-324.8, 359.2, 162, 37.6, 16.8, 2.7, 3.9], [-227, 178, 0, 11, 12.4, 4.2, 6], [-37.5, 410.8, 0, 12.5, 7, 3, 3.9],
+  [-245, 423, 88, 7, 34, 3, 4.6], [-309.5, 424.1, 0, 27.5, 7, 3, 4.6], [-280, 423.8, 0, 14, 6, 3, 4.5], [-243.8, 519.3, 83, 10.7, 7.5, 3, 4],
   [300, 84, 0, 12, 7, 3, 4.2], [891, 313, 0, 15, 9.6, 3, 4], [891, 345, 0, 14.5, 9.5, 3, 4], [893, 331, 0, 9, 9, 3, 4],
 ];
 
@@ -41,7 +41,7 @@ function tent(ctx, ground, [x, z, turn, long, wide, eaves, ridge]) {
   for (let i = 0; i < bays; i++) box(ctx, here, [-u + ((i + 0.14) * long) / bays, -u + ((i + 0.86) * long) / bays], [-v + 0.08, v - 0.08], [0.2, eaves - 0.5], i % 3 ? pane : ink, 480);
 }
 
-function court({ track, quad, paint, beam, clear }, ground, [x, z, long, wide]) {
+function court({ quad, paint, solid, clear }, ground, [x, z, long, wide]) {
   const y = ground(x, z) + 0.1;
   const flat = (color, x0, z0, x1, z1, up = 0) =>
     quad(paint(color), new T.Vector3(x0, y + up, z0), new T.Vector3(x1, y + up, z0), new T.Vector3(x1, y + up, z1), new T.Vector3(x0, y + up, z1), 0, 0, 1, 1, 800);
@@ -54,7 +54,9 @@ function court({ track, quad, paint, beam, clear }, ground, [x, z, long, wide]) 
     flat(0xeef0ec, x - 5.5, z + s * 11.9 - 0.07, x + 5.5, z + s * 11.9 + 0.07, 0.05);
     flat(0xeef0ec, x - 4.1, z + s * 6.4 - 0.05, x + 4.1, z + s * 6.4 + 0.05, 0.05);
   }
-  beam(new T.Vector3(x - 6.4, y + 0.5, z), new T.Vector3(x + 6.4, y + 0.5, z), 0.9, 0x22302f, false, 260);
+  // the net.
+  solid(new T.Vector3(x, y + 0.55, z), 12.8, 0.95, 0.05, 0x3a4a48, 0, 0, 0, 260);
+  solid(new T.Vector3(x, y + 1.05, z), 12.8, 0.08, 0.07, 0xf2f3ef, 0, 0, 0, 260);
 }
 
 function mast({ beam, solid }, ground, [x, z]) {
@@ -114,9 +116,10 @@ export async function campus(ctx, people, ground) {
     box(ctx, house, [-6.8, 6.8], [-9.3, 9.3], [8.8, 9.3], teal, 900);
   }
   // friends under white parasols on the lawn, and at the fences on both sides of the campus.
+  const road = course(track);
   for (let i = 0; i < 90; i++) {
     const x = -205 + random() * 175, z = 318 + random() * 92;
-    if (ctx.built(x, z)) continue;
+    if (ctx.built(x, z) || road.has(spot(x, z))) continue;
     const y = ground(x, z);
     if (i % 3 === 0) {
       solid(new T.Vector3(x, y + 2.7, z), 3, 0.7, 3, i % 2 ? 0xf6f4ec : 0xf28a3c, 0, 0, 0, 560, umbrella);
@@ -134,7 +137,6 @@ export async function campus(ctx, people, ground) {
       people.wait({ x: m.x, z: m.z, h: p.h + (side < 0 ? 0 : Math.PI) }, ground(m.x, m.z));
     }
   await turn();
-  const road = course(track);
   for (const [x, z, angle, length, depth, share] of lots) {
     parked(ctx, ground, road, [x, z, (angle * Math.PI) / 180, length, depth], share);
     await turn();
