@@ -23,6 +23,8 @@ TRAIL = {
     "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "montreal": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "monza": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "miami": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
 }
 # a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
 FLOW = {
@@ -34,12 +36,19 @@ FLOW = {
     "austin": 10,
     # the chicanes turn a car twice within 60 m.
     "montreal": 12,
+    # two chicanes turn a car twice within 50 m.
+    "monza": 12,
+    # the chicane below the motorway turns a car three times within 130 m.
+    "miami": 12,
 }
 # a tall car rolls before it turns. this many metres more stay free at both edges of the road.
 ROOM = {
     "suzuka": {"g63": 1.2},
     # the bump behind turn 5 lifts the car, and it runs 0.1 m wide there.
     "austin": {"formula": 0.3, "g63": 1.2},
+    "monza": {"g63": 1.2},
+    # the walls stand close behind the lines, so the fast and the tall car keep more of the road free.
+    "miami": {"formula": 0.5, "g63": 0.6},
 }
 # a part of the road only: from and to along the lap, and how far to the left and to the right.
 LANES = {
@@ -54,6 +63,8 @@ LANES = {
     # the line passes left of the last place on the grid, where a car can stand.
     "austin": [(225, 305, -20, -1)],
     "montreal": [(4290, 4346, -20, -1.6)],
+    # the exit of turn 5 keeps off the kerb too, because gravel begins behind it.
+    "monza": [(240, 312, -20, -1), (2196, 2290, -3.4, 20)],
 }
 # las vegas brakes in long bends. a path that turns less under the brakes leaves force
 # for a car that must slow down behind another one.

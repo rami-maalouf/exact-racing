@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44], monza: [0.4, 0.37, 0.315], miami: [0.62, 0.58, 0.5] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof. and it can paint
 // its kerbs and the ground behind them: glsl, and the pictures that it reads.
@@ -197,6 +197,10 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
         float rubber=used.r*dark;
         vec3 colour=vec3(.137,.132,.126)*age*used.b*rock.z*(1.-.62*rubber);
         colour*=1.-.6*used.g*(1.-dark)/(1.+12.*trail);
+        #ifdef MONZA
+          // the whole lap got new tarmac in 2024, and it is still nearly black.
+          colour*=.5;
+        #endif
         float relief=1.-.55*max(rubber,dark*.6);
         float polish=.05+.04*(1.-dark);
         // where one layer of tarmac meets the next, tar closes the gap.
@@ -247,10 +251,12 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
             colour*=1.-launch*.35;
             colour=mix(colour,yellow,along(back+2.04,.05)*step(side,.9));
           }
+          #ifndef MIAMI
           if(d*PITS>0.&&start>0.&&dist>start+150.) {
             float dash=1.-step(2.5,mod(s,6.));
             paint=max(paint,dash*across(edge+2.35,.065));
           }
+          #endif
         }
         #ifdef SPIELBERG
           if(d<0. && (s>3824.&&s<3948. || s>4015.&&s<4110.) && edge>-.67 && edge<0.) {
@@ -616,6 +622,8 @@ const nets = {
       ? [[0, 608], [714, 896], [1080, 1280], [1400, 1480], [1796, 1880], [2942, 2962], [3166, 3760], [3818, 4004], [4114, 4198], [4386, 4478], [5068, 5300], [5418, 5514]]
       : [[0, 1212], [1336, 1394], [1412, 1730], [1860, 1890], [1928, 2576], [2610, 3784], [3866, 3936], [4152, 4244], [4306, 4360], [4384, 5056], [5240, 5348], [5472, 5514]]
     ).some(([from, to]) => s >= from && s < to),
+  // every photograph of the lap shows a fence of wire behind the rails.
+  monza: () => true,
 };
 const walls = {
   spa: (s) => s < 300 || (s > 517 && s < 1024),
@@ -623,13 +631,23 @@ const walls = {
   silverstone: (s) => s < 385 || (s > 2640 && s < 3005),
   interlagos: (s) => s < 355 || s > 4140,
   austin: (s) => s < 424 || s > 5396,
+  monza: (s) => s < 348 || s > 5698,
 };
 // where cushions stand before a wall that lies far from the road. a circuit without a row has them at all of these walls.
 const soft = {
+  // on the outside of the first corner, of the seventh and of the seventeenth, and in the bend before the seventh.
+  miami: (s, side) =>
+    (side < 0 ? [[392, 520], [1490, 1610], [4900, 4960]] : [[1465, 1735]]).some(([from, to]) => s >= from && s < to),
   // at the end of each straight. everywhere else photographs show bare steel.
   austin: (s, side) =>
     (side < 0 ? [[1560, 1652], [4900, 4960]] : [[604, 724], [2560, 2690], [3776, 3868], [4286, 4372], [5036, 5114], [5336, 5426]])
       .some(([from, to]) => s >= from && s < to),
+};
+
+// inside a slow turn only a row of loose blocks of foam ends the way across, half as high as a rail and without a fence.
+const loose = {
+  // the photographs of 2026 show nothing higher than these blocks between the turns of both chicanes.
+  monza: (s, side) => (side < 0 ? s >= 946 && s < 1020 : (s >= 914 && s < 950) || (s >= 2164 && s < 2212)),
 };
 
 // inside its bowl interlagos has no fence, so a driver sees the rest of the lap over the rails.
@@ -637,7 +655,7 @@ const open = { interlagos: (s, left) => (left && s > 330 && s < 3990) || (s > 19
 
 // how the fence and the walls of a street circuit look: the colour of the posts, how many metres from one to the next,
 // how long a block of the tyres has one colour, and how much rubber and dirt the concrete wears.
-const fences = { montreal: { post: 0xa7afb2, arm: 0x9da6aa, every: 2, block: 2, wall: 0xc6c5bf, wear: 0.35 } };
+const fences = { montreal: { post: 0xa7afb2, arm: 0x9da6aa, every: 2, block: 2, wall: 0xc6c5bf, wear: 0.35 }, miami: { post: 0xa9aca6, arm: 0xa2a59f, every: 2, block: 6, wall: 0xd0cec6, wear: 0.4 } };
 const plain = { post: 0x47505a, arm: 0x404b58, every: 3, block: 6, wall: 0xb7b6b0, wear: 1 };
 
 export async function barriers(ctx) {
@@ -664,6 +682,7 @@ export async function barriers(ctx) {
     face: worn(map, color),
     lid: paint(color),
   }));
+  const foam = [0xeceae4, 0xd5611c].map((color) => ({ face: worn(map, color), lid: paint(color) }));
   const base = paint(0x444a43),
     cap = paint(0x9c9fa3),
     pit = worn(wallTexture(false), look.wall);
@@ -691,8 +710,9 @@ export async function barriers(ctx) {
         nets[track.key]?.(s, sign);
       const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
       const far = !pits && (edge.gravel > 0.5 || edge.wall > 15) && (soft[track.key]?.(s, sign) ?? true),
-        cushion = far && cushions[striped(s, sign) ? Math.floor(s / look.block) % 2 : 0];
-      const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
+        low = loose[track.key]?.(s, sign),
+        cushion = low ? foam[Math.floor(s / 2) % 2] : far && cushions[striped(s, sign) ? Math.floor(s / look.block) % 2 : 0];
+      const top = low ? 0.62 : cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
       // continue the face down below the cut in the coarser terrain. on a bridge there is none.
@@ -708,6 +728,7 @@ export async function barriers(ctx) {
         onRoad(b, sign * (next.wall + 0.51), top),
         onRoad(a, sign * (edge.wall + 0.51), top),
       );
+      if (low) continue;
       if (high && !open[track.key]?.(s, left)) {
         const foot = onRoad(a, sign * (edge.wall + 0.48), top);
         const end = onRoad(b, sign * (next.wall + 0.48), top);

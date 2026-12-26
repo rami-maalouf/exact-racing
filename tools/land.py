@@ -31,22 +31,23 @@ import forest  # the kinds of trees, in the order that the game knows them
 CELL = 2  # metres between the finest corners
 NEAR = 2048  # cells along one side of the square with fine data
 STEP = 16  # fine cells between two coarse samples outside it
-REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13, "montreal": 13, "austin": 13}  # the whole square is 2 ** n cells wide
+REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13, "montreal": 13, "austin": 13, "monza": 13, "miami": 13}  # the whole square is 2 ** n cells wide
 STATION = 50  # metres of road that share one list of visible land
 BLOCK = 1500  # triangles that are drawn or left out together
 GAIN = 4  # the pictures store reflectance times this
-SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330, "austin": 330}  # metres around the circuit in the near picture
-PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25}
+SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330, "austin": 330, "monza": 340, "miami": 330}  # metres around the circuit in the near picture
+PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25, "monza": 1.25, "miami": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
-NARROW = {"interlagos": 4, "suzuka": 6}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
+NARROW = {"interlagos": 4, "suzuka": 6, "monza": 6}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
+OPEN = {"monza": 24}  # metres behind the barrier that stay free of the closed forest. in the park people stand there between the trees
 # bare ground in the picture: over how many metres its tone runs, and how dark and bright it can be. the bowl of interlagos
 # holds old asphalt with clear edges, and the car parks of both are pale.
-BARE = {"interlagos": (1.2, 0.07, 0.2), "austin": (5, 0.13, 0.33)}
-FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56)}  # bearing and height of the sun over the survey plane. a laser makes no shade
-SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28)}  # the same for the sun of the game, from deck/light.js
+BARE = {"interlagos": (1.2, 0.07, 0.2), "austin": (5, 0.13, 0.33), "miami": (3, 0.1, 0.36)}
+FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56), "monza": (99, 46), "miami": (159, 42)}  # bearing and height of the sun over the survey plane. a laser makes no shade
+SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28), "monza": (230, 40), "miami": (267.1, 44.3)}  # the same for the sun of the game, from deck/light.js
 THICK = {"montreal"}  # the survey saw these woods without leaves. trees between the tops close them again
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
-SMALL = {"austin": 0.006}  # the least height of a free tree as a share of its distance. low bushes dot the open country of austin. at most places 0.012
+SMALL = {"austin": 0.006, "miami": 0.012}  # the least height of a free tree as a share of its distance. low bushes dot the open country of austin. at most places 0.012
 GROVE = {name: k for k, name in enumerate(forest.sets["aurelia"]["kinds"])}  # the plants of a warm country, for austin
 SMOOTH = {"suzuka"}  # here a map of the canopy gives the trees. it holds no roofs, and it does not part one crown from the next
 STANDS_FOR = {"suzuka": {"birch": "maple", "larch": "spruce-wide"}}  # what grows there in place of a tree of the north
@@ -59,9 +60,9 @@ BRIDGES = {"suzuka": (4897, 4969)}  # where the lap runs on a bridge above itsel
 LOW = {"austin": (1.2, 8)}  # how high the plants of a closed wood are, and how far apart. low scrub covers the country of austin. at most places (2.2, 4)
 # whoever looks along a land with bushes sees their sides and not the grass between them. the colour of such scrub in reflectance.
 SCRUB = {"austin": (0.04, 0.051, 0.02)}
-INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
+INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05), "miami": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
 FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
-BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": [], "austin": []}  # white stems beside the road: from, to, side
+BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": [], "austin": [], "monza": [], "miami": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
@@ -76,10 +77,12 @@ LANES = {
     "spa": [(-194, -92, "in"), (-92, 310, 32), (310, 362, "out"), (436, 644, "in"), (644, 1000, 25), (1000, 1240, "out")],
     "spielberg": [(-422, -176, "in"), (-176, 352, 26), (352, 430, "out")],
     "austin": [],
+    "miami": [],
     "silverstone": [(0, 384, 34, 146.5), (2700, 2992, 21)],
     "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
     "interlagos": [],
     "montreal": [(-303, 62, -23.4)],  # on the left
+    "monza": [(-95, 350, 25)],
 }
 
 
@@ -91,10 +94,10 @@ def circuit(key):
       const key = process.argv[1], track = circuit(key), edge = (side) => side.wall + 0.7;
       const own = await import(process.cwd() + "/deck/circuits/" + key + "/stands.js").catch(() => ({ stands: [] }));
       const road = track.points.map((p) => [p.x, p.z, p.y, p.h, p.bank, p.grade, edge(p.left), edge(p.right)]);
-      console.log(JSON.stringify({ road, site: sites[key] ?? null, stands: (stands[key] ?? own.stands).map((s) => stand(track, s)) }));"""
+      console.log(JSON.stringify({ road, site: sites[key] ?? null, stands: (stands[key] ?? own.stands).map((s) => stand(track, s)), slabs: own.slabs ?? [] }));"""
     done = subprocess.run(["bun", "-e", code, key], cwd=survey.ROOT, check=True, capture_output=True, text=True)
     data = json.loads(done.stdout)
-    return np.array(data["road"]), data["site"], data["stands"]
+    return np.array(data["road"]), data["site"], data["stands"], data["slabs"]
 
 
 def sample(raster, key, x, z, blur=0):
@@ -170,6 +173,43 @@ def excavate(ground, site, stands, x0, z0, spa):
         cut = p["y"] + p["first"] - 1.6 + p.get("rise", 0.3888) / 0.81 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
         ground = np.where(beyond < 25, np.minimum(ground, cut), ground)
     return ground
+
+
+def bed(ground, slabs, x0, z0, below=0.45, rim=3.0):
+    """an old road of concrete lies on the ground, and the ground stays under it and an arm beyond both edges. it is a list of rows
+    across that road, and each row is a list of places: x, z and the height."""
+    wide = np.zeros(ground.shape, bool)
+    for rows in slabs:
+        rows = np.array(rows)
+        out = rows[:, -1, :2] - rows[:, 0, :2]
+        out *= rim / np.linalg.norm(out, axis=1)[:, None]
+        first, last = rows[:, 0].copy(), rows[:, -1].copy()
+        first[:, :2] -= out
+        last[:, :2] += out
+        rows = np.concatenate([first[:, None], rows, last[:, None]], 1)
+        low, high = ((f(rows[..., :2], (0, 1)) - [x0, z0]) / CELL for f in (np.min, np.max))
+        at = tuple(slice(max(int(a) - 1, 0), int(b) + 2) for a, b in zip(low[::-1], high[::-1]))
+        z, x = np.mgrid[at] * CELL + np.array([z0, x0])[:, None, None]
+        # each quad between two rows is two triangles.
+        n, m = rows.shape[:2]
+        corner = np.arange(n * m).reshape(n, m)
+        a, b, c, d = corner[:-1, :-1].ravel(), corner[:-1, 1:].ravel(), corner[1:, :-1].ravel(), corner[1:, 1:].ravel()
+        flat = rows.reshape(-1, 3)
+        for one, two, three in np.concatenate([np.stack([a, b, c], 1), np.stack([b, d, c], 1)]):
+            p, q, r = flat[one], flat[two], flat[three]
+            whole = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+            if abs(whole) < 1e-6:
+                continue
+            box = [(np.array([p, q, r])[:, k]) for k in (1, 0)]
+            part = tuple(slice(max(int((v.min() - o) / CELL) - s.start, 0), int((v.max() - o) / CELL) + 2 - s.start) for v, o, s in zip(box, (z0, x0), at))
+            u = ((x[part] - p[0]) * (r[1] - p[1]) - (z[part] - p[1]) * (r[0] - p[0])) / whole
+            v = ((q[0] - p[0]) * (z[part] - p[1]) - (q[1] - p[1]) * (x[part] - p[0])) / whole
+            inside = (u >= -0.01) & (v >= -0.01) & (u + v <= 1.01)
+            level = p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2]) - below
+            here = ground[at][part]
+            ground[at][part] = np.where(inside, np.minimum(here, level), here)
+            wide[at][part] |= inside
+    return ground, wide
 
 
 def sink(ground, road, lanes, x0, z0):
@@ -592,7 +632,7 @@ class Land:
             self.spring = Photograph(survey.CACHE / key / "spring.jpg", key)
         self.dark = np.percentile(linear(self.photo.levels[0].reshape(3, -1)[:, ::7]), 0.1, axis=1) * 0.9
         self.sky = Photograph(survey.CACHE / key / "satellite.tif", key)
-        self.road, site, stands = circuit(key)
+        self.road, site, stands, slabs = circuit(key)
         self.size = 1 << REACH[key]
         self.low, self.high = self.road[:, :2].min(0), self.road[:, :2].max(0)
         self.middle = (self.low + self.high) / 2
@@ -622,14 +662,23 @@ class Land:
         self.young = self.grown(x, z, alive)
         self.canopy = np.maximum(self.canopy, self.young * YOUNG)
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
+        if key == "miami":
+            # flat land lies so close below the wide asphalt that large triangles of it came through. at the edge only a place
+            # with higher ground behind the barrier goes deeper, because elsewhere it would leave a gap there.
+            within = nd.binary_closing(self.under, iterations=6)
+            deeper = np.where(nd.binary_erosion(within), 0.35, np.clip(2 * (nd.maximum_filter(ground, 5) - ground) - 0.6, 0, 1))
+            ground = np.where(within, ground - deeper, ground).astype(np.float32)
         if key in THICK:
             self.fell(stands, x, z)
+        if slabs:
+            ground, old = bed(ground, slabs, self.x, self.z)
+            self.canopy[old] = 0
         ground = sink(ground, self.road, LANES[key], self.x, self.z)
         self.canopy[self.away < 2.5] = 0
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of
         # trees stand free, because its side is made of large triangles.
         roof, self.dense, crowns = woods(self.canopy, CELL, 14, *LOW.get(key, ()))
-        self.wood = roof & (self.away > 9)
+        self.wood = roof & (self.away > OPEN.get(key, 9))
         if key in NARROW:
             self.wood = nd.binary_opening(self.wood, iterations=NARROW[key])
         if key in THICK:
@@ -660,7 +709,7 @@ class Land:
 
     def grown(self, x, z, alive):
         """ground that is dark and alive under the open sky is a forest that is younger than the laser survey."""
-        if self.key == "austin":
+        if self.key in ("austin", "miami"):
             return np.zeros(x.shape, bool)  # tools/austin/country.py found these bushes one by one
         seen, _, inside = self.seen_by_plane(x, z, CELL)
         dark = nd.gaussian_filter(seen.mean(-1), 1.5) < 0.8 * self.gloom
@@ -679,13 +728,15 @@ class Land:
             r, g = np.moveaxis(linear(self.spring.at(x, z, 1.5)[0])[..., :2], -1, 0)
             leafy = (infrared - 0.31) / 0.1 + ((r - g) / (r + g) + 0.23) / 0.08
             return infrared - red > 0.2 * (infrared + red), leafy
+        if self.key == "miami":
+            return np.ones(x.shape, bool), np.ones(x.shape, np.float32)  # tools/miami/country.py has asked that already
         if self.key == "austin":
             # the grass of august is dry, and the trees are not. hardly one of them has needles.
             near, inside = self.infrared.at(x, z, 1.5)
             infrared, red = (np.where(inside, seen, sky) for seen, sky in zip(np.moveaxis(linear(near), -1, 0), (infrared, red)))
             return infrared - red > 0.25 * (infrared + red), np.ones(x.shape, np.float32)
-        if self.key in ("silverstone", "montreal"):
-            # hardly a needle tree grows there. the island of montreal has maples, poplars and willows.
+        if self.key in ("silverstone", "montreal", "monza"):
+            # hardly a needle tree grows there. the island of montreal has maples, poplars and willows, the park of monza oaks and hornbeams.
             return infrared - red > 0.2 * (infrared + red), np.ones(x.shape, np.float32)
         if self.key == "interlagos":
             # the laser survey of the city names its plants, so the crowns in the file hold no roofs. no needle tree grows there.
@@ -884,6 +935,13 @@ class Land:
             kind = np.where(high < 2.6, GROVE["bush"], np.where(dice < np.where(high < 6.5, thorn, thorn / 3), GROVE["olive"], GROVE["oak"]))
             print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in GROVE.items()}, flush=True)
             return kind * 2 + ~front
+        if self.key == "miami":
+            # live oaks and mahoganies along the streets, palms between them, and hedges.
+            # a palm is a small star on a thin stem: four metres from it there are no leaves.
+            ring = np.mean([self.at(self.canopy, trees[:, 0] + 4.2 * np.sin(a), trees[:, 2] + 4.2 * np.cos(a)) for a in np.arange(8) * np.pi / 4], 0) / high
+            kind = np.where(high < 2.8, GROVE["bush"], np.where((ring < 0.22) & (high > 4) | (dice < 0.12) & (high > 6), GROVE["palm"], GROVE["oak"]))
+            print("  beside the road", front.sum(), {name: int((kind == k).sum()) for name, k in GROVE.items()}, flush=True)
+            return kind * 2 + ~front
         edge, larch, bare, white = depth < 5, patch() > (1.25 if self.key == "spa" else 0.95), patch() > 0.5, patch() > 0.8
         white |= self.open_edge(trees[:, 0], trees[:, 2]) & (dice < 0.85)
         kinds = KINDS | {name: KINDS[other] for name, other in STANDS_FOR.get(self.key, {}).items()}
@@ -959,7 +1017,8 @@ class Land:
         kept = good & (away > 0.01) & ~painted
         ground = heal(colour, kept)
         hidden = 1 - np.clip(3 * nd.gaussian_filter(kept.astype(np.float32), 2), 0, 1)
-        ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
+        if self.key != "miami":  # there most of it is a car park, and the ground around a hidden place knows better
+            ground += (lawn - ground) * np.maximum(hidden, np.clip(2 - away, 0, 1))[..., None]
         # roofs, cars and paint lie flat in a picture from the air. bare ground keeps only its soft tones, without them.
         bare = np.clip((ground[..., 2] / ground[..., 1] - 0.5) / 0.15, 0, 1)
         wide, dark, bright = BARE.get(self.key, (5, 0.075, 0.12))
@@ -980,11 +1039,21 @@ class Land:
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
             ground += (np.clip(light, 0.08, 0.13)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
-        if self.key == "montreal":
+        if self.key in ("montreal", "monza"):
             # grass filled the places that a roof, a shade or a car hides. the open picture knows what is asphalt.
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
-            ground += (np.clip(light, 0.075, 0.12)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
+            # the old banking is pale concrete.
+            ground += (np.clip(light, 0.075, 0.22 if self.key == "monza" else 0.12)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
+        if self.key == "miami":
+            # most of the place is asphalt and gravel, and the infrared band knows them. the grass between is dull and short.
+            hard = np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z))
+            light = heal(colour, kept & (hard > 0.6)) @ [0.21, 0.72, 0.07]
+            grass = heal(colour, kept & (hard < 0.3)) @ [0.21, 0.72, 0.07]
+            tone = np.interp(nd.gaussian_filter(leaf, 5 / scale), (0.3, 1), (0, 1))[..., None]
+            ground = 0.86 * np.clip(grass, 0.055, 0.105)[..., None] * (np.array([1.02, 1.04, 0.52]) * (1 - tone) + np.array([0.87, 1.1, 0.42]) * tone)
+            share = np.clip((nd.gaussian_filter(hard, 0.8) - 0.35) / 0.3, 0, 1)[..., None]
+            ground += (0.62 * np.clip(nd.gaussian_filter(light, 1), 0.085, 0.21)[..., None] * [1.03, 1, 0.95] - ground) * share
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(np.maximum(self.inside, 0))[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)

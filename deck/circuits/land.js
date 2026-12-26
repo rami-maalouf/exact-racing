@@ -339,8 +339,8 @@ export function layLand(ctx, land) {
       farRing: { value: new T.Vector4(far[0], far[1], far[2], 1 / Math.log(far[3] / far[2])) },
       pale: { value: new T.Vector4(...(ctx.pale ?? [0.94, 1.17, 0.4, 0])) },
     },
-    // the grass of a winter has other tones. an old airfield is paved where the survey is grey and level, and nothing grows in there.
-    defines: { ...(ctx.winter && { WINTER: 1 }), ...(ctx.track.key === "silverstone" && { PAVED: 1 }) },
+    // the grass of a winter has other tones. an old airfield and a car park are paved where the survey is grey and level, and nothing grows in there.
+    defines: { ...(ctx.winter && { WINTER: 1 }), ...(["silverstone", "miami"].includes(ctx.track.key) && { PAVED: 1 }) },
     vertexShader,
     fragmentShader,
   });

@@ -10,7 +10,7 @@ import { advisories } from "./marshalling.js";
 // uv says which part of the cloth a point is. x runs from the pole to the loose edge, and y from the lower to the
 // upper edge. y also carries twice the number of the design, and x twice the height above the ground in metres, or
 // twice the number of the marshal.
-const designs = { belgium: 0, austria: 1, holland: 2, cloth: 3, stick: 4, britain: 5, america: 6, texas: 7 };
+const designs = { belgium: 0, austria: 1, holland: 2, cloth: 3, stick: 4, britain: 5, america: 6, texas: 7, italy: 8 };
 const most = 48,
   finish = 3;
 
@@ -106,6 +106,7 @@ const fragmentShader = `
     vec3 paint = cloth.y > .666 ? red : cloth.y > .333 ? white : design > 1.5 ? vec3(.015, .06, .27) : red;
     if (design > 4.5 && design < 5.5) paint = jack(cloth.xy);
     if (design > 5.5 && design < 7.5) paint = states(cloth.xy, design > 6.5);
+    if (design > 7.5 && design < 8.5) paint = cloth.x < .333 ? vec3(.005, .25, .06) : cloth.x < .667 ? white : red;
     if (design < .5) paint = cloth.x < .333 ? black : cloth.x < .667 ? yellow : red;
     if (design > 8.5) paint = design < 9.5 ? vec3(.5) : design < 11.5 ? vec3(.01, .36, .06) : yellow;
     if (design > 12.5) {

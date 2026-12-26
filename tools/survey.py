@@ -33,6 +33,8 @@ FRAMES = {
     "interlagos": {"crs": 31983, "east": 326670.26838069834, "north": 7377597.569643737, "scale": 1.0011924555},
     "austin": {"crs": 26914, "east": 630781.9382081376, "north": 3334359.1513536125, "scale": 1.0022332},
     "montreal": {"crs": 2950, "east": 303025.2551515759, "north": 5040019.239484254, "scale": 0.9998431},
+    "monza": {"crs": 32632, "east": 521890.69617702084, "north": 5051443.785970296, "scale": 1.0000609},
+    "miami": {"crs": 26917, "east": 576219.1610100254, "north": 2871454.5430890336, "scale": 1.0011682},
 }
 WALLONIA = "https://geoservices.wallonie.be/arcgis/rest/services/"
 STYRIA = "https://gis.stmk.gv.at/arcgis/services/OGD/ALS%s_1m_UTM33N/MapServer/WCSServer?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCoverage&COVERAGE=%s_Gesamtmodell&CRS=EPSG:32633&RESPONSE_CRS=EPSG:32633&FORMAT=GeoTIFF"

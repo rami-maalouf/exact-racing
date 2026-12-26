@@ -172,6 +172,8 @@ fn changing_the_grand_prix_resets_the_grid_but_never_steers_for_the_driver() {
         ("interlagos", 57.),
         ("austin", 293.),
         ("montreal", -3.),
+        ("monza", 306.),
+        ("miami", 155.),
         ("unknown", 0.),
     ] {
         options.circuit = key.into();
@@ -204,6 +206,8 @@ fn every_grand_prix_grid_can_pass_a_stalled_player() {
         "interlagos",
         "austin",
         "montreal",
+        "monza",
+        "miami",
     ] {
         for formula in [false, true] {
             let mut options = start(formula, false, false);

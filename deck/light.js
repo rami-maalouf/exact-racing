@@ -128,6 +128,30 @@ const hours = {
     exposure: 1.12,
     usual: -2.3,
   },
+  // ten to four on the first sunday of september, some laps before the flag. the sun stands behind the main stand, so its
+  // roof throws a shade on the seats, and the air over the plain is milky.
+  monza: {
+    bearing: 230,
+    height: 40,
+    sunlight: [1.1, 0.99, 0.84],
+    haze: [0.0001, 0.00013, 0.00018],
+    floor: 172,
+    depth: 700,
+    exposure: 1.08,
+    usual: -2.3,
+  },
+  // half past four on the sunday of the race, half an hour after the start. the sun is still high over the everglades in the
+  // west, small clouds from the sea stand in the sky, and the wet air takes the edge off everything far away.
+  miami: {
+    bearing: 267.1,
+    height: 44.3,
+    sunlight: [1.12, 1.02, 0.87],
+    haze: [0.0001, 0.00013, 0.00017],
+    floor: 0,
+    depth: 700,
+    exposure: 1.1,
+    usual: -2.3,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the
