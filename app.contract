@@ -12,6 +12,8 @@ component ExactRacing
   state trial = false
   state formula = false
   state vehicle = "gt3"
+  state grid = "20,20"
+  state rivals = "pro"
   state automatic = false
   state reverse = false
   state paused = false
@@ -21,6 +23,12 @@ component ExactRacing
 
   action selectCar(id: string)
     vehicle = id
+
+  action selectGrid(value: string)
+    grid = value
+
+  action selectRivals(id: string)
+    rivals = id
 
   action choose(venue: string)
     circuit = venue
@@ -86,6 +94,8 @@ component ExactRacing
   view
     main width="100%" height="100%"
       input testId="selected-car" value=vehicle input=selectCar display="none"
+      input testId="selected-grid" value=grid input=selectGrid display="none"
+      input testId="selected-rivals" value=rivals input=selectRivals display="none"
       input testId="analog" value=analog input=setAnalog display="none"
       input testId="road1" value=road1 input=lay1 display="none"
       input testId="road2" value=road2 input=lay2 display="none"
@@ -146,5 +156,5 @@ component ExactRacing
           text "Toggle reverse"
         button testId="recover" press=recover
           text "Recover car"
-      canvas surface=world(restart=again, playing=playing, circuit=circuit, road1=road1, road2=road2, road3=road3, road4=road4, trial=trial, formula=formula, vehicle=vehicle, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, playing=playing, circuit=circuit, road1=road1, road2=road2, road3=road3, road4=road4, trial=trial, formula=formula, vehicle=vehicle, grid=grid, rivals=rivals, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
         text hud.frame testId="race-state" aria-hidden=true font-size=0

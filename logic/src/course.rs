@@ -1,3 +1,4 @@
+use crate::level::Level;
 use crate::line::{Draft, Line, wrap};
 use crate::models::Model;
 use crate::track;
@@ -93,7 +94,7 @@ pub struct Circuit {
     pub wide: bool,
     // the part of the racing line that a driver surely uses. the plan also holds the speed for this shorter cut.
     pub cut: f32,
-    plans: [OnceLock<Line>; Model::ALL.len()],
+    plans: [[OnceLock<Line>; Level::PLANS]; Model::ALL.len()],
 }
 
 impl Circuit {
@@ -177,19 +178,24 @@ impl Circuit {
         let beside = |r: &Station| r.left.wall.min(r.right.wall) - r.half;
         self.rows.iter().any(|r| beside(r) < 1.)
     }
+    // the plan of the reference driver, which the guide shows.
     pub(crate) fn plan(&'static self, model: impl Into<Model>) -> &'static Line {
-        let model = model.into();
-        self.plans[model as usize].get_or_init(|| Draft::of(self, model).finish())
+        self.plan_of(model.into(), Level::Pro)
+    }
+    // what the drivers of a level plan for this car.
+    pub(crate) fn plan_of(&'static self, model: Model, level: Level) -> &'static Line {
+        let plan = &self.plans[model as usize][level.plan()];
+        plan.get_or_init(|| Draft::of(self, model, level.nerve()).finish())
     }
     // the pilots study the road while the driver is still in the garage, a part of it in each tick. so a race starts at once.
-    pub(crate) fn study(&'static self, model: Model) {
-        let plan = &self.plans[model as usize];
-        if plan.get().is_some() {
+    pub(crate) fn study(&'static self, model: Model, level: Level) {
+        let missing = |l: &Level| self.plans[model as usize][l.plan()].get().is_none();
+        let Some(next) = [Level::Pro, level].into_iter().find(missing) else {
             return;
-        }
-        let mut draft = Draft::of(self, model);
+        };
+        let mut draft = Draft::of(self, model, next.nerve());
         if draft.advance(3000) {
-            let _ = plan.set(draft.finish());
+            let _ = self.plans[model as usize][next.plan()].set(draft.finish());
         } else {
             draft.keep();
         }
@@ -243,9 +249,12 @@ mod tests {
         let file = include_bytes!("../roads/monaco.road");
         let road: &'static Circuit = Box::leak(Box::new(Circuit::read(63, file)));
         for model in [Model::Gt3, Model::Formula] {
-            assert!(road.plans[model as usize].get().is_none());
-            (0..60).for_each(|_| road.study(model));
-            assert!(road.plans[model as usize].get().is_some());
+            let known = || Level::ALL.map(|level| road.plans[model as usize][level.plan()].get().is_some());
+            assert_eq!(known(), [false; 4]);
+            (0..60).for_each(|_| road.study(model, Level::Elite));
+            assert_eq!(known(), [false, false, true, true]);
+            (0..60).for_each(|_| road.study(model, Level::Rookie));
+            assert_eq!(known(), [true, false, true, true]);
         }
     }
 }

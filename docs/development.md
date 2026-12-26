@@ -35,6 +35,8 @@ On the Mac with the Exact drive, source `/Volumes/Exact/env.sh` instead. It sele
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
 | `bun run test:controls` | Simulate PlayStation, Xbox, gestures and motion permissions in the local game. Append the paired Worker URL to test that build |
 | `DUEL=1 bun run test:phone` | Pair two browser pages through the local racing Worker, exercise manual approval and QR, and race a guest on a simulated Xbox controller. Use `BROWSER=webkit` or `BROWSER=firefox` for the phone browser |
+| `bun run test:rivals` | After `bun run test`, measure the four levels of the [rivals](rivals.md) with all cars on all circuits, alone and in races |
+| `RIVALS=rookie PACED=1 bun tools/driver.mjs` | On the running game, drive whole races against one level of rivals, then go on to the level that the finish screen offers |
 | `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
 | `bun run test:traffic` | After `bun run test`, run 3,072 two-lap races in the simulation with varied timing of steering and pedal inputs |
 | `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |

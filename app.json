@@ -30,6 +30,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/sound.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/recording.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/archive.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/lineup.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/levels.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/runs.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/sync.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/account.js"}},

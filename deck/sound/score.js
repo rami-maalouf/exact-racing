@@ -2,7 +2,7 @@
 // each drawn car.
 import { vehicleId } from "../models.js";
 import { kerbTeeth } from "../relief.js";
-import { position } from "../track.js";
+import { gap, position } from "../track.js";
 import { around } from "./around.js";
 import { models, own, rivals, size, tyres, views } from "./row.js";
 
@@ -12,6 +12,8 @@ const loose = (t) => t.gravel + 0.5 * t.grass;
 export function score() {
   const row = new Float32Array(size);
   const surroundings = {};
+  // which car each of the three voices belongs to, and for how many rows a voice is silent before it moves to another car.
+  const heard = rivals.map(() => 0), silent = rivals.map(() => 0);
   let last = {}, impact = 0, cut = 0;
 
   // the row of this picture. dt is the time since the last one.
@@ -75,10 +77,21 @@ export function score() {
       row[own.rotorL] = loud * Math.sqrt(0.5 - turn);
       row[own.rotorR] = loud * Math.sqrt(0.5 + turn);
     }
+    // the ear hears the nearest cars. a car keeps its voice until another one is clearly nearer.
+    const away = (i) => Math.abs(gap(track, c.s, state.cars[i].s)) - (heard.includes(i) ? 8 : 0);
+    const near = state.cars.map((_, i) => i).slice(1).sort((a, b) => away(a) - away(b)).slice(0, rivals.length);
+    const fresh = near.filter((i) => !heard.includes(i));
+    heard.forEach((i, voice) => {
+      if (near.includes(i)) return;
+      heard[voice] = fresh.shift() ?? 0;
+      silent[voice] = i ? 2 : 0;
+    });
     rivals.forEach((at, i) => {
-      const other = state.cars[i + 1];
-      row[at.rpm] = other ? other.rpm : 0;
-      if (!other) return;
+      const other = heard[i] && state.cars[heard[i]];
+      // it ends at the old place and begins at the new one. else the way between them would sound like a fast drive.
+      const quiet = silent[i] && silent[i]--;
+      row[at.rpm] = other && !quiet ? other.rpm : 0;
+      if (!other || quiet === 2) return;
       const there = position(track, other.s, other.offset);
       const x = there.x - here.x + sn * behind, z = there.z - here.z - cs * behind;
       row[at.right] = cs * x + sn * z;

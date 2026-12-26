@@ -158,7 +158,7 @@ export function brakeLights(source, rig) {
   if (painted) {
     lamp.visible = false;
     return (pressure) => {
-      const active = pressure > 0.05 && !rig.tyres.visible;
+      const active = pressure > 0.05 && !rig.far.visible;
       lamp.visible = active;
       glow.visible = active;
     };
@@ -169,7 +169,7 @@ export function brakeLights(source, rig) {
   const bright = formula ? 2.55 : 3;
   return (pressure) => {
     const active = pressure > 0.05;
-    glow.visible = active && !rig.tyres.visible;
+    glow.visible = active && !rig.far.visible;
     rig.lights.emissiveIntensity = active ? bright : dim;
   };
 }

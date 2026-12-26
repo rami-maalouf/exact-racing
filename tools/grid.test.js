@@ -142,7 +142,7 @@ describe("webgl without a webgpu world", () => {
       const read = () => JSON.parse(solo.frame);
       for (const formula of [false, true]) {
         solo.launch(road(venue), { formula, trial: false }, true);
-        expect(read().cars).toHaveLength(4);
+        expect(read().cars).toHaveLength(20);
         solo.advance(4, held);
         solo.action("auto");
         expect(read().auto).toBe(false);

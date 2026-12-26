@@ -1,4 +1,5 @@
 use crate::course::{Circuit, Station};
+use crate::level::Nerve;
 use crate::models::Model;
 #[cfg(test)]
 use crate::track::AURELIA;
@@ -52,6 +53,7 @@ impl Line {
 pub struct Draft {
     course: &'static Circuit,
     model: Model,
+    nerve: Nerve,
     fraction: f32,
     // what is left to try: shares of the measured line, or on a road without one what a metre more may cost.
     tries: std::vec::IntoIter<f32>,
@@ -64,17 +66,19 @@ pub struct Draft {
 static DRAFT: Mutex<Option<Draft>> = Mutex::new(None);
 
 impl Draft {
-    // goes on with the draft of this car on this circuit, or begins it.
-    pub(crate) fn of(course: &'static Circuit, model: Model) -> Self {
-        let own = |draft: &mut Self| std::ptr::eq(draft.course, course) && draft.model == model;
+    // goes on with the draft of this car and driver on this circuit, or begins it.
+    pub(crate) fn of(course: &'static Circuit, model: Model, nerve: Nerve) -> Self {
+        let own = |draft: &mut Self| {
+            std::ptr::eq(draft.course, course) && draft.model == model && draft.nerve == nerve
+        };
         let kept = DRAFT.lock().unwrap().take_if(own);
-        kept.unwrap_or_else(|| Self::new(course, model))
+        kept.unwrap_or_else(|| Self::new(course, model, nerve))
     }
     pub(crate) fn keep(self) {
         *DRAFT.lock().unwrap() = Some(self);
     }
 
-    fn new(course: &'static Circuit, model: Model) -> Self {
+    fn new(course: &'static Circuit, model: Model, nerve: Nerve) -> Self {
         let spec = model.spec();
         let (fraction, tries) = if course.paths.is_some() {
             // the gt needs steering reserve on the long loaded turns.
@@ -91,8 +95,8 @@ impl Draft {
             // running two abreast leaves less track for each car. plan a
             // second speed profile so braking starts before a contested apex.
             // and a chicane between walls is quick only for a car that cuts all of it.
-            let shorter = (course.cut < 1.).then_some(course.cut);
-            let shares = [Some(1.), Some(0.52), shorter];
+            let shorter = (course.cut < 1.).then_some(course.cut * nerve.width);
+            let shares = [Some(nerve.width), Some(0.52), shorter];
             (fraction, shares.into_iter().flatten().collect())
         } else {
             // carrying speed matters more as aero load rises. score multiple
@@ -104,6 +108,7 @@ impl Draft {
         Self {
             course,
             model,
+            nerve,
             fraction,
             tries: Vec::into_iter(tries),
             search: None,
@@ -126,13 +131,14 @@ impl Draft {
                 // a round of the search does little at each station of the lap.
                 left = left.saturating_sub(course.rows.len() / 8);
                 if search.round() {
-                    let path = self.search.take().map(Search::path).unwrap_or_default();
-                    self.profile = Some(Profile::new(course, self.model, path, self.fraction));
+                    let mut path = self.search.take().map(Search::path).unwrap_or_default();
+                    path.iter_mut().for_each(|d| *d *= self.nerve.width);
+                    self.profile = Some(Profile::new(course, self.model, path, self.fraction, self.nerve));
                 }
             } else if let Some(next) = self.tries.next() {
                 if let Some(paths) = &course.paths {
                     let path = paths[self.model as usize].iter().map(|d| d * next).collect();
-                    self.profile = Some(Profile::new(course, self.model, path, self.fraction));
+                    self.profile = Some(Profile::new(course, self.model, path, self.fraction, self.nerve));
                 } else {
                     self.search = Some(Search::new(course, next));
                 }
@@ -170,6 +176,7 @@ struct Profile {
     course: &'static Circuit,
     spec: Spec,
     fraction: f32,
+    nerve: Nerve,
     path: Vec<[f32; 3]>,
     careful: Option<Vec<[f32; 3]>>,
     segments: Vec<f32>,
@@ -195,7 +202,7 @@ fn bend(path: &[[f32; 3]], i: usize, reach: usize) -> f32 {
 impl Profile {
     // work in metres along the chosen path, not centreline metres. a wide
     // corner and a cut apex cover different distances between two stations.
-    fn new(course: &'static Circuit, model: Model, offsets: Vec<f32>, fraction: f32) -> Self {
+    fn new(course: &'static Circuit, model: Model, offsets: Vec<f32>, fraction: f32, nerve: Nerve) -> Self {
         let trace = |share: f32| -> Vec<[f32; 3]> {
             let point = |(road, &offset): (&Station, &f32)| {
                 let (d, (sin, cos)) = (offset * share, math::sin_cos(road.h));
@@ -208,6 +215,7 @@ impl Profile {
             course,
             spec: model.spec(),
             fraction,
+            nerve,
             path: trace(1.),
             // people keep away from the edges and use about three quarters of the line. where a wide road
             // straightens a bend much, theirs is far tighter, and the speed must leave them the grip for it.
@@ -248,7 +256,8 @@ impl Profile {
         };
         let node = &mut self.nodes[i];
         let mut lo = 0.;
-        let mut hi = spec.max;
+        // a driver who takes a bend slower than the tyres allow also slows for bends that nobody else notices.
+        let mut hi = spec.max / self.nerve.corner;
         for _ in 0..12 {
             let v = (lo + hi) * 0.5;
             let load = |curve: f32| (v * v * curve + road.cross_slope()).abs();
@@ -259,7 +268,7 @@ impl Profile {
                 hi = v;
             }
         }
-        node.speed = lo;
+        node.speed = (lo * self.nerve.corner).min(spec.max);
         node.curve = curve;
     }
 
@@ -282,7 +291,8 @@ impl Profile {
                 node.curve = nodes[k].curve;
             }
         }
-        let limit = budget(spec, self.course.rows[j], node, braking, self.course.ease);
+        let share = if braking { self.nerve.brake } else { 1. };
+        let limit = share * budget(spec, self.course.rows[j], node, braking, self.course.ease);
         nodes[i].speed = nodes[i].speed.min((v * v + 2. * ds * limit).max(0.).sqrt());
     }
 
@@ -464,12 +474,12 @@ mod tests {
     #[test]
     fn a_plan_that_grows_in_parts_is_the_same_as_one_made_at_once() {
         for course in [*AURELIA, *MONTREAL] {
-            let (mut draft, mut parts) = (Draft::new(course, Model::Gt3), 1);
+            let (mut draft, mut parts) = (Draft::new(course, Model::Gt3, Nerve::WHOLE), 1);
             while !draft.advance(3_000) {
                 parts += 1;
             }
             assert!(parts > 5);
-            let (grown, whole) = (draft.finish(), Draft::new(course, Model::Gt3).finish());
+            let (grown, whole) = (draft.finish(), Draft::new(course, Model::Gt3, Nerve::WHOLE).finish());
             let numbers = |line: &Line| -> Vec<[f32; 3]> {
                 let nodes = line.nodes.iter().chain(&line.traffic);
                 nodes.map(|n| [n.offset, n.speed, n.curve]).collect()

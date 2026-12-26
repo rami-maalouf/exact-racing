@@ -13,6 +13,8 @@ await Promise.all(circuits.map(({ key }) => surveyed(key)));
 const base = process.argv[2] || "http://127.0.0.1:8794/";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+// a car that nobody steers has to find a straight way to the first corner, and the first rows stand on one everywhere.
+await page.addInitScript(() => localStorage.setItem("exact-racing:setup", JSON.stringify({ drivers: 4 })));
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => {
@@ -103,7 +105,7 @@ async function select(t) {
   assert.equal(await page.locator("#garage h1").getAttribute("aria-label"), t.name);
   assert.ok((await page.textContent("#garage .eyebrow")).includes((t.length / 1000).toFixed(3)));
   if (t.corners.length) assert.equal(new URL(page.url()).searchParams.get("track"), t.key);
-  assert.equal(await page.locator("#minimap circle").count(), 4);
+  assert.equal(await page.locator("#minimap circle").count(), 20);
   assert.equal(
     await page.locator("#minimap .route path").first().getAttribute("d"),
     await page.locator('.venues [aria-pressed=true] path').getAttribute("d"),

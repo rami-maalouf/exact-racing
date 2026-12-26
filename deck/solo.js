@@ -1,6 +1,8 @@
 import { aidIndex } from "./chassis.js";
+import { levelIndex } from "./levels.js";
 import { vehicleId, vehicle } from "./models.js";
 import { hz } from "./grid.js";
+import { most } from "./lineup.js";
 import { lay } from "./roads.js";
 import { driverInput } from "./session.js";
 
@@ -10,6 +12,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
   const sim = new WebAssembly.Instance(module).exports;
   const decode = new TextDecoder();
   const input = driverInput();
+  let grid = { cars: most, place: most };
   let venue, modelIndex, trial, playing, automatic;
   let paused, reverse, recovery, elapsed, frame;
 
@@ -24,7 +27,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     elapsed = 0;
     paused = reverse = recovery = false;
     playing = active;
-    sim.solo_grid(venue, modelIndex, trial, playing);
+    sim.solo_grid(venue, modelIndex, grid.cars, grid.place, levelIndex(setup.rivals), trial, playing);
     publish();
   }
 
@@ -32,6 +35,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     venue = lay(sim, road);
     modelIndex = vehicle(vehicleId(options)).index;
     trial = options.trial;
+    grid = options.grid ?? grid;
     automatic = demo;
     reset(true);
   }
