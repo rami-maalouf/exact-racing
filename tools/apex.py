@@ -54,6 +54,9 @@ ROOM = {
     "monza": {"g63": 1.2},
     # the walls stand close behind the lines, so the fast and the tall car keep more of the road free.
     "miami": {"formula": 0.5, "g63": 0.6},
+    # an elite driver ran wide here: in the last bend but one, and at a wall after sainte devote.
+    "spielberg": {"jackson-storm": 1.6},
+    "monaco": {"mcqueen": 0.8},
 }
 # a part of the road only: from and to along the lap, and how far to the left and to the right.
 LANES = {
@@ -244,7 +247,7 @@ def bake():
                     extra = 0.7
                 else:
                     extra = 0.45
-                room = max(room_map.get("g63", 0) if tall else 0, extra)
+                room = max(room_map.get("g63", 0) if tall else 0, room_map.get(model, 0), extra)
                 flow = max(FLOW.get(name, 1), 14 if extra >= 1.5 else 8) if name == "spa" and extra > 1 else FLOW.get(name, 1)
             else:
                 trail = trail_map.get(model, 1)

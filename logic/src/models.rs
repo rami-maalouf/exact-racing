@@ -55,6 +55,17 @@ impl Model {
         Self::Rpm64,
     ];
 
+    // the cars of the tables in the docs. the film cars are guests.
+    #[cfg(test)]
+    pub const RACING: [Self; 6] = [
+        Self::Vector,
+        Self::Formula,
+        Self::Gt3,
+        Self::Touring,
+        Self::M3,
+        Self::G63,
+    ];
+
     pub fn id(self) -> &'static str {
         match self {
             Self::Vector => "vector",

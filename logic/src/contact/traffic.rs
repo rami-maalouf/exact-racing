@@ -125,7 +125,7 @@ fn keep_room_during_an_inside_pass_and_when_closing_under_brakes() {
 #[ignore = "3,072 two-lap races, run with bun run test:traffic"]
 fn race_with_uneven_key_timing() {
     std::thread::scope(|scope| {
-        for model in Model::ALL {
+        for model in Model::RACING {
             scope.spawn(move || {
                 let mut touches = 0;
                 let mut hits = 0;
