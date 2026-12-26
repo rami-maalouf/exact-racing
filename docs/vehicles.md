@@ -6,7 +6,7 @@ Drag across the car in the garage to rotate it. The **A** and **D** keys turn it
 
 ![The 911 GT3 at La Source in chase view](gt3-spa.jpg)
 
-Use the [arrow next to the car name](road-cars.jpg) to switch between [911 GT3](http://127.0.0.1:8794/?track=spa&car=gt3), [911 GT3 Touring](http://127.0.0.1:8794/?track=spa&car=touring), [M3 Competition](http://127.0.0.1:8794/?track=spielberg&car=m3) and [G 63](http://127.0.0.1:8794/?track=spielberg&car=g63). Both games use the same original exterior geometry. The models approximate real cars from measurements and photographs. The dashboard is shared. The two Porsches share a shell, but the Touring hides the wing in the garage, on track, in the shadow and in the ghost.
+Use the [arrow next to the car name](road-cars.jpg) to switch between [911 GT3](https://race.opencitystreets.com/?track=spa&car=gt3), [911 GT3 Touring](https://race.opencitystreets.com/?track=spa&car=touring), [M3 Competition](https://race.opencitystreets.com/?track=spielberg&car=m3) and [G 63](https://race.opencitystreets.com/?track=spielberg&car=g63). Both games use the same original exterior geometry. The models approximate real cars from measurements and photographs. The dashboard is shared. The two Porsches share a shell, but the Touring hides the wing in the garage, on track, in the shadow and in the ghost.
 
 The [selection](../deck/models.js) determines the chassis, track width, wheelbase, drive layout, gearbox and [performance](handling.md#road-cars). The [Formula car](garage.jpg) remains available. A saved [Vector GT](vector-gt.jpg) result still uses its original chassis and model. Both of those designs are fictional.
 

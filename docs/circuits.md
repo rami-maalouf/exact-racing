@@ -1,6 +1,6 @@
 # The Grand Prix circuits
 
-Open [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa), the [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg), [Las Vegas](http://127.0.0.1:8794/?track=vegas), [Monaco](http://127.0.0.1:8794/?track=monaco), [Silverstone](http://127.0.0.1:8794/?track=silverstone), [Suzuka](http://127.0.0.1:8794/?track=suzuka), [Interlagos](http://127.0.0.1:8794/?track=interlagos), [Austin](http://127.0.0.1:8794/?track=austin) or [Montreal](http://127.0.0.1:8794/?track=montreal) with the [local game](../README.md) running. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
+Open [Spa-Francorchamps](https://race.opencitystreets.com/?track=spa), the [Red Bull Ring](https://race.opencitystreets.com/?track=spielberg), [Las Vegas](https://race.opencitystreets.com/?track=vegas), [Monaco](https://race.opencitystreets.com/?track=monaco), [Silverstone](https://race.opencitystreets.com/?track=silverstone), [Suzuka](https://race.opencitystreets.com/?track=suzuka), [Interlagos](https://race.opencitystreets.com/?track=interlagos), [Austin](https://race.opencitystreets.com/?track=austin) or [Montreal](https://race.opencitystreets.com/?track=montreal) in the browser. To test your own build instead, start the [local game](../README.md#run-the-game-locally) and add the same `?track=` name to its address. All layouts run in their Grand Prix direction. Choose **Watch a run** in Formula to see the course. Use C to switch to the nose camera, or take control with a driving key. The line only gives advice in manual driving.
 
 In a four-car race, hold your starting lane until there is space to move across. Every circuit except Las Vegas and Interlagos opens with a right-hand turn, so there the line leads you toward the left. Following it immediately can put your front wheel alongside another driver's rear wheel. Press G twice if you want to practise the start without the panels or target speed.
 
@@ -14,15 +14,15 @@ The first turn doubles back on itself. Look for the second pit complex on the de
 
 Choose **Time trial**, then **Watch a run**. Look for the red and yellow kerb on the left at the bottom of the hill. In the Formula car the demonstration driver holds full throttle through the climb. The GT needs to slow down for the right turn. Watch the panels ahead tilt up as the braking point approaches. Taking control gives you the wheel immediately, even with the guide on.
 
-| Formula at 313 km/h | Vector GT at 258 km/h |
+| Formula at 313 km/h | 911 GT3 at 241 km/h |
 | --- | --- |
-| ![Flat green panels on the Formula approach to Raidillon](eau-formula.jpg) | ![Red braking panels ahead of the GT on the same approach](eau-gt.jpg) |
+| ![Flat green panels on the Formula approach to Raidillon](eau-formula.jpg) | ![Red braking panels ahead of the 911 GT3 on the same approach](eau-gt.jpg) |
 
 ![Nose camera through the left at Pouhon, with the spectators on the outside bank](pouhon.jpg)
 
 ## Red Bull Ring
 
-![The run from Turn 1 toward Turn 3, with the steel bull to the right](spielberg.jpg)
+![The run from Turn 1 toward Turn 3, with the valley and the wooded hills ahead](spielberg.jpg)
 
 Turn right at the end of the uphill start straight. Keep going through the gentle left kink past the motorcycle chicane. The approach to Turn 3 climbs sharply. The next heavy stop, at Turn 4, is downhill, so the same pedal input buys less deceleration. The two quick right turns at the end bring you back past the pits.
 
