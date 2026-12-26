@@ -1,5 +1,6 @@
 import { aids } from "./chassis.js";
 import { courses } from "./grid.js";
+import { levels } from "./levels.js";
 import { vehicle } from "./models.js";
 
 // a length-prefixed summary followed by the original float32 recording.
@@ -46,6 +47,11 @@ export function summary(input) {
     if (!aids.some((aid) => aid.id === input.aids) || typeof input.manual !== "boolean") throw Error("Invalid setup");
     base.aids = input.aids;
     base.manual = input.manual;
+  }
+  // races from before there was a choice do not name their rivals.
+  if (input.rivals !== undefined) {
+    if (trial || online || !levels.some(({ id }) => id === input.rivals)) throw Error("Invalid rivals");
+    base.rivals = input.rivals;
   }
   if (input.detail !== undefined) {
     if (!recorded || !integer(input.detail, 1, 1000)) throw Error("Invalid recording");

@@ -1,4 +1,5 @@
 import { aids, aidIndex } from "./chassis.js";
+import { levels, usualLevel } from "./levels.js";
 
 const store = "exact-racing:setup";
 // how long the eye takes in light for one picture, in seconds. a film camera takes half of
@@ -11,6 +12,7 @@ const calm = () => !globalThis.matchMedia || matchMedia("(pointer: coarse), (pre
 // all of it, so every car on a shared grid behaves the same.
 export function driverSetup(storage = globalThis.localStorage) {
   const setup = {
+    rivals: usualLevel,
     aids: "standard",
     manual: false,
     live: false,
@@ -22,6 +24,10 @@ export function driverSetup(storage = globalThis.localStorage) {
     remote: false,
     get gears() {
       return setup.manual && !setup.remote;
+    },
+    against(rivals) {
+      setup.rivals = rivals;
+      save();
     },
     cycleAids() {
       setup.aids = aids[(aidIndex(setup.aids) + 1) % aids.length].id;
@@ -49,13 +55,14 @@ export function driverSetup(storage = globalThis.localStorage) {
     },
   };
   function save() {
-    const { aids, manual, live, blur } = setup;
+    const { rivals, aids, manual, live, blur } = setup;
     try {
-      storage.setItem(store, JSON.stringify({ aids, manual, live, blur }));
+      storage.setItem(store, JSON.stringify({ rivals, aids, manual, live, blur }));
     } catch {}
   }
   try {
     const saved = JSON.parse(storage.getItem(store));
+    if (levels.some(({ id }) => id === saved?.rivals)) setup.rivals = saved.rivals;
     if (aids.some(({ id }) => id === saved?.aids)) setup.aids = saved.aids;
     setup.manual = saved?.manual === true;
     setup.live = saved?.live === true;

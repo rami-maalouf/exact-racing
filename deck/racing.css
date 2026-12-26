@@ -246,12 +246,24 @@ body {
   color: #12151b;
   font-weight: 750;
 }
+.levels {
+  grid-template-columns: repeat(4, 1fr);
+}
 .details {
   font-weight: 500;
   font-size: 14px;
   white-space: pre;
   color: #edeeee;
-  margin: 6px 0 13px;
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+.details small {
+  font-size: inherit;
+  color: #c3c9d0;
+}
+.settings .primary {
+  margin-top: 8px;
 }
 #racing .primary {
   justify-content: space-between;
@@ -683,7 +695,10 @@ body {
     top: 2.8vh;
   }
   .details {
-    margin: 3px 0 7px;
+    margin-top: 3px;
+  }
+  .settings .primary {
+    margin-top: 5px;
   }
   #racing {
     --setup: 282px;
@@ -779,7 +794,10 @@ body {
     gap: 6px;
   }
   .details {
-    margin: 4px 0 7px;
+    margin-top: 4px;
+  }
+  .settings .primary {
+    margin-top: 5px;
   }
   #racing .watch {
     justify-self: center;
@@ -859,7 +877,10 @@ body {
   }
   .details {
     font-size: 12px;
-    margin: 1px 0 5px;
+    margin-top: 1px;
+  }
+  .settings .primary {
+    margin-top: 2px;
   }
   #minimap {
     width: 60px;
@@ -954,7 +975,10 @@ body {
     gap: 4px;
   }
   .details {
-    margin: 2px 0;
+    margin-top: 2px;
+  }
+  .settings .primary {
+    margin-top: 2px;
   }
   .wordmark {
     font-size: 17px;
@@ -1157,7 +1181,16 @@ body {
 }
 @media (max-height: 340px) and (orientation: landscape) {
   .setup {
-    top: 56%;
+    top: 55%;
+  }
+  #garage h1 {
+    margin-bottom: 7px;
+  }
+  .settings {
+    gap: 4px;
+  }
+  .details:has(+ .levels:not([hidden])) {
+    display: none;
   }
 }
 @media (min-width: 600px) and (max-aspect-ratio: 24/25) {
@@ -1301,6 +1334,10 @@ body {
 .secondary {
   justify-content: space-between;
 }
+/* both rows are as tall as a finger already. */
+.tweaks {
+  margin-top: -10px;
+}
 #racing .secondary [data-action="ghost"] {
   gap: 6px;
   padding: 0 4px;
@@ -1350,13 +1387,21 @@ body {
 [data-gap="Behind"] {
   color: #ffac87;
 }
-#finish .margin {
+#finish :is(.against, .margin) {
   margin-left: 16px;
   font-size: 14px;
   white-space: pre;
 }
+#finish .against {
+  color: #c3c9d0;
+}
 #finish p {
   margin: 18px 0 4px;
+}
+#racing .next-rivals {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid #ffffff50;
 }
 .save-state {
   font-size: 13px;
@@ -1465,7 +1510,7 @@ body {
   #gap small {
     font-size: 10px;
   }
-  #finish .margin:not([hidden]) {
+  #finish :is(.against, .margin):not([hidden]) {
     display: block;
     margin: 6px 0 0;
   }

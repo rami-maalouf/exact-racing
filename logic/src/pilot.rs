@@ -1,4 +1,5 @@
 use crate::course::Circuit;
+use crate::level::Hand;
 use crate::line::{Line, traction, wrap};
 use crate::vehicle::{Car, Controls, Spec};
 use exact_game::math;
@@ -11,14 +12,15 @@ fn watchful(course: &Circuit) -> bool {
 
 impl Car {
     // opponents and demonstration runs use only the driver's pedals and rack.
-    pub fn controller(
+    pub(crate) fn controller(
         &self,
         line: &Line,
         spec: Spec,
-        pace: f32,
+        hand: impl Into<Hand>,
         others: &[Car],
         id: usize,
     ) -> Controls {
+        let Hand { pace, drift } = hand.into();
         let course = self.circuit();
         let road = self.road();
         let lap = course.length();
@@ -221,7 +223,7 @@ impl Car {
             speed += (pass - speed).min(0.) * traffic;
         }
         let width = 1. - lane.abs().max(traffic) * 0.45;
-        let mut offset = here.offset * width + lane * 1.95;
+        let mut offset = here.offset * width + lane * 1.95 + drift;
         let mut heading = math::atan2(slope * width, length);
         speed *= 1. - care;
         if let Some((aim, near)) = around {

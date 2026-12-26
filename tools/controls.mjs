@@ -52,6 +52,13 @@ async function gamepad(name, id) {
     await tap(1);
     await page.waitForSelector("#garage");
     await wait(page, () => !document.querySelector("dialog[open]"));
+    // up from the start of the race: first the rivals, then the sessions.
+    await tap(12);
+    assert.match(await page.locator("[data-pad-focus]").getAttribute("data-action"), /^rivals-/);
+    await tap(14);
+    await tap(0);
+    const chosen = await page.locator("[data-pad-focus]").getAttribute("data-action");
+    assert.equal(await page.locator('.levels [aria-pressed="true"]').getAttribute("data-action"), chosen);
     await tap(12);
     assert.equal(await page.locator("[data-pad-focus]").getAttribute("data-action"), "trial");
     await tap(0);

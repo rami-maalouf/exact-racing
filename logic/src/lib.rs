@@ -13,6 +13,7 @@ mod course;
 )]
 mod dynamics;
 mod field;
+mod level;
 mod line;
 mod models;
 mod pilot;
@@ -22,6 +23,7 @@ mod track;
 mod vehicle;
 
 use chassis::Aids;
+use level::Level;
 use models::Model;
 use vehicle::{Car, Controls};
 
@@ -49,6 +51,9 @@ pub struct Options {
     pub trial: bool,
     pub formula: bool,
     pub vehicle: String,
+    // how well the rivals drive: rookie, club, pro or elite. a race keeps the level that it began with.
+    #[live]
+    pub rivals: String,
     #[live]
     pub automatic: bool,
     #[live]
@@ -112,6 +117,7 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> (Controls, i32) {
 #[derive(Resource, Default)]
 pub struct Race {
     pub cars: Vec<Car>,
+    level: Level,
     pub ticks: u32,
     pub assisted: bool,
     pub sectors: Vec<f32>,
@@ -141,6 +147,7 @@ impl Race {
         };
         Self {
             cars,
+            level: Level::named(&o.rivals),
             recovery: o.recovery,
             ..Default::default()
         }
@@ -195,14 +202,16 @@ impl Race {
         let model = Model::choice(o.formula, &o.vehicle);
         let spec = model.spec();
         let course = self.cars[0].circuit();
-        let line = course.plan(model);
         let elapsed = self.elapsed();
         let mut controls = [Controls::default(); 4];
         for (i, c) in self.cars.iter().enumerate() {
-            controls[i] = if i == 0 && !o.automatic {
-                manual
+            controls[i] = if i > 0 {
+                let line = course.plan_of(model, self.level);
+                c.controller(line, spec, self.level.hand(i, c), &self.cars, i)
+            } else if o.automatic {
+                c.controller(course.plan(model), spec, 1., &self.cars, i)
             } else {
-                c.controller(line, spec, [1., 0.982, 0.963, 0.944][i], &self.cars, i)
+                manual
             };
         }
         // sample player input at the tick boundary. integrate steering, tyres and
@@ -256,8 +265,8 @@ impl Race {
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
         let mut json = String::with_capacity(5000);
-        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"rivals":"{}","formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,self.level.id(),o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
@@ -314,7 +323,7 @@ impl Game for ExactRacing {
     fn tick(w: &mut World, input: &Input, o: &Options) {
         if !o.playing {
             let course = w.resource::<Race>().cars[0].circuit();
-            return course.study(Model::choice(false, &o.vehicle));
+            return course.study(Model::choice(false, &o.vehicle), Level::named(&o.rivals));
         }
         let (frame, phase) = {
             let mut race = w.resource_mut::<Race>();

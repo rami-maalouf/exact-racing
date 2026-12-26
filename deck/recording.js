@@ -131,6 +131,7 @@ export function recorder() {
       formula,
       ...(state.model ? { model: state.model } : {}),
       trial,
+      ...(state.rivals && !trial && !state.online ? { rivals: state.rivals } : {}),
       time,
       place,
       sectors,

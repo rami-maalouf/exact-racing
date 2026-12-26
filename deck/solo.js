@@ -1,4 +1,5 @@
 import { aidIndex } from "./chassis.js";
+import { levelIndex } from "./levels.js";
 import { vehicleId, vehicle } from "./models.js";
 import { hz } from "./grid.js";
 import { lay } from "./roads.js";
@@ -24,7 +25,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     elapsed = 0;
     paused = reverse = recovery = false;
     playing = active;
-    sim.solo_grid(venue, modelIndex, trial, playing);
+    sim.solo_grid(venue, modelIndex, levelIndex(setup.rivals), trial, playing);
     publish();
   }
 

@@ -16,6 +16,7 @@ import { loaded, parts, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
+import { level, levels, nextLevel } from "./levels.js";
 import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
@@ -71,7 +72,8 @@ root.innerHTML = `
       <div class="settings">
         ${carChoices}
         <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
-        <div class="details" role="status"></div>
+        <div class="details" role="status"><span></span><small></small></div>
+        <div class="switch levels" role="group" aria-label="Rivals">${levels.map(({ id, label }) => `<button data-action="rivals-${id}">${label}</button>`).join("")}</div>
         ${action("launch", "Start race")}
         <div class="secondary">
           <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
@@ -124,12 +126,14 @@ root.innerHTML = `
   <section id="finish" class="overlay" hidden>
     <div class="sheet"><div class="eyebrow"></div>
       <h2></h2><strong class="final-time"></strong>
+      <span class="against" hidden></span>
       <span class="margin" hidden></span>
       <div id="classification" class="roster"></div>
       <div class="lap-table"></div>
       <p></p>
       <div class="save-state" role="status"></div>
       ${action("restart", "Race again")}
+      <button data-action="next-rivals" class="next-rivals" hidden></button>
       <div class="other"><button data-action="history">${icon("history")}Race history</button>
         <button data-action="telemetry">${icon("traces")}Telemetry</button>
         <button data-action="menu">Exit to garage</button></div>
@@ -339,8 +343,11 @@ function choices() {
   })) {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
-  const mode = options.trial ? "Solo" : "4 drivers";
-  set(".details", failed || mode + "   /   2 laps");
+  const { rivals } = options.setup;
+  for (const { id } of levels) $('[data-action="rivals-' + id + '"]').setAttribute("aria-pressed", id === rivals);
+  hide("#garage .levels", options.trial);
+  set(".details span", failed || (options.trial ? "Solo" : "3 rivals") + "   /   2 laps");
+  set(".details small", failed || options.trial ? "" : level(rivals).hint);
   set(".primary span", wish === "launch" ? "Preparing circuit" : options.trial ? "Start time trial" : "Start race");
   for (const id of Object.keys(needs)) $('#garage [data-action="' + id + '"]').setAttribute("aria-busy", wish === id);
   const best = record();
@@ -353,10 +360,10 @@ function choices() {
       ? "H · Show the selected run"
       : "H · Show your fastest recorded run for this car, circuit and session";
   }
-  const { aids: level, manual, gears } = options.setup;
+  const { aids: help, manual, gears } = options.setup;
   const shared = !!state?.online;
   for (const [id, value] of [
-    ["aids", aids[aidIndex(level)]],
+    ["aids", aids[aidIndex(help)]],
     ["gears", { label: manual ? "Manual" : "Automatic", hint: "E shifts up and F shifts down. On a gamepad, use the shoulder buttons" }],
   ]) {
     for (const node of root.querySelectorAll('[data-action="' + id + '"]')) {
@@ -401,6 +408,12 @@ function results(s) {
     } catch {}
   const type = vehicle(vehicleId(s)).label;
   set("#finish .eyebrow", type + " / " + track.name);
+  const alone = s.trial || s.online;
+  hide("#finish .against", alone);
+  if (!alone) set("#finish .against", "against " + level(s.rivals).label + " rivals");
+  const next = alone || s.auto ? undefined : nextLevel(s);
+  hide("#finish .next-rivals", !next);
+  if (next) set("#finish .next-rivals", (s.place === 1 ? "Move up to " : "Try ") + next.label + " rivals");
   finishedRun = undefined;
   const lapScreen = $('#finish [data-action="telemetry"]');
   lapScreen.hidden = true;
@@ -509,6 +522,11 @@ function act(id) {
     choices();
     return;
   }
+  if (id.startsWith("rivals-") && state.phase === "menu") {
+    options.setup.against(id.slice(7));
+    choices();
+    return;
+  }
   switch (id) {
     case "online":
       online.open(track, options.model);
@@ -541,6 +559,7 @@ function act(id) {
         break;
       }
       give("selected-car", options.model);
+      give("selected-rivals", options.setup.rivals);
       // a ghost can call from the finish line of one circuit straight to the grid of another.
       steps = state.circuit === track.key ? [] : laying(road(track.key));
       for (const step of steps.splice(0)) step();
@@ -550,6 +569,11 @@ function act(id) {
           (options.trial ? "trial-" : "start-") +
           (options.formula ? "formula" : "gt"),
       );
+      break;
+    case "next-rivals":
+      options.setup.against(nextLevel(state).id);
+      give("selected-rivals", options.setup.rivals);
+      send("restart");
       break;
     case "camera":
       options.camera = nextCamera(options.camera);
@@ -629,13 +653,16 @@ function give(name, value) {
 }
 const analog = (held) => give("analog", options.setup.packet(held));
 // the text of a road is long, and it would hold up the start of a race. so the simulation gets it in the garage, and it
-// stands on the chosen circuit before a race can begin. it hears of the chosen car too, because the pilots study the road
-// with it. each step waits for the next picture, so that none of them stops.
+// stands on the chosen circuit before a race can begin. it hears of the car and the rivals too, because the pilots study
+// the road with them. each step waits for the next picture, so that none of them stops.
 const laying = (file) => Array.from({ length: parts }, (_, i) => () => give("road" + (i + 1), text(file, i)));
 let going,
   steps = [];
 function follow() {
-  if (raw) give("selected-car", options.model);
+  if (raw) {
+    give("selected-car", options.model);
+    give("selected-rivals", options.setup.rivals);
+  }
   if (state.circuit === track.key) {
     if (going) steps = [() => test("forget-road").click()];
     going = undefined;

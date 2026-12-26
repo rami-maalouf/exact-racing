@@ -1,4 +1,4 @@
-use super::{Aids, Controls, Model, Options, Race, field, track};
+use super::{Aids, Controls, Level, Model, Options, Race, field, track};
 use std::cell::RefCell;
 
 #[derive(Default)]
@@ -13,12 +13,13 @@ thread_local! {
 }
 
 #[no_mangle]
-pub extern "C" fn solo_grid(venue: usize, index: usize, trial: bool, playing: bool) {
+pub extern "C" fn solo_grid(venue: usize, index: usize, rivals: usize, trial: bool, playing: bool) {
     let model = Model::ALL[index];
     let options = Options {
         circuit: track::numbered(venue as u8).key.clone(),
         formula: model == Model::Formula,
         vehicle: model.id().to_owned(),
+        rivals: Level::ALL[rivals].id().to_owned(),
         trial,
         playing,
         ..Options::default()

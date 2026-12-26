@@ -59,7 +59,18 @@ The nine Grand Prix circuits use height surveys, air pictures and measured road 
 
 In the [garage](docs/garage.jpg), use the row of track maps or the left and right arrow keys to change the circuit. The [arrow beside the name of the car](docs/road-cars.jpg) opens the other road cars. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
 
-**Race** puts you at the back of a grid of four. **Time trial** gives you two laps alone. Both begin with a standing start and time three sectors in each lap.
+**Race** puts you at the back of a grid of four, and you choose how well the three rivals drive. They always have the same car as you.
+
+| Rivals | How they drive | Time behind the reference driver |
+| --- | --- | ---: |
+| **Rookie** | They brake early, use part of the road and make mistakes | 18 to 23% |
+| **Club** | Quicker in the bends, with half as many mistakes | 8 to 12% |
+| **Pro** | The usual choice. They drive the whole racing line without mistakes | 2 to 6% |
+| **Elite** | The first of them drives as fast as the reference driver in [Telemetry](docs/telemetry.md) | 0 to 2% |
+
+No level gives the rivals more power, more grip or a push when they fall behind. The [notes on the rivals](docs/rivals.md) show how we measured them. After a win the finish screen offers the next level, and after a last place an easier one.
+
+**Time trial** gives you two laps alone. Both sessions begin with a standing start and time three sectors in each lap.
 
 ## Drive the first corner
 
@@ -89,7 +100,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Show or hide live tyres | T |
 | Open telemetry on the finish screen | T, or the Telemetry button |
 
-**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
+**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser, also the one for the rivals. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
 
 **Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
 
