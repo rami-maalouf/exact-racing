@@ -101,6 +101,9 @@ try {
     };
   });
   assert.equal(await page.getAttribute("#racing", "data-venue"), "spa");
+  assert.equal(await page.textContent("#laps b"), "2 laps");
+  await click("more-laps");
+  assert.equal(await page.textContent("#laps b"), "3 laps");
   await click("gt");
   await selected("gt3");
   assert.ok(!(await picker.isVisible()));
@@ -137,6 +140,7 @@ try {
     const state = await page.evaluate(() =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent),
     );
+    assert.equal(state.laps, 3);
     assert.equal(state.model, model);
     assert.equal(state.formula, model === "formula");
     assert.ok(state.trial && !state.auto && !state.assisted);

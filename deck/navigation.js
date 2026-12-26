@@ -38,6 +38,9 @@ function move(current, buttons, direction) {
   const next = ahead.find(column) || ahead[0] || rows.at(direction === "up" ? -1 : 0);
   const distance = entry => Math.abs(entry.x - from.x);
   const nearest = next.entries.sort((a, b) => distance(a) - distance(b))[0].button;
+  // land on start when entering the launch row. left and right reach the lap controls.
+  const launch = nearest.closest(".launch-row");
+  if (launch) return launch.querySelector(".primary");
   // come into a switch at the choice that is on, so that one press of select never changes it.
   const group = nearest.closest(".switch");
   if (!group || group.contains(current)) return nearest;

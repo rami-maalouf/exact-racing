@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 const params = new URL(url).searchParams;
-const track = await surveyed(params.get("track"));
+const track = await surveyed(params.get("track") ?? "spa");
 const cars = params.has("car") ? [selectedCar(params.get("car"))] : ["formula", "gt3"];
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const trial = process.env.TRIAL === "1";
