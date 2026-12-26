@@ -1,5 +1,5 @@
 // nothing may stand still in front of the player. this check plays a whole visit in a new browser, with shaders that no
-// cache has seen. it fails when the picture stops for more than 50 ms, when a race meets a shader that the garage has not
+// cache has seen. it fails when the picture stops for more than 40 ms, when a race meets a shader that the garage has not
 // prepared, when a picture that stands still is drawn again and again, when a circuit leaves something behind on the
 // graphics chip, or when the scene does not come back after the chip has lost it. a busy machine stops the picture too, so a freeze only counts when four visits in a row have it.
 // usage: bun tools/smooth.mjs [url]
@@ -10,7 +10,7 @@ import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.
 import { seed } from "./seed.mjs";
 
 const url = process.argv[2] || "http://127.0.0.1:8794/";
-const limit = 50;
+const limit = 40;
 
 function watch(nonce) {
   const seen = (window.seen = { shaders: 0, longest: 0, draws: 0 });
@@ -121,7 +121,8 @@ async function visit() {
       await step(label + "chase", () => key("c"), 400);
       await step(label + "look back", () => page.keyboard.down("q"), 300);
       await page.keyboard.up("q");
-      await step(label + "exit", async () => (await key("Escape"), await click("menu", "pause"), await drawn()), 300);
+      await step(label + "pause", () => key("Escape"), 300);
+      await step(label + "exit", async () => (await click("menu", "pause"), await drawn()), 300);
     }
 
     await page.goto(url);
