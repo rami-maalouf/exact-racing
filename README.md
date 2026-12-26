@@ -22,6 +22,7 @@ Choose a circuit in the [garage](docs/garage.jpg) from the row of track maps or 
 | [Interlagos](http://127.0.0.1:8794/?track=interlagos) | 4.309 km | Brake downhill for Turn 1, then hold the throttle from Junção up the long climb to the line. |
 | [Austin](http://127.0.0.1:8794/?track=austin) | 5.513 km | Climb to Turn 1, which you cannot see before you brake, and use the whole width of the road. |
 | [Montreal](http://127.0.0.1:8794/?track=montreal) | 4.361 km | Brake late from the long straight into the last chicane and leave room for the wall at its exit. |
+| [Miami](http://127.0.0.1:8794/?track=miami) | 5.412 km | Creep through the chicane below the motorway, then hold the throttle to the end of the long straight. |
 
 The Grand Prix layouts use surveyed terrain, measured road edges and original scenery. See the [circuit notes](docs/circuits.md) for data sources, accuracy and the limits of the reconstruction. The sprint races use the main course, with the pits closed.
 

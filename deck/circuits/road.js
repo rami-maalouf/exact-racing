@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44], miami: [0.62, 0.58, 0.5] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof. and it can paint
 // its kerbs and the ground behind them: glsl, and the pictures that it reads.

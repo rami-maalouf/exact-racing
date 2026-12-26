@@ -45,6 +45,11 @@ const TOPS = {
     0xf0eee8, 0xe4e2dc, 0xc22026, 0xb5232b, 0xd8dade, 0x1c1c20, 0x25304f, 0xf28a1c, 0x7a8a96, 0x3f6fa8, 0x1f5c54,
     0xe8d9a8,
   ],
+  // the heat of florida: white, turquoise, pink and orange, straw and light blue.
+  miami: [
+    0xfaf8f2, 0xf0eee8, 0xe4e2dc, 0x1fb5b0, 0x63cfc9, 0xf0719a, 0xf28a1c, 0xff9a3c, 0xc22026, 0x25304f, 0x9fc4e4,
+    0xe8d9a8, 0x1c1c20,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.

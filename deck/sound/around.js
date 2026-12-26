@@ -114,6 +114,14 @@ const places = {
     ],
     cuts: [0, 0, 0],
   },
+  miami: {
+    pit: [[-300, 380]],
+    // eleven foot bridges and the two ramps of the motorway.
+    bridges: [268, 598, 858, 1450, 1738, 2290, 2578, 3005, 3370, 3518, 3646, 4582, 5288],
+    woods: [],
+    people: [[0, 215, -24], [330, 400, -24], [3070, 3130, 22], [4963, 5060, 22]],
+    cuts: [0, 0, 0],
+  },
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

@@ -37,6 +37,10 @@ export const panels = {
   montreal: [
     -4, -401, -605, 822, -1047, 1193, -1410, -1651, -1922, 2155, 2553, -2844, 3219, -3754, 4026,
   ],
+  miami: [
+    -6, -352, -504, -704, -920, -1086, 1420, 1670, -1864, -2144, 2562, 3038, 3186, 3362, 3464, 3572, -3990, 4462, 4878,
+    5032, -5172,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the

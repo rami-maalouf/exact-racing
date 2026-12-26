@@ -64,6 +64,7 @@ macro_rules! roads {
 roads! {
     AURELIA "aurelia" SPA "spa" SPIELBERG "spielberg" VEGAS "vegas" MONACO "monaco" SILVERSTONE "silverstone"
     SUZUKA "suzuka" INTERLAGOS "interlagos" AUSTIN "austin" MONTREAL "montreal"
+    MIAMI "miami"
 }
 
 #[cfg(test)]

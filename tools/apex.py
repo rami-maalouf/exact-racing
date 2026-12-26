@@ -23,6 +23,7 @@ TRAIL = {
     "suzuka": {"vector": 0.6, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "austin": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
     "montreal": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
+    "miami": {"vector": 0.6, "formula": 0.8, "gt3": 0.6, "touring": 0.6, "m3": 0.6, "g63": 0.6},
 }
 # a line that changes its curve more calmly costs a little time and leaves a driver room for an error.
 FLOW = {
@@ -34,12 +35,16 @@ FLOW = {
     "austin": 10,
     # the chicanes turn a car twice within 60 m.
     "montreal": 12,
+    # the chicane below the motorway turns a car three times within 130 m.
+    "miami": 12,
 }
 # a tall car rolls before it turns. this many metres more stay free at both edges of the road.
 ROOM = {
     "suzuka": {"g63": 1.2},
     # the bump behind turn 5 lifts the car, and it runs 0.1 m wide there.
     "austin": {"formula": 0.3, "g63": 1.2},
+    # the walls stand close behind the lines, so the fast and the tall car keep more of the road free.
+    "miami": {"formula": 0.5, "g63": 0.6},
 }
 # a part of the road only: from and to along the lap, and how far to the left and to the right.
 LANES = {

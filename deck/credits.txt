@@ -117,6 +117,18 @@ https://www.donneesquebec.ca/recherche/dataset/imagerie-orthorectifiee-du-quebec
 https://donnees.montreal.ca/dataset/cartographie-de-base
 https://donnees.montreal.ca/dataset/lidar-aerien-2015
 
+Miami: laser points and ground heights of 2024 from the U.S. Geological Survey,
+3D Elevation Program (FL_MiamiDade_D23), and aerial pictures of 2023 and 2025
+from the USDA, National Agriculture Imagery Program. Both are in the public
+domain. The route starts from the same F1 Circuits. Some walls and stands of the
+race, which are gone for the rest of the year, are read from a radar picture:
+2023-05-06-15-28-01_UMBRA-04, Umbra Lab, Inc., under CC BY 4.0. We traced the
+edges of the road, the kerbs and the walls, and smoothed the heights. The places
+of the light panels follow the circuit map of 2026.
+https://www.usgs.gov/3d-elevation-program
+https://naip-usdaonline.hub.arcgis.com/
+https://umbra.space/open-data/
+
 Contains information licensed under the Open Government Licence - Canada:
 High Resolution Digital Elevation Model of Natural Resources Canada, surveys
 QC-600023_52_CMM of 2023 and 2024.

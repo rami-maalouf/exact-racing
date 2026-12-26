@@ -154,7 +154,7 @@ impl Circuit {
     }
     // no car can leave the road here to go round another one.
     pub fn walled(&self) -> bool {
-        matches!(self.key.as_str(), "vegas" | "monaco")
+        matches!(self.key.as_str(), "vegas" | "monaco" | "miami")
     }
 
     // most bends of montreal are ten metres wide between their walls, with room for one car. nobody tries to pass there:
