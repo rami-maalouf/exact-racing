@@ -8,20 +8,15 @@ The air photograph shows these streets under traffic, trees and shade, so the ru
 the cars drive, as for Costa Aurelia. On top of them lie the cuts of a town: trenches of pipes along and across the road,
 each filled with younger asphalt."""
 
-import json
-import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tarmac import ACROSS, ALONG, D, ROOT, driven, save  # noqa: E402
+from tarmac import ALONG, D, driven, save, stations  # noqa: E402
 
-code = """import { circuits } from "./tools/courses.js"; import { driven } from "./deck/circuits/road.js";
-  const track = circuits.find(({ key }) => key === "monaco");
-  await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
-tone = driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT)))
+tone = driven(stations("monaco"))
 s = np.arange(len(tone)) / ALONG
 dice = np.random.default_rng(29)
 for start in dice.uniform(0, s[-1], 46):

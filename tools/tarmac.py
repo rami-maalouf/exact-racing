@@ -7,7 +7,7 @@
 New sections, joints, patches, the rubbered line and skid marks become one grey strip per circuit in deck/circuits.
 Half grey is the usual tone of that lap. The lap is folded into rows of 1360 m with three texels per metre along the
 road and four across. The road shader in deck/circuits/road.js reads it back. Costa Aurelia is not a real place, so its
-cars wear the road where the shortest bends and the braking zones are.
+cars wear the road along their racing lines and in the braking zones.
 
 uv run tools/tarmac.py <folder for the photographs> [spa spielberg silverstone ... aurelia]
 """
@@ -274,6 +274,15 @@ def photographed(key, points, folder):
     return fill(light / np.median(light[good & inside]), good)
 
 
+def stations(key):
+    """the road of a circuit, and as its line the way that the cars take on average."""
+    code = f"""import {{ circuit }} from "./tools/courses.js"; import {{ lines }} from "./deck/survey/apex/{key}.js";
+      const paths = Object.values(lines).filter(Array.isArray);
+      const line = (i) => paths.reduce((sum, path) => sum + path[i], 0) / paths.length;
+      await Bun.write(Bun.stdout, JSON.stringify(circuit("{key}").points.map((p, i) => ({{ ...p, line: line(i) }}))))"""
+    return json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
+
+
 def driven(points):
     """the tone of a road that only exists in the game. rubber lies where the tyres work, and dust everywhere else."""
     n, step = len(points), 2
@@ -322,10 +331,9 @@ if __name__ == "__main__":
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)
     survey = json.loads(subprocess.check_output(["bun", "tools/track.mjs", "--survey"], cwd=ROOT))
+    # a circuit with a tool of its own, as tools/monaco/tarmac.py, is not made here.
     wanted = sys.argv[2:] or [
-        # a circuit with a tool of its own, as tools/monaco/tarmac.py, is not made here.
-        *(k for k in (track["key"] for track in survey) if not (ROOT / f"tools/{k}/tarmac.py").exists()),
-        "aurelia",
+        k for k in (track["key"] for track in survey) if not (ROOT / f"tools/{k}/tarmac.py").exists()
     ]
     for track in survey:
         if track["key"] not in wanted:
@@ -334,12 +342,4 @@ if __name__ == "__main__":
             save(track["key"], photographed(track["key"], track["points"], folder))
             continue
         # no open photograph shows the road of today: silverstone got a new surface after the laser survey of 2019.
-        code = f"""import {{ lines }} from "./deck/survey/apex/{track["key"]}.js";
-          const paths = Object.values(lines).filter(Array.isArray);
-          await Bun.write(Bun.stdout, JSON.stringify(paths[0].map((_, i) => paths.reduce((sum, p) => sum + p[i], 0) / paths.length)))"""
-        line = json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
-        save(track["key"], driven([{**p, "line": v} for p, v in zip(track["points"], line)]))
-    code = """import { circuits } from "./tools/courses.js"; import { driven } from "./deck/circuits/road.js";
-      const [track] = circuits; await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
-    if "aurelia" in wanted:
-        save("aurelia", driven(json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))))
+        save(track["key"], driven(stations(track["key"])))

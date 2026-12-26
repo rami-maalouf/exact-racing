@@ -11,10 +11,11 @@ pub fn steering(wheel: f32) -> f32 {
 }
 
 pub fn grid_car(course: &Circuit, spec: Spec, row: usize, side: f32) -> Car {
-    let s = if course.paths.is_some() {
-        course.start - 3. - 8. * row as f32
-    } else {
+    // on costa aurelia the first row stands on the line itself, and the rows are closer.
+    let s = if course.id == 0 {
         -5. * row as f32
+    } else {
+        course.start - 3. - 8. * row as f32
     };
     let mut car = Car::grid(s, side);
     car.venue = course.id;

@@ -80,6 +80,7 @@ function makeTrack() {
       start: 0,
       sectors: [length / 3, (2 * length) / 3],
       corners: [],
+      wide: true,
     },
     points,
     step,

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 
 // only chassis and powertrain parameters affect the dry trajectory.
 const setups = roadCars.map(({ label, short, asset, city, ...physics }) => physics);
-const survey = circuits.slice(1).map(({ key, points, room }) => ({
+const survey = circuits.map(({ key, points, room }) => ({
   key,
   points,
   room,
@@ -18,10 +18,9 @@ if (process.argv.includes("--survey")) {
   process.exit(0);
 }
 
-// the lateral offset of the racing line at every station, for each car. the coast has none: the simulation finds its own.
+// the lateral offset of the racing line at every station, for each car.
 async function racingLines({ key, points }) {
   const known = survey.find((road) => road.key === key);
-  if (!known) return [];
   const { lines } = await import(`../deck/survey/apex/${key}.js`);
   if (lines.fingerprint !== known.fingerprint) {
     throw Error("track or car parameters changed, run uv run tools/apex.py " + key + " before regenerating circuits");

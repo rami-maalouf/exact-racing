@@ -475,14 +475,8 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
   });
 }
 
-// how far from the middle most cars pass this point of the lap. nobody has measured
-// costa aurelia, so its line comes from the bends behind and ahead.
-export function driven(track, i) {
-  const { lines } = track;
-  if (lines.length) return lines.reduce((sum, line) => sum + line[i], 0) / lines.length;
-  const bend = (...ahead) => ahead.reduce((sum, s) => sum + track.at(i * track.step + s).bend, 0) / ahead.length;
-  return 4.75 * Math.tanh(101 * bend(-18, -9, 0, 9, 18) - 75 * bend(34, 54, 70) - 35 * bend(-54));
-}
+// how far from the middle most cars pass this point of the lap.
+const driven = ({ lines }, i) => lines.reduce((sum, line) => sum + line[i], 0) / lines.length;
 
 // the longitudinal coordinates and crossfalls are shared with the tyre solver.
 export async function asphalt(ctx) {

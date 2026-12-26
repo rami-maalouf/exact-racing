@@ -20,6 +20,8 @@ export function testDriver(track, { car, pace, pad, paced }) {
   // needs extra clearance while it rolls back after a correction.
   // who cuts the line between maggotts and chapel needs more grip than it asks for.
   const flow = !formula && track.key === "silverstone";
+  // there a key can only turn the wheel all the way, and the guide leaves no room for that in five bends without a pause.
+  if (flow && !pad) pace = Math.min(pace, 0.93);
   const keys = formula ? 0.48 : flow ? 0.6 : 0.64;
   const preview = pad ? (formula ? 0.33 : 0.6) : keys;
   const margin = flow ? 0.95 : formula || car === "g63" ? 0.75 : 0.9;
