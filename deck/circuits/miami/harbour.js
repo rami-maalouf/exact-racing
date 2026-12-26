@@ -39,7 +39,7 @@ export function harbour(ctx, people, ground) {
   const map = panel(512, 512, water),
     pool = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
   // boards 0.7 m high along the inside of the corner, 26 m deep.
-  const from = 1492, to = 1692, step = 4, deep = 25;
+  const from = 1474, to = 1692, step = 4, deep = 25;
   const row = (s) => {
     const p = track.at(s),
       wall = p.left.wall + 2.4,
@@ -60,14 +60,13 @@ export function harbour(ctx, people, ground) {
   }
   // the boats show their bows to the road.
   const ships = [];
-  for (let i = 0; i < 11; i++) {
-    const s = 1508 + i * 16.6,
+  for (const [i, long] of [18.5, 12, 16, 21, 11, 19, 14, 22, 12, 17, 20, 13, 19, 11].entries()) {
+    const s = 1492 + i * 13.6,
       p = track.at(s),
-      long = [11, 15, 9.5, 17, 12, 20, 10, 16, 11, 14, 9][i],
       m = local(p, -p.left.wall - 5.5 - long / 2);
     ships.push([m.x, m.z, Math.cos(p.h) + 0.12 * (random() - 0.5), Math.sin(p.h), long]);
   }
-  fleet(ctx, { berths: [], ships, level: track.at(1600).y + 0.6, seed: 53, range: 700 });
+  fleet(ctx, { berths: [], ships, level: track.at(1600).y + 0.75, seed: 53, range: 700, bounce: [0.16, 0.24, 0.25] });
 
   // the deck behind it. the laser points have it: 45 m long and 3.5 m high, with steps down to the water.
   const here = plan(-480.3, 350.2, ground(-480, 350), 90),
@@ -89,8 +88,8 @@ export function harbour(ctx, people, ground) {
   for (const u of [-10.6, -3.5, 3.5, 10.6]) for (const v of [-6.6, 6.6]) beam(club.at(u, v, 0), club.at(u, v, 8.6), 0.28, white, false, 620);
   for (let u = -10; u < 10.5; u += 0.9) for (const v of [-6.3, 6.3]) if (random() < 0.6) people.wait({ ...club.at(u, v, 0), h: club.p.h + (Math.sign(v) * Math.PI) / 2 }, club.y + 5.97);
   for (const [u0, u1] of [[-11.8, 0], [0, 11.8]]) gable(ctx, club, [u0, u1], [-7.6, 7.6], 8.5, 11.4, 0x27539b, 1000);
-  for (const [a, b, c, d] of [[-530, 300, 22, 5], [-538, 368, 18, 5]]) {
-    const deck = plan(a, b, ground(a, b), a < -535 ? -35 : 35);
+  for (const [a, b, c, d] of [[-538, 368, 18, 5]]) {
+    const deck = plan(a, b, ground(a, b), -35);
     clear(deck.p, c, d);
     box(ctx, deck, [-c / 2, c / 2], [-d / 2, d / 2], [-0.4, 1.1], wood, 620);
     for (let u = -c / 2 + 2; u < c / 2; u += 3.6) parasol(ctx, deck.at(u, 0, 1.1), 0xf6f4ec, 2.6);

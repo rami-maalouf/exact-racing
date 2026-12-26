@@ -93,7 +93,8 @@ function sail() {
 }
 
 // rows of berths, single ships, and the height of the water. two circuits with a port have boats of these kinds.
-export function fleet(ctx, { berths, ships = [], level, seed, range }) {
+// `bounce` is the light that bright ground throws back at the hulls, as a share of their own colour.
+export function fleet(ctx, { berths, ships = [], level, seed, range, bounce }) {
   const dice = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const kinds = [sail(), motor(1), motor(2), motor(3), motor(4)].map((shape) => ({ shape, boats: [] }));
   const lay = (x, z, east, south, long) => {
@@ -110,6 +111,12 @@ export function fleet(ctx, { berths, ships = [], level, seed, range }) {
   for (const ship of ships) lay(...ship);
   const spot = new T.Object3D(), tint = new T.Color();
   const material = new T.MeshLambertMaterial({ vertexColors: true });
+  if (bounce) {
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `totalEmissiveRadiance += diffuseColor.rgb * vec3(${bounce.map((v) => v.toFixed(3))});`);
+    };
+    material.customProgramCacheKey = () => "yachts " + bounce;
+  }
   for (const { shape, boats } of kinds) {
     if (!boats.length) continue;
     const mesh = new T.InstancedMesh(shape, material, boats.length);

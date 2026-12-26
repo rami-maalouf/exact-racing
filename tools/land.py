@@ -1008,7 +1008,7 @@ class Land:
             light = heal(colour, kept & (hard > 0.6)) @ [0.21, 0.72, 0.07]
             grass = heal(colour, kept & (hard < 0.3)) @ [0.21, 0.72, 0.07]
             tone = np.interp(nd.gaussian_filter(leaf, 5 / scale), (0.3, 1), (0, 1))[..., None]
-            ground = 0.86 * np.clip(grass, 0.06, 0.15)[..., None] * (np.array([1.09, 1.02, 0.52]) * (1 - tone) + np.array([0.87, 1.1, 0.42]) * tone)
+            ground = 0.86 * np.clip(grass, 0.055, 0.105)[..., None] * (np.array([1.02, 1.04, 0.52]) * (1 - tone) + np.array([0.87, 1.1, 0.42]) * tone)
             share = np.clip((nd.gaussian_filter(hard, 0.8) - 0.35) / 0.3, 0, 1)[..., None]
             ground += (0.62 * np.clip(nd.gaussian_filter(light, 1), 0.085, 0.21)[..., None] * [1.03, 1, 0.95] - ground) * share
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
