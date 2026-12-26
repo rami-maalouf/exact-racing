@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { forgetPicture } from "./brush.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
 import { bindShade, daylight, fillLight, moveSky } from "./light.js";
@@ -161,15 +162,6 @@ async function unpack(name) {
     } catch {}
   }
   return new ImageData(1, 1);
-}
-
-// the graphics chip has its own copy of a picture after the first draw. only the size stays here.
-function forgetPicture({ source }) {
-  const { data } = source,
-    { width, height } = data;
-  if (data.close) data.close();
-  else if (data.getContext) data.width = data.height = 0;
-  source.data = { width, height };
 }
 
 export function trackTextures() {

@@ -319,7 +319,7 @@ function scores(ctx) {
   clear(p, 5, 5);
   const wide = 192,
     row = 92;
-  const map = panel(wide, 1264, () => {}),
+  const map = panel(wide, 1264),
     c = map.image.getContext("2d");
   const face = new T.MeshBasicMaterial({ map, color: 0xd8d8d8 });
   block(p, 0, 0, -1, 1.1, 5, 1.1, dark, 0, 1500);

@@ -1,5 +1,5 @@
 import * as T from "../../three.js";
-import { brush } from "../../brush.js";
+import { brush, forgetPicture } from "../../brush.js";
 import { light } from "../../light.js";
 import { local } from "../kit.js";
 import { floor } from "./ground.js";
@@ -264,6 +264,7 @@ function interiors() {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
+  map.onUpdate = forgetPicture;
   return map;
 }
 

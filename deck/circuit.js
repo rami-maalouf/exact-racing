@@ -2,7 +2,7 @@ import { guardrails } from "./armco.js";
 import { asphalt } from "./circuits/road.js";
 import { Patches } from "./patches.js";
 import * as T from "./three.js";
-import { brush } from "./brush.js";
+import { brush, forgetPicture } from "./brush.js";
 import { coast, groundShade, loadCoast, trunks } from "./coast.js";
 import { board, light, sun } from "./light.js";
 import { wind } from "./wind.js";
@@ -28,6 +28,7 @@ function banner(label, background, text, ratio, wide = 1024) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
+  map.onUpdate = forgetPicture;
   return board({ map });
 }
 

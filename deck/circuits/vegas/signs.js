@@ -1,5 +1,5 @@
 import * as T from "../../three.js";
-import { brush } from "../../brush.js";
+import { brush, forgetPicture } from "../../brush.js";
 import { light } from "../../light.js";
 import { local } from "../kit.js";
 
@@ -150,6 +150,7 @@ function atlas() {
   const map = new T.CanvasTexture(image);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
+  map.onUpdate = forgetPicture;
   return map;
 }
 

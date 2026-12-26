@@ -1,5 +1,5 @@
 import * as T from "../../three.js";
-import { brush } from "../../brush.js";
+import { brush, forgetPicture } from "../../brush.js";
 import { ground, trees } from "./city.js";
 
 const { x, z, step, wide, heights } = ground;
@@ -69,6 +69,7 @@ export function land({ mesh }, { map, frame }) {
   const ring = new T.CanvasTexture(far);
   ring.colorSpace = T.SRGBColorSpace;
   ring.wrapS = T.RepeatWrapping;
+  ring.onUpdate = forgetPicture;
   const card = new T.CylinderGeometry(6500, 6500, 900, 48, 1, true);
   card.translate(-400, 610 + 440, -900);
   mesh(card, new T.MeshBasicMaterial({ map: ring, side: T.BackSide, transparent: true, depthWrite: false, fog: false }));
@@ -83,6 +84,7 @@ function leaves(draw) {
   draw(c, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
   const map = new T.CanvasTexture(image);
   map.colorSpace = T.SRGBColorSpace;
+  map.onUpdate = forgetPicture;
   // lamps in the ground shine through the leaves from below.
   return new T.MeshLambertMaterial({ map, alphaTest: 0.4, side: T.DoubleSide, emissive: 0x5a5230, emissiveMap: map });
 }
