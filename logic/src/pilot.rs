@@ -120,19 +120,27 @@ impl Car {
             if apart && distance < 0. {
                 continue;
             }
-            let gap = self.offset - other.offset;
             let side = gap - 0.55 * (here.offset - line.at(other.s).offset);
             let closing = (v - other.speed).max(0.);
+            let gain = other.speed - v - 0.7;
+            // hold our line as a faster car passes in a clear lane. check both
+            // our body and the narrower line we follow in traffic.
+            let conflict = if course.wide && !file {
+                let room = side.signum() * (0.55 * here.offset + drift - other.offset);
+                let clear = (room.min(gap.abs()) - 2. * spec.half_width - 0.6).clamp(0., 1.);
+                1. - clear * (gain / 4.).clamp(0., 1.)
+            } else {
+                1.
+            };
             if !course.roomy {
                 let extent = if distance < 0. { 15. } else { 34. };
                 let risk = ((extent - distance.abs()) / (extent - 7.)).clamp(0., 1.);
-                traffic = traffic.max(risk);
+                traffic = traffic.max(risk * conflict);
             }
             // reserve room for the neighbour's body before our bumpers overlap.
             // use actual sideways travel here, including a neighbour moving away.
             // a car arriving quickly from behind needs that room sooner.
             let notice = if distance < 0. {
-                let gain = other.speed - v - 0.7;
                 10. + if watchful {
                     (8. * gain).clamp(0., 14.)
                 } else {
@@ -183,8 +191,8 @@ impl Car {
                 * 3.)
                 .clamp(0., 1.);
             let committed = ((side.abs() - 0.9) * 0.8).clamp(0., 1.);
-            let weight =
-                clearance.max(committed) * ((range - distance.abs()) / (range - 5.5)).clamp(0., 1.);
+            let weight = clearance.max(committed) * conflict
+                * ((range - distance.abs()) / (range - 5.5)).clamp(0., 1.);
             if weight > lane.abs() && (side.abs() > 1.0 || closing > 0.3) && !apart {
                 let pass = if side.abs() > 0.5 {
                     side.signum()
@@ -440,6 +448,43 @@ mod tests {
         for _ in 0..4 {
             car.drive(inputs, spec, 1. / 240.);
             contact::resolve(std::slice::from_mut(car), spec);
+        }
+    }
+
+    #[test]
+    fn a_clear_pass_on_either_side_does_not_pull_the_leader_off_line() {
+        use crate::{field, models::Model, track::AUSTIN};
+
+        let spec = Model::G63.spec();
+        let line = AUSTIN.plan(Model::G63);
+        for side in [-1., 1.] {
+            let mut cars = [
+                field::grid_car(&AUSTIN, spec, 0, 0.),
+                field::grid_car(&AUSTIN, spec, 1, side * 5.),
+            ];
+            cars[0].offset = line.at(cars[0].s).offset;
+            cars[0].speed = 22.;
+            cars[1].speed = 31.;
+            for car in &mut cars {
+                car.gear = 4;
+            }
+            let mut alone = cars[0];
+            let pass = Controls {
+                pedal: 1.,
+                ..Controls::default()
+            };
+            let mut worst = 0_f32;
+            for frame in 1..=2 * field::HZ {
+                let time = frame as f32 / field::HZ as f32;
+                tick(&mut alone, spec, line);
+                let lead = cars[0].controller(line, spec, 1., &cars, 0);
+                field::advance(&mut cars, &[lead, pass], spec, time, &mut [], |_, _, _| {});
+                worst = worst.max((cars[0].offset - alone.offset).abs());
+            }
+            println!("austin g63, pass on side {side}, peak deviation {worst:.3} m");
+            assert!(cars[1].s - cars[0].s > 2. * spec.half_length);
+            assert_eq!(cars[0].hits, 0);
+            assert!(worst < 0.1, "leader moved {worst} m away from a clear pass");
         }
     }
 
