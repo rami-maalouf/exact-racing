@@ -51,12 +51,14 @@ try {
       let nose;
       Scene.prototype.onAfterRender = function (...args) {
         this.traverseVisible((mesh) => {
-          if (mesh.name === "Chassis") nose = mesh.getWorldDirection(new Vector3()).toArray();
+          // a car that is only drawn to prepare its shaders still stands at the origin of the world.
+          if (mesh.name !== "Chassis" || Math.hypot(...mesh.getWorldPosition(new Vector3()).toArray()) < 5) return;
+          nose = mesh.getWorldDirection(new Vector3()).toArray();
         });
         previous.apply(this, args);
       };
       try {
-        for (let i = 0; i < 10 && !nose; i++) await new Promise(requestAnimationFrame);
+        for (let i = 0; i < 120 && !nose; i++) await new Promise(requestAnimationFrame);
         return nose;
       } finally {
         Scene.prototype.onAfterRender = previous;
