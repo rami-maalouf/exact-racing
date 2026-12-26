@@ -743,21 +743,49 @@ const analog = (held) => give("analog", options.setup.packet(held));
 // stands on the chosen circuit before a race can begin. it hears of the car and the rivals too, because the pilots study
 // the road with them. each step waits for the next picture, so that none of them stops.
 const laying = (file) => Array.from({ length: parts }, (_, i) => () => give("road" + (i + 1), text(file, i)));
+// a world that has just started can miss a word, and nobody tells the page: a race would then never start, or start with
+// another car. so the page compares what the world shows with what it asked for, and says it again when time is up.
 let going,
-  steps = [];
+  patience = Infinity;
+let steps = [];
+const rest = (frames) => Array.from({ length: frames }, () => () => {});
+const say = (name, value) => () => {
+  test(name).value = value;
+  test(name).dispatchEvent(new Event("input", { bubbles: true }));
+};
 function follow() {
-  if (raw) {
-    give("selected-car", options.model);
-    give("selected-rivals", options.setup.rivals);
-  }
+  if (!raw) return;
+  give("selected-car", options.model);
+  give("selected-rivals", options.setup.rivals);
+  const late = !steps.length && performance.now() > patience;
   if (state.circuit === track.key) {
     if (going) steps = [() => test("forget-road").click()];
     going = undefined;
-  } else if (raw && going !== track.key && loaded(track.key)) {
-    const key = (going = track.key);
-    // it looks for the road when it begins again on another circuit.
-    steps = [...laying(road(key)), () => test("venue-" + key).click(), () => test("menu").click()];
+  } else if ((going !== track.key || late) && loaded(track.key)) {
+    const again = going === track.key,
+      key = (going = track.key);
+    // it looks for the road when it begins again on another circuit. only a word that differs from the last one arrives,
+    // so the second time everything is forgotten first.
+    steps = [
+      ...(again ? [() => test("forget-road").click(), ...rest(12)] : []),
+      ...Array.from({ length: parts }, (_, i) => say("road" + (i + 1), text(road(key), i))),
+      () => test("venue-" + key).click(),
+      () => test("menu").click(),
+      () => (patience = performance.now() + 1500),
+    ];
+    patience = Infinity;
   }
+  steps.shift()?.();
+}
+// the same on the grid, where the lights leave time to begin again with the right car and the right rivals.
+let wrong = 0;
+function agree() {
+  const { rivals } = options.setup;
+  if (state.phase !== "grid" || state.paused || (state.model === options.model && state.rivals === rivals)) wrong = 0;
+  else if (++wrong === 20) {
+    steps = [say("selected-car", ""), say("selected-rivals", ""), ...rest(6)];
+    steps.push(say("selected-car", options.model), say("selected-rivals", rivals), () => send("restart"));
+  } else if (wrong > 90) wrong = 0;
   steps.shift()?.();
 }
 function release() {
@@ -1129,6 +1157,7 @@ function tick(now) {
     if (!solo && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
     syncState();
     if (!solo && state.phase === "menu") follow();
+    else if (!solo) agree();
     if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
   }
   if (wish && needs[wish]()) act(wish);
