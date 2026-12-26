@@ -180,3 +180,7 @@ The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](p
 The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](deck/solo.js) runs the same Rust game from [the grid module](grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
 See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [licence of the people](deck/crowd/rocketbox-license.txt), [scenery credits](deck/coast/credits.txt), [sky credits](deck/sky/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library. The [meshoptimizer decoder](deck/meshopt-license.txt) is bundled for offline use.
+
+## License
+
+The [MIT License](LICENSE) covers the original software and documentation, including commercial reuse. Include the copyright and license notice with copies or substantial portions. The map data, fonts, people, sounds and scenery keep their own terms, which the [credits](deck/credits.txt) list. The road, land and buildings of Interlagos stay under [CC BY-SA 4.0](deck/survey/interlagos-license.txt), and `deck/survey/silverstone-map.js` is available under the Open Database License.
