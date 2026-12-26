@@ -24,6 +24,7 @@ On the Mac with the Exact drive, source `/Volumes/Exact/env.sh` instead. It sele
 | `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |
 | `bun run test:laps` | On the running game, drive and open the telemetry screen, then check every view, corner zoom, comparison, playback, CSV export and four screen sizes |
 | `bun run test:garage` | Check all five cars, steering-wheel and road visibility, retries and small screens in the running game |
+| `bun run test:rewind` | On the running game, crash the car and rewind with a key, a click, a gamepad and a finger, then restart, switch Rewind off and check the note on five touch sizes |
 | `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
 | `FULL=1 bun run test:circuits` | Also complete two laps in both car classes on every Grand Prix circuit and check timing, results and frame intervals |
 | `FULL=cockpit bun run test:circuits` | Measure the same full runs from the driver’s seat with the live mirrors active |

@@ -8,6 +8,7 @@ const normal = [
   ["RB", "R1", "Change camera"],
   ["Y", "Triangle", "Reverse when stopped"],
   ["X", "Square", "Racing line"],
+  ["B", "Circle", "Rewind the race"],
   ["Menu", "Options", "Pause / resume"],
   ["D-pad", "D-pad", "Move in menus"],
   ["A / B", "Cross / Circle", "Select / back"],

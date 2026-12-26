@@ -16,6 +16,7 @@ mod field;
 mod line;
 mod models;
 mod pilot;
+mod rewind;
 mod road;
 mod road_data;
 mod track;
@@ -55,6 +56,8 @@ pub struct Options {
     pub reverse: bool,
     #[live]
     pub recovery: bool,
+    #[live]
+    pub rewind: bool,
     #[live]
     pub paused: bool,
     #[live]
@@ -119,6 +122,8 @@ pub struct Race {
     pub best: f32,
     sector_start: f32,
     recovery: bool,
+    rewind: bool,
+    tape: rewind::Tape,
     aids: Aids,
     manual: bool,
     lever: Option<i32>,
@@ -142,6 +147,7 @@ impl Race {
         Self {
             cars,
             recovery: o.recovery,
+            rewind: o.rewind,
             ..Default::default()
         }
     }
@@ -176,14 +182,24 @@ impl Race {
         if o.paused || !o.playing || self.cars[0].finish > 0. {
             return;
         }
+        let model = Model::choice(o.formula, &o.vehicle);
+        let spec = model.spec();
+        let line = self.cars[0].circuit().plan(model);
+        if self.rewinds(o, line, spec) {
+            return;
+        }
         self.ticks += 1;
         (self.aids, self.manual) = (manual.aids, manual.manual);
         if self.ticks <= COUNTDOWN {
             self.recovery = o.recovery;
+            if self.ticks == COUNTDOWN {
+                self.record();
+            }
             return;
         }
         if self.recovery != o.recovery {
             self.cars[0].recover();
+            self.tape.forgive();
             self.assisted = true;
             self.recovery = o.recovery;
         }
@@ -192,10 +208,6 @@ impl Race {
             manual.shift = self.shifts.signum() as i8;
             self.shifts -= self.shifts.signum();
         }
-        let model = Model::choice(o.formula, &o.vehicle);
-        let spec = model.spec();
-        let course = self.cars[0].circuit();
-        let line = course.plan(model);
         let elapsed = self.elapsed();
         let mut controls = [Controls::default(); 4];
         for (i, c) in self.cars.iter().enumerate() {
@@ -226,6 +238,10 @@ impl Race {
                 }
             },
         );
+        if !o.automatic {
+            self.tape.watch(&self.cars[0], spec, self.ticks);
+        }
+        self.record();
     }
 
     pub fn position(&self) -> usize {
@@ -256,8 +272,8 @@ impl Race {
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(LAPS);
         let mut json = String::with_capacity(5000);
-        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"trial":{},"formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,o.trial,o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
+        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"rewinding":{},"trouble":"{}","trial":{},"formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,self.tape.rolling(),self.tape.trouble(),o.trial,o.formula,model.id(),countdown,elapsed,lap,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');

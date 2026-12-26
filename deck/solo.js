@@ -11,10 +11,10 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
   const decode = new TextDecoder();
   const input = driverInput();
   let venue, modelIndex, trial, playing, automatic;
-  let paused, reverse, recovery, elapsed, frame;
+  let paused, reverse, recovery, rewind, elapsed, frame;
 
   function publish(ticks = 0, steer = 0, pedal = 0) {
-    const size = sim.solo_step(ticks, steer, pedal, reverse, automatic, paused, recovery,
+    const size = sim.solo_step(ticks, steer, pedal, reverse, automatic, paused, recovery, rewind,
       aidIndex(setup.aids), setup.gears, setup.lever);
     frame = decode.decode(new Uint8Array(sim.memory.buffer, sim.solo_frame(), size));
   }
@@ -22,7 +22,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
   function reset(active) {
     input.release();
     elapsed = 0;
-    paused = reverse = recovery = false;
+    paused = reverse = recovery = rewind = false;
     playing = active;
     sim.solo_grid(venue, modelIndex, trial, playing);
     publish();
@@ -47,6 +47,10 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     if (id === "reverse") reverse = !reverse;
     if (id === "recover") {
       recovery = !recovery;
+      reverse = false;
+    }
+    if (id === "rewind") {
+      rewind = !rewind;
       reverse = false;
     }
     if (id === "auto") automatic = false;

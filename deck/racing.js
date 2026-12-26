@@ -20,6 +20,7 @@ import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
 import { soloGame } from "./solo.js";
+import { rescue, rescueNote } from "./rewind.js";
 import { raceHistory } from "./history.js";
 import { time, gap, lapTable } from "./timing.js";
 import { driverControls, nextCamera } from "./controls.js";
@@ -99,6 +100,7 @@ root.innerHTML = `
     <div class="pedals"><i></i><i></i></div><div class="lamps" aria-hidden="true"><i>ABS</i><i>TC</i><i>ESC</i></div></div>
     <canvas id="live" role="img" aria-label="Live tyre temperature, slip, brakes and cornering force" hidden></canvas>
     <div class="paddles" hidden><button data-shift="-1" aria-label="Gear down">−</button><button data-shift="1" aria-label="Gear up">+</button></div>
+    ${rescue}
     <button id="direction" data-action="reverse" hidden></button>
     <button id="takeover" data-action="auto" hidden>Take control</button>
     <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
@@ -114,9 +116,10 @@ root.innerHTML = `
       <button data-action="ghost">Ghost <b></b></button>
       <button data-action="aids">Aids <b></b></button><button data-action="gears">Gears <b></b></button>
       <button data-action="live">Live tyres <b></b></button>
+      <button data-action="rewinds" title="After a crash, R takes the race back to a good place">Rewind <b></b></button>
       <button data-action="recover">Recover car</button><button data-action="controls">Controls ${icon("controls")}</button></div>
       <div class="ghost-info"></div>
-      <div class="keys">${controls}<span><kbd>H</kbd> Ghost</span><span><kbd>T</kbd> Live tyres</span><span class="shift-keys"><kbd>E F</kbd> Gear up, down</span></div>
+      <div class="keys">${controls}<span class="rewind-key"><kbd>R</kbd> Rewind</span><span class="restart-key"><kbd></kbd> Restart</span><span><kbd>H</kbd> Ghost</span><span><kbd>T</kbd> Live tyres</span><span class="shift-keys"><kbd>E F</kbd> Gear up, down</span></div>
       ${action("pause", "Resume")}
       <div class="other"><button data-action="restart">Restart</button><button data-action="menu">Exit to garage</button></div>
     </div>
@@ -169,6 +172,7 @@ try {
 const engine = powerUnit();
 const live = livePanel($("#live"));
 const inputs = driverControls(root, icon, act);
+const note = rescueNote(root, act);
 let attempt, pinned, ghostCar, finishedRun;
 // the garage needs nothing from the simulation, so it opens before that has started.
 let state = { phase: "menu", time: 0, cars: [], guide: [], sectors: [] },
@@ -304,7 +308,7 @@ function updateGhost(s) {
           : attempt.unavailable
             ? "The saved recording could not be loaded."
             : !drive
-              ? "Finish without recovery to record a ghost."
+              ? "Finish without rewind or recovery to record a ghost."
               : (pinned ? "Selected ghost   " : "Best ghost   ") + time(drive.run.time),
     );
   }
@@ -366,7 +370,9 @@ function choices() {
       node.hidden = shared;
     }
   }
-  for (const id of ["ghost", "recover"]) $('#pause [data-action="' + id + '"]').hidden = shared;
+  for (const id of ["ghost", "recover", "rewinds"]) $('#pause [data-action="' + id + '"]').hidden = shared;
+  $(".rewind-key").hidden = !options.setup.rewind;
+  set(".restart-key kbd", options.setup.rewind ? "Shift R" : "R");
   $(".shift-keys").hidden = shared || !gears;
   $(".paddles").hidden = shared || !gears;
   $("#live").hidden = !options.setup.live;
@@ -378,6 +384,7 @@ function choices() {
     line: options.line,
     audio: options.sound ? "on" : "off",
     live: options.setup.live ? "on" : "off",
+    rewinds: options.setup.rewind ? "on" : "off",
     blur: options.setup.blur,
   })) {
     set('#pause [data-action="' + id + '"] b', value);
@@ -428,7 +435,7 @@ function results(s) {
   set(
     "#finish p",
     s.assisted
-      ? "Demo or recovery used. Personal best unchanged."
+      ? "Demo, rewind or recovery used. Personal best unchanged."
       : improved
         ? "New personal best"
         : "Personal best   " + time(best),
@@ -475,6 +482,8 @@ function send(id) {
   test(id).click();
   test("world").focus({ preventScroll: true });
 }
+// there is nothing to take back on the grid, in a demonstration and in a race that others share.
+const rewindable = () => options.setup.rewind && state.phase === "racing" && !state.auto && !online?.playing;
 function act(id) {
   // a chosen ghost waits together with its race. whoever does something else takes both back.
   if (wish && wish !== id) pinned = undefined;
@@ -567,6 +576,9 @@ function act(id) {
     case "live":
       options.setup.toggleLive();
       break;
+    case "rewinds":
+      options.setup.toggleRewind();
+      break;
     case "blur":
       options.setup.cycleBlur();
       break;
@@ -579,6 +591,11 @@ function act(id) {
       break;
     case "recover":
       send("recover");
+      if (state.paused) send("pause");
+      break;
+    case "rewind":
+      if (!rewindable()) return;
+      send("rewind");
       if (state.paused) send("pause");
       break;
     case "reverse":
@@ -698,7 +715,7 @@ window.addEventListener(
         act("auto");
       if (!online?.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
       if (e.code === "KeyQ") inputs.rear(true);
-      const id = { Escape: "pause", KeyR: "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse", KeyT: "live", KeyE: "shift-up", KeyF: "shift-down" }[e.code];
+      const id = { Escape: "pause", KeyR: !e.shiftKey && rewindable() ? "rewind" : "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse", KeyT: "live", KeyE: "shift-up", KeyF: "shift-down" }[e.code];
       if (id) {
         e.preventDefault();
         act(id);
@@ -770,6 +787,7 @@ function status(s) {
   }
   if (keep("#hud").hidden) return;
   const c = s.cars[0];
+  note(s, options.setup.rewind, inputs.hand);
   set("#turn", trackLocation(track, c.s));
   hide("#takeover", !s.auto);
   hide(".touch", s.auto);
@@ -1042,9 +1060,11 @@ function tick(now) {
   // the garage moves slowly: sixty pictures in a second are enough for it, on every screen.
   if (menu && !turning && owed < 0.0105) return;
   const shown = moment(state, ghostCar, owed, track);
-  show(!!view?.draw(shown.state, options, menu ? owed * breathe(now, owed) : owed, now, track, shown.ghost));
+  // with less motion there is no film of the way back: the last picture stays until the car is at its new place.
+  if (!state.rewinding || !calm.matches)
+    show(!!view?.draw(shown.state, options, menu ? owed * breathe(now, owed) : owed, now, track, shown.ghost));
   engine.update(options.sound, shown.state, options, track, now);
-  inputs.feel(now, shown.state);
+  if (!state.rewinding) inputs.feel(now, shown.state);
   lamps(shown.state.cars[0]);
   owed = 0;
   previous = state;

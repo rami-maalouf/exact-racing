@@ -80,7 +80,8 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Select reverse or drive | Stop, press V or tap the direction button, then use the accelerator |
 | Start or resume | Enter |
 | Pause, change settings or recover the car | Escape |
-| Restart | R |
+| Rewind the race | R |
+| Restart | Shift+R |
 | Cycle through chase, nose and cockpit views | C |
 | Rear view | Hold Q |
 | Full line, corners, off | G |
@@ -91,7 +92,9 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 **Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
 
-**Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
+**Rewind** helps after a mistake. When you crash, spin or run off the track, a short note shows the key. Press R, tap the note, or press Circle or B on a controller. The whole race goes back to the last calm place on the road, with the clock, your tyres and your rivals. Press again to go back further, up to about 20 seconds. The note leaves when you drive on normally. Set **Rewind** to Off in the pause menu to hide the note. R then restarts the race. An online race has no rewind.
+
+**Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. Only a fresh manual attempt without a rewind or a recovery counts toward a personal best. Each combination of circuit, car and session has its own two-lap record in this browser. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
 
 Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed, and a little less from the driver's seat. With reduced motion the lens stays fixed. **Motion blur** in the pause menu can be off, low or full. It starts low on a computer and off on a phone or with reduced motion. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 
@@ -107,8 +110,9 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 | Change guide / reverse at a stop | Square / Triangle | X / Y |
 | Gear up / gear down with manual gears | R1 / L1 | RB / LB |
 | Camera / rear view with manual gears | D-pad up / hold D-pad down | D-pad up / hold D-pad down |
+| Rewind the race | Circle | B |
 | Pause or resume | Options | Menu |
-| Navigate / select / back | D-pad / Cross / Circle | D-pad / A / B |
+| Navigate / select / back in a menu | D-pad / Cross / Circle | D-pad / A / B |
 
 ### Phone
 
@@ -128,11 +132,11 @@ Guests get a random name that stays in this browser. Open the driver icon to use
 
 ## Race your ghost
 
-Finish a manual race or time trial without using **Recover car**. The next time you start with that car, circuit and session, the [translucent car](docs/ghost.jpg) follows your quickest recorded two-lap run from the same grid slot. Its cyan diamond on the map stays visible even when the car is out of sight. The gap measures how much earlier or later you reached the same point on the same lap. A green minus means you’re ahead. An orange plus means you’re behind. Passing through the ghost has no effect on either car.
+Finish a manual race or time trial without using **Rewind** or **Recover car**. The next time you start with that car, circuit and session, the [translucent car](docs/ghost.jpg) follows your quickest recorded two-lap run from the same grid slot. Its cyan diamond on the map stays visible even when the car is out of sight. The gap measures how much earlier or later you reached the same point on the same lap. A green minus means you’re ahead. An orange plus means you’re behind. Passing through the ghost has no effect on either car.
 
 Open [Race history](docs/history.jpg) from the garage or the finish screen. Each model has separate records and ghosts. Earlier GT recordings still use the Vector GT. Choose **Race this ghost** to challenge a particular result, including a slower one. Retries keep that choice until you return to the garage. **Replay** plays the saved field at half, normal or double speed. Drag the timeline or press the left and right arrows to move five seconds at a time. Press C to change cameras and Escape to return to the results.
 
-The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Earlier personal bests appear as time-only entries. Recovery and taking over a running demo save results without a replay. Watching a demo, restarting or leaving early creates no result.
+The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Earlier personal bests appear as time-only entries. Rewind, recovery and taking over a running demo save results without a replay. Watching a demo, restarting or leaving early creates no result.
 
 Guest recordings stay in this browser at this game address. Clearing site data removes them. To move earlier races from the Mac build, open **Profile** then **Move races between devices** and **Save file**. On the racing site sign in and use **Import file** in the same panel. This carries the replays as well as the results. Check the backup status before clearing browser storage.
 

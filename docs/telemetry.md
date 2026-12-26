@@ -6,7 +6,7 @@ The telemetry screen answers one question: where did the time go, and why? It pu
 
 ## Open it
 
-Finish a race or a time trial and press **T**, or choose **Telemetry**. You can also open it for any recorded run in **Race history**. A run needs a recording, so a run with a recovery has no telemetry.
+Finish a race or a time trial and press **T**, or choose **Telemetry**. You can also open it for any recorded run in **Race history**. A run needs a recording, so a run with a rewind or a recovery has no telemetry.
 
 ## Choose what to compare
 

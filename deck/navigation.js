@@ -2,7 +2,7 @@
 // saved races, private invite links, text fields or the pairing panel.
 const remoteChoices = new Set([
   "formula", "gt", "models", "pick-gt3", "pick-touring", "pick-m3", "pick-g63", "cancel-car", "race", "trial", "online", "launch", "watch", "ghost",
-  "camera", "line", "audio", "aids", "gears", "live", "recover", "pause", "restart", "menu",
+  "camera", "line", "audio", "aids", "gears", "live", "rewinds", "recover", "pause", "restart", "menu",
 ]);
 const remoteLobby = new Set(["quick", "host", "ready", "close", "leave"]);
 

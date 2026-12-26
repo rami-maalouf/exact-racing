@@ -169,7 +169,7 @@
 #classification { margin: 12px 0; }
 #classification > div { padding: 6px 4px; font-size: 14px; }
 #racing:not(.in-race) :is(#classification, #order),
-#racing.in-race #pause :is([data-action="ghost"], [data-action="restart"], [data-action="recover"], .keys),
+#racing.in-race #pause :is([data-action="ghost"], [data-action="restart"], [data-action="recover"], [data-action="rewinds"], .keys),
 #racing.in-race #finish [data-action="history"] { display: none; }
 #racing.in-race .sheet .other { grid-template-columns: 1fr; }
 #racing.in-race #pause .tuning { grid-template-columns: 1fr 1fr; }

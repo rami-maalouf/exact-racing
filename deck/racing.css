@@ -558,6 +558,57 @@ corner does that in the garage, so that the first pause does not stop a race. */
   border: 1px solid #ffffff59;
   padding: 0 22px;
 }
+/* the way back after a crash. it stands between the clock and the car, and covers neither the road ahead nor the hands. */
+#rescue {
+  position: absolute;
+  left: 50%;
+  top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 84px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 20px;
+  font-size: 15px;
+  white-space: nowrap;
+  background: #0b111eee;
+  border: 1px solid #ffffff59;
+  text-shadow: none;
+}
+#rescue span {
+  margin-right: 14px;
+}
+#racing #rescue button {
+  padding: 0 14px;
+  color: #d7d9dd;
+}
+#racing #rescue [data-action="rewind"] {
+  background: var(--cream);
+  color: #12151b;
+  font-weight: 750;
+}
+#racing #rescue [data-action="rewind"]:hover {
+  background: #fff;
+}
+#rescue kbd {
+  font:
+    600 12px Archivo,
+    Arial,
+    sans-serif;
+  padding: 4px 7px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+#rescue.by-pad [data-action="restart"],
+#rescue.rolling button {
+  display: none;
+}
+#rescue.rolling {
+  min-height: 56px;
+  padding: 5px 20px;
+}
+#rescue.rolling span {
+  margin: 0;
+}
 #racing .touch {
   display: none;
 }
@@ -637,6 +688,9 @@ corner does that in the garage, so that the first pause does not stop a race. */
   color: #d8dde3;
 }
 @media (pointer: coarse) {
+  #rescue:not(.by-pad) kbd {
+    display: none;
+  }
   #hud {
     --pedal-bottom: max(4vh, env(safe-area-inset-bottom));
     --pedal-height: clamp(68px, 14vh, 108px);

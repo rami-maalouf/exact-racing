@@ -2,7 +2,7 @@ import { hands } from "./hands.js";
 
 // standard browser positions match the controls in open city streets.
 const menuKeys = { 0: "select", 1: "back", 8: "controls", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" };
-const driveKeys = { 0: "auto", 2: "line", 3: "reverse", 5: "camera", 8: "controls", 9: "pause" };
+const driveKeys = { 0: "auto", 1: "rewind", 2: "line", 3: "reverse", 5: "camera", 8: "controls", 9: "pause" };
 // with manual gears the shoulder buttons shift, as they do on a race wheel.
 const shiftKeys = { ...driveKeys, 4: "shift-down", 5: "shift-up", 12: "camera" };
 const clamp = value => Math.min(1, Math.max(-1, Number.isFinite(value) ? value : 0));

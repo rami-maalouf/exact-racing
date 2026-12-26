@@ -521,7 +521,8 @@ export function createView(canvas, settings) {
         if (resized) resize();
       }
     }
-    const back = state.time < lastTime || state.cut;
+    // a race that runs back is a film and not a cut: the eye goes with it.
+    const back = (state.time < lastTime && !state.rewinding) || state.cut;
     // stay behind the car until the driver's seat is ready.
     const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
     const shot = [track.key, id, menu || options.camera, options.behind, seated].join();
@@ -555,7 +556,7 @@ export function createView(canvas, settings) {
       camera.setViewOffset(width, height, -x, -y, width, height);
       chase.reset();
     } else {
-      if (state.phase === "grid" || back) chase.reset();
+      if (state.phase === "grid" || back || state.rewinding) chase.reset();
       camera.clearViewOffset();
       player = placeCars(cars, state, dt, track);
       cockpit = chase.follow(player, state, seated ? options : { ...options, camera: "chase" }, dt, now, track, { width, height });

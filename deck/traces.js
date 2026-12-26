@@ -150,7 +150,7 @@ export function tyreTraces(scene) {
 
   return (state, dt, camera, track, contact) => {
     if (!state.paused) blow(Math.max(0, Math.min(0.1, dt)));
-    const reset = state.phase === "menu" || state.phase === "grid" || state.time < lastTime || state.cut;
+    const reset = state.phase === "menu" || state.phase === "grid" || state.time < lastTime || state.rewinding || state.cut;
     lastTime = state.time;
     if (reset) {
       if (cars.length) {

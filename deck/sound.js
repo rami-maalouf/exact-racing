@@ -66,7 +66,7 @@ export function powerUnit() {
   // the cars were drawn a moment ago, and each carries the ride that the eye saw.
   function update(on, state, options, track, now) {
     if (!voice) return;
-    const audible = on && !state.paused && ["grid", "racing"].includes(state.phase) && !!state.cars[0]?.ride;
+    const audible = on && !state.paused && !state.rewinding && ["grid", "racing"].includes(state.phase) && !!state.cars[0]?.ride;
     if (audible) voice(write(state, options, track, Math.min(0.1, (now - last) / 1000)));
     else if (heard) voice(silence);
     heard = audible;

@@ -13,7 +13,7 @@ export function driverControls(root, icon, act) {
   const cursor = navigation(root);
   const toast = root.querySelector("#control-message");
   let timer, panel, phone, phoneStamp = 0, lastSend = -Infinity, lastMode, previousMode;
-  let keyRear = false, lastPad, activeTouch, cameraX = 0, cameraY = 0;
+  let keyRear = false, lastPad, hand = "", activeTouch, cameraX = 0, cameraY = 0;
   let initial = "buttons";
   try {
     if (localStorage.getItem("exact-racing:steering") === "wheel") initial = "wheel";
@@ -50,7 +50,7 @@ export function driverControls(root, icon, act) {
     if (id === "controls" && !remote) {
       if (panel.open || !root.querySelector("dialog[open]")) act("controls");
     } else if (context === "menu") cursor.act(id, remote);
-    else if (["camera", "line", "reverse", "pause", "auto", "shift-up", "shift-down"].includes(id)) act(id);
+    else if (["camera", "line", "reverse", "pause", "auto", "rewind", "shift-up", "shift-down"].includes(id)) act(id);
   }
 
   panel = controllerPanel(root, icon, touch, notify, msg => {
@@ -105,6 +105,8 @@ export function driverControls(root, icon, act) {
     options.setup.remote = panel.connected;
     const device = pad.sample(context, gears);
     panel.padInfo(device, gears);
+    if (!device.name) hand = "";
+    else if (device.x || device.y || device.action) hand = device.name;
     if (device.name !== lastPad || context !== previousMode) {
       cursor.clear();
       if (device.name && context === "menu" && !panel.connected) cursor.focus(false);
@@ -116,24 +118,28 @@ export function driverControls(root, icon, act) {
     if (panel.connected && state.cars.length) sendState(now, state, context, track);
     if (phone && (now - phone.received > 350 || now - phone.stamp > 650)) phone = null;
     const driving = context === "drive" && state && !state.paused;
-    const hand = touch.input;
-    const dx = hand.lookX || phone?.lookX || device.lookX || 0;
-    const dy = hand.lookY || phone?.lookY || device.lookY || 0;
+    const fingers = touch.input;
+    const dx = fingers.lookX || phone?.lookX || device.lookX || 0;
+    const dy = fingers.lookY || phone?.lookY || device.lookY || 0;
     const blend = 1 - Math.exp(-dt * 16);
     cameraX = driving ? cameraX + (dx - cameraX) * blend : 0;
     cameraY = driving ? cameraY + (dy - cameraY) * blend : 0;
     options.pan = cameraX;
     options.tilt = cameraY;
-    options.behind = !!(driving && (keyRear || hand.rear || phone?.rear || device.rear));
+    options.behind = !!(driving && (keyRear || fingers.rear || phone?.rear || device.rear));
     if (!driving || state.auto) return [0, 0];
-    const x = hand.x || phone?.x || device.x || 0;
-    const brake = Math.min(0, hand.y, phone?.y || 0, device.y || 0);
-    const y = brake || hand.y || phone?.y || device.y || 0;
+    const x = fingers.x || phone?.x || device.x || 0;
+    const brake = Math.min(0, fingers.y, phone?.y || 0, device.y || 0);
+    const y = brake || fingers.y || phone?.y || device.y || 0;
     return [x, y];
   }
 
+  window.addEventListener("keydown", () => { hand = ""; });
+
   return {
     sample, release,
+    // the controller that drives now, so that a note names its button and not a key.
+    get hand() { return hand; },
     // after the picture of this state, so the hands feel the wheels that the eye sees.
     feel(now, state) {
       if (mode() === "drive" && !state.paused) pad.feedback(now, state.cars[0], panel.rumble && !state.auto);

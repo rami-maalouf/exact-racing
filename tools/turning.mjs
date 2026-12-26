@@ -114,7 +114,7 @@ async function test(car) {
     }
     // the new race stands on the grid until somebody waits for it.
     await page.evaluate(() => window.hold());
-    await page.keyboard.press("r");
+    await page.keyboard.press("Shift+R");
     return result;
   }
 

@@ -31,7 +31,7 @@ async function drive(car) {
       await page.screenshot({ path: join(process.env.SHOTS, car + "-" + name + ".jpg"), quality: 94 });
   }
   const restart = async () => {
-    await page.keyboard.press("r");
+    await page.keyboard.press("Shift+R");
     await page.waitForFunction(
       () => JSON.parse(document.querySelector("[data-testid=race-state]").textContent).phase === "grid",
     );

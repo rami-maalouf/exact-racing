@@ -16,6 +16,7 @@ component ExactRacing
   state reverse = false
   state paused = false
   state recovery = false
+  state rewind = false
   state analog = ""
   resource hud = exactSurface("world") as shape Hud
 
@@ -79,6 +80,10 @@ component ExactRacing
   action recover
     reverse = false
     recovery = not recovery
+
+  action takeBack
+    reverse = false
+    rewind = not rewind
 
   action setAnalog(value: string)
     analog = value
@@ -146,5 +151,7 @@ component ExactRacing
           text "Toggle reverse"
         button testId="recover" press=recover
           text "Recover car"
-      canvas surface=world(restart=again, playing=playing, circuit=circuit, road1=road1, road2=road2, road3=road3, road4=road4, trial=trial, formula=formula, vehicle=vehicle, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, analog=analog) testId="world" width="100%" height="100%" position="relative"
+        button testId="rewind" press=takeBack
+          text "Rewind"
+      canvas surface=world(restart=again, playing=playing, circuit=circuit, road1=road1, road2=road2, road3=road3, road4=road4, trial=trial, formula=formula, vehicle=vehicle, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, rewind=rewind, analog=analog) testId="world" width="100%" height="100%" position="relative"
         text hud.frame testId="race-state" aria-hidden=true font-size=0

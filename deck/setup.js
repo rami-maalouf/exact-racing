@@ -14,6 +14,8 @@ export function driverSetup(storage = globalThis.localStorage) {
     aids: "standard",
     manual: false,
     live: false,
+    // after a crash the driver may take the race back, with a note and one key.
+    rewind: true,
     blur: calm() ? "off" : "low",
     // gear changes since the page opened, up minus down. the simulation acts
     // on the difference, so a dropped frame can never lose a shift.
@@ -35,6 +37,10 @@ export function driverSetup(storage = globalThis.localStorage) {
       setup.live = !setup.live;
       save();
     },
+    toggleRewind() {
+      setup.rewind = !setup.rewind;
+      save();
+    },
     cycleBlur() {
       const names = Object.keys(exposures);
       setup.blur = names[(names.indexOf(setup.blur) + 1) % names.length];
@@ -49,9 +55,9 @@ export function driverSetup(storage = globalThis.localStorage) {
     },
   };
   function save() {
-    const { aids, manual, live, blur } = setup;
+    const { aids, manual, live, rewind, blur } = setup;
     try {
-      storage.setItem(store, JSON.stringify({ aids, manual, live, blur }));
+      storage.setItem(store, JSON.stringify({ aids, manual, live, rewind, blur }));
     } catch {}
   }
   try {
@@ -59,6 +65,7 @@ export function driverSetup(storage = globalThis.localStorage) {
     if (aids.some(({ id }) => id === saved?.aids)) setup.aids = saved.aids;
     setup.manual = saved?.manual === true;
     setup.live = saved?.live === true;
+    setup.rewind = saved?.rewind !== false;
     if (saved?.blur in exposures) setup.blur = saved.blur;
   } catch {}
   return setup;

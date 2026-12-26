@@ -127,6 +127,14 @@ describe("webgl without a webgpu world", () => {
       solo.action("recover");
       solo.advance(0.1, held);
       expect(read().assisted).toBe(true);
+      const { time } = read();
+      solo.action("rewind");
+      solo.advance(1 / 30, held);
+      expect(read().rewinding).toBe(true);
+      expect(read().phase).toBe("racing");
+      for (let i = 0; i < 120 && read().rewinding; i++) solo.advance(1 / 60, held);
+      expect(read().rewinding).toBe(false);
+      expect(time - read().time).toBeGreaterThan(2.4);
       held[1] = 0;
       solo.action("restart");
       expect(read().phase).toBe("grid");

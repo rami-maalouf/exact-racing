@@ -39,6 +39,7 @@ pub extern "C" fn solo_step(
     automatic: bool,
     paused: bool,
     recovery: bool,
+    rewind: bool,
     aids: u32,
     manual: bool,
     lever: i32,
@@ -49,6 +50,7 @@ pub extern "C" fn solo_step(
         options.automatic = automatic;
         options.paused = paused;
         options.recovery = recovery;
+        options.rewind = rewind;
         let input = Controls {
             steer: field::steering(steer),
             pedal,

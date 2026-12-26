@@ -44,6 +44,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/plots.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/reference.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/solo.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/rewind.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/history.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/controls.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/gamepad.js"}},

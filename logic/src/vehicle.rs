@@ -213,6 +213,21 @@ impl Car {
         *self = fixed;
     }
 
+    // the share of the tyres that stand in gravel or in grass.
+    pub(crate) fn loose(&self, spec: Spec) -> f32 {
+        let road = self.road();
+        let (sr, cr) = math::sin_cos(self.relative);
+        let front = spec.wheelbase * (1. - spec.front);
+        let mut share = 0.;
+        for x in [front, front - spec.wheelbase] {
+            for y in [-spec.half_track, spec.half_track] {
+                let surface = Surface::at(road, self.offset + sr * x + cr * y);
+                share += 0.25 * (surface.gravel + surface.grass);
+            }
+        }
+        share
+    }
+
     fn top(&self, spec: Spec) -> f32 {
         if self.gear == 0 {
             12.

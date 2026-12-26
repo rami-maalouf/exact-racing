@@ -26,7 +26,8 @@ export function between() {
   return function at(state, ghost, dt, track) {
     // a tick is seen half a tick after it was made on average. follow that slowly, so
     // that the uneven arrival of the ticks cannot shake the picture.
-    if (state.phase !== "racing") {
+    if (state.phase !== "racing" || state.rewinding) {
+      // while the race runs back, no car goes on from its tick.
       if (state.phase !== "finished") ahead = 0;
     } else if (!state.paused) {
       clock += dt;
