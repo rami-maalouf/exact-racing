@@ -76,13 +76,13 @@ impl Level {
         }
     }
 
-    // the three rivals of a grid, the quickest one in front.
-    pub fn hand(self, rival: usize, car: &Car) -> Hand {
-        let mut pace = [0.982, 0.963, 0.944][rival - 1];
+    // one of the rivals of a grid. number 1 is the quickest, and the last number the slowest.
+    pub fn hand(self, rival: usize, rivals: usize, car: &Car) -> Hand {
+        let mut pace = among([0.982, 0.963, 0.944], rival, rivals);
         if self == Self::Elite {
             // nobody risks the crowded first bends. after them these drivers use the whole car.
             let since = car.s - car.circuit().start;
-            let own = [1., 0.99, 0.98][rival - 1];
+            let own = among([1., 0.99, 0.98], rival, rivals);
             pace += (own - pace) * ((since - 300.) / 300.).clamp(0., 1.);
         }
         let slips = match self {
@@ -98,6 +98,14 @@ impl Level {
             drift: 1.4 * slip * outside,
         }
     }
+}
+
+// the first, the middle and the last rival have these values, and everybody else stands between them.
+fn among(values: [f32; 3], rival: usize, rivals: usize) -> f32 {
+    let way = 2. * (rival - 1) as f32 / (rivals - 1).max(1) as f32;
+    let from = values[way as usize];
+    let to = values[(way as usize + 1).min(2)];
+    from + (to - from) * way.fract()
 }
 
 // where a driver makes mistakes, from none to a whole one. they come and go gently, at places that depend only on the
@@ -156,7 +164,7 @@ mod tests {
             let mut controls = vec![Controls::default(); cars.len()];
             for (i, driver) in drivers.iter().enumerate() {
                 let (line, hand) = match *driver {
-                    Rival(level, rival) => (level, level.hand(rival, &cars[i])),
+                    Rival(level, rival) => (level, level.hand(rival, 3, &cars[i])),
                     Person(pace) => (Level::Pro, pace.into()),
                 };
                 let line = course.plan_of(model, line);
@@ -292,6 +300,20 @@ mod tests {
         }
         let apart = |s: i32| slip(1, s as f32) != slip(2, s as f32);
         assert!((0..12_000).filter(|&s| apart(s)).count() > 3_000);
+    }
+
+    #[test]
+    fn a_grid_of_any_size_has_the_same_first_and_last_rival() {
+        let paces = [0.982, 0.963, 0.944];
+        let field = |rivals| (1..=rivals).map(move |rival| among(paces, rival, rivals));
+        // three rivals have these numbers to the last bit.
+        assert!(field(3).eq(paces));
+        assert!(field(1).eq([0.982]));
+        for rivals in 2..20 {
+            assert_eq!(field(rivals).next(), Some(0.982));
+            assert_eq!(field(rivals).last(), Some(0.944));
+            assert!(field(rivals).zip(field(rivals).skip(1)).all(|(a, b)| a > b));
+        }
     }
 
     #[test]

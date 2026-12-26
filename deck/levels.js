@@ -12,8 +12,8 @@ export const levelIndex = (id) => {
 };
 export const level = (id) => levels[levelIndex(id)];
 
-// a win calls for better rivals, and the last place for easier ones. everybody else has found the right ones.
+// a win calls for better rivals, and a place in the last quarter for easier ones. everybody else has found the right ones.
 export function nextLevel({ place, rivals, cars }) {
-  const step = place === 1 ? 1 : place === cars.length ? -1 : 0;
+  const step = place === 1 ? 1 : place > 0.75 * cars.length ? -1 : 0;
   return step ? levels[levelIndex(rivals) + step] : undefined;
 }

@@ -1,14 +1,14 @@
 // only gameplay choices travel to a second screen. never expose an account,
 // saved races, private invite links, text fields or the pairing panel.
 const remoteChoices = new Set([
-  "formula", "gt", "models", "pick-gt3", "pick-touring", "pick-m3", "pick-g63", "cancel-car", "race", "trial", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
+  "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
   "camera", "line", "audio", "aids", "gears", "live", "recover", "pause", "restart", "menu",
 ]);
 const remoteLobby = new Set(["quick", "host", "ready", "close", "leave"]);
 
 function allowed(button) {
   const { action, room } = button.dataset;
-  return remoteChoices.has(action) || action?.startsWith("venue-") || remoteLobby.has(room);
+  return remoteChoices.has(action) || action?.startsWith("venue-") || action?.startsWith("pick-") || remoteLobby.has(room);
 }
 
 const visible = el => !el.disabled && el.getClientRects().length > 0;

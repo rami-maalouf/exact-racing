@@ -25,6 +25,8 @@ const channels = [
   "slip",
 ];
 const networkChannels = [...channels, "finish"];
+// nobody reads the telemetry of a rival, so it keeps only what moves it, sounds and shines.
+const poses = channels.filter((name) => !["rearSlip", "hits", "kerb", "gravel", "slip"].includes(name));
 // what the telemetry screen needs beyond the poses, for the player's car only.
 // a run names the version it used, so more can be added without losing old ones.
 const each = (name) => wheels.map((wheel) => name + wheel);
@@ -35,18 +37,70 @@ const details = {
   ],
 };
 const latest = 1;
+// each row begins with its time. a race against the simulation has rows for the driver, and after them rows for all of
+// the rivals together. in a room, and in a race from before there were more than four cars, one row holds everybody.
 function layout({ online, detail }, count) {
   const fields = online ? networkChannels : channels;
   const extra = detail ? details[detail] : [];
   if (!extra) throw new Error("Unknown recording");
   return { fields, extra, width: 2 + count * fields.length + extra.length };
 }
+const rivalsWidth = (count) => 1 + (count - 1) * poses.length;
+
+// a list of rows that grows. free: how many numbers at the end of a row may change while a car waits.
+function tape(width, free = 0) {
+  let data = new Float32Array(width * 1024),
+    used = 0;
+  // two equal rows are enough for a car that waits. this preserves the wait in both directions without recording an idle
+  // tab indefinitely.
+  function idle() {
+    if (used < 3 * width) return false;
+    for (let i = used - width + 1; i < used - free; i++) {
+      if (data[i] !== data[i - width] || data[i] !== data[i - 2 * width]) return false;
+    }
+    return true;
+  }
+  return {
+    get empty() {
+      return !used;
+    },
+    write(...groups) {
+      if (used === data.length) {
+        const next = new Float32Array(data.length * 2);
+        next.set(data);
+        data = next;
+      }
+      const time = groups[0][0];
+      for (const group of groups) for (const value of group) data[used++] = value;
+      if (!idle()) return;
+      used -= width;
+      data[used - width] = time;
+    },
+    rows: () => data.slice(0, used),
+  };
+}
+
+// takes the numbers from the end of each row, or every second row but the first and the last.
+function narrower(data, width, less) {
+  const next = width - less, kept = new Float32Array((data.length / width) * next);
+  for (let i = 0; i * width < data.length; i++) kept.set(data.subarray(i * width, i * width + next), i * next);
+  return kept;
+}
+function thinner(data, width) {
+  const count = data.length / width, kept = [];
+  for (let i = 0; i < count; i++) if (i % 2 === 0 || i === count - 1) kept.push(...data.subarray(i * width, (i + 1) * width));
+  return Float32Array.from(kept);
+}
 
 export function recorder() {
-  let data,
-    used = 0,
+  let driver,
+    rivals,
+    // a recovery or a takeover ends the recording, but not the result.
+    broken = false,
     last = -Infinity,
+    lastRivals = -Infinity,
     peak = 0,
+    start,
     format,
     braking,
     driving,
@@ -55,7 +109,8 @@ export function recorder() {
     level = Infinity,
     manual = true;
   function sample(state) {
-    const { time, phase, cars, assisted, paused } = state;
+    const { time, phase, cars, assisted, paused, online } = state;
+    if (time === 0) start = state.place;
     if (paused || state.auto) return;
     peak = Math.max(peak, Math.hypot(cars[0].speed, cars[0].lateral));
     // the grid still shows the defaults until the first tick reads the driver.
@@ -64,65 +119,63 @@ export function recorder() {
       manual &&= !!state.manual;
     }
     // discard partial drives, including takeovers and recovery teleports.
-    if (assisted || (!used && time !== 0)) {
-      data = null;
-      return;
+    if (assisted || (!driver && time !== 0)) broken = true;
+    if (broken) return;
+    if (!driver) {
+      format = { online, detail: cars[0].angleFL === undefined ? 0 : latest };
+      const { extra, width } = layout(format, online ? cars.length : 1);
+      // hot tyres keep cooling while the car waits. that alone is not news.
+      driver = tape(width, extra.length);
+      if (!online && cars.length > 1) rivals = tape(rivalsWidth(cars.length));
     }
+    const finished = phase === "finished";
+    const struck = (list) => list.some((car) => car.impact > 1);
+    if (rivals && time > lastRivals && (finished || time - lastRivals >= (cars.length > 8 ? 0.099 : 0.049) || struck(cars.slice(1)))) {
+      lastRivals = time;
+      rivals.write([time], ...cars.slice(1).map((car) => poses.map((key) => car[key])));
+    }
+    const seen = online ? cars : cars.slice(0, 1);
     // at crawl speed a millimetre can be worth several hundredths. keep
     // every moving tick at launch and as the car comes to rest.
     const fastSample =
       (cars[0].speed !== 0 && Math.abs(cars[0].speed) < 2) ||
-      cars.some((car) => car.impact > 1) ||
+      struck(seen) ||
       // a braking point is only as exact as the frame that saw the pedal move.
       braking !== cars[0].brake > 0.05 ||
       driving !== cars[0].throttle > 0.05 ||
       gear !== cars[0].gear;
-    if (time <= last || (!fastSample && time - last < 0.049 && phase !== "finished")) return;
+    if (time <= last || (!fastSample && time - last < 0.049 && !finished)) return;
     last = time;
     braking = cars[0].brake > 0.05;
     driving = cars[0].throttle > 0.05;
     gear = cars[0].gear;
-    format ??= { online: state.online, detail: cars[0].angleFL === undefined ? 0 : latest };
-    const { fields, extra, width } = layout(format, cars.length);
-    if (!data) data = new Float32Array(width * 2048);
-    if (used === data.length) {
-      const next = new Float32Array(data.length * 2);
-      next.set(data);
-      data = next;
-    }
-    data[used++] = time;
-    data[used++] = state.place;
-    for (const car of cars) for (const key of fields) data[used++] = car[key];
-    for (const key of extra) data[used++] = cars[0][key];
-    // keep the two endpoints of a stationary interval. this preserves the
-    // wait in both directions without recording an idle tab indefinitely.
-    if (cars[0].speed === 0 && used >= 3 * width) {
-      // hot tyres keep cooling while the car waits. that alone is not news.
-      for (let i = used - width + 1; i < used - extra.length; i++) {
-        if (data[i] !== data[i - width] || data[i] !== data[i - 2 * width]) return;
-      }
-      used -= width;
-      data[used - width] = time;
-    }
+    const { fields, extra } = layout(format, 1);
+    driver.write([time, state.place], ...seen.map((car) => fields.map((key) => car[key])), extra.map((key) => cars[0][key]));
   }
 
   function finish(state, track) {
-    const { circuit, formula, trial, time, place, sectors, assisted, cars, physics } = state;
-    let frames = data?.slice(0, used);
-    let { width, extra } = format ? layout(format, cars.length) : {};
-    // a very long drive still has to fit in an account. its poses matter more
-    // than the tyre channels, so the replay and ghost survive.
-    if (frames && extra.length && frames.byteLength > maxRunBytes - 2048) {
-      const narrow = width - extra.length;
-      const kept = new Float32Array((used / width) * narrow);
-      for (let i = 0; i * width < used; i++) kept.set(frames.subarray(i * width, i * width + narrow), i * narrow);
-      frames = kept;
-      width = narrow;
-      extra = [];
+    const { circuit, formula, trial, time, place, sectors, assisted, cars, physics, online } = state;
+    const recorded = !!driver && !broken;
+    let own, others, frames, width, extra;
+    if (recorded) {
+      ({ width, extra } = layout(format, online ? cars.length : 1));
+      own = driver.rows();
+      // the engine times the crossing within a tick. the published pose can
+      // be a fraction of a tick beyond the finish when the clock freezes.
+      own[own.length - width + 2] = 2 * track.length;
+      others = rivals?.rows() ?? new Float32Array();
+      // a very long drive still has to fit in an account. its poses matter more
+      // than the tyre channels, so the replay and ghost survive.
+      const over = () => own.byteLength + others.byteLength > maxRunBytes - 2048;
+      if (over() && extra.length) {
+        own = narrower(own, width, extra.length);
+        extra = [];
+      }
+      while (over() && others.length > 2 * rivalsWidth(cars.length)) others = thinner(others, rivalsWidth(cars.length));
+      frames = new Float32Array(own.length + others.length);
+      frames.set(own);
+      frames.set(others, own.length);
     }
-    // the engine times the crossing within a tick. the published pose can
-    // be a fraction of a tick beyond the finish when the clock freezes.
-    if (frames) frames[frames.length - width + 2] = 2 * track.length;
     const date = Date.now();
     const run = {
       id: date.toString(36) + "-" + Math.random().toString(36).slice(2),
@@ -139,10 +192,13 @@ export function recorder() {
       hits: cars[0].hits,
       peak: Math.round(peak * 3.6),
       length: track.length,
-      recorded: !!frames,
+      recorded,
       ...(physics ? { physics, aids: aids[Math.min(level, aids.length - 1)].id, manual } : {}),
-      ...(frames && extra.length ? { detail: format.detail } : {}),
-      ...(state.online ? { online: true, drivers: cars.length, slot: state.slot } : {}),
+      ...(recorded && extra.length ? { detail: format.detail } : {}),
+      ...(trial ? {} : { drivers: cars.length }),
+      ...(online ? { online, slot: state.slot } : {}),
+      ...(!trial && !online && start ? { start } : {}),
+      ...(others?.length ? { poses: others.length / rivalsWidth(cars.length) } : {}),
     };
     return { run, frames };
   }
@@ -160,20 +216,25 @@ function lowerBound(size, value, at) {
   return lo;
 }
 
-export function playback(run, frames) {
+export function playback(run, data) {
   const count = run.trial ? 1 : run.drivers ?? 4;
-  const { fields, extra, width } = layout(run, count);
-  const size = frames?.length / width;
+  const together = run.poses ? 1 : count;
+  const { fields, extra, width } = layout(run, together);
+  const wide = rivalsWidth(count),
+    end = data?.length - (run.poses ?? 0) * wide;
+  const size = end / width;
   if (
-    !(frames instanceof Float32Array) ||
+    !(data instanceof Float32Array) ||
     !Number.isInteger(size) ||
     size < 2 ||
-    frames[0] !== 0 ||
-    !frames.every(Number.isFinite) ||
-    Math.abs(frames[frames.length - width] - run.time) > 0.001
+    data[0] !== 0 ||
+    !data.every(Number.isFinite) ||
+    Math.abs(data[end - width] - run.time) > 0.001
   ) {
     throw new Error("Incomplete drive");
   }
+  const frames = data.subarray(0, end),
+    others = data.subarray(end);
   const stamp = (i) => frames[i * width];
   const distance = (i) => frames[i * width + 2];
   // only index first crossings. when a driver reverses or stops, interpolate
@@ -195,31 +256,42 @@ export function playback(run, frames) {
     return stamp(i - 1) + (stamp(i) - stamp(i - 1)) * t;
   }
 
-  function at(time, playerOnly = false) {
+  // the car whose numbers begin at a and, one row later, at b.
+  function blend(rows, a, b, t, names) {
+    const car = {};
+    names.forEach((key, k) => {
+      const from = rows[a + k], to = rows[b + k];
+      let d = to - from;
+      if (key === "h") d = Math.atan2(Math.sin(d), Math.cos(d));
+      const value = from + d * t;
+      car[key] = key === "finish" ? (t < 0.5 ? from : to) : key === "gear" || key === "hits" ? Math.round(value) : value;
+    });
+    return car;
+  }
+  // the row before this moment, and how far it is from there to the next one.
+  function moment(time, size, stamp) {
     const i = Math.max(1, lowerBound(size, time, stamp));
-    const t = Math.max(0, Math.min(1, (time - stamp(i - 1)) / (stamp(i) - stamp(i - 1))));
-    const a = (i - 1) * width;
-    const nearest = t < 0.5 ? a : a + width;
+    return [i - 1, Math.max(0, Math.min(1, (time - stamp(i - 1)) / (stamp(i) - stamp(i - 1))))];
+  }
+  function at(time, playerOnly = false) {
+    const [row, t] = moment(time, size, stamp),
+      a = row * width;
     const cars = [];
-    for (let j = 0; j < (playerOnly ? 1 : count); j++) {
-      const car = {};
+    for (let j = 0; j < (playerOnly ? 1 : together); j++) {
+      const k = a + 2 + j * fields.length, car = blend(frames, k, k + width, t, fields);
       if (run.online) car.slot = j === 0 ? run.slot : j <= run.slot ? j - 1 : j;
-      let k = a + 2 + j * fields.length;
-      for (const key of fields) {
-        let d = frames[k + width] - frames[k];
-        if (key === "h") d = Math.atan2(Math.sin(d), Math.cos(d));
-        const value = frames[k] + d * t;
-        car[key] = key === "finish" ? frames[k + nearest - a] : key === "gear" || key === "hits" ? Math.round(value) : value;
-        k++;
-      }
       cars.push(car);
     }
-    let k = a + width - extra.length;
-    for (const key of extra) {
-      cars[0][key] = frames[k] + (frames[k + width] - frames[k]) * t;
-      k++;
+    const k = a + width - extra.length;
+    Object.assign(cars[0], blend(frames, k, k + width, t, extra));
+    if (run.poses && !playerOnly) {
+      const [row, t] = moment(time, run.poses, (i) => others[i * wide]);
+      for (let j = 1; j < count; j++) {
+        const k = row * wide + 1 + (j - 1) * poses.length;
+        cars.push(blend(others, k, k + wide, t, poses));
+      }
     }
-    return { cars, place: frames[nearest + 1] };
+    return { cars, place: frames[(t < 0.5 ? a : a + width) + 1] };
   }
   function compare(time, s) {
     const ghost = time < run.time ? at(time, true).cars[0] : null;

@@ -16,7 +16,7 @@ await surveyed(track.key);
 // a whole race in which the same driver as in the demonstration sits in the car of the player.
 function race(rivals, options = {}) {
   const game = soloGame(wasm, { aids: "standard", gears: false, lever: 0, rivals });
-  game.launch(road(track.key), { model: "gt3", trial: false, ...options }, true);
+  game.launch(road(track.key), { model: "gt3", trial: false, grid: { cars: 4, place: 4 }, ...options }, true);
   const capture = recorder();
   let state;
   do {
@@ -35,7 +35,7 @@ test("the page and the simulation mean the same rivals, and each level is quicke
     expect([state.phase, state.rivals]).toEqual(["finished", id]);
     expect(state.cars.slice(1).map((car) => car.hits)).toEqual([0, 0, 0]);
     // the first rival may still be on its way when the player finishes.
-    const [, first] = state.cars;
+    const [, , first] = state.cars;
     return first.finish ? (2 * track.length) / first.finish : first.s / state.time;
   });
   for (let i = 1; i < speeds.length; i++) expect(speeds[i]).toBeGreaterThan(speeds[i - 1]);
@@ -80,4 +80,6 @@ test("a win calls for better rivals and the last place for easier ones", () => {
   expect([next(1, "rookie"), next(1, "pro"), next(1, "elite")]).toEqual(["club", "elite", undefined]);
   expect([next(4, "elite"), next(4, "club"), next(4, "rookie")]).toEqual(["pro", "rookie", undefined]);
   expect([next(2, "club"), next(3, "club")]).toEqual([undefined, undefined]);
+  const full = (place) => nextLevel({ place, rivals: "club", cars: Array(20).fill({}) })?.id;
+  expect([1, 2, 15, 16, 20].map(full)).toEqual(["pro", undefined, undefined, "rookie", "rookie"]);
 });

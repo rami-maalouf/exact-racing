@@ -24,8 +24,15 @@ const cars = {
   formula: { sink: 0.0085, roll: 0.006, dive: 0.005, stop: 0.038, tyre: 270e3, hub: 27, mass: 808, floor: 0.036 },
 };
 
+function setup(spec) {
+  if (cars[spec.id]) return cars[spec.id];
+  if (spec.height >= 0.7) return cars.g63;
+  if (spec.top >= 295) return cars.gt3;
+  return cars.m3;
+}
+
 export function ride(spec, { front, rear, halfTrack }) {
-  const set = cars[spec.id], mass = set.mass ?? spec.mass;
+  const set = setup(spec), mass = set.mass ?? spec.mass;
   // from here on everything is per kilogram of car, like the loads of the simulation.
   const stiff = set.tyre / mass, hub = set.hub / mass;
   const pull = G / set.sink, damp = 0.9 * Math.sqrt(pull);

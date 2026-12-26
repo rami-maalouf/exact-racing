@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { playback, recorder } from "../deck/recording.js";
-import { bestRun, raceBook } from "../deck/runs.js";
+import { bestRun, raceBook, recordKey } from "../deck/runs.js";
 import { gap, time } from "../deck/timing.js";
+import { maxRunBytes, pack, unpack } from "../deck/archive.js";
 
 const track = { length: 100 };
 const frame = (t, s, overrides = {}) => ({
@@ -114,6 +115,55 @@ describe("recording", () => {
     expect(drive.at(10, true).cars).toHaveLength(1);
     expect(drive.at(10).cars[3].s).toBeCloseTo(107.5);
     expect(drive.at(10).cars[0].h).toBeCloseTo(Math.PI);
+  });
+
+  // a race of so many cars, with a picture of it sixty times in a second.
+  const race = (count, seconds, place = count) =>
+    Array.from({ length: seconds * 60 + 1 }, (_, i) => {
+      const t = i / 60, one = frame(t, 0, { trial: false, place });
+      one.cars = Array.from({ length: count }, (_, k) => ({ ...one.cars[0], s: (200 * t) / seconds - k, speed: 40 + Math.sin(t + k) }));
+      return one;
+    });
+
+  test("twenty cars come back from the archive where they were, and a long race still fits in it", () => {
+    const { run, frames } = record(race(20, 60));
+    expect(run).toMatchObject({ drivers: 20, start: 20, place: 20 });
+    const again = unpack(pack({ ...run, circuit: "spa", sectors: [10, 10, 10, 10, 10, 10] }, frames));
+    const drive = playback(again.run, again.frames);
+    for (const t of [0, 0.31, 29.97, 60]) {
+      const { cars } = drive.at(t);
+      expect(cars).toHaveLength(20);
+      cars.forEach((car, k) => expect(car.s).toBeCloseTo((200 * t) / 60 - k, 1));
+    }
+    expect(drive.at(30, true).cars).toHaveLength(1);
+    const long = record(race(20, 900));
+    expect(long.frames.byteLength).toBeLessThan(maxRunBytes);
+    expect(playback(long.run, long.frames).at(450).cars[19].s).toBeCloseTo(81, 0);
+  });
+
+  test("a race from before the choice of the grid still plays, with its four cars in one row", () => {
+    const { frames, run } = record(race(4, 20));
+    const old = playback(run, frames), wide = 2 + 4 * 19;
+    const rows = [0, 10, 20].flatMap((t) => {
+      const { cars, place } = old.at(t);
+      const names = ["s", "offset", "h", "speed", "lateral", "hits", "gear", "wheel", "brake", "ax", "ay", "yaw", "rearSlip", "impact", "throttle", "rpm", "kerb", "gravel", "slip"];
+      return [t, place, ...cars.flatMap((car) => names.map((name) => car[name] ?? 0))];
+    });
+    expect(rows).toHaveLength(3 * wide);
+    const { drivers, start, poses, ...before } = run;
+    const drive = playback(before, Float32Array.from(rows));
+    expect(drive.at(5).cars).toHaveLength(4);
+    expect(drive.at(5).place).toBe(4);
+    expect(drive.at(5).cars[0].s).toBeCloseTo(50);
+  });
+
+  test("each place on the grid has its own best time", () => {
+    const { run } = record(race(20, 20));
+    const quick = { ...run, time: 10, drivers: 4, start: undefined };
+    expect(bestRun([quick, run], run)).toBe(run);
+    expect(bestRun([quick, run], { ...run, start: 4 })).toBe(quick);
+    expect(recordKey("spa", { ...run, start: 4 })).toBe(recordKey("spa", quick));
+    expect(recordKey("spa", run)).not.toBe(recordKey("spa", quick));
   });
 
   test("an interrupted recording or recovery keeps only results", () => {

@@ -10,7 +10,7 @@
 
 [![The Formula car at the foot of Eau Rouge, with three rivals ahead on the way up to Raidillon](docs/eau-rouge.webp)](https://race.opencitystreets.com/?track=spa)
 
-There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race three rivals for two laps, drive alone against your own ghost, or open a private room for up to four drivers.
+There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race nineteen rivals in teams of two for two laps, drive alone against your own ghost, or open a private room for up to four drivers. The garage lets you choose how many cars race, from 2 to 20, and your place on the grid.
 
 The cars are not on rails. Each wheel has its own speed and grip, and the racing line gives advice but never steers. The same simulation runs in your browser and on the server that decides an online race.
 
@@ -59,7 +59,7 @@ The nine Grand Prix circuits use height surveys, air pictures and measured road 
 
 In the [garage](docs/garage.jpg), use the row of track maps or the left and right arrow keys to change the circuit. The [arrow beside the name of the car](docs/road-cars.jpg) opens the other road cars. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
 
-**Race** puts you at the back of a grid of four, and you choose how well the three rivals drive. They always have the same car as you.
+**Race** puts you at the back of a grid of twenty. You choose how many cars race, where you start, and how well your rivals drive. The cars drive in teams of two. They always have the same car as you.
 
 | Rivals | How they drive | Time behind the reference driver |
 | --- | --- | ---: |
@@ -68,7 +68,7 @@ In the [garage](docs/garage.jpg), use the row of track maps or the left and righ
 | **Pro** | The usual choice. They drive the whole racing line without mistakes | 2 to 6% |
 | **Elite** | The first of them drives as fast as the reference driver in [Telemetry](docs/telemetry.md) | 0 to 2% |
 
-No level gives the rivals more power, more grip or a push when they fall behind. The [notes on the rivals](docs/rivals.md) show how we measured them. After a win the finish screen offers the next level, and after a last place an easier one.
+No level gives the rivals more power, more grip or a push when they fall behind. The [notes on the rivals](docs/rivals.md) show how we measured them. After a win the finish screen offers the next level, and after a place in the last quarter an easier one.
 
 **Time trial** gives you two laps alone. Both sessions begin with a standing start and time three sectors in each lap.
 

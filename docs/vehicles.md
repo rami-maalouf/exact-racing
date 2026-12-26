@@ -38,7 +38,7 @@ The [original vehicle definitions](../tools/motors/cars.py) specify metres. In t
 
 The [shared loader](../deck/vector.js) reuses geometry across cars. Only driver-specific state such as paint, brake lights and the number plate needs separate materials. Distance is measured between the two cars in the scene, so a driver lapping you keeps the same detail as a driver racing for position. An opponent over 52 m away uses one wheel mesh and drops the cockpit, driver and race lettering. Full detail returns inside 44 m so following someone near the cutoff does not switch detail every frame.
 
-Short-range occlusion is baked into vertex colours. The [team graphics](../deck/team.js) reuse one body atlas per starting slot and a pair of sidewall textures for the grid. The two tread patterns are generated locally with mipmaps. The rear LEDs [cast a soft red glow](../deck/lamps.js) when braking. The renderer projects the LED triangles onto a small shared texture once for each model. It draws the glow only for nearby cars while braking. Body pitch, roll and visual wheel spin follow the simulation. Tyre marks and shadows use the wheel mounts.
+Short-range occlusion is baked into vertex colours. The [team graphics](../deck/team.js) reuse one body atlas per car on the grid and a pair of sidewall textures for the grid. The two tread patterns are generated locally with mipmaps. The rear LEDs [cast a soft red glow](../deck/lamps.js) when braking. The renderer projects the LED triangles onto a small shared texture once for each model. It draws the glow only for nearby cars while braking. Body pitch, roll and visual wheel spin follow the simulation. Tyre marks and shadows use the wheel mounts.
 
 ## Sharing the cars with Open City Streets
 

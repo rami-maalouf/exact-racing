@@ -229,10 +229,31 @@ def bake():
         ]
         for model in ["vector", "formula", *cars]:
             print("  ", model, flush=True)
-            own = {key: table.get(name, {}).get(model, usual) for key, table, usual in [("trail", TRAIL, 1), ("room", ROOM, 0)]}
-            own |= {"flow": FLOW.get(name, 1), "lanes": LANES.get(name, ()), "split": SPLIT.get(name, 0)}
+            car = cars.get(model)
+            trail_map = TRAIL.get(name, {})
+            room_map = ROOM.get(name, {})
+            film = bool(car and car["city"] is None)
+            tall = bool(car and car["height"] >= 0.7)
+            if film:
+                trail = 0.6
+                if name in {"spa", "silverstone"} and model in {"snot-rod", "jackson-storm", "shu-todoroki"}:
+                    extra = 1.6
+                elif model in {"snot-rod", "jackson-storm", "shu-todoroki", "leak-less-52"}:
+                    extra = 1.1
+                elif model in {"doc-hudson", "guido"}:
+                    extra = 0.7
+                else:
+                    extra = 0.45
+                room = max(room_map.get("g63", 0) if tall else 0, extra)
+                flow = max(FLOW.get(name, 1), 14 if extra >= 1.5 else 8) if name == "spa" and extra > 1 else FLOW.get(name, 1)
+            else:
+                trail = trail_map.get(model, 1)
+                room = room_map.get(model, 0)
+                flow = FLOW.get(name, 1)
+            own = {"trail": trail, "room": room, "flow": flow, "lanes": LANES.get(name, ()), "split": SPLIT.get(name, 0)}
             offset = trajectory(course["points"], model, cars, "room" in course, **own)
-            output.append(f"  {model}: [")
+            key = model if model.isidentifier() else f'"{model}"'
+            output.append(f"  {key}: [")
             for i in range(0, len(offset), 12):
                 output.append(
                     "    " + ", ".join(f"{d:.6f}" for d in offset[i : i + 12]) + ","

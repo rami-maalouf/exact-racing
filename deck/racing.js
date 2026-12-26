@@ -16,6 +16,7 @@ import { loaded, parts, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
+import { fewest, most, markOf, placeOn, standing } from "./lineup.js";
 import { level, levels, nextLevel } from "./levels.js";
 import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
@@ -51,8 +52,11 @@ function icon(name) {
 let track = circuit(new URL(location.href).searchParams.get("track"));
 const controls =
   "<span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>Q</kbd> Look back</span><span><kbd>Esc</kbd> Pause</span>";
-const action = (id, label) =>
-  `<button data-action="${id}" class="primary"><span>${label}</span>${icon("arrow")}</button>`;
+// two buttons around a number. a held button goes on by itself.
+const stepper = (id, less, more) =>
+  `<div class="stepper" id="${id}"><button data-action="${less}" data-held>−</button><span><b></b><small></small></span><button data-action="${more}" data-held>+</button></div>`;
+const action = (id, label, note = "") =>
+  `<button data-action="${id}" class="primary"><span>${label}</span>${note && ` <small>${note}</small>`}${icon("arrow")}</button>`;
 root.innerHTML = `
   <div id="still"></div>
   <canvas id="asphalt"></canvas>
@@ -72,9 +76,14 @@ root.innerHTML = `
       <div class="settings">
         ${carChoices}
         <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
+        <div class="lineup" role="group" aria-label="Grid">
+          ${stepper("cars", "fewer-cars", "more-cars")}
+          ${stepper("start", "start-ahead", "start-behind")}
+          <div class="rows" aria-hidden="true"></div>
+        </div>
         <div class="details" role="status"><span></span><small></small></div>
         <div class="switch levels" role="group" aria-label="Rivals">${levels.map(({ id, label }) => `<button data-action="rivals-${id}">${label}</button>`).join("")}</div>
-        ${action("launch", "Start race")}
+        ${action("launch", "Start race", "2 laps")}
         <div class="secondary">
           <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
           <button data-action="ghost">${icon("ghost")}Ghost <b></b></button>
@@ -160,6 +169,16 @@ const options = {
   trial: false,
   physics: handling,
   setup: driverSetup(),
+  // whoever chases a ghost starts from its place, among as many cars.
+  get grid() {
+    if (pinned) {
+      const { drivers = 4, start = drivers } = pinned.run;
+      return { cars: drivers, place: start };
+    }
+    const { drivers, start } = this.setup;
+    return { cars: drivers, place: placeOn(drivers, start) };
+  },
+  get start() { return this.trial ? undefined : this.grid.place; },
   camera: "chase",
   line: "full",
   behind: false,
@@ -266,7 +285,7 @@ function startAttempt(s) {
   const session = { capture: recorder(), drive: pinned };
   attempt = session;
   if (s.auto || pinned) return;
-  const best = bestRun(book.runs, { ...s, length: track.length });
+  const best = bestRun(book.runs, { ...s, start: options.start, length: track.length });
   if (!best) return;
   // keep a single reference throughout both laps, including after a pause.
   session.loading = true;
@@ -333,8 +352,40 @@ function updateGhost(s) {
   set("#gap strong", delta.value);
   set("#gap small", delta.label);
 }
+// the grid of the next race: how many cars, where the driver stands, and the teams in their colours.
+function lineUp() {
+  hide("#garage .lineup", options.trial);
+  const { cars, place } = options.grid;
+  const where = place === 1 ? "first" : place === cars ? "last" : "P" + place;
+  const teams = Math.ceil(cars / 2);
+  set("#cars b", cars + " cars");
+  set("#cars small", teams + (teams === 1 ? " team" : " teams"));
+  set("#start b", "Start P" + place);
+  set("#start small", place === 1 ? "Pole position" : place === cars ? "Last" : cars - place + " behind you");
+  for (const [id, off, label] of [
+    ["fewer-cars", cars === fewest, "Fewer cars. Now " + cars],
+    ["more-cars", cars === most, "More cars. Now " + cars],
+    ["start-ahead", place === 1, "Start further ahead. Now " + where],
+    ["start-behind", place === cars, "Start further behind. Now " + where],
+  ]) {
+    const button = keep('[data-action="' + id + '"]');
+    // a button that is really disabled would lose the focus of the keyboard and the gamepad.
+    button.setAttribute("aria-disabled", off);
+    button.setAttribute("aria-label", label);
+  }
+  const rows = keep("#garage .rows");
+  if (rows.dataset.of === cars + "," + place) return;
+  rows.dataset.of = cars + "," + place;
+  rows.replaceChildren(...standing(cars, place).map((car) => {
+    const pip = document.createElement("i");
+    pip.style.background = markOf(car);
+    pip.classList.toggle("own", car === 0);
+    return pip;
+  }));
+}
 function choices() {
   picker.refresh();
+  lineUp();
   for (const [id, active] of Object.entries({
     formula: options.formula,
     gt: !options.formula,
@@ -346,7 +397,8 @@ function choices() {
   const { rivals } = options.setup;
   for (const { id } of levels) $('[data-action="rivals-' + id + '"]').setAttribute("aria-pressed", id === rivals);
   hide("#garage .levels", options.trial);
-  set(".details span", failed || (options.trial ? "Solo" : "3 rivals") + "   /   2 laps");
+  const others = options.grid.cars - 1;
+  set(".details span", failed || (options.trial ? "" : others + (others === 1 ? " rival" : " rivals")));
   set(".details small", failed || options.trial ? "" : level(rivals).hint);
   set(".primary span", wish === "launch" ? "Preparing circuit" : options.trial ? "Start time trial" : "Start race");
   for (const id of Object.keys(needs)) $('#garage [data-action="' + id + '"]').setAttribute("aria-busy", wish === id);
@@ -438,13 +490,16 @@ function results(s) {
     $("#finish .margin").dataset.gap = label;
     set("#finish .margin", "Ghost   " + value + "   " + label);
   }
+  const gained = s.online || s.trial || s.auto ? 0 : options.start - s.place;
+  const places = Math.abs(gained) + (Math.abs(gained) === 1 ? " place " : " places ") + (gained > 0 ? "gained" : "lost");
   set(
     "#finish p",
-    s.assisted
-      ? "Demo or recovery used. Personal best unchanged."
-      : improved
-        ? "New personal best"
-        : "Personal best   " + time(best),
+    (gained ? places + "   /   " : "") +
+      (s.assisted
+        ? "Demo or recovery used. Personal best unchanged."
+        : improved
+          ? "New personal best"
+          : "Personal best   " + time(best)),
   );
   set("#finish .primary span", s.auto ? "Watch again" : s.trial ? "Retry time trial" : "Race again");
   if (s.online) online.drawResults();
@@ -550,6 +605,14 @@ function act(id) {
     case "race":
       options.trial = id === "trial";
       break;
+    case "fewer-cars":
+    case "more-cars":
+      options.setup.addCars(id === "more-cars" ? 1 : -1);
+      break;
+    case "start-ahead":
+    case "start-behind":
+      options.setup.moveStart(id === "start-behind" ? 1 : -1);
+      break;
     case "launch":
     case "watch":
       if (options.sound) engine.start();
@@ -559,6 +622,7 @@ function act(id) {
         break;
       }
       give("selected-car", options.model);
+      give("selected-grid", options.grid.cars + "," + options.grid.place);
       give("selected-rivals", options.setup.rivals);
       // a ghost can call from the finish line of one circuit straight to the grid of another.
       steps = state.circuit === track.key ? [] : laying(road(track.key));
@@ -617,7 +681,30 @@ function act(id) {
   }
   choices();
 }
+// a button with a number goes on while it is held. the click at the end of that is no further step.
+let holding, stepped = false;
+const letGo = () => clearTimeout(holding);
+root.addEventListener("pointerdown", (event) => {
+  letGo();
+  stepped = false;
+  const id = event.target.closest("[data-held]")?.dataset.action;
+  if (!id || !event.isPrimary || event.button !== 0) return;
+  const again = () => {
+    stepped = true;
+    act(id);
+    holding = setTimeout(again, 90);
+  };
+  holding = setTimeout(again, 420);
+});
+for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, letGo);
+root.addEventListener("pointerout", (event) => {
+  if (event.target.closest("[data-held]") && !event.relatedTarget?.closest?.("[data-held]")) letGo();
+});
 root.addEventListener("click", (event) => {
+  if (stepped && event.detail) {
+    stepped = false;
+    if (event.target.closest("[data-held]")) return;
+  }
   const id = event.target.closest("[data-action]")?.dataset.action;
   if (id) act(id);
 });
@@ -745,9 +832,8 @@ window.addEventListener("blur", release);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
 });
-const dots = colors.map((color) => {
+const dots = Array.from({ length: most }, () => {
   const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  dot.setAttribute("fill", color);
   dot.setAttribute("stroke", "white");
   return dot;
 });
@@ -840,7 +926,7 @@ function status(s) {
     const car = s.cars[i];
     dot.style.display = car && !(car.finish < 0) ? "" : "none";
     if (!car) return;
-    dot.setAttribute("fill", colors[car.slot ?? i]);
+    dot.setAttribute("fill", s.online ? colors[car.slot ?? i] : markOf(i));
     const p = track.at(car.s);
     dot.setAttribute("cx", p.x);
     dot.setAttribute("cy", p.z);

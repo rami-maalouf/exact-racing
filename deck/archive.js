@@ -1,5 +1,6 @@
 import { aids } from "./chassis.js";
 import { courses } from "./grid.js";
+import { fewest, most } from "./lineup.js";
 import { levels } from "./levels.js";
 import { vehicle } from "./models.js";
 
@@ -13,6 +14,8 @@ const positive = (n) => Number.isFinite(n) && n > 0 && n < 86400;
 export function summary(input) {
   const { id, circuit, formula, trial, time, date, length, assisted, recorded, place, hits, peak, sectors } = input;
   const online = input.online === true;
+  // races from before there was a choice had four cars.
+  const drivers = trial ? 1 : online ? input.drivers : input.drivers ?? 4;
   if (
     typeof id !== "string" ||
     !validId.test(id) ||
@@ -36,11 +39,12 @@ export function summary(input) {
   }
   if (
     !integer(date, 1, 8640000000000000) ||
-    !integer(place, 1, trial ? 1 : online ? input.drivers : 4) ||
+    !integer(place, 1, drivers) ||
     !integer(hits, 0, 10000000) || !integer(peak, 0, 2000) ||
     !Array.isArray(sectors) || sectors.length !== 6 || !sectors.every(positive) ||
     Math.abs(sectors.reduce((total, t) => total + t, 0) - time) > 0.1 ||
     (assisted && recorded) ||
+    (!trial && !online && !integer(drivers, fewest, most)) ||
     (online && (trial || !integer(input.drivers, 2, 4) || !integer(input.slot, 0, input.drivers - 1)))
   ) throw Error("Invalid splits or classification");
   if (input.aids !== undefined) {
@@ -56,6 +60,18 @@ export function summary(input) {
   if (input.detail !== undefined) {
     if (!recorded || !integer(input.detail, 1, 1000)) throw Error("Invalid recording");
     base.detail = input.detail;
+  }
+  if (!trial && !online) {
+    if (input.drivers !== undefined) base.drivers = drivers;
+    if (input.start !== undefined) {
+      if (!integer(input.start, 1, drivers)) throw Error("Invalid grid");
+      base.start = input.start;
+    }
+    // how many rows of the recording hold the rivals.
+    if (input.poses !== undefined) {
+      if (!recorded || !integer(input.poses, 2, 1000000)) throw Error("Invalid recording");
+      base.poses = input.poses;
+    }
   }
   return {
     ...base, date, place, hits, peak, sectors,
