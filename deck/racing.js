@@ -136,6 +136,7 @@ root.innerHTML = `
         <button data-action="menu">Exit to garage</button></div>
     </div>
   </section>
+  <section id="frost" class="overlay"></section>
 `;
 document.body.append(root);
 const $ = (s) => root.querySelector(s);
@@ -954,6 +955,7 @@ function show(picture) {
   drawn = picture;
   if (!drawn && !garage.hidden) lay();
   root.classList.toggle("drawn", drawn);
+  if (drawn) $("#frost")?.remove();
 }
 window.addEventListener("resize", () => {
   if (!drawn && !garage.hidden) lay();

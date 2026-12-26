@@ -370,7 +370,6 @@ body {
   width: clamp(94px, 12vw, 225px);
   bottom: 6vh;
   left: 4vw;
-  filter: drop-shadow(0 2px 4px #1119);
 }
 #dash {
   right: 4vw;
@@ -556,6 +555,13 @@ body {
   overflow: auto;
   touch-action: pan-y;
   backdrop-filter: blur(9px);
+}
+/* a browser that has never drawn this blur stops the picture for a tenth of a second to prepare it. so the page lies under
+   it while the first circuit loads, too faint for the eye, and the first pause of a race finds it ready. every dialog has
+   the same blur, because another strength would be another shader. */
+#racing #frost {
+  opacity: 0.004;
+  pointer-events: none;
 }
 .sheet {
   background: #0b1019f7;

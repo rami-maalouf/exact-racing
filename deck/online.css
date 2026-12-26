@@ -30,7 +30,7 @@
 }
 .pit::backdrop {
   background: #040b16a8;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(9px);
 }
 .pit-head, .pit-row, .license, .license div {
   display: flex;

@@ -14,7 +14,7 @@
 }
 #history::backdrop {
   background: #060c17a8;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(9px);
 }
 #history .log {
   width: 100%;
