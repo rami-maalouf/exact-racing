@@ -60,13 +60,13 @@ export function harbour(ctx, people, ground) {
   }
   // the boats show their bows to the road.
   const ships = [];
-  for (const [i, long] of [18.5, 12, 16, 21, 11, 19, 14, 22, 12, 17, 20, 13, 19, 11].entries()) {
-    const s = 1492 + i * 13.6,
+  for (const [i, long] of [18.5, 10, 13, 21, 9, 12, 19, 10, 14, 22, 9, 12, 20, 10, 13, 18].entries()) {
+    const s = 1492 + i * 10.6,
       p = track.at(s),
       m = local(p, -p.left.wall - 5.5 - long / 2);
     ships.push([m.x, m.z, Math.cos(p.h) + 0.12 * (random() - 0.5), Math.sin(p.h), long]);
   }
-  fleet(ctx, { berths: [], ships, level: track.at(1600).y + 0.75, seed: 53, range: 700, bounce: [0.16, 0.24, 0.25] });
+  fleet(ctx, { berths: [], ships, level: track.at(1600).y + 0.75, seed: 53, range: 700, bounce: [0.22, 0.3, 0.31] });
 
   // the deck behind it. the laser points have it: 45 m long and 3.5 m high, with steps down to the water.
   const here = plan(-480.3, 350.2, ground(-480, 350), 90),
