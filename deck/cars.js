@@ -1,14 +1,13 @@
 import * as T from "./three.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
-import { carLoader, dress, motor } from "./vector.js";
+import { carLoader, dress, motor, restful } from "./vector.js";
 import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
 import { exhaust } from "./exhaust.js";
 import { ride } from "./ride.js";
 import { colours } from "./team.js";
-
-const palette = [0xff3913, 0x009cd2, 0xfac21e, 0x7938ee];
+import { teams } from "./lineup.js";
 
 function badge() {
   const canvas = document.createElement("canvas");
@@ -90,14 +89,16 @@ const cambers = {
 };
 function createCar(id, index, source, plate, lighting) {
   const formula = id === "formula";
-  const root = new T.Group();
+  const root = restful(new T.Group());
   const rig = motor(
     source,
     formula ? null : plate.clone(),
     formula || id === "vector" ? colours(index) : null,
+    id !== "touring",
   );
-  if (rig.wing) rig.wing.visible = id !== "touring";
-  rig.paint.color.setHex(index === 0 && finishes[id] ? finishes[id] : palette[index]);
+  // the driver's own team has the colour of the car in the garage.
+  const wear = (team) => rig.paint.color.setHex(teams[team - 1]?.paint ?? finishes[id]);
+  wear(0);
   const brakes = brakeLights(source, rig);
   const offset = formula ? -0.196 : 0;
   const rear = rig.wheels[0].position;
@@ -122,7 +123,7 @@ function createCar(id, index, source, plate, lighting) {
     return heat;
   });
   const shadow = vehicleShadow(spec, rig);
-  root.add(shadow, rig.body, rig.tyres, ...rig.wheels);
+  root.add(shadow, rig.body, rig.far, ...rig.wheels);
   const spin = rig.wheels.map(() => 0);
   const springs = ride(spec, contact);
   const pipes = exhaust(id);
@@ -139,7 +140,8 @@ function createCar(id, index, source, plate, lighting) {
     car.ride = springs;
     car.fire = pipes.step(car, dt);
     const { body, tyres } = springs;
-    rig.wheels.forEach((wheel, i) => {
+    // nobody sees how the wheels of a distant car turn.
+    if (!rig.far.visible) rig.wheels.forEach((wheel, i) => {
       const { x, z } = wheel.position, side = Math.sign(x);
       const tyre = tyres[3 - i];
       wheel.rotation.y = z > 0 ? -frontAngle(x, car.wheel ?? 0, spec.axle) : 0;
@@ -156,11 +158,13 @@ function createCar(id, index, source, plate, lighting) {
     });
     rig.body.position.y = body.up;
     rig.body.rotation.set(-body.nose, 0, -body.right);
+    rig.far.position.copy(rig.body.position);
+    rig.far.rotation.copy(rig.body.rotation);
     brakes(car.brake);
   }
   // the driver's view replaces the low-detail seat, windows and driver.
   const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
-  return { root, update, stand, rig, offset, contact, interior };
+  return { root, update, stand, wear, rig, offset, contact, interior };
 }
 
 // +x is the left upright. a positive steering input turns right.

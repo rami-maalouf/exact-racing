@@ -204,7 +204,7 @@ function eager(material) {
       float rise(vec2 ground) {
         float own = fract(float(gl_VertexID / 4) * .618034), up = 0.;
         if (own > .82) return 0.;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < ${wind.windCars.value.length}; i++) {
           float speed = length(windCars[i].zw);
           vec2 away = ground - windCars[i].xy;
           float far = length(away);

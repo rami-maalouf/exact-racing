@@ -100,25 +100,50 @@ function tyreTexture(slick) {
   return texture;
 }
 
-function simpleWheels(source, wheels, radius) {
-  if (!distant.has(source)) {
-    const geometry = T.mergeGeometries(
-      wheels.map((pivot) => {
-        const rubber = pivot.userData.hub.children.find((mesh) => mesh.material.name === "Rubber");
-        const g = rubber.geometry;
-        if (!g.boundingBox) g.computeBoundingBox();
-        const width = g.boundingBox.max.x - g.boundingBox.min.x;
-        const { x, y, z } = pivot.position;
-        return new T.CylinderGeometry(radius, radius, width, 20).rotateZ(Math.PI / 2).translate(x, y, z);
-      }),
-    );
-    const material = new T.MeshStandardMaterial({ color: 0x202229, roughness: 0.72 });
-    distant.set(source, new T.Mesh(geometry, material));
+// what the eye sees of a car far away, besides its paint and its lamps: dark parts, glass and four tyres. one shape holds
+// them all, because each draw of a small part costs as much time as the draw of a whole car.
+const solid = ["Trim", "Metal", "Blade", "Glass", "gt-wing"];
+function silhouette(source, body, wheels, radius, winged) {
+  const known = distant.get(source) ?? new Map();
+  distant.set(source, known);
+  if (!known.has(winged)) {
+    const trim = body.getObjectByName("Trim"), size = trim.geometry.attributes.color.itemSize;
+    const shape = ({ attributes, index }, tint) => {
+      const { position, normal, color } = attributes, plain = new T.BufferGeometry(), tone = new Float32Array(size * position.count).fill(1);
+      for (let i = 0; i < position.count; i++) tint(tone, size * i, color, i);
+      const copy = (from) => Float32Array.from({ length: 3 * from.count }, (_, i) => from.getComponent(Math.floor(i / 3), i % 3));
+      plain.setAttribute("position", new T.BufferAttribute(copy(position), 3));
+      plain.setAttribute("normal", new T.BufferAttribute(copy(normal), 3));
+      plain.setAttribute("color", new T.BufferAttribute(tone, size));
+      return plain.setIndex(Array.from(index.array));
+    };
+    const own = (tone, k, color, i) => tone.set([color.getX(i), color.getY(i), color.getZ(i)], k);
+    // black parts mirror nothing, and a window does. so it is not quite black here.
+    const glass = (tone, k) => tone.set([0.02, 0.024, 0.03], k);
+    const rubber = (tone, k) => tone.set([0.0144, 0.0159, 0.0222], k);
+    const parts = solid.filter((name) => winged || name !== "gt-wing").map((name) => body.getObjectByName(name)).filter(Boolean);
+    const tyres = wheels.map((pivot) => {
+      const { geometry: tread } = pivot.userData.hub.children.find((mesh) => mesh.material.name === "Rubber");
+      if (!tread.boundingBox) tread.computeBoundingBox();
+      const { min, max } = tread.boundingBox, { x, y, z } = pivot.position;
+      return shape(new T.CylinderGeometry(radius, radius, max.x - min.x, 20).rotateZ(Math.PI / 2).translate(x, y, z), rubber);
+    });
+    const pieces = parts.map((part) => shape(part.geometry, part.name === "Glass" ? glass : own).applyMatrix4(part.matrix));
+    known.set(winged, new T.Mesh(T.mergeGeometries([...pieces, ...tyres]), trim.material));
   }
-  return distant.get(source).clone();
+  return known.get(winged).clone();
 }
 
-export function motor(source, tag, lettering) {
+// three moves hidden parts along, too. on a full grid most of them are hidden, so they wait until they are seen again.
+export function restful(part) {
+  const move = part.updateMatrixWorld;
+  part.updateMatrixWorld = function (force) {
+    if (this.visible) move.call(this, force);
+  };
+  return part;
+}
+
+export function motor(source, tag, lettering, winged = true) {
   const body = source.getObjectByName("Chassis").clone();
   const { radius, plate } = body.userData;
   const paintPanel = body.getObjectByName("Paint");
@@ -136,7 +161,10 @@ export function motor(source, tag, lettering) {
     glass.material.opacity = 0.748;
   }
   const wing = body.getObjectByName("Wing");
-  if (wing) wing.name = "gt-wing";
+  if (wing) {
+    wing.name = "gt-wing";
+    wing.visible = winged;
+  }
   const ink = body.getObjectByName("Ink");
   if (ink) {
     ink.visible = Boolean(lettering);
@@ -180,16 +208,17 @@ export function motor(source, tag, lettering) {
     // keep the caliper on the upright.
     pivot.add(hub);
     pivot.userData.whirl = whirl(pivot, radius);
-    return pivot;
+    return restful(pivot);
   });
-  const tyres = simpleWheels(source, wheels, radius);
-  tyres.visible = false;
-  const near = [...wheels, body.getObjectByName("Cockpit"), driver, lettering && ink].filter(Boolean);
+  const far = silhouette(source, body, wheels, radius, winged);
+  far.visible = false;
+  const near = [...wheels, tag, lettering && ink, winged && wing, ...["Cockpit", "Driver", ...solid.slice(0, 4)].map((name) => body.getObjectByName(name))];
+  const parts = near.filter(Boolean);
   function distance(metres) {
-    const far = metres > (tyres.visible ? 44 : 52);
-    if (tyres.visible === far) return;
-    tyres.visible = far;
-    for (const part of near) part.visible = !far;
+    const away = metres > (far.visible ? 44 : 52);
+    if (far.visible === away) return;
+    far.visible = away;
+    for (const part of parts) part.visible = !away;
   }
-  return { body, wheels, radius, paint, lights, wing, driver, tyres, distance };
+  return { body, wheels, radius, paint, lights, wing, driver, far, distance };
 }

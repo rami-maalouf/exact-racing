@@ -93,13 +93,19 @@ for (const [name, wheelbase, budget] of [
       expect(other.wheels[i].userData.hub.rotation.x).toBe(0);
     }
     car.distance(53);
-    expect(car.tyres.visible).toBe(true);
+    expect(car.far.visible).toBe(true);
     expect(car.wheels[0].visible).toBe(false);
     expect(other.wheels[0].visible).toBe(true);
     car.distance(47);
-    expect(car.tyres.visible).toBe(true);
+    expect(car.far.visible).toBe(true);
+    // far away, one shape stands for all dark parts, the glass and the tyres.
+    const parts = car.body.children.filter((part) => part.visible).map((part) => part.name);
+    expect(parts.sort()).toEqual(open ? ["Brakelight", "Paint"] : ["Brakelight", "Headlight", "Paint"]);
+    expect(car.far.geometry).toBe(other.far.geometry);
+    const size = (o) => new T.Box3().setFromBufferAttribute(o.geometry.attributes.position).getSize(new T.Vector3());
+    expect(size(car.far).z).toBeCloseTo(new T.Box3().setFromObject(car.body, true).getSize(new T.Vector3()).z, 0);
     car.distance(43);
-    expect(car.tyres.visible).toBe(false);
+    expect(car.far.visible).toBe(false);
     expect(car.wheels.every((o) => o.visible)).toBe(true);
     const ghost = ghostVehicle(car, open);
     ghost.update({ ax: -3, ay: 5, wheel: 0.12, brake: 1 }, 0.8);
@@ -121,6 +127,7 @@ test("a lapping driver gets full detail beside a player in another grid slot", a
       root: new T.Group(),
       rig,
       offset: -0.196,
+      wear() {},
       update: (_, dt, distance) => rig.distance(distance),
     };
   });
@@ -129,11 +136,11 @@ test("a lapping driver gets full detail beside a player in another grid slot", a
     const rival = { slot: 0, s: 98, h: 0, offset: -2 };
     const state = { cars: [player, rival] };
     expect(placeCars(fleet, state, 0, track)).toBe(fleet[1]);
-    expect(fleet[0].rig.tyres.visible).toBe(true);
+    expect(fleet[0].rig.far.visible).toBe(true);
     rival.s = track.length - 10;
     placeCars(fleet, state, 0, track);
     expect(fleet[0].root.visible).toBe(true);
-    expect(fleet[0].rig.tyres.visible).toBe(false);
+    expect(fleet[0].rig.far.visible).toBe(false);
     expect(fleet[0].rig.body.getObjectByName("Cockpit").visible).toBe(true);
     expect(fleet[0].rig.body.getObjectByName("Ink").visible).toBe(true);
     expect(fleet[0].rig.wheels.every((wheel) => wheel.visible)).toBe(true);

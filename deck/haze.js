@@ -4,7 +4,7 @@ import * as T from "./three.js";
 import { position } from "./track.js";
 import { wind } from "./wind.js";
 
-// four cars and the road.
+// the four nearest cars and the road.
 const most = 5;
 // how much the road shimmers. it still dries in the ardennes, and the evening at the coast is mild.
 const noon = { spa: 0, spielberg: 1, aurelia: 0.5, vegas: 0, monaco: 0.8, silverstone: 0.5, suzuka: 0.4, interlagos: 0.7, austin: 1, montreal: 0.6, monza: 0.6, miami: 1 };
@@ -19,7 +19,9 @@ const seen = new T.Vector3();
 function heat(state, track) {
   for (const place of places) place.power = 0;
   if (state.phase === "menu" || calm.matches) return;
-  state.cars.forEach((c, i) => {
+  const ahead = ({ s }) => Math.abs(s - state.cars[0].s);
+  const cars = state.cars.length < most ? state.cars : state.cars.toSorted((a, b) => ahead(a) - ahead(b)).slice(0, most - 1);
+  cars.forEach((c, i) => {
     // pipes that end at the side blow under the car.
     const [[right, up, along]] = c.fire?.ends ?? [[1]];
     if (Math.abs(right) > 0.8 || c.finish < 0) return;

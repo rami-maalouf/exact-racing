@@ -3,7 +3,7 @@
 // when the car turns round.
 import * as T from "./three.js";
 
-const capacity = 2048;
+const capacity = 4096;
 
 export function ring(scene) {
   const geometry = new T.BufferGeometry();
