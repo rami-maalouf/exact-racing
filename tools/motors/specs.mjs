@@ -32,7 +32,7 @@ const output = [
 for (const { id, numbers } of entries) {
   assert.deepEqual(Object.keys(numbers), members);
   assert.ok(numbers.gears.every((v, i, a) => v > (a[i - 1] || 0)));
-  output.push("pub const " + id.toUpperCase() + ": RoadCar = RoadCar {");
+  output.push("pub const " + id.toUpperCase().replaceAll("-", "_") + ": RoadCar = RoadCar {");
   for (const [field, v] of Object.entries(numbers))
     output.push(
       name(field) + ": " + (Array.isArray(v) ? "&[" + v.map(number).join(", ") + "]" : number(v)) + ",",

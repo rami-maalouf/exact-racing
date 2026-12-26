@@ -162,6 +162,7 @@ export function whirl(pivot, radius) {
   const { hub } = pivot.userData;
   const part = (group, name) => group.children.find((mesh) => mesh.name.startsWith(name));
   const rim = part(hub, "Rim"), lettering = part(hub, "Lettering");
+  if (!rim?.geometry.attributes.color) return () => {};
   if (!shapes.has(rim.geometry)) shapes.set(rim.geometry, shape(rim, part(pivot, "Calliper"), lettering, radius));
   const { metalness, roughness } = rim.material;
   const material = new T.MeshStandardMaterial({ vertexColors: true, transparent: true, metalness, roughness });

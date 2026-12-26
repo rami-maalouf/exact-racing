@@ -1,5 +1,5 @@
 import * as T from "./three.js";
-import { glaze } from "./lamps.js";
+import { glaze, leds, lens } from "./lamps.js";
 import { polish } from "./polish.js";
 import { tyre } from "./tyre.js";
 import { front, whirl } from "./whirl.js";
@@ -34,16 +34,21 @@ function tuck(source, body) {
 }
 
 // all that a car needs once, before its first picture. lens is the middle and the size of its left headlamp.
-export async function dress(source, lens, turn) {
+export async function dress(source, lens, turn, film = false) {
+  if (film) return;
   const body = source.getObjectByName("Chassis"), rear = source.getObjectByName("RearR");
   tuck(source, body);
-  for (const name of ["Paint", "Glass"]) await polish(body.getObjectByName(name).geometry, turn);
+  for (const name of ["Paint", "Glass"]) {
+    const part = body.getObjectByName(name);
+    if (part?.geometry.index) await polish(part.geometry, turn);
+  }
   for (const name of lens ? ["Trim", "Metal", "Headlight"] : []) {
     await turn();
     glaze(body.getObjectByName(name).geometry, lens);
   }
   await turn();
-  front(rear.children.find((mesh) => mesh.material.name === "Rim"));
+  const rim = rear.children.find((mesh) => mesh.material.name === "Rim");
+  if (rim?.geometry.attributes.color) front(rim);
 }
 
 // the glb contains one shaded shell and two linked pairs of wheels.
@@ -124,13 +129,12 @@ export function motor(source, tag, lettering) {
   const paintPanel = body.getObjectByName("Paint");
   const paint = (paintPanel.material = paintPanel.material.clone());
   const driver = body.getObjectByName("Driver");
+  // painted cars light the lens their own skin carries, if it has one.
   const rear = body.getObjectByName("Brakelight");
-  const lights = (rear.material = rear.material.clone());
-  lights.color.setHex(0x720602);
-  lights.emissive.setHex(0xff0a01);
+  const lights = rear ? (rear.material = body.userData.lens ? lens(rear.material, body.userData.lens) : leds(rear.material)) : null;
   // paint and glass mirror the place of this one car, so no other car can share them.
   const glass = body.getObjectByName("Glass");
-  if (glass) {
+  if (glass?.material) {
     glass.material = glass.material.clone();
     glass.material.transparent = Boolean(body.getObjectByName("Headlight"));
     glass.material.opacity = 0.748;
@@ -155,27 +159,36 @@ export function motor(source, tag, lettering) {
     pivot.rotation.set(0, 0, 0);
     pivot.scale.set(Math.sign(pivot.position.x), 1, 1);
     const hub = new T.Group();
+    const stands = [];
     for (const mesh of [...pivot.children]) {
       if (mesh.material.name === "Calliper") continue;
-      if (mesh.material.name === "Rubber" && !mesh.material.map) {
-        const rubber = mesh.material;
-        rubber.map = tyreTexture(body.userData.slicks);
-        if (body.userData.slicks) {
-          rubber.roughnessMap = rubber.map;
-          rubber.roughness = 1;
+      if (mesh.material.name === "Rubber") {
+        const procedural = Boolean(mesh.geometry.attributes.color);
+        if (!mesh.material.map) {
+          const rubber = mesh.material;
+          if (procedural) {
+            rubber.map = tyreTexture(body.userData.slicks);
+            if (body.userData.slicks) {
+              rubber.roughnessMap = rubber.map;
+              rubber.roughness = 1;
+            }
+          }
+          // the procedural tyres carry their black in vertex colours.
+          const black = procedural ? 1 : 0.032;
+          rubber.color.setScalar(1.46 * black);
         }
-        rubber.color.setRGB(1.46, 1.46, 1.46);
+        const tread = tyre(mesh.material, procedural);
+        mesh.material = tread.material;
+        stands.push(tread.set);
       }
       // every brake has its own heat.
       if (mesh.material.name === "Rim") mesh.material = mesh.material.clone();
-      if (mesh.material.name === "Rubber") {
-        const tread = tyre(mesh.material);
-        mesh.material = tread.material;
-        pivot.userData.stand = tread.set;
-      }
       if (mesh.material.name === "Lettering") mesh.material = lettering.side[pivot.position.x > 0 ? 1 : 0];
       hub.add(mesh);
     }
+    pivot.userData.stand = (...args) => {
+      for (const set of stands) set(...args);
+    };
     pivot.userData.hub = hub;
     // keep the caliper on the upright.
     pivot.add(hub);

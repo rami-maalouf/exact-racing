@@ -107,18 +107,20 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     for (track, alone, behind) in [
         (&SPA, 325., 280.),
         (&SPIELBERG, 380., 280.),
-        (&SILVERSTONE, 330., 230.),
-        // behind the rivals the m3 reaches the car in front at 445 m.
-        (&SUZUKA, 560., 430.),
+        // behind the rivals the 6.1 m rv reaches the car in front at 183 m.
+        (&SILVERSTONE, 330., 170.),
+        // behind the rivals the 6.1 m rv reaches the car in front at 361 m.
+        (&SUZUKA, 560., 350.),
         // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
-        (&INTERLAGOS, 280., 140.),
+        (&INTERLAGOS, 280., 100.),
         // the road bends a little beside the way out of the pits. the field moves to the right for turn one before
         // that, and it leaves room for a driver who comes from behind with full throttle.
         (&AUSTIN, 440., 440.),
         // the road bends to the right soon after the stripe.
         (&MONTREAL, 30., 30.),
         (&MONZA, 440., 280.),
-        (&MIAMI, 330., 300.),
+        // behind the rivals the 6.1 m rv reaches the car in front at 214 m.
+        (&MIAMI, 330., 200.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {

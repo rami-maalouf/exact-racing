@@ -186,7 +186,12 @@ test("both sets of front wishbones and rods enter the painted Formula nose", asy
 test("new road events default to the GT3 while older ghosts retain their chassis", () => {
   expect(selectedCar(null)).toBe("gt3");
   for (const invalid of ["gt", "vector", "constructor", "__proto__", ""]) expect(selectedCar(invalid)).toBe("gt3");
-  for (const [i, id] of ["vector", "formula", "gt3", "touring", "m3", "g63"].entries()) {
+  for (const [i, id] of [
+    "vector", "formula", "gt3", "touring", "m3", "g63", "mcqueen",
+    "jackson-storm", "cruz-ramirez", "snot-rod", "dj", "shu-todoroki",
+    "bobby-swift", "tow-mater", "doc-hudson", "sally", "sarge", "fillmore",
+    "guido", "larry-rv", "leak-less-52", "rpm-64",
+  ].entries()) {
     expect(vehicle(id).index).toBe(i);
     if (id !== "vector") expect(selectedCar(id)).toBe(id);
     expect(vehicleId({ model: id, formula: id === "formula" })).toBe(id);
@@ -195,14 +200,19 @@ test("new road events default to the GT3 while older ghosts retain their chassis
   expect(vehicleId({ formula: true })).toBe("formula");
 });
 
-test("the four road cars fit their contact geometry and share three compressed shells", async () => {
+test("the road cars fit their contact geometry, sharing compressed shells where procedural", async () => {
   const bodies = new Map();
   const ghosts = new Map();
   const light = circuitLight();
   let total = 0;
   for (const car of roadCars) {
+    // the film cars are licensed fan models with painted textures, not
+    // procedural shells. they answer to the same rig contract.
+    const textured = !["gt3", "touring", "m3", "g63"].includes(car.id);
     if (!bodies.has(car.asset)) {
       const file = glb(car.asset);
+      // a licensed film car still has to be kind to a connection.
+      expect(file.size).toBeLessThan(textured ? 8_000_000 : 750_000);
       total += file.size;
       const { scene, parser } = await loader.parseAsync(await file.arrayBuffer(), "");
       expect(parser.json.extensionsRequired).toContain("EXT_meshopt_compression");
@@ -211,21 +221,23 @@ test("the four road cars fit their contact geometry and share three compressed s
         if (!node.isMesh) return;
         faces += node.geometry.index.count / 3;
         expect(node.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
-        expect(node.material.map).toBeNull();
+        if (!textured) expect(node.material.map).toBeNull();
       });
-      expect(faces).toBeLessThan(55000);
+      expect(faces).toBeLessThan(textured ? 340000 : 55000);
       bodies.set(car.asset, scene);
     }
     const source = bodies.get(car.asset);
     const rig = motor(source);
     const { wheels, body, radius } = rig;
     body.traverse(light.coat);
-    const glass = body.getObjectByName("Glass").material;
-    expect(glass.depthWrite).toBe(true);
-    const rival = motor(source);
-    rival.body.traverse(light.coat);
-    // a second rig shares the glass and must not expose the line through the first.
-    expect(glass.depthWrite).toBe(true);
+    const glass = body.getObjectByName("Glass")?.material;
+    if (glass) {
+      expect(glass.depthWrite).toBe(true);
+      const rival = motor(source);
+      rival.body.traverse(light.coat);
+      // a second rig shares the glass and must not expose the line through the first.
+      expect(glass.depthWrite).toBe(true);
+    }
     expect(body.getObjectByName("Paint").geometry).toBe(source.getObjectByName("Paint").geometry);
     expect(wheels[2].position.z - wheels[0].position.z).toBeCloseTo(car.axle, 4);
     for (const wheel of wheels) expect(wheel.position.y).toBeCloseTo(radius, 4);
@@ -238,11 +250,50 @@ test("the four road cars fit their contact geometry and share three compressed s
     const skin = ghost.root.children[0].children[1];
     ghosts.set(car.id, skin.geometry.index.count);
     expect(ghost.root.children).toHaveLength(5);
-    expect(ghosts.get(car.id)).toBeGreaterThan(10000);
+    // the low-poly warehouse characters ghost leaner than the scanned cars.
+    expect(ghosts.get(car.id)).toBeGreaterThan(textured ? 1000 : 10000);
   }
-  expect(bodies.size).toBe(3);
-  expect(total).toBeLessThan(2_000_000);
+  expect(bodies.size).toBe(19);
+  expect(total).toBeLessThan(24_000_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
+});
+
+test("painted cars light only the lamps their own skin carries", async () => {
+  const bare = [];
+  for (const car of roadCars.filter((c) => !["gt3", "touring", "m3", "g63"].includes(c.id))) {
+    const { scene } = await loader.parseAsync(await glb(car.asset).arrayBuffer(), "");
+    const rig = motor(scene);
+    const lamp = rig.body.getObjectByName("Brakelight");
+    if (!lamp) {
+      expect(rig.lights).toBeNull();
+      bare.push(car.id);
+      continue;
+    }
+    expect(rig.body.userData.lens).toBeGreaterThan(0);
+    // every lens point lies on the body it was cut from. a panel would not.
+    const skin = [];
+    rig.body.updateWorldMatrix(true, true);
+    rig.body.traverse((o) => {
+      if (!o.isMesh || o === lamp) return;
+      const part = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide }));
+      part.matrixWorld.copy(o.matrixWorld);
+      skin.push(part);
+    });
+    const { position, index } = Object.assign({ index: lamp.geometry.index }, lamp.geometry.attributes);
+    const ray = new T.Raycaster();
+    const at = new T.Vector3(), v = new T.Vector3();
+    const step = Math.max(3, Math.floor(index.count / 3 / 12) * 3);
+    for (let i = 0; i < index.count; i += step) {
+      at.set(0, 0, 0);
+      for (let j = i; j < i + 3; j++) at.add(v.fromBufferAttribute(position, index.getX(j)));
+      at.divideScalar(3).applyMatrix4(lamp.matrixWorld);
+      ray.set(at.clone().setZ(at.z - 0.02), new T.Vector3(0, 0, 1));
+      ray.far = 0.04;
+      expect(ray.intersectObjects(skin, false).length).toBeGreaterThan(0);
+    }
+  }
+  // their sources model no tail lamp at all, so nothing is invented.
+  expect(bare.sort()).toEqual(["guido", "larry-rv"]);
 });
 
 test("the shadow surface follows the bank under both axles at La Source", () => {
@@ -266,9 +317,11 @@ test("the chase lens matches city and circuit and keeps a fixed view with reduce
     for (const aspect of [9 / 19, 4 / 3, 16 / 9, 21 / 9]) {
       const slow = chaseLens(id, 0, aspect);
       const fast = chaseLens(id, 75, aspect);
-      expect(slow).toEqual(chaseLens(city, 0, aspect));
+      if (city) {
+        expect(slow).toEqual(chaseLens(city, 0, aspect));
+        expect(fast).toEqual(chaseLens(city, 75, aspect));
+      }
       expect(slow).toEqual(chaseLens(id, 75, aspect, true));
-      expect(fast).toEqual(chaseLens(city, 75, aspect));
       expect(fast.fov - slow.fov).toBeCloseTo(6, 4);
       expect(fast.reach - slow.reach).toBeLessThan(0.3);
     }
