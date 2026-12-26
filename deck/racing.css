@@ -1096,7 +1096,7 @@ body {
 #racing .venues button:focus-visible {
   outline-offset: -3px;
 }
-@media (max-width: 1240px) {
+@media (max-width: 1880px) {
   .venues {
     grid-template-columns: repeat(var(--half), 1fr);
   }
