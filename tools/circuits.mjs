@@ -103,7 +103,7 @@ async function select(t) {
   assert.equal(await page.locator("#garage h1").getAttribute("aria-label"), t.name);
   assert.ok((await page.textContent("#garage .eyebrow")).includes((t.length / 1000).toFixed(3)));
   if (t.corners.length) assert.equal(new URL(page.url()).searchParams.get("track"), t.key);
-  assert.equal(await page.locator("#minimap circle").count(), 4);
+  assert.equal(await page.locator("#minimap circle").count(), 20);
   assert.equal(
     await page.locator("#minimap .route path").first().getAttribute("d"),
     await page.locator('.venues [aria-pressed=true] path').getAttribute("d"),
@@ -216,7 +216,7 @@ async function checkLightsOut(t, formula) {
   assert.equal(start.circuit, t.key);
   assert.equal(start.formula, formula);
   assert.equal(start.model, formula ? "formula" : "gt3");
-  assert.equal(start.cars.length, formula ? 4 : 1);
+  assert.equal(start.cars.length, formula ? 20 : 1);
   // the world can publish the grid one frame before the hud paints it.
   await page.locator("#lights").waitFor({ state: "visible" });
   const besideClock = await page.evaluate(() => {

@@ -1,4 +1,5 @@
 import { aids, aidIndex } from "./chassis.js";
+import { fewest, most, placeOn } from "./lineup.js";
 
 const store = "exact-racing:setup";
 // how long the eye takes in light for one picture, in seconds. a film camera takes half of
@@ -11,6 +12,9 @@ const calm = () => !globalThis.matchMedia || matchMedia("(pointer: coarse), (pre
 // all of it, so every car on a shared grid behaves the same.
 export function driverSetup(storage = globalThis.localStorage) {
   const setup = {
+    // how many cars race, and the place where the driver starts. 0 stands for the last one.
+    drivers: most,
+    start: 0,
     aids: "standard",
     manual: false,
     live: false,
@@ -22,6 +26,16 @@ export function driverSetup(storage = globalThis.localStorage) {
     remote: false,
     get gears() {
       return setup.manual && !setup.remote;
+    },
+    addCars(step) {
+      setup.drivers = Math.max(fewest, Math.min(most, setup.drivers + step));
+      if (setup.start >= setup.drivers) setup.start = 0;
+      save();
+    },
+    moveStart(step) {
+      const place = Math.max(1, placeOn(setup.drivers, setup.start) + step);
+      setup.start = place < setup.drivers ? place : 0;
+      save();
     },
     cycleAids() {
       setup.aids = aids[(aidIndex(setup.aids) + 1) % aids.length].id;
@@ -49,13 +63,15 @@ export function driverSetup(storage = globalThis.localStorage) {
     },
   };
   function save() {
-    const { aids, manual, live, blur } = setup;
+    const { drivers, start, aids, manual, live, blur } = setup;
     try {
-      storage.setItem(store, JSON.stringify({ aids, manual, live, blur }));
+      storage.setItem(store, JSON.stringify({ drivers, start, aids, manual, live, blur }));
     } catch {}
   }
   try {
     const saved = JSON.parse(storage.getItem(store));
+    if (Number.isInteger(saved?.drivers) && saved.drivers >= fewest && saved.drivers <= most) setup.drivers = saved.drivers;
+    if (Number.isInteger(saved?.start) && saved.start > 0 && saved.start < setup.drivers) setup.start = saved.start;
     if (aids.some(({ id }) => id === saved?.aids)) setup.aids = saved.aids;
     setup.manual = saved?.manual === true;
     setup.live = saved?.live === true;

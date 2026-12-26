@@ -89,7 +89,7 @@ async function race(context, car, reference) {
     assert.equal(grid.circuit, track.key);
     assert.equal(grid.formula, car === "formula");
     assert.equal(grid.model, car);
-    assert.equal(grid.cars.length, trial ? 1 : 4);
+    assert.equal(grid.cars.length, trial ? 1 : 20);
     assert.equal(grid.trial, trial);
     assert.equal(grid.auto, false);
     if (reference) {
