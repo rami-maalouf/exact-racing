@@ -34,7 +34,7 @@ const slabs = () => {
   });
   map.wrapS = T.RepeatWrapping;
   map.anisotropy = 8;
-  return new T.MeshLambertMaterial({ map, side: T.DoubleSide });
+  return new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide });
 };
 
 export function ovalRoad(ctx, ground) {
@@ -49,9 +49,11 @@ export function ovalRoad(ctx, ground) {
     }
     return least;
   };
+  const shade = new T.Color();
   for (const rows of Object.values(oval)) {
     const pos = [],
       uv = [],
+      tint = [],
       idx = [],
       patches = [];
     let start = 0;
@@ -62,6 +64,9 @@ export function ovalRoad(ctx, ground) {
       line.forEach((p, j) => {
         pos.push(p.x, p.y, p.z);
         uv.push(i * 0.625, j / 4);
+        // fifty winters of rain and moss made the steep parts dark.
+        const wet = Math.min(1, Math.max(0, (line[4].y - line[0].y - 0.5) / 1.6)) * (0.55 + 0.45 * (j / 4));
+        shade.setRGB(1 - 0.5 * wet, 1 - 0.48 * wet, 1 - 0.47 * wet).toArray(tint, tint.length);
         if (i && j) {
           const k = i * 5 + j;
           idx.push(k - 6, k - 5, k, k - 6, k, k - 1);
@@ -76,6 +81,7 @@ export function ovalRoad(ctx, ground) {
     const shape = new T.BufferGeometry();
     shape.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     shape.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    shape.setAttribute("color", new T.Float32BufferAttribute(tint, 3));
     shape.setIndex(idx);
     shape.computeVertexNormals();
     spread(shape, face, patches);
@@ -96,20 +102,52 @@ export function ovalRoad(ctx, ground) {
         }
     }
   }
-  // the bridge over the lap: a slab on two walls, with ribs across the road below it.
-  const p = track.at(3608),
-    deck = oval.north.reduce((best, r) => (under(r) < under(best) ? r : best)),
-    level = Math.min(...deck.slice(4)) - p.y;
+  // the bridge over the lap: the sloping slab of the bend lies on two walls, with ribs across the road below it.
+  const height = (x, z) => {
+    let sum = 0,
+      weight = 0;
+    for (const [ix, iz, ox, oz, ...tall] of oval.north) {
+      const [ax, az] = [ox - ix, oz - iz],
+        whole = Math.hypot(ax, az),
+        across = ((x - ix) * ax + (z - iz) * az) / whole ** 2,
+        beside = Math.abs((x - ix) * az - (z - iz) * ax) / whole;
+      if (beside > 14 || across < -0.6 || across > 1.6) continue;
+      if (across < 0 || across > 1) return null;
+      const at = Math.min(3, Math.floor(across * 4)),
+        w = 1 / (0.01 + beside * beside);
+      sum += w * (tall[at] + (tall[at + 1] - tall[at]) * (across * 4 - at));
+      weight += w;
+    }
+    return weight ? sum / weight + 0.16 : null;
+  };
+  const wall = paint(0x96948a),
+    ends = [];
   for (const side of [-1, 1]) {
-    const wall = (side < 0 ? p.left : p.right).wall + 1.1;
-    block(p, side * wall, 0, -1, 1.1, level + 0.6, 13.5, concrete, 0, 900);
-    // wings of the same concrete hold the bank on both sides of the cut.
-    for (const end of [-1, 1]) {
-      const q = track.at(3608 + end * 9.5);
-      block(q, side * ((side < 0 ? q.left : q.right).wall + 1.9), 0, -1, 1, (level + 0.4) * 0.72, 6.5, dark, 0, 700);
+    const top = (s) => {
+      const q = track.at(s),
+        v = local(q, side * ((side < 0 ? q.left : q.right).wall + 0.75)),
+        y = height(v.x, v.z);
+      return y === null ? null : { foot: v.clone().setY(v.y - 1), top: v.clone().setY(y - 0.3), s };
+    };
+    let before = null;
+    for (let s = 3590; s < 3630; s += 0.5) {
+      const now = top(s);
+      if (now && before) quad(wall, before.foot, now.foot, now.top, before.top, 0, 0, 1, 1, 900);
+      if (now && !before) ends.push([now, side, -1]);
+      if (!now && before) ends.push([before, side, 1]);
+      before = now;
     }
   }
-  const wide = p.left.wall + p.right.wall + 3.4;
-  for (let i = -3; i <= 3; i++) block(p, (p.right.wall - p.left.wall) / 2, i * 2, level - 0.95, wide, 0.75, 0.4, dark, 0, 700);
-  block(p, (p.right.wall - p.left.wall) / 2, 0, level - 0.3, wide, 0.36, 13.2, concrete, 0, 900);
+  // wings of the same concrete hold the earth on both sides of the cut, lower the farther they are from the bridge.
+  for (const [{ s, top, foot }, side, way] of ends) {
+    for (let i = 0; i < 4; i++) {
+      const q = track.at(s + way * (0.9 + i * 1.7));
+      block(q, side * ((side < 0 ? q.left : q.right).wall + 1.15 + i * 0.35), 0, -1, 0.7, (top.y - foot.y) * (0.92 - 0.19 * i), 1.75, 0x96948a, 0, 700);
+    }
+  }
+  for (let s = 3592; s < 3628; s += 2.2) {
+    const q = track.at(s),
+      y = height(q.x, q.z);
+    if (y !== null) block(q, (q.right.wall - q.left.wall) / 2, 0, y - q.y - 0.95, q.left.wall + q.right.wall + 1.6, 0.7, 0.42, dark, 0, 700);
+  }
 }

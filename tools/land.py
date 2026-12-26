@@ -92,10 +92,10 @@ def circuit(key):
       const key = process.argv[1], track = circuit(key), edge = (side) => side.wall + 0.7;
       const own = await import(process.cwd() + "/deck/circuits/" + key + "/stands.js").catch(() => ({ stands: [] }));
       const road = track.points.map((p) => [p.x, p.z, p.y, p.h, p.bank, p.grade, edge(p.left), edge(p.right)]);
-      console.log(JSON.stringify({ road, site: sites[key] ?? null, stands: (stands[key] ?? own.stands).map((s) => stand(track, s)) }));"""
+      console.log(JSON.stringify({ road, site: sites[key] ?? null, stands: (stands[key] ?? own.stands).map((s) => stand(track, s)), slabs: own.slabs ?? [] }));"""
     done = subprocess.run(["bun", "-e", code, key], cwd=survey.ROOT, check=True, capture_output=True, text=True)
     data = json.loads(done.stdout)
-    return np.array(data["road"]), data["site"], data["stands"]
+    return np.array(data["road"]), data["site"], data["stands"], data["slabs"]
 
 
 def sample(raster, key, x, z, blur=0):
@@ -171,6 +171,43 @@ def excavate(ground, site, stands, x0, z0, spa):
         cut = p["y"] + p["first"] - 1.6 + p.get("rise", 0.3888) / 0.81 * np.clip(-side, 0, p["depth"]) + 1.2 * beyond
         ground = np.where(beyond < 25, np.minimum(ground, cut), ground)
     return ground
+
+
+def bed(ground, slabs, x0, z0, below=0.45, rim=3.0):
+    """an old road of concrete lies on the ground, and the ground stays under it and an arm beyond both edges. it is a list of rows
+    across that road, and each row is a list of places: x, z and the height."""
+    wide = np.zeros(ground.shape, bool)
+    for rows in slabs:
+        rows = np.array(rows)
+        out = rows[:, -1, :2] - rows[:, 0, :2]
+        out *= rim / np.linalg.norm(out, axis=1)[:, None]
+        first, last = rows[:, 0].copy(), rows[:, -1].copy()
+        first[:, :2] -= out
+        last[:, :2] += out
+        rows = np.concatenate([first[:, None], rows, last[:, None]], 1)
+        low, high = ((f(rows[..., :2], (0, 1)) - [x0, z0]) / CELL for f in (np.min, np.max))
+        at = tuple(slice(max(int(a) - 1, 0), int(b) + 2) for a, b in zip(low[::-1], high[::-1]))
+        z, x = np.mgrid[at] * CELL + np.array([z0, x0])[:, None, None]
+        # each quad between two rows is two triangles.
+        n, m = rows.shape[:2]
+        corner = np.arange(n * m).reshape(n, m)
+        a, b, c, d = corner[:-1, :-1].ravel(), corner[:-1, 1:].ravel(), corner[1:, :-1].ravel(), corner[1:, 1:].ravel()
+        flat = rows.reshape(-1, 3)
+        for one, two, three in np.concatenate([np.stack([a, b, c], 1), np.stack([b, d, c], 1)]):
+            p, q, r = flat[one], flat[two], flat[three]
+            whole = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+            if abs(whole) < 1e-6:
+                continue
+            box = [(np.array([p, q, r])[:, k]) for k in (1, 0)]
+            part = tuple(slice(max(int((v.min() - o) / CELL) - s.start, 0), int((v.max() - o) / CELL) + 2 - s.start) for v, o, s in zip(box, (z0, x0), at))
+            u = ((x[part] - p[0]) * (r[1] - p[1]) - (z[part] - p[1]) * (r[0] - p[0])) / whole
+            v = ((q[0] - p[0]) * (z[part] - p[1]) - (q[1] - p[1]) * (x[part] - p[0])) / whole
+            inside = (u >= -0.01) & (v >= -0.01) & (u + v <= 1.01)
+            level = p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2]) - below
+            here = ground[at][part]
+            ground[at][part] = np.where(inside, np.minimum(here, level), here)
+            wide[at][part] |= inside
+    return ground, wide
 
 
 def sink(ground, road, lanes, x0, z0):
@@ -593,7 +630,7 @@ class Land:
             self.spring = Photograph(survey.CACHE / key / "spring.jpg", key)
         self.dark = np.percentile(linear(self.photo.levels[0].reshape(3, -1)[:, ::7]), 0.1, axis=1) * 0.9
         self.sky = Photograph(survey.CACHE / key / "satellite.tif", key)
-        self.road, site, stands = circuit(key)
+        self.road, site, stands, slabs = circuit(key)
         self.size = 1 << REACH[key]
         self.low, self.high = self.road[:, :2].min(0), self.road[:, :2].max(0)
         self.middle = (self.low + self.high) / 2
@@ -625,6 +662,9 @@ class Land:
         ground = excavate(ground, site, stands, self.x, self.z, spa).astype(np.float32)
         if key in THICK:
             self.fell(stands, x, z)
+        if slabs:
+            ground, old = bed(ground, slabs, self.x, self.z)
+            self.canopy[old] = 0
         ground = sink(ground, self.road, LANES[key], self.x, self.z)
         self.canopy[self.away < 2.5] = 0
         # inside a forest the surface is a roof below the tops. it starts so far behind the edge that the first rows of

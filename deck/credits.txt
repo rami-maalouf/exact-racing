@@ -171,8 +171,9 @@ of the road comes from the F1 Circuits above. From the same picture and the same
 survey we made the ground with its colours, the trees with their places and
 heights, the old banking, the colour of the road, and the places and sizes of
 the stands and buildings; trees, roofs, cars and shade are taken out of the
-pictures. The country to the horizon comes from the Copernicus WorldDEM-30 and
-the ESA WorldCover picture named above.
+pictures. The country to the horizon and the mountains behind it come from the
+Copernicus WorldDEM-30, and its colours from the ESA WorldCover picture, both
+named above.
 https://geodati.gov.it/
 https://gn.mase.gov.it/portale/distribuzione-dati-pst
 https://creativecommons.org/licenses/by/4.0/

@@ -5,6 +5,7 @@ import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { audience } from "../people.js";
 import { marshalPosts, screens } from "../support.js";
+import { alps } from "./alps.js";
 import { buildings } from "./buildings.js";
 import { ovalRoad } from "./oval-road.js";
 import { painting } from "./paint.js";
@@ -48,6 +49,13 @@ const posts = [
   [4564, "10.3"], [4712, "10.4"], [4900, "10.5"], [5072, "11.1"], [5224, "11.3"], [-5426, "11.5"], [5580, "11.6"],
 ];
 
+// who has no seat stands on the grass of the park, on the long green stretches of the map for the spectators: from, to, side,
+// and how far behind the barrier. only the raised ground of the laser model holds them, and nobody stands in a tree.
+const slopes = [
+  [640, 815, -1, 3, 16], [1110, 1330, -1, 3, 14], [1130, 1380, 1, 3, 16], [1560, 1990, 1, 3, 16], [2240, 2560, 1, 3, 16],
+  [2640, 2830, 1, 3, 16], [2950, 3400, 1, 3, 18], [3470, 3590, 1, 3, 18], [3625, 3860, 1, 3, 18], [4745, 4850, -1, 3, 14],
+];
+
 // the survey counts every top. one old oak has many of them, so where several stand together only the highest one stays.
 function thinned(survey) {
   const cell = 8,
@@ -79,7 +87,8 @@ export async function build(ctx, [land, forest, bodies]) {
   Object.assign(ctx, { land, forest, signs, coat: painting(track), leaves: [0.8, 0.84, 1.7] });
   const people = audience(ctx, bodies);
   let watched;
-  const show = await landscape(ctx, async (ground) => {
+  alps(scene);
+  const show = await landscape(ctx, async (ground, wood) => {
     const palette = signs.palette(ctx.label);
     await seating(ctx, people, ground, palette);
     await turn();
@@ -88,13 +97,18 @@ export async function build(ctx, [land, forest, bodies]) {
     buildings(ctx, people, ground, palette);
     await turn();
     marshalPosts(ctx, ground, posts);
-    // large screens behind the barrier. their places are a guess, except the one that a photograph shows after the oval stands.
+    for (const slope of slopes) {
+      const places = people.slope(slope, ground, wood);
+      for (let i = 12; i < places.length; i += 45) ctx.flags.hoist({ ...places[i], h: 0 }, 3.2 + ctx.random(), 1.1, "italy");
+      await turn();
+    }
+    // large screens behind the barrier. a photograph of 2026 shows the one opposite the stands on the old oval, the other places are a guess.
     const beside = (s, side, lean) => {
       const p = track.at(s),
         { x, z } = local(p, side);
-      return [x, z, p.h - Math.sign(side) * lean];
+      return [x, z, p.h + Math.sign(side) * lean];
     };
-    watched = screens(ctx, ground, [beside(640, -24, 1.2), beside(1160, 26, 1.2), beside(2330, 30, 1.2), beside(5010, 40, 1.3), beside(455, -34, 1.2)]);
+    watched = screens(ctx, ground, [beside(812, -25, 1.25), beside(1160, 26, 1.2), beside(2330, 30, 1.2), beside(5010, 40, 1.3), beside(455, -34, 1.2)]);
     await turn();
   });
   const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);

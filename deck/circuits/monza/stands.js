@@ -2,6 +2,7 @@ import { bleacher } from "../grandstands.js";
 import { local } from "../kit.js";
 import { stand } from "../sites.js";
 import { terraces } from "../terraces.js";
+import { oval } from "./oval.js";
 
 // the stands are read from the picture of 2024, pulled straight along the road. each one is the middle of its front edge
 // and looks at the road. the laser model of 2009 gives the height of the first row, of the last one and of the roofs.
@@ -49,6 +50,11 @@ export const stands = [
   { x: -40.1, z: 125.9, y: 180.5, turn: 6, length: 146.1, rows: 11, first: 4, rise: 0.45, seats: "steel", roof: "white", room: 4.6 },
 ];
 
+// the old oval lies on the ground, so tools/land.py keeps the ground below it: rows of five places across it.
+export const slabs = Object.values(oval).map((rows) =>
+  rows.map(([ix, iz, ox, oz, ...tall]) => tall.map((y, i) => [ix + ((ox - ix) * i) / 4, iz + ((oz - iz) * i) / 4, y])),
+);
+
 // stone steps on the grass inside turn 11: where along the lap, then front and back in metres from the middle of the road.
 const steps = [
   { side: 1, seat: 0xa9adab, full: 0.6, edge: [[4900, 19.3, 27.4], [5060, 19.3, 27.4], [5100, 19.6, 28.6], [5168, 19, 28]] },
@@ -66,6 +72,9 @@ export async function seating(ctx, people, ground, palette) {
     const p = stand(ctx.track, site),
       { length, depth, first, rows, rise, room } = p;
     bleacher(ctx, people, p);
+    // the big stand outside turn 1 carries a row of flags on its upper edge.
+    if (rows > 30)
+      for (let i = 0; i < 15; i++) ctx.flags.hoist({ ...local(p, -depth - 0.3, 0, ((i - 7) / 7) * (length / 2 - 2)), h: p.h }, first + rows * rise + 3.6, 1.5, "italy", false, 700);
     if (!p.roof) continue;
     const top = first + rows * rise + room,
       front = 3.5;
@@ -80,7 +89,7 @@ export async function seating(ctx, people, ground, palette) {
     for (let i = 0; i < count; i++) {
       const a = -length / 2 + i * wide,
         at = (along, up) => local(p, front + 0.24, y + up, along);
-      quad(palette[boards[i % boards.length]], at(a + wide, -0.55), at(a, -0.55), at(a, 0.6), at(a + wide, 0.6), 0, 0, 1, 1, 1500);
+      quad(palette[boards[i % boards.length]], at(a, -0.55), at(a + wide, -0.55), at(a + wide, 0.6), at(a, 0.6), 0, 0, 1, 1, 1500);
     }
   }
   await terraces(ctx, people, ground, steps);

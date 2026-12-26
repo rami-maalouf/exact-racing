@@ -633,6 +633,12 @@ const soft = {
       .some(([from, to]) => s >= from && s < to),
 };
 
+// inside a slow turn only a row of loose blocks of foam ends the way across, half as high as a rail and without a fence.
+const loose = {
+  // the photographs of 2026 show nothing higher than these blocks between the turns of both chicanes.
+  monza: (s, side) => (side < 0 ? s >= 946 && s < 1020 : (s >= 914 && s < 950) || (s >= 2164 && s < 2212)),
+};
+
 // inside its bowl interlagos has no fence, so a driver sees the rest of the lap over the rails.
 const open = { interlagos: (s, left) => (left && s > 330 && s < 3990) || (s > 1900 && s < 3230) };
 
@@ -665,6 +671,7 @@ export async function barriers(ctx) {
     face: worn(map, color),
     lid: paint(color),
   }));
+  const foam = [0xeceae4, 0xd5611c].map((color) => ({ face: worn(map, color), lid: paint(color) }));
   const base = paint(0x444a43),
     cap = paint(0x9c9fa3),
     pit = worn(wallTexture(false), look.wall);
@@ -692,8 +699,9 @@ export async function barriers(ctx) {
         nets[track.key]?.(s, sign);
       const pits = sign === track.pits && (s > track.length - 90 || (walls[track.key]?.(s) ?? s < 300));
       const far = !pits && (edge.gravel > 0.5 || edge.wall > 15) && (soft[track.key]?.(s, sign) ?? true),
-        cushion = far && cushions[striped(s, sign) ? Math.floor(s / look.block) % 2 : 0];
-      const top = cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
+        low = loose[track.key]?.(s, sign),
+        cushion = low ? foam[Math.floor(s / 2) % 2] : far && cushions[striped(s, sign) ? Math.floor(s / look.block) % 2 : 0];
+      const top = low ? 0.62 : cushion ? 1.12 : pits || concrete ? 1.17 : 0.9;
       const u = lift(q, top),
         v = lift(r, top);
       // continue the face down below the cut in the coarser terrain. on a bridge there is none.
@@ -709,6 +717,7 @@ export async function barriers(ctx) {
         onRoad(b, sign * (next.wall + 0.51), top),
         onRoad(a, sign * (edge.wall + 0.51), top),
       );
+      if (low) continue;
       if (high && !open[track.key]?.(s, left)) {
         const foot = onRoad(a, sign * (edge.wall + 0.48), top);
         const end = onRoad(b, sign * (next.wall + 0.48), top);

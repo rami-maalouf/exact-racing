@@ -156,7 +156,7 @@ function podium(ctx) {
       back = Math.cos((a + b) / 2) > 0.35;
     if (back) {
       const u = (a > Math.PI ? a - 2 * Math.PI : a) / 2.42 + 0.5;
-      quad(name, ring(a, floor, 0.93), ring(b, floor, 0.93), ring(b, floor + 3, 0.93), ring(a, floor + 3, 0.93), 1 - u, 0, -0.0811, 1, 1000);
+      quad(name, ring(a, floor, 0.93), ring(b, floor, 0.93), ring(b, floor + 3, 0.93), ring(a, floor + 3, 0.93), u, 0, 0.0811, 1, 1000);
       quad(blank, ring(a, floor, 0.97), ring(b, floor, 0.97), ring(b, floor + 3.1, 0.97), ring(a, floor + 3.1, 0.97), 0, 0, 1, 1, 1000);
     } else {
       for (const y of [0.45, 0.8, 1.15]) beam(ring(a, floor + y), ring(b, floor + y), 0.07, white, true, 700);
@@ -309,7 +309,7 @@ function footbridges(ctx) {
       // the name looks at the drivers who come.
       const sign = label(name, "#ab1b21", "#fffaf3", 9),
         out = along + Math.sign(along) * 0.2;
-      const at = (d, y) => local(p, d * -Math.sign(along), y, out);
+      const at = (d, y) => local(p, d * Math.sign(along), y, out);
       quad(sign, at(7.5, low - 0.1), at(-7.5, low - 0.1), at(-7.5, low + 1.6), at(7.5, low + 1.6), 0, 0, 1, 1, 1300);
     }
     // stairs at both ends, along the road.
@@ -351,15 +351,6 @@ function poles(ctx, ground) {
     }
 }
 
-// rows of blocks of foam close the way straight on at the two slow turns.
-function blocks(ctx) {
-  const { track, block } = ctx;
-  for (const [s, side, along, count, tints] of [[950, -21, 0, 11, [0xe8e8e2, 0xd9691e]], [955, -25, 0, 9, [0xe8e8e2, 0xd9691e]], [2176, 8.6, 0, 9, [0xc22a25, 0xe8e8e2]]]) {
-    const p = track.at(s);
-    for (let i = 0; i < count; i++) block(anchor(p, side + (along ? 0 : 0), 0, (i - (count - 1) / 2) * 1.55), 0, 0, 0, 0.75, 0.85, 1.42, tints[i % 2], 0, 500);
-  }
-}
-
 export function buildings(ctx, people, ground) {
   const { track, block } = ctx;
   approach(ctx, -97, -60, true);
@@ -378,7 +369,6 @@ export function buildings(ctx, people, ground) {
   footbridges(ctx);
   canopy(ctx, ground);
   poles(ctx, ground);
-  blocks(ctx);
   // the hall behind the stands of the last straight.
   const p = track.at(4468),
     q = local(p, 73);
