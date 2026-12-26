@@ -313,14 +313,12 @@ function masts(ctx) {
   }
 }
 
-export function landmarks(ctx, wall) {
-  const time = wall.time;
-  hall(ctx, time);
-  wheel(ctx);
-  tower(ctx);
-  lake(ctx, time);
-  pits(ctx, wall);
-  masts(ctx);
+export async function landmarks(ctx, wall) {
+  const { time } = wall;
+  for (const raise of [() => hall(ctx, time), wheel, tower, () => lake(ctx, time), () => pits(ctx, wall), masts]) {
+    raise(ctx);
+    await ctx.turn();
+  }
   // the big shapes light the road too.
   wall.lights.push({ x: 23, z: -1401, tone: [0.9, 0.45, 0.7], power: 16000 }, { x: -868, z: -406, tone: [1, 0.62, 0.2], power: 3500 }, { x: -1012, z: -446, tone: [1, 0.85, 0.65], power: 3000 });
 }
