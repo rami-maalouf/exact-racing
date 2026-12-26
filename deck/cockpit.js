@@ -197,7 +197,12 @@ function model(materials, formula, reflection, pane) {
   dash.build();
   const { wheel, turn } = steering(root, materials, formula);
   const update = instruments(formula ? wheel : root, formula);
-  return { root, wheel, turn, update, sun, sky, mirrors };
+  // the parts that light goes through have a layer of their own, because they are drawn after the world.
+  const clear = [];
+  root.traverse((part) => part.material?.transparent && clear.push(part));
+  for (const part of clear) part.layers.set(1);
+  for (const lamp of [sun, sky]) lamp.layers.enable(1);
+  return { root, wheel, turn, update, sun, sky, mirrors, clear };
 }
 
 export function driverSeat(renderer) {
@@ -261,7 +266,7 @@ export function driverSeat(renderer) {
     );
   }
   function draw(renderer, scene, camera, now, scale) {
-    const { root, sun, sky, mirrors } = current;
+    const { root, sun, sky, mirrors, clear } = current;
     sun.position.copy(light.sun.value).applyQuaternion(local);
     sun.color.setRGB(...light.sunlight.value);
     sky.color.setRGB(...light.skyAbove.value).multiplyScalar(2.4);
@@ -272,6 +277,15 @@ export function driverSeat(renderer) {
     view.updateProjectionMatrix();
     // the picture shifts both cameras by the same part of a pixel.
     for (const i of [8, 9]) view.projectionMatrix.elements[i] = camera.projectionMatrix.elements[i];
+    // the two cameras share one eye position and lens. a depth range of its
+    // own keeps the outside model's solid deck from covering the driver's hands.
+    const inside = (layer) => {
+      depthFor(renderer, "seat");
+      light.lightFrame.value.setFromMatrix4(frame.makeRotationFromQuaternion(local).transpose());
+      view.layers.set(layer);
+      renderer.render(root, view);
+      light.lightFrame.value.identity();
+    };
     const auto = renderer.autoClear,
       count = renderer.info.autoReset;
     if (count) renderer.info.reset();
@@ -283,14 +297,12 @@ export function driverSeat(renderer) {
         hidden.push(part);
         part.visible = false;
       }
-      // the two cameras share one eye position and lens. a depth range of its
-      // own keeps the outside model's solid deck from covering the driver's hands.
+      // the cabin goes first. then the graphics chip does not paint the part of the world that it hides.
+      inside(0);
+      renderer.autoClear = false;
       depthFor(renderer, "world");
       renderer.render(scene, camera);
-      renderer.autoClear = false;
-      depthFor(renderer, "seat");
-      light.lightFrame.value.setFromMatrix4(frame.makeRotationFromQuaternion(local).transpose());
-      renderer.render(root, view);
+      if (clear.some(({ visible }) => visible)) inside(1);
     } finally {
       depthFor(renderer);
       light.lightFrame.value.identity();
