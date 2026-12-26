@@ -30,6 +30,14 @@ test("before anybody has a time at that place there are only metres", () => {
   expect(near.to(now, 1)).toEqual({ seconds: undefined, metres: -16 });
 });
 
+test("a car that changes its place on the grid has not driven past anything", () => {
+  const near = neighbours();
+  near.sample(race(0, 0, 16));
+  const now = race(0, 80, 160);
+  near.sample(now);
+  expect(near.to(now, 1).seconds).toBeUndefined();
+});
+
 test("a race that goes back forgets the later times", () => {
   const near = neighbours();
   for (let t = 0; t <= 5; t += 0.05) near.sample(race(t, 50 * t, 100 + 50 * t));

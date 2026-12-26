@@ -9,9 +9,11 @@ export function neighbours() {
     now = -1;
 
   function sample({ time, cars }) {
-    // a race that begins again, or goes back, forgets what has not happened yet.
-    if (time < now || cars.length !== seen.length) {
-      passed = cars.map((_, i) => (cars.length === seen.length ? passed[i].map((t) => (t > time ? undefined : t)) : []));
+    // a race that goes back forgets what has not happened yet. on the grid nothing has happened, and a car that moves to
+    // another place there has not driven past anything.
+    const fresh = !time || cars.length !== seen.length;
+    if (fresh || time < now) {
+      passed = cars.map((_, i) => (fresh ? [] : passed[i].map((t) => (t > time ? undefined : t))));
       seen = cars.map((car) => ({ s: car.s, time }));
     }
     now = time;
