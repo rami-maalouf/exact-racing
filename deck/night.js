@@ -1,3 +1,4 @@
+import { once } from "./layers.js";
 import * as T from "./three.js";
 
 // a circuit at night. rows of lamps on masts light the road as evenly as the sun does by day, so the game keeps one
@@ -56,7 +57,7 @@ export async function lampLight({ points, step }, { pitch, fall, stray }, turn) 
     data = new Uint8Array(lit.length).fill(dark);
   for (let z = 1; z < height - 1; z++)
     for (let i = z * width + 1; i < z * width + width - 1; i++) if (lit[i] > stray) data[i] = Math.round(255 * (1 - lit[i]));
-  const map = new T.DataTexture(data, width, height, T.RedFormat);
+  const map = once(new T.DataTexture(data, width, height, T.RedFormat));
   map.minFilter = map.magFilter = T.LinearFilter;
   map.unpackAlignment = 1;
   map.needsUpdate = true;

@@ -1,4 +1,5 @@
 import * as T from "../../three.js";
+import { once } from "../../layers.js";
 import { nearest } from "../../lap.js";
 import { light } from "../../light.js";
 import { blocks } from "./city.js";
@@ -43,7 +44,7 @@ const lookAt = (x, z) => {
 function rooms(random) {
   const wide = 1024,
     cell = 32,
-    data = new Uint8Array(wide * wide * 4);
+    data = new Uint8Array(wide * wide * 2);
   for (let r = 0; r < 32; r++)
     for (let c = 0; c < 32; c++) {
       const luck = random();
@@ -51,14 +52,14 @@ function rooms(random) {
       const curtain = 0.25 + 0.6 * random();
       for (let y = 6; y < 26; y++)
         for (let x = 3; x < 29; x++) {
-          const at = 4 * ((r * cell + y) * wide + c * cell + x);
+          const at = 2 * ((r * cell + y) * wide + c * cell + x);
           const side = Math.abs(x - 15.5) / 13,
             frame = Math.abs(x - 15.5) < 1 || y === 6 || y === 25 ? 0.35 : 1;
           data[at] = lit * frame * (side > 1 - curtain * 0.6 ? 0.55 : 1) * (0.7 + 0.018 * y);
           data[at + 1] = 255;
         }
     }
-  const map = new T.DataTexture(data, wide, wide);
+  const map = once(new T.DataTexture(data, wide, wide, T.RGFormat));
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.minFilter = T.LinearMipmapLinearFilter;
   map.magFilter = T.LinearFilter;

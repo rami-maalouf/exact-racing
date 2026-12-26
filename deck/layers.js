@@ -1,5 +1,9 @@
 import * as T from "./three.js";
 
+// for a picture that a circuit paints out of numbers. the chip has its own copy after the first use, and a circuit is built
+// again when the chip loses it, so the page keeps only the size.
+export const once = (map) => Object.assign(map, { onUpdate: () => (map.image.data = new map.image.data.constructor()) });
+
 // a tall strip of square cells becomes the layers of one texture. each cell
 // repeats on its own, so neither a wall nor a far mip level sees its neighbour.
 export function layers(url, side, count, colorSpace = T.NoColorSpace) {
