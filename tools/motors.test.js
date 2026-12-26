@@ -5,6 +5,7 @@ import { placeCars } from "../deck/drive.js";
 import { roadContact } from "../deck/ground.js";
 import { circuits, position, surveyed } from "../deck/track.js";
 import { circuitLight } from "../deck/car-light.js";
+import { prepareFilm } from "../deck/film.js";
 import { ghostVehicle } from "../deck/ghost.js";
 import { roadCars, selectedCar, vehicle, vehicleId } from "../deck/models.js";
 import { chaseArm, chaseLens } from "../deck/chase.js";
@@ -259,6 +260,20 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
     expect(ghost.root.children).toHaveLength(5);
     // the low-poly warehouse characters ghost leaner than the scanned cars.
     expect(ghosts.get(car.id)).toBeGreaterThan(textured ? 1000 : 10000);
+    if (textured) {
+      prepareFilm(source, car.id);
+      const dressed = motor(source);
+      const shape = dressed.body.userData.preview;
+      const lens = chaseLens(car.id, 0, 16 / 9, true, shape);
+      expect(lens.eye).toBeGreaterThan(shape.height);
+      expect(dressed.lights).toBeTruthy();
+      for (const wheel of dressed.wheels) {
+        const box = new T.Box3().setFromObject(wheel, true);
+        expect(Math.abs(box.min.y)).toBeLessThan(0.015);
+        expect(box.max.x - box.min.x).toBeGreaterThan(0.05);
+      }
+      expect(ghostVehicle(dressed, false).root.children).toHaveLength(5);
+    }
   }
   expect(bodies.size).toBe(19);
   expect(total).toBeLessThan(24_000_000);

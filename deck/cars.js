@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { brush } from "./brush.js";
+import { prepareFilm } from "./film.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
 import { carLoader, dress, motor, restful } from "./vector.js";
@@ -40,7 +41,8 @@ export function garage(lighting) {
     if (!pending.has(asset)) {
       const task = (async () => {
         const { scene } = await loader.loadAsync(new URL(asset + ".glb", import.meta.url).href);
-        await dress(scene, lamps[id]?.lens, turn, film.has(id));
+        if (film.has(id)) prepareFilm(scene, id);
+        else await dress(scene, lamps[id]?.lens, turn);
         sources.set(asset, scene);
       })();
       pending.set(asset, task);
@@ -123,7 +125,7 @@ function createCar(id, index, source, plate, lighting) {
     halfTrack: Math.abs(rear.x),
     width: rig.body.userData.widths[0] / 2,
   };
-  const hull = new T.Vector3(contact.width - 0.1, 2 * rig.radius + 0.06, spec.halfLength ?? 2.15);
+  const hull = new T.Vector3(licensed ? spec.halfWidth - 0.1 : contact.width - 0.1, 2 * rig.radius + 0.06, spec.halfLength ?? 2.15);
   if (formula) hull.set(0.3, 0.6, 2);
   contact.hull = hull;
   const { uniforms, stand } = standing(rig.body.userData.axles, hull);
@@ -165,13 +167,14 @@ function createCar(id, index, source, plate, lighting) {
       wheel.rotation.y = z > 0 ? -frontAngle(x, car.wheel ?? 0, spec.axle) : 0;
       // a wheel leans into the corner with the steering, and a little with the body.
       wheel.rotation.z = side * camber[z > 0 ? 0 : 1] - 0.13 * wheel.rotation.y - 0.25 * body.right;
-      wheel.position.y = rig.radius + tyre.hub;
+      const radius = wheel.userData.radius ?? rig.radius;
+      wheel.position.y = radius + tyre.hub;
       // each tread turns at its own speed, so a locked wheel stands still.
       const tread = car["spin" + tyre.name] ?? car.speed;
-      spin[i] = (spin[i] + (tread * dt) / rig.radius) % (2 * Math.PI);
+      spin[i] = (spin[i] + (tread * dt) / radius) % (2 * Math.PI);
       wheel.userData.hub.rotation.x = spin[i];
-      wheel.userData.stand(spin[i], rig.radius - tyre.squash, side * wheel.rotation.z, tread * glance);
-      wheel.userData.whirl((tread * glance) / rig.radius);
+      wheel.userData.stand(spin[i], radius - tyre.squash, side * wheel.rotation.z, tread * glance);
+      wheel.userData.whirl((tread * glance) / radius);
       discs[i].value = car["disc" + tyre.name] ?? 0;
     });
     rig.body.position.y = body.up;
@@ -181,7 +184,7 @@ function createCar(id, index, source, plate, lighting) {
     brakes(car.brake);
   }
   // the driver's view replaces the low-detail seat, windows and driver.
-  const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
+  const interior = licensed ? [rig.body] : ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
   return { root, update, stand, wear, rig, offset, contact, interior };
 }
 

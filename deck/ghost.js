@@ -88,7 +88,7 @@ export function ghostVehicle(rig, formula, reversed = false) {
   const body = add(shell(rig.body, rig.lights));
   const wheels = rig.wheels.map((wheel) => {
     const pivot = add(shell(wheel, rig.lights));
-    pivot.position.copy(wheel.position).setY(rig.radius);
+    pivot.position.copy(wheel.position).setY(wheel.userData.radius ?? rig.radius);
     pivot.scale.copy(wheel.scale);
     return pivot;
   });

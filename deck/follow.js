@@ -70,15 +70,19 @@ export function follower(camera, renderer) {
       return cockpit;
     }
     const lookBack = options.behind;
+    const shape = player.rig.body.userData.preview;
     if (options.camera !== "chase") {
       chase.reset();
       const tall = formula ? 0.88 : ["g63", "larry-rv", "tow-mater", "fillmore", "sarge"].includes(state.model) ? 1.61 : state.model === "m3" ? 1.19 : 1.1;
-      bolt(still ? player.root : player.rig.body, options, tall, (lookBack ? -1 : 1) * (formula ? 0.6 : 1.05));
+      const rise = shape ? shape.height * 0.88 : tall;
+      const reach = shape ? shape.length * 0.46 : formula ? 0.6 : 1.05;
+      bolt(still ? player.root : player.rig.body, options, rise, (lookBack ? -1 : 1) * reach);
       camera.fov = 69 + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
       return;
     }
     const { x, y, z } = player.root.position;
-    const lens = chaseLens(vehicleId(state), speed, camera.aspect, calm);
+    // use the actual silhouette so the roof never hides the road.
+    const lens = chaseLens(vehicleId(state), speed, camera.aspect, calm, shape);
     const pan = chase.follow(c.h, time, camera.aspect, calm);
     const h = (lookBack ? c.h + Math.PI : pan) + (options.pan || 0) * 1.65;
     camera.userData.head = lens.eye;

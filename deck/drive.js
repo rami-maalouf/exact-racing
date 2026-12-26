@@ -397,16 +397,18 @@ export function createView(canvas, garagePage) {
         });
   }
   // in the garage the camera goes slowly from side to side in front of the car.
-  function lookAtCar(eye, track, distance) {
+  function lookAtCar(eye, track, distance, preview) {
+    const centre = preview?.centre ?? 0.62;
+    distance *= preview?.scale ?? 1;
     const place = parking(track);
     const pos = position(track, place.s, place.offset);
-    const angle = pos.h + place.angle + look.swing * Math.sin(previewTime * 0.19);
+    const angle = pos.h + place.angle - (preview ? 0.24 : 0) + look.swing * Math.sin(previewTime * 0.19);
     eye.position.set(
       pos.x + Math.sin(angle) * distance,
-      pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
+      pos.y + distance * slope(pos, angle)[0] + centre + (preview ? 0.115 * distance : 0.4) + 0.17 * Math.sin(previewTime * 0.25),
       pos.z - Math.cos(angle) * distance,
     );
-    eye.lookAt(pos.x, pos.y + 0.62, pos.z);
+    eye.lookAt(pos.x, pos.y + centre, pos.z);
     return { ...place, pos };
   }
   // tells what the garage can show, in the widest window and from all places of its camera.
@@ -558,7 +560,11 @@ export function createView(canvas, garagePage) {
       free ??= room(garagePage);
       const { distance, span, x, y } = framing(width, height, free);
       stand = stand === undefined || !dt ? y : y + (stand - y) * Math.exp(-dt * 9);
-      const { pos, s, offset } = lookAtCar(camera, track, distance);
+      const preview = m.rig.body.userData.preview;
+      // on short portrait screens leave a gap between the roof, title and buttons.
+      const space = Math.max(1, free.bottom - free.top - 16);
+      const fit = preview && width < height * 0.96 ? clamp(0.32 * width / space, 1, 1.5) : 1;
+      const { pos, s, offset } = lookAtCar(camera, track, distance * fit, preview);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
       m.stand(pos, s, offset);

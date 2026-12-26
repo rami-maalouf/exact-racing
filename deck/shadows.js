@@ -7,7 +7,7 @@ const receiver = new T.PlaneGeometry(2, 2, 4, 8).rotateX(-Math.PI / 2);
 
 export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { wheels, body, wing }) {
   const tall = id === "g63" || id === "sarge" || id === "fillmore" || id === "larry-rv" || id === "tow-mater";
-  const { widths } = body.userData;
+  const { widths, preview } = body.userData;
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -25,13 +25,12 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
         value: new T.Vector3(
           halfWidth,
           halfLength,
-          tall ? 1.97 : id === "mcqueen" ? 1.59 : id === "m3" ? 1.43 : id === "formula" ? 1.04 : 1.28,
+          preview?.height ?? (tall ? 1.97 : id === "m3" ? 1.43 : id === "formula" ? 1.04 : 1.28),
         ),
       },
-      radius: { value: body.userData.radius },
       roadCurve: { value: new T.Vector3() },
       tyres: {
-        value: wheels.map(({ position: p }) => new T.Vector3(p.x, p.z, widths[p.z < 0 ? 0 : 1] / 2)),
+        value: wheels.map(({ position: p }) => new T.Vector4(p.x, p.z, widths[p.z < 0 ? 0 : 1] / 2, p.y)),
       },
     },
     vertexShader: `
@@ -48,7 +47,7 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
         slope = -vec2(dot(sun,modelMatrix[0].xyz),dot(sun,modelMatrix[2].xyz))/max(.12,dot(sun,modelMatrix[1].xyz));
         across = normalize(vec2(-slope.y,slope.x));
         vec2 drift = slope*(footprint.z*.5);
-        ground = position.xz * (vec2(1.39,2.94) + abs(drift)) + drift;
+        ground = position.xz * (max(vec2(1.39,2.94),footprint.xy+.45) + abs(drift)) + drift;
         // the share of the light on the ground here that comes from the sky.
         vec3 soft = ambient(vec3(0.,1.,0.));
         sky = soft / (soft + sunlight * (sun.y * sunReach(modelMatrix[3].xyz)));
@@ -67,8 +66,8 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
       varying vec2 slope;
       varying vec2 across;
       varying float strength;
-      uniform vec3 tyres[4], footprint;
-      uniform float radius;
+      uniform vec4 tyres[4];
+      uniform vec3 footprint;
       flat varying vec3 sky;
 
       // soft signed distance to the underside and the four tyre contact patches.
@@ -123,7 +122,7 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
           #ifdef SUV
             // upright cabin, high bonnet and external spare.
             occlusion = projectHull(vec2(0.,.11),body-vec2(.03,.21),.26,1.28,.16);
-            occlusion = max(occlusion,projectHull(vec2(0.,-.53),vec2(.85,1.58),1.12,1.97,.15));
+            occlusion = max(occlusion,projectHull(vec2(0.,-.53),body*vec2(.86,.65),1.12,footprint.z,.15));
             occlusion = max(occlusion,projectHull(vec2(0.,-2.35),vec2(.39,.16),.71,1.49,.13));
           #else
             occlusion = projectHull(vec2(0.),body-vec2(0.,.05),.105,.64,.34);
@@ -143,7 +142,8 @@ export function vehicleShadow({ id, halfLength = 2.12, halfWidth = 1.03 }, { whe
         float shear = slope.x*slope.y/(span*span);
         float sideScale = span/max(.12,abs(slope.x));
         for(int i=0;i<4;i++) {
-          vec3 wheel=tyres[i];
+          vec4 wheel=tyres[i];
+          float radius=wheel.w;
           vec2 p = ground-wheel.xy;
           contact = max(contact,.92*ambient(p,vec2(wheel.z,.165),.06,.096));
           contact = max(contact,.45*ambient(p,vec2(wheel.z,.29),.14,.24));

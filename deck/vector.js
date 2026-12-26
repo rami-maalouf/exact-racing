@@ -34,8 +34,7 @@ function tuck(source, body) {
 }
 
 // all that a car needs once, before its first picture. lens is the middle and the size of its left headlamp.
-export async function dress(source, lens, turn, film = false) {
-  if (film) return;
+export async function dress(source, lens, turn) {
   const body = source.getObjectByName("Chassis"), rear = source.getObjectByName("RearR");
   tuck(source, body);
   for (const name of ["Paint", "Glass"]) {
@@ -119,7 +118,8 @@ function silhouette(source, body, wheels, radius, winged) {
           const { geometry: tread } = pivot.userData.hub.children.find((mesh) => mesh.material.name === "Rubber");
           if (!tread.boundingBox) tread.computeBoundingBox();
           const { min, max } = tread.boundingBox, { x, y, z } = pivot.position;
-          return new T.CylinderGeometry(radius, radius, max.x - min.x, 20).rotateZ(Math.PI / 2).translate(x, y, z);
+          const r = pivot.userData.radius ?? radius;
+          return new T.CylinderGeometry(r, r, max.x - min.x, 20).rotateZ(Math.PI / 2).translate(x, y, z);
         }),
       );
       known.set(winged, new T.Mesh(geometry, new T.MeshStandardMaterial({ color: 0x202229, roughness: 0.72 })));

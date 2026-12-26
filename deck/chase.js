@@ -2,7 +2,7 @@
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function chaseLens(id, speed, aspect, reduced = false) {
+export function chaseLens(id, speed, aspect, reduced = false, shape) {
   const tall = id === "trail" || id === "g63" || id === "larry-rv" || id === "tow-mater" || id === "fillmore" || id === "sarge";
   const sedan = id === "sedan" || id === "m3";
   const open = id === "formula";
@@ -10,10 +10,10 @@ export function chaseLens(id, speed, aspect, reduced = false) {
   const portrait = clamp((1.3 - aspect) / 0.88, 0, 1);
   const wide = clamp((aspect - 1.78) / 0.65, 0, 1);
   return {
-    reach: (tall ? 7.38 : open ? 7.1 : sedan ? 7.24 : 6.96) + 1.12 * portrait + fast * 0.26,
-    eye: (tall ? 2.68 : open ? 1.76 : sedan ? 1.8 : 1.69) + 0.59 * portrait + fast * 0.2,
-    pitch: -(tall ? 0.117 : open ? 0.056 : 0.047) - 0.087 * portrait + fast * 0.01,
-    fov: (tall ? 45 : 42) + 30 * portrait - 2.35 * wide + fast * 6,
+    reach: (shape ? 0.5 * shape.length + 3.1 * shape.height : tall ? 7.38 : open ? 7.1 : sedan ? 7.24 : 6.96) + 1.12 * portrait + fast * 0.26,
+    eye: (shape ? 1.4 * shape.height + 0.35 : tall ? 2.68 : open ? 1.76 : sedan ? 1.8 : 1.69) + 0.59 * portrait + fast * 0.2,
+    pitch: -(shape ? 0.15 : tall ? 0.117 : open ? 0.056 : 0.047) - 0.087 * portrait + fast * 0.01,
+    fov: (shape ? 48 : tall ? 45 : 42) + 30 * portrait - 2.35 * wide + fast * 6,
   };
 }
 
