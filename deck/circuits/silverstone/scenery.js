@@ -1,5 +1,6 @@
 import { crowd, loadCrowd } from "../../crowd.js";
 import { loadFlora } from "../../flora.js";
+import { nearest } from "../../lap.js";
 import { loadLand } from "../land.js";
 import { landscape } from "../landscape.js";
 import { bleacher } from "../grandstands.js";
@@ -158,14 +159,14 @@ function guests(ctx) {
 }
 
 // the lanes of the pits lie on the ground behind the barriers. in front of the garages wing.js and pitRoad() draw them.
-function pitLane(ctx, ground, line, level) {
+function pitLane(ctx, ground, line, level, station) {
   const { track, quad, paint, clear } = ctx;
   const bands = [-4, -3.75, -3.6, 3.6, 3.75, 4],
     colours = [0x696b6c, white, 0x646667, white, 0x696b6c].map(paint);
   const section = ([x, z], i) => {
     const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]],
       p = { x, z, y: 0, h: Math.atan2(b[0] - a[0], a[1] - b[1]) };
-    const s = track.points.reduce((best, q, k) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(track.points[best].x - x, track.points[best].z - z) ? k : best), 0),
+    const s = station(x, z),
       q = track.points[s],
       right = (x - q.x) * Math.cos(q.h) + (z - q.z) * Math.sin(q.h),
       foot = Math.max(...[-4, 0, 4].map((d) => ground(local(p, d).x, local(p, d).z))) + 0.05;
@@ -198,7 +199,11 @@ export async function build(ctx, [land, forest, bodies]) {
     pits(ctx);
     guests(ctx);
     pitRoad(ctx, 2700, 2992, 21);
-    for (const line of lanes) pitLane(ctx, ground, line, 146.5);
+    const station = nearest(track.points);
+    for (const line of lanes) {
+      await turn();
+      pitLane(ctx, ground, line, 146.5, station);
+    }
     await turn();
     buildings(ctx, people, ground);
     await turn();

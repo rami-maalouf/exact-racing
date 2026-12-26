@@ -26,12 +26,23 @@ export async function lampLight({ points, step }, { pitch, fall, stray }, turn) 
       sn = Math.sin(p.h);
     const first = (v, low) => Math.max(0, Math.floor((v - wide - low) / texel));
     const to = (v, low, size) => Math.min(size - 1, Math.ceil((v + wide - low) / texel));
-    for (let z = first(p.z, north); z <= to(p.z, north, height); z++) {
-      for (let x = first(p.x, west); x <= to(p.x, west, width); x++) {
-        const dx = west + (x + 0.5) * texel - p.x,
-          dz = north + (z + 0.5) * texel - p.z;
-        // only the ground right beside this station, or the ends of a bend would grow round.
-        if (Math.abs(dx * sn - dz * cs) > 2 * texel) continue;
+    const bottom = to(p.z, north, height),
+      left = first(p.x, west),
+      right = to(p.x, west, width);
+    // only the ground right beside this station, or the ends of a bend would grow round. that strip is two texels deep on
+    // both sides of the station, so most rows do not reach it, and the others only with a few texels.
+    const deep = 2 * texel,
+      lean = sn || 1e-9,
+      tall = (deep + (wide + deep) * Math.abs(sn)) / Math.abs(cs),
+      half = Math.abs(deep / lean) / texel + 1;
+    for (let z = first(p.z, north); z <= bottom; z++) {
+      const dz = north + (z + 0.5) * texel - p.z;
+      if (Math.abs(dz) > tall) continue;
+      const middle = (p.x + (dz * cs) / lean - west) / texel,
+        end = Math.min(right, middle + half);
+      for (let x = Math.max(left, Math.floor(middle - half)); x <= end; x++) {
+        const dx = west + (x + 0.5) * texel - p.x;
+        if (Math.abs(dx * sn - dz * cs) > deep) continue;
         const side = dx * cs + dz * sn;
         const past = Math.max(0, side < 0 ? -side - p.left.wall : side - p.right.wall);
         const at = z * width + x;
@@ -39,11 +50,12 @@ export async function lampLight({ points, step }, { pitch, fall, stray }, turn) 
       }
     }
   }
-  const data = new Uint8Array(lit.length);
-  lit.forEach((v, i) => {
-    const edge = i % width === 0 || i % width === width - 1 || i < width || i >= lit.length - width;
-    data[i] = Math.round(255 * (1 - (edge ? stray : Math.max(stray, v))));
-  });
+  await turn();
+  // most of the land lies in the dark, and so does the edge.
+  const dark = Math.round(255 * (1 - stray)),
+    data = new Uint8Array(lit.length).fill(dark);
+  for (let z = 1; z < height - 1; z++)
+    for (let i = z * width + 1; i < z * width + width - 1; i++) if (lit[i] > stray) data[i] = Math.round(255 * (1 - lit[i]));
   const map = new T.DataTexture(data, width, height, T.RedFormat);
   map.minFilter = map.magFilter = T.LinearFilter;
   map.unpackAlignment = 1;

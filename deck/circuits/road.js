@@ -479,8 +479,8 @@ export function driven(track, i) {
 }
 
 // the longitudinal coordinates and crossfalls are shared with the tyre solver.
-export function asphalt(ctx) {
-  const { spread, track } = ctx;
+export async function asphalt(ctx) {
+  const { spread, track, turn } = ctx;
   const material = surface(ctx);
   const kerbed = track.key !== "aurelia";
   const n = track.points.length,
@@ -493,6 +493,7 @@ export function asphalt(ctx) {
     idx = [],
     patches = [];
   for (let start = 0; start < n; start += 176) {
+    await turn();
     const from = idx.length;
     for (let i = start; i <= Math.min(start + 176, n); i++) {
       const p = get(i);
@@ -528,6 +529,7 @@ export function asphalt(ctx) {
     }
     patches.push({ start: from, count: idx.length - from, range: 1180 });
   }
+  await turn();
   const geo = new T.BufferGeometry();
   for (const [name, data, size] of [
     ["position", xyz, 3],

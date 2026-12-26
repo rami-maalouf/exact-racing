@@ -118,9 +118,12 @@ export async function build(ctx, [land, forest, bodies]) {
     await seating(ctx, people, ground);
     await turn();
     crossing(ctx, ground);
+    await turn();
     screens = pits(ctx, people, ground);
+    await turn();
     paddock(ctx, ground);
     mast(ctx, ground);
+    await turn();
     boards(ctx, ground);
     poles(ctx, ground);
     await turn();

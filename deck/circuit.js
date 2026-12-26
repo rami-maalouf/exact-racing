@@ -144,7 +144,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
     steel = 0x676d6d,
     black = 0x171f25,
     blue = 0x22333d;
-  const roll = asphalt({ track, texture, spread: (...parts) => scene.add(new Patches(...parts)) });
+  const roll = await asphalt({ track, texture, turn, spread: (...parts) => scene.add(new Patches(...parts)) });
   await turn();
   // continuous safety rail and braking distance boards.
   guardrails(track, { scene, texture, offset, mesh, block, shadow, steel, red, white, black });

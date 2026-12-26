@@ -1,7 +1,7 @@
 import * as T from "../three.js";
 import { panel } from "../armco.js";
 import { board } from "../light.js";
-import { Patches } from "../patches.js";
+import { facing, Patches } from "../patches.js";
 
 export function local(p, side, up = 0, along = 0) {
   const sn = Math.sin(p.h),
@@ -229,6 +229,7 @@ export function kit(scene, track, texture) {
     const group = new T.InstancedMesh(geometry, matte, items.length),
       ball = new T.Sphere(),
       steps = [];
+    group.boundingSphere = new T.Sphere().makeEmpty();
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
     items.sort((a, b) => b.range - a.range);
     for (const [i, { matrix, tint, range }] of items.entries()) {
@@ -238,8 +239,8 @@ export function kit(scene, track, texture) {
       const step = steps.at(-1);
       step.sphere.union(ball.copy(geometry.boundingSphere).applyMatrix4(matrix));
       step.count = i + 1;
+      group.boundingSphere.union(ball);
     }
-    group.computeBoundingSphere();
     crates.push({ group: add(group), steps: steps.map(({ range, sphere, count }) => ({ count, ...reach(sphere, range) })) });
   }
   async function finish(turn) {
@@ -248,23 +249,31 @@ export function kit(scene, track, texture) {
       if (g.items) {
         await turn();
         crate(g);
-        continue;
-      }
-      if (!flat.has(g.material)) flat.set(g.material, { pos: [], uv: [], idx: [], patches: [] });
-      const { pos, uv, idx, patches } = flat.get(g.material),
-        first = pos.length / 3;
-      patches.push({ start: idx.length, count: g.idx.length, range: g.range });
-      for (const v of g.pos) pos.push(v);
-      for (const v of g.uv) uv.push(v);
-      for (const k of g.idx) idx.push(first + k);
+      } else if (flat.has(g.material)) flat.get(g.material).push(g);
+      else flat.set(g.material, [g]);
     }
-    for (const [material, { pos, uv, idx, patches }] of flat) {
+    for (const [material, parts] of flat) {
       await turn();
+      const count = parts.reduce((sum, { pos }) => sum + pos.length / 3, 0),
+        pos = new Float32Array(3 * count),
+        uv = new Float32Array(2 * count),
+        idx = new (count > 65535 ? Uint32Array : Uint16Array)(1.5 * count),
+        patches = [];
+      let first = 0;
+      for (const g of parts) {
+        const start = 1.5 * first;
+        patches.push({ start, count: g.idx.length, range: g.range });
+        pos.set(g.pos, 3 * first);
+        uv.set(g.uv, 2 * first);
+        for (let i = 0; i < g.idx.length; i++) idx[start + i] = first + g.idx[i];
+        first += g.pos.length / 3;
+      }
       const geo = new T.BufferGeometry();
-      geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-      geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
+      geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new T.BufferAttribute(uv, 2));
+      geo.setAttribute("normal", new T.BufferAttribute(facing(pos, idx), 3));
+      geo.setIndex(new T.BufferAttribute(idx, 1));
+      await turn();
       spread(geo, material, patches);
     }
     batches.clear();

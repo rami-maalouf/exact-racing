@@ -112,7 +112,9 @@ export async function build(ctx, [land, houses, forest, bodies]) {
     }
     await turn();
     pits(ctx);
+    await turn();
     tribune(ctx);
+    await turn();
     marks(ctx, ground);
     await turn();
     marshalPosts(ctx, ground, posts);

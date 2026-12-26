@@ -117,17 +117,25 @@ export function warmup(renderer, target) {
   const picturesOf = (material) =>
     [...Object.values(material), ...Object.values(renderer.properties.get(material).uniforms ?? {}).map((u) => u?.value)]
       .filter((value) => value?.isTexture);
-  // the layers of one picture have their size before they are there.
-  const arrived = ({ image }) => image && image.data !== null;
-  // how many bytes the first draw of an object has to send.
-  function load({ geometry, instanceMatrix }, materials) {
+  // the layers of one picture have their size before they are there. a material asks for its pictures until it has them all.
+  const complete = new WeakSet();
+  function arrived(material) {
+    if (complete.has(material)) return true;
+    if (!picturesOf(material).every(({ image }) => image && image.data !== null)) return false;
+    return !!complete.add(material);
+  }
+  // how many bytes the first draw of an object has to send. its pictures go before it.
+  function load({ geometry, instanceMatrix }, materials, pictures) {
     const parts = [geometry.index, ...Object.values(geometry.attributes), instanceMatrix].map((part) => part?.data ?? part);
     let bytes = 0;
     for (const part of new Set(parts)) if (part && !loaded.has(part)) bytes += part.array.byteLength;
-    for (const { source } of new Set(materials.flatMap(picturesOf))) {
-      const { width = 0, height = 0, depth = 1 } = source.data ?? {};
-      if (!loaded.has(source)) bytes += 4 * width * height * depth;
-      loaded.add(source);
+    for (const material of materials) {
+      if (loaded.has(material)) continue;
+      loaded.add(material);
+      for (const picture of picturesOf(material)) {
+        if (!loaded.has(picture.source) && !picture.isRenderTargetTexture) pictures.push(picture);
+        loaded.add(picture.source);
+      }
     }
     for (const part of parts) if (part) loaded.add(part);
     return bytes;
@@ -138,12 +146,13 @@ export function warmup(renderer, target) {
   function pick() {
     const seen = new Map();
     const ready = (material) => {
-      if (!seen.has(material)) seen.set(material, built(material) && picturesOf(material).every(arrived));
+      if (!seen.has(material)) seen.set(material, built(material) && arrived(material));
       return seen.get(material);
     };
     for (const group of queue) {
       const { objects } = group;
-      const some = [];
+      const some = [],
+        pictures = [];
       let bytes = 0;
       for (const object of objects) {
         const materials = materialsOf(object);
@@ -156,10 +165,10 @@ export function warmup(renderer, target) {
         some.push(object);
         objects.delete(object);
         known.set(shader, codes.add(key));
-        bytes += load(object, materials);
-        if (fresh || bytes > 1e6 || some.length > 30) return { group, some, fresh };
+        bytes += load(object, materials, pictures);
+        if (fresh || pictures.length || bytes > 1e6 || some.length > 30) return { group, some, fresh, pictures };
       }
-      if (some.length) return { group, some, fresh: false };
+      if (some.length) return { group, some, fresh: false, pictures };
     }
   }
 
@@ -212,8 +221,15 @@ export function warmup(renderer, target) {
       await turn();
       const next = pick();
       if (!next) await later();
-      else if (next.fresh) await alone(() => sketch(next));
-      else sketch(next);
+      else {
+        // a large picture holds the page for some milliseconds, so each one has a step of its own.
+        for (const picture of next.pictures) {
+          await turn();
+          if (queue.includes(next.group)) renderer.initTexture(picture);
+        }
+        if (next.fresh) await alone(() => sketch(next));
+        else sketch(next);
+      }
       while (queue[0]?.all && !queue[0].objects.size) queue.shift().end();
     }
     busy = false;

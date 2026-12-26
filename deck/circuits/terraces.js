@@ -1,4 +1,5 @@
 import * as T from "../three.js";
+import { facing } from "../patches.js";
 import { local } from "./kit.js";
 import { tread } from "./sites.js";
 
@@ -71,6 +72,7 @@ export async function terraces(ctx, people, ground, stands) {
     };
     let start = idx.length;
     for (let k = 0; k + 1 < columns.length; k++) {
+      if (k % 8 === 0) await turn();
       const [a, b] = [columns[k], columns[k + 1]],
         rows = Math.min(a.rows, b.rows);
       if (k % 5 === 0) clear({ ...local(a.p, side * (a.front + (a.rows * tread) / 2)), h: a.p.h }, a.rows * tread, pace * 6);
@@ -106,10 +108,12 @@ export async function terraces(ctx, people, ground, stands) {
       }
     }
   }
-  const shape = new T.BufferGeometry();
-  shape.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  await turn();
+  const shape = new T.BufferGeometry(),
+    { array } = shape.setAttribute("position", new T.Float32BufferAttribute(pos, 3)).attributes.position;
   shape.setAttribute("color", new T.Float32BufferAttribute(tint, 3));
+  shape.setAttribute("normal", new T.BufferAttribute(facing(array, idx), 3));
   shape.setIndex(idx);
-  shape.computeVertexNormals();
+  await turn();
   spread(shape, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), patches.filter(({ count }) => count));
 }

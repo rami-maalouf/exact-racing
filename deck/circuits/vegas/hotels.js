@@ -1,4 +1,5 @@
 import * as T from "../../three.js";
+import { nearest } from "../../lap.js";
 import { light } from "../../light.js";
 import { blocks } from "./city.js";
 import { floor } from "./ground.js";
@@ -179,7 +180,8 @@ function facade(random, roofs) {
 // every house of the survey, in one mesh. what is low goes when it is far away, a tower stays.
 export function hotels(ctx, roofs, { screen }) {
   const { spread, random, track } = ctx;
-  const lap = track.points.filter((_, i) => i % 8 === 0);
+  const lap = track.points.filter((_, i) => i % 8 === 0),
+    beside = nearest(lap);
   const cells = new Map();
   for (const [foot, roof, ...line] of blocks) {
     const corners = [];
@@ -221,7 +223,7 @@ export function hotels(ctx, roofs, { screen }) {
         if (long < 14 || height < 8 || random() < 0.35) return;
         const mx = (a.x + b.x) / 2,
           mz = (a.y + b.y) / 2;
-        const p = lap.reduce((best, q) => (Math.hypot(q.x - mx, q.z - mz) < Math.hypot(best.x - mx, best.z - mz) ? q : best));
+        const p = lap[beside(mx, mz)];
         const away = Math.hypot(p.x - mx, p.z - mz);
         if (away > 75 || (p.x - mx) * n[0] + (p.z - mz) * n[2] < away * 0.25) return;
         const wide = Math.min(30, long * 0.7) / long / 2,

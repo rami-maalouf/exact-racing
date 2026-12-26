@@ -1,5 +1,6 @@
 import * as T from "../../three.js";
 import { light } from "../../light.js";
+import { facing } from "../../patches.js";
 
 // tools/monaco/land.py wrote whole numbers as steps from one to the next, one plane for each of their bytes.
 function numbers(bytes, width, columns) {
@@ -68,11 +69,15 @@ const fragmentShader = `
 export function ground(ctx, { parts, cuts, near, far, pictures }) {
   const flat = numbers(parts.corners, 4, 3), index = new Uint16Array(numbers(parts.faces, 3, 3));
   const position = new Float32Array(flat.length);
-  for (let i = 0; i < flat.length; i += 3) position.set([flat[i] / 100, flat[i + 2] / 100, flat[i + 1] / 100], i);
+  for (let i = 0; i < flat.length; i += 3) {
+    position[i] = flat[i] / 100;
+    position[i + 1] = flat[i + 2] / 100;
+    position[i + 2] = flat[i + 1] / 100;
+  }
   const shape = new T.BufferGeometry();
   shape.setAttribute("position", new T.BufferAttribute(position, 3));
+  shape.setAttribute("normal", new T.BufferAttribute(facing(position, index), 3));
   shape.setIndex(new T.BufferAttribute(index, 1));
-  shape.computeVertexNormals();
   const material = new T.ShaderMaterial({
     uniforms: {
       ...light,
