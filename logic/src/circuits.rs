@@ -106,7 +106,8 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     use crate::models::Model;
     let mut worst = 0.0_f32;
     for (track, alone, behind) in [
-        (&SPA, 325., 280.),
+        // behind the rivals the stock car with the number 52 reaches the car in front at 220 m.
+        (&SPA, 325., 200.),
         (&SPIELBERG, 380., 280.),
         // behind the rivals the 6.1 m rv reaches the car in front at 183 m.
         (&SILVERSTONE, 330., 170.),
@@ -144,7 +145,8 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
                         },
                     );
                     let c = race.cars[0];
-                    assert_eq!((c.steer, c.wheel, c.impact), (0., 0., 0.));
+                    let who = format!("{} at {}, {:.0} m, trial {trial}", model.id(), track.key, c.s);
+                    assert_eq!((c.steer, c.wheel, c.impact), (0., 0., 0.), "{who}");
                     drift = drift.max((c.offset - lane).abs());
                     if c.s >= braking {
                         break;
