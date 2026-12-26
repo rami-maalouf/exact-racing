@@ -1,8 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { roadCars, vehicles } from "../deck/models.js";
-import { circuits } from "../deck/track.js";
+import { split } from "../deck/roads.js";
 import { checkBarriers } from "./barriers.mjs";
+import { circuits } from "./courses.js";
 import { createHash } from "node:crypto";
 
 // only chassis and powertrain parameters affect the dry trajectory.
@@ -71,6 +72,54 @@ function road({ key, step, start, sectors, ease, cut, wide, points }, lines) {
   return file;
 }
 
+// the lap as one line for the menu and the small map. it has corners only where it needs them to stay within a metre of the road.
+function outline(points) {
+  const n = points.length,
+    kept = [];
+  const reach = (i) => Math.hypot(points[i].x - points[0].x, points[i].z - points[0].z);
+  function draw(from, to) {
+    const { x, z } = points[from],
+      { x: ex, z: ez } = points[to % n],
+      long = Math.hypot(ex - x, ez - z);
+    let far = 1,
+      corner;
+    for (let i = from + 1; i < to; i++) {
+      const p = points[i],
+        away = Math.abs((p.x - x) * (ez - z) - (p.z - z) * (ex - x)) / long;
+      if (away > far) [far, corner] = [away, i];
+    }
+    if (!corner) return kept.push([x, z].map(Math.round));
+    draw(from, corner);
+    draw(corner, to);
+  }
+  const half = points.reduce((best, _, i) => (reach(i) > reach(best) ? i : best), 0);
+  draw(0, half);
+  draw(half, n);
+  const steps = kept.map(([x, z], i) => (i ? [x - kept[i - 1][0], z - kept[i - 1][1]] : [x, z]));
+  return ("M" + steps[0].join(" ") + "l" + steps.slice(1).flat().join(" ") + "z").replaceAll(" -", "-");
+}
+
+// what the page knows about a circuit before its road is here.
+function card({ key, name, country, length, step, start, corners, pits, street, points }) {
+  const [x, z] = ["x", "z"].map((way) => points.map((p) => p[way])),
+    [west, north] = [Math.min(...x), Math.min(...z)];
+  const box = [west, north, Math.max(...x) - west, Math.max(...z) - north].map((v) => +v.toFixed(1)),
+    gate = [x[0], z[0], points[0].h].map((v) => +v.toFixed(3));
+  return { key, name, country, length, step, start, corners, pits, street, outline: outline(points), box, gate };
+}
+const cards =
+  "// made by tools/track.mjs from the surveys: every circuit as the menu, the history and the records need it. box is the ground of\n" +
+  "// the outline as [west, north, wide, deep], and gate is the start of the lap as [east, south, heading].\n" +
+  `export const cards = [\n${circuits.map((course) => "  " + JSON.stringify(card(course)) + ",\n").join("")}];\n`;
+
+// what is made has to be the same as what is kept in git, or it takes its place.
+async function keep(file, made) {
+  const known = Bun.file(file);
+  if (!process.argv.includes("--check")) await Bun.write(known, made);
+  else if (!(await known.exists()) || !Buffer.from(made).equals(Buffer.from(await known.arrayBuffer())))
+    throw Error("regenerate the circuits with bun tools/track.mjs");
+}
+
 // the tests of the simulation read the files in logic/roads. the page gets them packed.
 const place = (folder, key) => new URL(`../${folder}/roads/${key}.road`, import.meta.url);
 await mkdir(new URL("../logic/roads/", import.meta.url), { recursive: true });
@@ -79,11 +128,9 @@ for (const course of circuits) {
   // on a street circuit the barrier stands at the edge of the road.
   checkBarriers(course);
   check(course);
-  const file = road(course, await racingLines(course)),
-    known = Bun.file(place("logic", key));
-  if (!process.argv.includes("--check")) await Bun.write(known, file);
-  else if (!(await known.exists()) || !file.equals(Buffer.from(await known.arrayBuffer())))
-    throw Error("regenerate the circuits with bun tools/track.mjs");
-  await Bun.write(place("deck", key), gzipSync(file, { level: 9 }));
+  const file = road(course, await racingLines(course));
+  await keep(place("logic", key), file);
+  await Bun.write(place("deck", key), gzipSync(split(file), { level: 9 }));
   console.log(key, length.toFixed(2) + " m", points.length + " stations");
 }
+await keep(new URL("../deck/cards.js", import.meta.url), cards);

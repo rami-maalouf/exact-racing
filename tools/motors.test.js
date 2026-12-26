@@ -3,11 +3,13 @@ import * as T from "../deck/three.js";
 import { carLoader, motor } from "../deck/vector.js";
 import { placeCars } from "../deck/drive.js";
 import { roadContact } from "../deck/ground.js";
-import { circuits, position } from "../deck/track.js";
+import { circuits, position, surveyed } from "../deck/track.js";
 import { circuitLight } from "../deck/car-light.js";
 import { ghostVehicle } from "../deck/ghost.js";
 import { roadCars, selectedCar, vehicle, vehicleId } from "../deck/models.js";
 import { chaseArm, chaseLens } from "../deck/chase.js";
+
+await Promise.all(circuits.map(({ key }) => surveyed(key)));
 
 const loader = carLoader();
 const dye = {

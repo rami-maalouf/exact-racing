@@ -15,19 +15,20 @@ const TALL = 128, WIDE = 4096, SPAN = 2040;
 
 async function scan({ key, TALL, WIDE, SPAN }) {
   const T = await import("/deck/three.js");
-  const { circuits, position } = await import("/deck/track.js");
+  const { position, surveyed } = await import("/deck/track.js");
   const { trackTextures } = await import("/deck/drive.js");
   const { buildGrandPrix } = await import("/deck/circuits/venue.js");
   const { buildCircuit } = await import("/deck/circuit.js");
-  const { bindShade, daylight } = await import("/deck/light.js");
+  const { bindShade, daylight, fillLight } = await import("/deck/light.js");
   const { layGround } = await import("/deck/surface.js");
   const { portraits } = await import("/deck/crowd.js");
   const { warmup } = await import("/deck/warmup.js");
-  const track = circuits.find((t) => t.key === key);
+  const track = await surveyed(key);
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer();
   const { texture, textures, loaded } = trackTextures();
   daylight(scene, key, texture);
+  await fillLight(key);
   const { paint } = warmup(renderer);
   await Promise.all([layGround(paint, textures), portraits(paint)]);
   const update = await (key === "aurelia" ? buildCircuit : buildGrandPrix)(scene, track, texture);

@@ -1,6 +1,6 @@
 // a test-only input driver. check manual finishes and personal best
 // isolation, including less frequent, uneven corrections closer to the limit.
-import { circuit, circuits } from "../deck/track.js";
+import { circuit, circuits, surveyed } from "../deck/track.js";
 import { selectedCar } from "../deck/models.js";
 import { connectGamepad } from "./gamepad.mjs";
 import { patient } from "./patient.mjs";
@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 const params = new URL(url).searchParams;
-const track = circuit(params.get("track"));
+const track = await surveyed(params.get("track"));
 const cars = params.has("car") ? [selectedCar(params.get("car"))] : ["formula", "gt3"];
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const trial = process.env.TRIAL === "1";

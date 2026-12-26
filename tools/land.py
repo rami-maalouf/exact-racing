@@ -86,7 +86,7 @@ LANES = {
 def circuit(key):
     """the road as the game builds it: x, z, y, heading, bank, grade and both edges of its mesh."""
     code = """
-      const { circuit } = await import(process.cwd() + "/deck/track.js");
+      const { circuit } = await import(process.cwd() + "/tools/courses.js");
       const { sites, stand, stands } = await import(process.cwd() + "/deck/circuits/sites.js");
       const key = process.argv[1], track = circuit(key), edge = (side) => side.wall + 0.7;
       const own = await import(process.cwd() + "/deck/circuits/" + key + "/stands.js").catch(() => ({ stands: [] }));

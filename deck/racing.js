@@ -1,7 +1,7 @@
 import { vehicle, vehicleId, selectedCar } from "./models.js";
 import { carChoices, carPicker } from "./garage.js";
 import { between } from "./between.js";
-import { circuits, circuit } from "./track.js";
+import { circuits, circuit, surveyed } from "./track.js";
 import { framing, reach } from "./framing.js";
 import { selector, shelf, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
@@ -11,7 +11,7 @@ import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
 import { physics } from "./session.js";
-import { fetchRoad, loaded, road, text } from "./roads.js";
+import { loaded, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
@@ -186,7 +186,7 @@ async function prepare(id, key = track.key) {
   const name = (asked = key + "/" + id);
   if (prepared !== name) prepared = undefined;
   try {
-    await Promise.all([renderer.then((view) => view.prepare(id, key)), fetchRoad(key)]);
+    await Promise.all([renderer.then((view) => view.prepare(id, key)), surveyed(key)]);
     if (seq === prepareSeq) prepared = name;
   } catch (error) {
     // the loop asks again after a while.

@@ -14,7 +14,7 @@ def smooth(a, b, v):
 
 def road():
     """station, x, z, heading and bend of the middle of the road, every metre."""
-    code = 'import { circuits } from "./deck/track.js"; const t = circuits[0], rows = []; for (let s = 0; s < t.length; s++) { const p = t.at(s); rows.push([s, p.x, p.z, p.h, p.bend]); } console.log(JSON.stringify(rows));'
+    code = 'import { circuits } from "./tools/courses.js"; const t = circuits[0], rows = []; for (let s = 0; s < t.length; s++) { const p = t.at(s); rows.push([s, p.x, p.z, p.h, p.bend]); } console.log(JSON.stringify(rows));'
     root = pathlib.Path(__file__).resolve().parents[2]
     return np.array(json.loads(subprocess.run(["bun", "-e", code], cwd=root, check=True, capture_output=True, text=True).stdout))
 

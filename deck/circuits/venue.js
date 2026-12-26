@@ -18,16 +18,13 @@ const countryside = () => import("./countryside.js");
 
 // a builder waits for its turn between two blocks, so that the page never stops.
 export async function buildGrandPrix(scene, track, texture, turn = async () => {}) {
-  const parts = Promise.all([
-    import(`../survey/apex/${track.key}.js`),
-    (places[track.key] ?? countryside)().then(async (place) => [place, await place.load(track, turn)]),
-  ]);
+  const parts = (places[track.key] ?? countryside)().then(async (place) => [place, await place.load(track, turn)]);
   parts.catch(() => {});
   const ctx = { ...kit(scene, track, texture), turn };
   ctx.flags = flags(ctx);
-  const [{ lines }, [place, files]] = await parts;
+  const [place, files] = await parts;
   scene.userData.projection = { shade: ctx.shade, atlas: ctx.atlas, tunnel: place.tunnel };
-  Object.assign(ctx, { lines, street: place.street, tunnel: place.tunnel });
+  Object.assign(ctx, { street: place.street, tunnel: place.tunnel });
   await turn();
   const around = await place.build(ctx, files);
   await turn();

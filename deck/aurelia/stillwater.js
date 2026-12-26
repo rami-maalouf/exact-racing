@@ -111,7 +111,7 @@ function named(name, ...parts) {
 
 // six sails of cloth on wooden arms. the sun shines through the cloth, and the wheel turns slowly.
 function sails(scene, uniforms) {
-  const { at, way, reach } = wheel,
+  const { at, way, reach } = wheel(),
     place = [],
     kind = [],
     index = [];

@@ -1,29 +1,15 @@
 import { circuits } from "./track.js";
 
-export function outline(track, miniature = false) {
-  const plan = track.plan(),
-    x = plan.map(([x]) => x),
-    z = plan.map(([, z]) => z);
-  const minX = Math.min(...x),
-    minZ = Math.min(...z);
-  const width = Math.max(...x) - minX,
-    height = Math.max(...z) - minZ;
-  const scale = Math.max(width, height) / 640,
+export function outline({ outline, box: [west, north, wide, deep], gate: [x, z, h] }, miniature = false) {
+  const scale = Math.max(wide, deep) / 640,
     pad = scale * 48;
-  const box = [minX - pad, minZ - pad, width + 2 * pad, height + 2 * pad].join(" ");
-  const path = plan
-    .filter((_, i) => i % 3 === 0)
-    .map((p) => p.map(Math.round).join(","))
-    .join(" ");
-  const tick = (s, color, size) => {
-    const p = track.at(s);
-    const a = scale * size * Math.cos(p.h),
-      b = scale * size * Math.sin(p.h);
-    return `<path d="M${p.x - a} ${p.z - b}l${2 * a} ${2 * b}" stroke="${color}" stroke-width="${scale * 19}"/>`;
-  };
+  const box = [west - pad, north - pad, wide + 2 * pad, deep + 2 * pad].join(" ");
+  const a = scale * 32 * Math.cos(h),
+    b = scale * 32 * Math.sin(h);
+  const start = `<path d="M${x - a} ${z - b}l${2 * a} ${2 * b}" stroke="#ff542a" stroke-width="${scale * 19}"/>`;
   return `<svg class="route" viewBox="${box}" aria-hidden="true">
-    <polygon points="${path}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${scale * (miniature ? 41 : 16)}" fill="none" stroke="currentColor"/>
-    ${miniature ? "" : tick(0, "#ff542a", 32)}
+    <path d="${outline}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${scale * (miniature ? 41 : 16)}" fill="none" stroke="currentColor"/>
+    ${miniature ? "" : start}
   </svg>`;
 }
 
@@ -65,7 +51,7 @@ export function shelf(list) {
 
 export function showCircuit(root, track, dots) {
   const $ = (s) => root.querySelector(s);
-  const { key, length, country, name, corners } = track;
+  const { key, length, country, name, corners, box } = track;
   root.dataset.venue = key;
   $("#asphalt").setAttribute("aria-label", name + " circuit");
   $("#garage h1").innerHTML = labels[key][1];
@@ -82,9 +68,7 @@ export function showCircuit(root, track, dots) {
   middle($(".venues"), "smooth");
   const map = outline(track);
   $("#minimap").innerHTML = map + '<small id="turn"></small>';
-  const size = Math.max(...track.points.map((p) => p.x)) - Math.min(...track.points.map((p) => p.x));
-  const depth = Math.max(...track.points.map((p) => p.z)) - Math.min(...track.points.map((p) => p.z));
-  const scale = Math.max(size, depth) / 640;
+  const scale = Math.max(box[2], box[3]) / 640;
   for (const dot of dots) {
     dot.setAttribute("r", 23 * scale);
     dot.setAttribute("stroke-width", 6 * scale);

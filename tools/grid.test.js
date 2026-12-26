@@ -9,11 +9,12 @@ import { raceBook } from "../deck/runs.js";
 import { driverInput, session } from "../deck/session.js";
 import { soloGame } from "../deck/solo.js";
 import { playback } from "../deck/recording.js";
-import { fetchRoad, lay, nameOf, road, text } from "../deck/roads.js";
-import { circuit, circuits } from "../deck/track.js";
+import { lay, nameOf, road, text } from "../deck/roads.js";
+import { circuit, circuits, surveyed } from "../deck/track.js";
+import { circuits as surveys } from "./courses.js";
 
 const wasm = await WebAssembly.compile(await Bun.file("deck/grid.wasm").arrayBuffer());
-await Promise.all(courses.map(fetchRoad));
+await Promise.all(courses.map(surveyed));
 
 function driveTrial(track, car, pad, fixedTicks) {
   const game = soloGame(wasm);
@@ -213,6 +214,16 @@ test("every circuit has a road, and the page packs it as it stands in the simula
     expect(nameOf(file)).toBe(key);
     expect(Buffer.compare(road(key), file)).toBe(0);
     expect(text(file) === Buffer.from(file).toString("base64")).toBe(true);
+  }
+});
+
+test("the picture reads the same road from the file that the survey describes", () => {
+  const off = (a, b) => (typeof a === "number" ? Math.abs(a - b) : Math.max(...Object.keys(b).map((key) => off(a[key], b[key]))));
+  for (const survey of surveys) {
+    const track = circuit(survey.key);
+    expect([track.length, track.step, track.points.length]).toEqual([survey.length, survey.step, survey.points.length]);
+    expect(Math.max(...track.points.map((p, i) => off(p, survey.points[i])))).toBeLessThan(0.001);
+    expect(track.lines.every((line) => line.every((side, i) => Math.abs(side) < track.points[i].half))).toBe(true);
   }
 });
 

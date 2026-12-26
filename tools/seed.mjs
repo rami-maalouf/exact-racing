@@ -3,12 +3,12 @@
 export async function seed(races) {
   const { raceBook } = await import("./deck/runs.js");
   const { recorder } = await import("./deck/recording.js");
-  const { circuit } = await import("./deck/track.js");
+  const { surveyed } = await import("./deck/track.js");
   const book = raceBook();
   const origin = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
   const date = Date.now();
   for (const [index, [name, formula, trial, total, assisted, model]] of races.entries()) {
-    const track = circuit(name);
+    const track = await surveyed(name);
     const capture = recorder();
     const start = track.start ? track.start - 3 : -15;
     let sample;

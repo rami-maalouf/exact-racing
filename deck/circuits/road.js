@@ -471,9 +471,9 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
 
 // how far from the middle most cars pass this point of the lap. nobody has measured
 // costa aurelia, so its line comes from the bends behind and ahead.
-export function driven(track, i, lines) {
-  const paths = Object.values(lines ?? {}).filter(Array.isArray);
-  if (paths.length) return paths.reduce((sum, path) => sum + path[i], 0) / paths.length;
+export function driven(track, i) {
+  const { lines } = track;
+  if (lines.length) return lines.reduce((sum, line) => sum + line[i], 0) / lines.length;
   const bend = (...ahead) => ahead.reduce((sum, s) => sum + track.at(i * track.step + s).bend, 0) / ahead.length;
   return 4.75 * Math.tanh(101 * bend(-18, -9, 0, 9, 18) - 75 * bend(34, 54, 70) - 35 * bend(-54));
 }
@@ -497,7 +497,7 @@ export function asphalt(ctx) {
     for (let i = start; i <= Math.min(start + 176, n); i++) {
       const p = get(i);
       const s = i * track.step;
-      const line = driven(track, i % n, ctx.lines);
+      const line = driven(track, i % n);
       // costa aurelia has a kerb all the way round, but only the bends are painted.
       const painted = kerbed || Math.abs(p.bend) >= 0.004 || Math.abs(track.at(s + 21).bend) >= 0.007;
       // cars lock their wheels before and in the bends, and now and then on a straight.

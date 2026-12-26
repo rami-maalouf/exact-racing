@@ -47,8 +47,8 @@ async function open(url, mobile = false) {
 async function race(page, index) {
   const summary = await page.evaluate(async i => {
     const { telemetry } = await import("/deck/racing.js");
-    const { circuit } = await import("/deck/track.js");
-    const track = circuit(telemetry().circuit);
+    const { surveyed } = await import("/deck/track.js");
+    const track = await surveyed(telemetry().circuit);
     const gp = !!track.corners.length;
     const clamp = n => Math.max(-1, Math.min(1, n));
     // interpolate the four-metre panels and keep checking the limit under

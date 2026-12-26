@@ -1,7 +1,7 @@
 import * as T from "./three.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
-import { bindShade, daylight, moveSky } from "./light.js";
+import { bindShade, daylight, fillLight, moveSky } from "./light.js";
 import { follower } from "./follow.js";
 import { roadContact, slope } from "./ground.js";
 import { garage } from "./cars.js";
@@ -12,7 +12,7 @@ import { layGround } from "./surface.js";
 import { portraits } from "./crowd.js";
 import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
-import { circuit, position } from "./track.js";
+import { circuit, position, surveyed } from "./track.js";
 import { framing, reach } from "./framing.js";
 import { warmup } from "./warmup.js";
 
@@ -347,11 +347,16 @@ export function createView(canvas, settings) {
     chase.reset();
     previewTime = 0;
     own.standing = (async () => {
-      const build = track.key === "aurelia" ? buildCircuit : (await import("./circuits/venue.js")).buildGrandPrix;
-      own.update = await build(scene, track, picture, async () => {
+      const turn = async () => {
         await warm.turn();
         still(own);
-      });
+      };
+      const [build] = await Promise.all([
+        track.key === "aurelia" ? buildCircuit : import("./circuits/venue.js").then((venue) => venue.buildGrandPrix),
+        surveyed(track.key),
+        fillLight(track.key, turn),
+      ]);
+      own.update = await build(scene, track, picture, turn);
       // what moves on a circuit moves in its shaders. so its parts keep their matrices, and no frame makes them again.
       for (const part of scenery(own)) part.traverse(hold);
       hold(scene);

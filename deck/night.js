@@ -1,5 +1,4 @@
 import * as T from "./three.js";
-import { circuit } from "./track.js";
 
 // a circuit at night. rows of lamps on masts light the road as evenly as the sun does by day, so the game keeps one
 // light with one shadow. what changes is how much of it reaches a place: all of it between the walls, less between two
@@ -8,8 +7,7 @@ const texel = 2.5,
   room = 60;
 
 // one over the size of the picture, where its corner lies, and the share of the light that is missing.
-export function lampLight(key, { pitch, fall, stray }) {
-  const { points, step } = circuit(key);
+export async function lampLight({ points, step }, { pitch, fall, stray }, turn) {
   const xs = points.map((p) => p.x),
     zs = points.map((p) => p.z);
   const west = Math.min(...xs) - room,
@@ -18,7 +16,8 @@ export function lampLight(key, { pitch, fall, stray }) {
     height = Math.ceil((Math.max(...zs) + room - north) / texel);
   const lit = new Float32Array(width * height);
   const reach = 3 * fall;
-  points.forEach((p, i) => {
+  for (const [i, p] of points.entries()) {
+    if (i % 200 === 0) await turn();
     // a pool of light under each mast, and less of it half way to the next.
     const from = (i * step) % pitch,
       mast = 0.3 + 0.7 * Math.exp(-((Math.min(from, pitch - from) / (0.3 * pitch)) ** 2));
@@ -39,7 +38,7 @@ export function lampLight(key, { pitch, fall, stray }) {
         lit[at] = Math.max(lit[at], mast * Math.exp(-past / fall));
       }
     }
-  });
+  }
   const data = new Uint8Array(lit.length);
   lit.forEach((v, i) => {
     const edge = i % width === 0 || i % width === width - 1 || i < width || i >= lit.length - width;

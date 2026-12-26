@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
-import { circuits, position } from "../deck/track.js";
+import { circuits, position, surveyed } from "../deck/track.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
 import { sites } from "../deck/circuits/sites.js";
 import { started } from "./started.mjs";
+
+await Promise.all(circuits.map(({ key }) => surveyed(key)));
 
 const base = process.argv[2] || "http://127.0.0.1:8794/";
 const browser = await chromium.launch({ channel: "chromium", headless: true });
@@ -97,8 +99,8 @@ async function select(t) {
   if (t.corners.length) assert.equal(new URL(page.url()).searchParams.get("track"), t.key);
   assert.equal(await page.locator("#minimap circle").count(), 4);
   assert.equal(
-    await page.locator("#minimap polygon").getAttribute("points"),
-    await page.locator('.venues [aria-pressed=true] polygon').getAttribute("points"),
+    await page.locator("#minimap .route path").first().getAttribute("d"),
+    await page.locator('.venues [aria-pressed=true] path').getAttribute("d"),
   );
 }
 async function checkStand(track) {

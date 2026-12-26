@@ -15,18 +15,19 @@ const deck = fileURLToPath(new URL("../deck/", import.meta.url));
 
 async function bake({ key }) {
   const T = await import("/deck/three.js");
-  const { circuits } = await import("/deck/track.js");
+  const { surveyed } = await import("/deck/track.js");
   const { roadContact } = await import("/deck/ground.js");
   const { trackTextures } = await import("/deck/drive.js");
   const { buildGrandPrix } = await import("/deck/circuits/venue.js");
-  const { daylight, sun } = await import("/deck/light.js");
+  const { daylight, fillLight, sun } = await import("/deck/light.js");
   const { layGround } = await import("/deck/surface.js");
-  const track = circuits.find((t) => t.key === key);
+  const track = await surveyed(key);
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer();
   const gl = renderer.getContext();
   const { texture, textures, loaded } = trackTextures();
   daylight(scene, key, texture);
+  await fillLight(key);
   // nobody looks at the stones of the road here.
   layGround(async () => {}, textures);
   const update = await buildGrandPrix(scene, track, texture);

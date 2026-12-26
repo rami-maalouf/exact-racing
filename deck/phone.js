@@ -62,10 +62,12 @@ function finish(title, help = "Open Controls in the game and select Phone to cre
 
 // load just the surveyed paths on demand. the game supplies station numbers
 // and this page draws them on its own local circuit, never remote markup.
+const offMap = () => notice("Map unavailable. Check your connection.");
 function drawMap() {
   if (!chart || !state?.positions) return;
   if (track?.key !== state.circuit) {
     track = chart.circuit(state.circuit);
+    chart.surveyed(track.key).then(drawMap, offMap);
     $("#map").innerHTML = chart.outline(track);
     const svg = $("#map svg");
     const radius = Math.max(svg.viewBox.baseVal.width, svg.viewBox.baseVal.height) * 0.036;
@@ -80,8 +82,9 @@ function drawMap() {
   }
   for (const [i, dot] of $("#map").querySelectorAll("circle").entries()) {
     const s = state.positions[3 - i];
-    dot.style.display = Number.isFinite(s) ? "" : "none";
-    if (!Number.isFinite(s)) continue;
+    const known = track.points && Number.isFinite(s);
+    dot.style.display = known ? "" : "none";
+    if (!known) continue;
     const pos = track.at(s);
     dot.setAttribute("cx", pos.x);
     dot.setAttribute("cy", pos.z);
@@ -94,9 +97,8 @@ $("#map-mode").onclick = async () => {
   button.disabled = true;
   try {
     if (!chart) {
-      const { circuit } = await import("./track.js");
-      const { outline } = await import("./venues.js");
-      chart = { circuit, outline };
+      const [{ circuit, surveyed }, { outline }] = await Promise.all([import("./track.js"), import("./venues.js")]);
+      chart = { circuit, surveyed, outline };
     }
     const show = $("#gauge").classList.toggle("mapping");
     button.setAttribute("aria-pressed", show);
@@ -104,7 +106,7 @@ $("#map-mode").onclick = async () => {
     if (show) drawMap();
     else set("#gauge small", "Drag to look");
   } catch {
-    notice("Map unavailable. Check your connection.");
+    offMap();
   } finally {
     button.disabled = false;
   }

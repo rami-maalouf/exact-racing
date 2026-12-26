@@ -9,9 +9,6 @@ const BANK = 0.26;
 // the basins lie along the road to the hairpin. each is `size` metres across and along it.
 const TURN = (227 * Math.PI) / 180;
 export const basins = { middle: [142, -142], across: [Math.cos(TURN), Math.sin(TURN)], along: [Math.sin(TURN), -Math.cos(TURN)], size: [29, 43] };
-// the wheel of the mill: the middle of its sails, the way that it looks, and how long a sail is.
-export const wheel = { at: [0, 0, 0], way: (84 * Math.PI) / 180, reach: 6.4 };
-
 // what stands around the pans is one picture on a round wall, seen from their middle: tools/coast/skyline.mjs records it.
 export const RING = { x: 118, z: -142, eye: PAN + 0.36, wide: 150, tall: 0.34 };
 
@@ -20,8 +17,13 @@ const beside = (s, side) => {
   const { x, z, h } = track.at(s);
   return [x + side * Math.cos(h), z + side * Math.sin(h), h];
 };
-const mill = beside(703, 28);
-wheel.at = [mill[0] + 3.25 * Math.sin(wheel.way), 8.3, mill[1] - 3.25 * Math.cos(wheel.way)];
+const mill = () => beside(703, 28);
+// the wheel of the mill: the middle of its sails, the way that it looks, and how long a sail is.
+const WAY = (84 * Math.PI) / 180;
+export function wheel() {
+  const [x, z] = mill();
+  return { at: [x + 3.25 * Math.sin(WAY), 8.3, z - 3.25 * Math.cos(WAY)], way: WAY, reach: 6.4 };
+}
 
 const salt = [255, 251, 243],
   crust = [246, 236, 218];
@@ -110,15 +112,15 @@ export function saltworks(mason, edge, dice) {
   }
   for (const [s, side, big] of [[689, 21, 1.1], [689.5, 25, 1.25], [690, 29.4, 1.15], [691, 33.6, 1], [695, 20.4, 1.2], [700.5, 20.2, 1]]) heap(mason, ...beside(s, side).slice(0, 2), -0.05, big, dice);
   // the mill: a round tower of pale stone under a red hood that turns into the wind.
-  const [x, z] = mill,
+  const [x, z] = mill(),
     stone = { skin: cell.rubble, paint: [250, 238, 214], fine: 2, mirror: true };
-  const round = (rings, look, sides = 14) => mason.turned({ x, z, turn: wheel.way, sides, rings, ...stone, ...look });
+  const round = (rings, look, sides = 14) => mason.turned({ x, z, turn: WAY, sides, rings, ...stone, ...look });
   round([[3.7, -0.1], [3.7, 0.5], [3.25, 0.5]], { paint: tone.stone });
   round([[3.2, 0.5], [2.75, 4], [2.4, 7.1]], {});
   round([[2.4, 7.1], [2.72, 7.25], [2.72, 7.5], [2.45, 7.5]], { skin: cell.slab, paint: tone.stone, fine: 1 });
   round([[2.6, 7.5], [2.5, 8.2], [1.75, 9.5], [0.7, 10.4], [0.08, 10.7]], { skin: cell.plain, paint: [156, 62, 44], fine: 1 });
   // the axle of the sails, a door and two windows.
-  const [ws, wc] = [Math.sin(wheel.way), Math.cos(wheel.way)];
+  const [ws, wc] = [Math.sin(WAY), Math.cos(WAY)];
   mason.tubes.push([[x + ws * 1.8, 8.3, z - wc * 1.8, 0.2], [x + ws * 3.7, 8.3, z - wc * 3.7, 0.16], [74, 54, 42]]);
   const opening = (turn, radius, low, high, wide, look) => {
     const [s, c] = [Math.sin(turn), Math.cos(turn)];
@@ -126,9 +128,9 @@ export function saltworks(mason, edge, dice) {
     mason.toward([at(-wide / 2, low, radius[0]), at(wide / 2, low, radius[0]), at(wide / 2, high, radius[1]), at(-wide / 2, high, radius[1])], [s, 0, -c], { ...stone, bay: wide, storey: high - low, ...look });
   };
   const dark = { skin: cell.plain, paint: [40, 36, 34], fine: 1 };
-  opening(wheel.way + 0.5, [3.24, 2.95], 0.5, 2.7, 1.3, { skin: cell.door });
-  opening(wheel.way - 0.35, [2.86, 2.79], 3.6, 4.5, 0.7, dark);
-  opening(wheel.way + 0.1, [2.62, 2.54], 5.5, 6.3, 0.6, dark);
+  opening(WAY + 0.5, [3.24, 2.95], 0.5, 2.7, 1.3, { skin: cell.door });
+  opening(WAY - 0.35, [2.86, 2.79], 3.6, 4.5, 0.7, dark);
+  opening(WAY + 0.1, [2.62, 2.54], 5.5, 6.3, 0.6, dark);
   // the house where the salt is ground, low and white.
   const [hx, hz, hh] = beside(716, 27.5);
   mason.house([hx, hz, 10, 5.4, hh - Math.PI / 2 + 0.12, -0.05, 3.5, 1, 0.42, 15, 1.4, 41, 16, [252, 240, 216], 5, 15]);

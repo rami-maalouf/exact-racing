@@ -2,10 +2,10 @@
 import { expect, test } from "bun:test";
 import { flags } from "../deck/circuits/flags.js";
 import { advisories, panels } from "../deck/circuits/marshalling.js";
-import { circuit } from "../deck/track.js";
+import { surveyed } from "../deck/track.js";
 import { wind } from "../deck/wind.js";
 
-const track = circuit("spielberg");
+const track = await surveyed("spielberg");
 // the posts are not in the order of the lap, and the last one waves the winner home.
 const posts = [900, 300, 600, 1200, undefined];
 function stage() {

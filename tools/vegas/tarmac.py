@@ -50,8 +50,8 @@ def tone(points, year):
 
 
 if __name__ == "__main__":
-    code = """import { circuit } from "./deck/track.js"; import { driven } from "./deck/circuits/road.js"; import { lines } from "./deck/survey/apex/vegas.js";
-      const track = circuit("vegas"); await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i, lines) }))))"""
+    code = """import { circuit } from "./tools/courses.js"; import { driven } from "./deck/circuits/road.js"; import { lines } from "./deck/survey/apex/vegas.js";
+      const track = { ...circuit("vegas"), lines: Object.values(lines).filter(Array.isArray) }; await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
     points = json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
     # two flights rarely show the same shadow, and a shadow is always the darker one.
     street = np.clip(np.maximum(tone(points, 2022), tone(points, 2024)), 0.6, 1.5) ** 0.5
