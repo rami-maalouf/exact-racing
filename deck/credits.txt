@@ -125,6 +125,14 @@ race, which are gone for the rest of the year, are read from a radar picture:
 2023-05-06-15-28-01_UMBRA-04, Umbra Lab, Inc., under CC BY 4.0. We traced the
 edges of the road, the kerbs and the walls, and smoothed the heights. The places
 of the light panels follow the circuit map of 2026.
+The painted fields, the ground, the trees, the canal, the ramps, the stadium and
+most stands and houses are measured in the same laser points and pictures. We
+took the trees, roofs, cars and shade out of the picture of the ground, and
+lowered the ground below the ramps and the canal. The country far away: 1/3
+arc-second heights of the U.S. Geological Survey (public domain), the Sentinel-2
+picture of ESA WorldCover, and the heights of its woods and roofs were produced
+using Copernicus WorldDEM-30, with the notice above. The boats, the signs, the
+crowd and the inside of the stands are our own interpretation.
 https://www.usgs.gov/3d-elevation-program
 https://naip-usdaonline.hub.arcgis.com/
 https://umbra.space/open-data/

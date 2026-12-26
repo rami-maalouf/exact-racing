@@ -247,10 +247,12 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
             colour*=1.-launch*.35;
             colour=mix(colour,yellow,along(back+2.04,.05)*step(side,.9));
           }
+          #ifndef MIAMI
           if(d*PITS>0.&&start>0.&&dist>start+150.) {
             float dash=1.-step(2.5,mod(s,6.));
             paint=max(paint,dash*across(edge+2.35,.065));
           }
+          #endif
         }
         #ifdef SPIELBERG
           if(d<0. && (s>3824.&&s<3948. || s>4015.&&s<4110.) && edge>-.67 && edge<0.) {
@@ -624,6 +626,9 @@ const walls = {
 };
 // where cushions stand before a wall that lies far from the road. a circuit without a row has them at all of these walls.
 const soft = {
+  // on the outside of the first corner, of the seventh and of the seventeenth, and in the bend before the seventh.
+  miami: (s, side) =>
+    (side < 0 ? [[392, 520], [1490, 1610], [4900, 4960]] : [[1465, 1735]]).some(([from, to]) => s >= from && s < to),
   // at the end of each straight. everywhere else photographs show bare steel.
   austin: (s, side) =>
     (side < 0 ? [[1560, 1652], [4900, 4960]] : [[604, 724], [2560, 2690], [3776, 3868], [4286, 4372], [5036, 5114], [5336, 5426]])
@@ -635,7 +640,7 @@ const open = { interlagos: (s, left) => (left && s > 330 && s < 3990) || (s > 19
 
 // how the fence and the walls of a street circuit look: the colour of the posts, how many metres from one to the next,
 // how long a block of the tyres has one colour, and how much rubber and dirt the concrete wears.
-const fences = { montreal: { post: 0xa7afb2, arm: 0x9da6aa, every: 2, block: 2, wall: 0xc6c5bf, wear: 0.35 } };
+const fences = { montreal: { post: 0xa7afb2, arm: 0x9da6aa, every: 2, block: 2, wall: 0xc6c5bf, wear: 0.35 }, miami: { post: 0xa9aca6, arm: 0xa2a59f, every: 2, block: 6, wall: 0xd0cec6, wear: 0.4 } };
 const plain = { post: 0x47505a, arm: 0x404b58, every: 3, block: 6, wall: 0xb7b6b0, wear: 1 };
 
 export async function barriers(ctx) {

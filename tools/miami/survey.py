@@ -7,7 +7,9 @@
 The picture from the air of November 2025 at 0.3 m and the one of January 2023 (USDA NAIP), laser points and
 ground heights of the flight of 2024 (USGS 3DEP). All of these are in the public domain. A radar picture of the Saturday
 of the race of 2023 (Umbra Open Data, CC BY 4.0) shows the walls and stands that go away again. The outline of the lap
-(bacinger/f1-circuits, MIT) gives only the route. Everything lands in UTM zone 17 north, metres."""
+(bacinger/f1-circuits, MIT) gives only the route. For the land to the horizon: heights at 10 m (USGS 3DEP), the surface
+with its trees and houses at 30 m (Copernicus DEM) and the colours at 10 m (ESA WorldCover, Sentinel-2, CC BY 4.0).
+Everything lands in UTM zone 17 north, metres."""
 
 import os
 import sys
@@ -39,6 +41,11 @@ RADAR = (
     "/vsicurl/https://umbra-open-data-catalog.s3.amazonaws.com/sar-data/tasks/ad%20hoc/Miami,%20FL/F1/10a551c1-c9b7-4d72-b9c0-6054093534b7/"
     "2023-05-06-15-28-01_UMBRA-04/2023-05-06-15-28-01_UMBRA-04_GEC.tif"
 )
+WIDE = (567400, 2862600, 585000, 2880200)
+# the circuit lies five kilometres south of a line between two files of a degree.
+COUNTRY = ["/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/%s/USGS_13_%s.tif" % (n, n) for n in ("n26w081", "n27w081")]
+SURFACE = ["/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/%s/%s.tif" % (n, n) for n in ("Copernicus_DSM_COG_10_N25_00_W081_00_DEM", "Copernicus_DSM_COG_10_N26_00_W081_00_DEM")]
+SENTINEL = ["/vsicurl/https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/%s/ESA_WorldCover_10m_2021_v200_%sW081_S2RGBNIR.tif" % n for n in (("N25", "N25"), ("N26", "N26"))]
 OUTLINE = "https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/us-2022.geojson"
 
 
@@ -78,6 +85,22 @@ def radar(target):
         out.write(picture, 1)
 
 
+def country(target, urls, pixel=10):
+    """the wide land on the grid of the zone, from the files of two degrees."""
+    if target.exists():
+        return
+    west, south, east, north = WIDE
+    grid = dict(crs=ZONE, transform=from_origin(west, north, pixel, pixel), width=(east - west) // pixel, height=(north - south) // pixel)
+    out = None
+    for url in urls:
+        with rasterio.open(url) as src, WarpedVRT(src, resampling=Resampling.cubic, nodata=-9999 if src.nodata is None else src.nodata, **grid) as part:
+            data = np.where(part.read_masks() > 0, part.read(), np.nan).astype("f4")
+        out = data if out is None else np.where(np.isnan(out), data, out)
+    with rasterio.open(target, "w", driver="GTiff", dtype="float32", count=len(out), compress="deflate", **grid) as file:
+        file.write(out)
+    print(target.name, out.shape, "without a number", float(np.isnan(out).mean()), flush=True)
+
+
 def points(name):
     """the points of one file that lie near the circuit: metres from the corner of NEAR, class and intensity."""
     las = laspy.read(ROOT / f"{name}.laz")
@@ -97,7 +120,8 @@ if __name__ == "__main__":
     jobs += [lambda: window(ROOT / "air-2023.tif", NAIP % (2023, 2023, "20230111_20230530"), NEAR)]
     jobs += [lambda: window(ROOT / "ground-2024.tif", STAGED, NEAR)]
     jobs += [lambda: radar(ROOT / "radar-2023.tif")]
-    list(ThreadPoolExecutor(5).map(lambda job: job(), jobs))
+    jobs += [lambda n=n, u=u: country(ROOT / f"{n}.tif", u) for n, u in (("wide-ground", COUNTRY), ("wide-tops", SURFACE), ("satellite", SENTINEL))]
+    list(ThreadPoolExecutor(8).map(lambda job: job(), jobs))
     for name in TILES:
         tile(name)
     if not (ROOT / "points-2024.npz").exists():
