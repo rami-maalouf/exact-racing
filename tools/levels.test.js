@@ -39,7 +39,7 @@ test("the page and the simulation mean the same rivals, and each level is quicke
     return first.finish ? (2 * track.length) / first.finish : first.s / state.time;
   });
   for (let i = 1; i < speeds.length; i++) expect(speeds[i]).toBeGreaterThan(speeds[i - 1]);
-  // rivals that nobody has chosen, or that an old page knew, drive as they always did.
+  // rivals that nobody has chosen, or that the page does not know, are the usual ones.
   for (const other of [undefined, "nightmare"]) {
     const { state } = race(other);
     expect([state.rivals, state.time]).toEqual([usualLevel, races[usualLevel].state.time]);

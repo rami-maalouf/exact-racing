@@ -52,6 +52,8 @@ fn drive(model: Model, run: u32) -> (bool, bool, f32) {
         formula: model == Model::Formula,
         vehicle: model.id().to_owned(),
         grid: "4".into(),
+        // the numbered runs below meet them at one exact moment.
+        rivals: "pro".into(),
         ..Default::default()
     };
     let mut race = Race::grid(&options);

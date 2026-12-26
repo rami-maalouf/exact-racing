@@ -10,6 +10,8 @@ fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
         automatic: true,
         trial,
         grid: "4".into(),
+        // the distances of these tests were measured behind them.
+        rivals: "pro".into(),
         ..Default::default()
     }
 }

@@ -6,8 +6,8 @@ use exact_game::Data;
 #[repr(usize)]
 pub enum Level {
     Rookie,
-    Club,
     #[default]
+    Club,
     Pro,
     Elite,
 }
@@ -323,6 +323,6 @@ mod tests {
             .all(|level| Level::named(level.id()) == level));
         assert!(["", "nightmare"]
             .into_iter()
-            .all(|id| Level::named(id) == Level::Pro));
+            .all(|id| Level::named(id) == Level::Club));
     }
 }

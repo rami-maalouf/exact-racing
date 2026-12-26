@@ -64,8 +64,8 @@ In the [garage](docs/garage.jpg), use the row of track maps or the left and righ
 | Rivals | How they drive | Time behind the reference driver |
 | --- | --- | ---: |
 | **Rookie** | They brake early, use part of the road and make mistakes | 19 to 23% |
-| **Club** | Quicker in the bends, with half as many mistakes | 8 to 12% |
-| **Pro** | The usual choice. They drive the whole racing line without mistakes | 2 to 6% |
+| **Club** | The usual choice. Quicker in the bends, with half as many mistakes | 8 to 12% |
+| **Pro** | They drive the whole racing line without mistakes | 2 to 6% |
 | **Elite** | The first of them drives as fast as the reference driver in [Telemetry](docs/telemetry.md) | 0 to 2% |
 
 No level gives the rivals more power, more grip or a push when they fall behind. The [notes on the rivals](docs/rivals.md) show how we measured them. After a win the finish screen offers the next level, and after a place in the last quarter an easier one.

@@ -1,6 +1,6 @@
 # The rivals in Exact Racing
 
-Before a race you choose Rookie, Club, Pro or Elite rivals. The choice changes the drivers. It does not change their cars. A rival has the same engine, tyres, brakes and weight as you, and can only steer, accelerate and brake. No level speeds the rivals up when they fall behind, and none slows them down when they lead.
+Before a race you choose Rookie, Club, Pro or Elite rivals. Club is chosen on your first visit, and the garage keeps your choice for the next one. The choice changes the drivers. It does not change their cars. A rival has the same engine, tyres, brakes and weight as you, and can only steer, accelerate and brake. No level speeds the rivals up when they fall behind, and none slows them down when they lead.
 
 A slower car would be the simple way to make an easy level. Then you would pass everybody on the straights, and you would learn nothing about the bends. Here a Rookie accelerates out of a bend with a full throttle, as you do. You catch them where good drivers are quicker: on the brakes, in the bend and at its exit.
 
