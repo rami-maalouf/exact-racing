@@ -14,3 +14,6 @@ export async function surveyed(key) {
   if (!track.points) Object.assign(track, stations(file));
   return track;
 }
+
+// the shorter way along the lap from one point to another. a car that is lapped is near, whatever its distance says.
+export const gap = (track, from, to) => ((to - from + 1.5 * track.length) % track.length) - 0.5 * track.length;

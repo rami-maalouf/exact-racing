@@ -79,6 +79,10 @@ async function race(context, car, reference) {
 
   try {
     if (webglOnly) await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined }));
+    // this driver sees no other car, so it cannot find a way through a full grid.
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("exact-racing:setup")) localStorage.setItem("exact-racing:setup", '{"drivers":4}');
+    });
     await page.goto(url);
     await garage();
     if (webglOnly) assert.equal(await page.locator("[data-gpu-refusal]").count(), 1);
@@ -93,7 +97,7 @@ async function race(context, car, reference) {
     assert.equal(grid.circuit, track.key);
     assert.equal(grid.formula, car === "formula");
     assert.equal(grid.model, car);
-    assert.equal(grid.cars.length, trial ? 1 : 20);
+    assert.equal(grid.cars.length, trial ? 1 : 4);
     assert.equal(grid.trial, trial);
     if (!trial) assert.equal(grid.rivals, rivals.id);
     assert.equal(grid.auto, false);
@@ -218,7 +222,8 @@ async function race(context, car, reference) {
     assert.equal(await page.locator("#finish tbody tr").count(), 2);
     assert.equal(
       await page.textContent("#finish p"),
-      reference && !quicker ? "Personal best   " + reference.time : "New personal best",
+      (trial || state.place === 4 ? "" : 4 - state.place + (state.place === 3 ? " place" : " places") + " gained   /   ") +
+      (reference && !quicker ? "Personal best   " + reference.time : "New personal best"),
     );
     const time = await page.textContent("#finish .final-time");
     const best = reference && !quicker ? reference.time : time;

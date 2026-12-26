@@ -2,7 +2,7 @@
 // each drawn car.
 import { vehicleId } from "../models.js";
 import { kerbTeeth } from "../relief.js";
-import { position } from "../track.js";
+import { gap, position } from "../track.js";
 import { around } from "./around.js";
 import { models, own, rivals, size, tyres, views } from "./row.js";
 
@@ -78,7 +78,7 @@ export function score() {
       row[own.rotorR] = loud * Math.sqrt(0.5 + turn);
     }
     // the ear hears the nearest cars. a car keeps its voice until another one is clearly nearer.
-    const away = (i) => Math.abs(state.cars[i].s - c.s) - (heard.includes(i) ? 8 : 0);
+    const away = (i) => Math.abs(gap(track, c.s, state.cars[i].s)) - (heard.includes(i) ? 8 : 0);
     const near = state.cars.map((_, i) => i).slice(1).sort((a, b) => away(a) - away(b)).slice(0, rivals.length);
     const fresh = near.filter((i) => !heard.includes(i));
     heard.forEach((i, voice) => {

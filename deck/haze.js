@@ -1,7 +1,7 @@
 // hot air bends the light: behind the pipes of a car, and over the far road on a hot day. there the last pass of
 // the picture runs once more, and looks a little beside the pixel.
 import * as T from "./three.js";
-import { position } from "./track.js";
+import { gap, position } from "./track.js";
 import { wind } from "./wind.js";
 
 // the four nearest cars and the road.
@@ -19,7 +19,7 @@ const seen = new T.Vector3();
 function heat(state, track) {
   for (const place of places) place.power = 0;
   if (state.phase === "menu" || calm.matches) return;
-  const ahead = ({ s }) => Math.abs(s - state.cars[0].s);
+  const ahead = ({ s }) => Math.abs(gap(track, state.cars[0].s, s));
   const cars = state.cars.length < most ? state.cars : state.cars.toSorted((a, b) => ahead(a) - ahead(b)).slice(0, most - 1);
   cars.forEach((c, i) => {
     // pipes that end at the side blow under the car.

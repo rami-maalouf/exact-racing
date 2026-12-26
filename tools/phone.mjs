@@ -116,8 +116,6 @@ async function duel() {
     await command(direction);
     await phone.waitForFunction(text => document.querySelector("#selection").textContent === text, label);
   };
-  await choose("up", "Start further ahead. Now last");
-  await choose("select", "Start further ahead. Now P19");
   await choose("up", "Time trial");
   await choose("right", "Multiplayer");
   await choose("select", "Quick race");
@@ -252,7 +250,7 @@ try {
   await command("select");
   await wait(() => document.querySelector('[data-action="trial"]').getAttribute("aria-pressed") === "true");
   await command("down");
-  await phone.waitForFunction(() => document.querySelector("#selection").textContent === "Start time trial");
+  await phone.waitForFunction(() => document.querySelector("#selection").textContent === "Start time trial 2 laps");
   await command("select");
   await phone.waitForSelector("#drive");
   await layout("road");
