@@ -158,6 +158,19 @@ ground, the walls and the buildings, and took the trees, roofs and shade out of
 the picture of the ground.
 https://www.usgs.gov/3d-elevation-program
 https://naip-usdaonline.hub.arcgis.com/
+
+Monza: the aerial picture of 2024 (Ortofoto AGEA 2024, © AGEA, Agenzia per le
+Erogazioni in Agricoltura) and the 1 m laser survey of 2009 and 2010 (Piano
+Straordinario di Telerilevamento, © Ministero dell'Ambiente e della Sicurezza
+Energetica). Both are used under CC BY 4.0. We traced the white lines, kerbs,
+gravel and barriers in the picture, took height, slope and crossfall of the
+road from the laser cells, carried them across below the old banking, smoothed
+them and scaled the lap to its official length. The first line for the search
+of the road comes from the F1 Circuits above. The country to the horizon comes
+from the Copernicus WorldDEM-30 and the ESA WorldCover picture named above.
+https://geodati.gov.it/
+https://gn.mase.gov.it/portale/distribuzione-dati-pst
+https://creativecommons.org/licenses/by/4.0/
 https://geographic.texas.gov/
 
 The trees of the circuits are grown by a script and drawn in Blender. Their

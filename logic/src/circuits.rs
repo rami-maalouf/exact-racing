@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, SILVERSTONE, SPA, SPIELBERG, SUZUKA, VEGAS};
+use crate::track::{AUSTIN, INTERLAGOS, MONACO, MONTREAL, MONZA, SILVERSTONE, SPA, SPIELBERG, SUZUKA, VEGAS};
 use crate::vehicle::Spec;
 
 fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
@@ -26,6 +26,7 @@ fn measured_laps_close_at_the_control_line() {
         (&INTERLAGOS, [1236., 1943., 1130.]),
         (&AUSTIN, [1658., 2263., 1592.]),
         (&MONTREAL, [1092., 1396., 1873.]),
+        (&MONZA, [1909., 1823., 2061.]),
     ] {
         for (i, length) in lengths.into_iter().cycle().take(6).enumerate() {
             let start = if i == 0 { 0. } else { track.split(i - 1) };
@@ -44,6 +45,8 @@ fn measured_laps_close_at_the_control_line() {
         // the road is 25 m wide around the inside of turn one, so its barrier stands close to the centre of the bend.
         (&AUSTIN, 5513., 296., 30.9, 0.09, 0.13),
         (&MONTREAL, 4361., 0., 5.2, 0.09, 0.19),
+        // turn one is 14 m wide too.
+        (&MONZA, 5793., 309., 12.6, 0.09, 0.17),
     ] {
         assert_eq!((c.length(), c.start), (distance, start));
         let (mut low, mut high) = (f32::MAX, f32::MIN);
@@ -112,6 +115,7 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
         (&AUSTIN, 440., 440.),
         // the road bends to the right soon after the stripe.
         (&MONTREAL, 30., 30.),
+        (&MONZA, 440., 280.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
@@ -176,6 +180,7 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
         (&INTERLAGOS, 80., 65.),
         (&AUSTIN, 80., 65.),
         (&MONTREAL, 80., 65.),
+        (&MONZA, 80., 65.),
     ] {
         for formula in [true, false] {
             for trial in [true, false] {
@@ -192,8 +197,8 @@ fn both_cars_complete_each_session_with_six_correct_splits() {
                         if c.finish > 0. {
                             continue;
                         }
-                        // the line itself crosses the wide hairpin of austin at 0.68.
-                        let across = if track.key == "austin" { 0.72 } else { 0.6 };
+                        // the line itself crosses the wide hairpin of austin at 0.68, and the first chicane of monza at 0.62.
+                        let across = if ["austin", "monza"].contains(&track.key.as_str()) { 0.72 } else { 0.6 };
                         assert!(
                             c.offset.abs() <= c.road().half
                                 && c.relative.abs() < across
@@ -240,6 +245,7 @@ fn recovery_and_restarts_do_not_mix_venues_or_paths() {
         (&INTERLAGOS, 10.),
         (&AUSTIN, 10.),
         (&MONTREAL, 10.),
+        (&MONZA, 10.),
     ] {
         let mut o = grand_prix(&track.key, true, true);
         let mut race = Race::grid(&o);
