@@ -304,11 +304,22 @@ impl Game for ExactRacing {
             .stick("steer", Stick::pad(Pad::Left))
             .stick("pedals", Stick::pad(Pad::Triggers))
     }
+    // the page draws the race with webgl and covers the picture of the engine. so that one is as plain as it can be: one
+    // sample for a pixel, and no haze, glow or tone curve, each of which would be a pass and a shader of its own.
+    fn quality(_: &Options) -> Quality {
+        Quality::Low
+    }
     fn setup(w: &mut World, o: &Options) {
         let race = Race::grid(o);
         w.publish("frame", race.publish(o));
         w.publish("phase", race.phase(o));
         w.insert_resource(race);
+        w.insert_resource(Environment {
+            tone_mapping: ToneMapping::None,
+            fog: None,
+            bloom: None,
+            ..Environment::default()
+        });
         w.spawn_named("camera", (Transform::at(0., 3., 5.), Camera::default()));
     }
     fn tick(w: &mut World, input: &Input, o: &Options) {

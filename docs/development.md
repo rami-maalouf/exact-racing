@@ -45,7 +45,7 @@ The browser checks use the SDK's Playwright Chromium installation by default. Se
 
 The [SDK baseline](../pins.json) covers the garage and save checks in [proof.mjs](../proof.mjs) on Linux and web in development and release builds. The proof includes the local Three.js bundle and the racing physics and verifies a rendered frame on web.
 
-The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](../deck/solo.js) runs the same Rust game from [the grid module](../grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
+The track, cars and HUD use WebGL 2, and they cover the picture that Exact draws of its own world with WebGPU. So the game asks for a plain one, and [the page](../deck/unseen.js) lets the engine build a shader only when it draws with it. A new player would wait two seconds for all of them. When a browser cannot start the Exact WebGPU world, [the local driver](../deck/solo.js) runs the same Rust game from [the grid module](../grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
 ## Personal development sync
 
