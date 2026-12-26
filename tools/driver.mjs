@@ -25,6 +25,14 @@ const webglOnly = process.env.WEBGL_ONLY === "1";
 const intervals =
   trial ? [24, 31, 43, 32, 36, 26, 29] : paced ? [100, 124, 94, 107, 127, 85, 120, 140, 114] : [17];
 
+// a person gives way to a car that is a little ahead, and brakes early for a slower one in the same lane.
+const blocked = ([me, ...others]) =>
+  others.some((car) => {
+    const ahead = car.s - me.s,
+      closing = Math.max(0, me.speed - car.speed);
+    return ahead > 0 && Math.abs(car.offset - me.offset) < 3 && ahead - 5 < 2 + closing * 0.6 + (closing * closing) / 12;
+  });
+
 async function race(context, car, reference) {
   const page = await context.newPage();
   // vary pace in both directions to cover the live gap and the slower retry.
@@ -78,7 +86,7 @@ async function race(context, car, reference) {
 
   try {
     if (webglOnly) await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined }));
-    // this driver sees no other car, so it cannot find a way through a full grid.
+    // this driver only brakes for the car in front, so it cannot find a way through a full grid.
     await page.addInitScript(() => {
       if (!localStorage.getItem("exact-racing:setup")) localStorage.setItem("exact-racing:setup", '{"drivers":4}');
     });
@@ -167,7 +175,8 @@ async function race(context, car, reference) {
         if (player.throttle > 0.1 && player.throttle < 0.9) powerExits++;
       }
 
-      const [x, y] = decide(player, state.guide);
+      const [x, wish] = decide(player, state.guide);
+      const y = blocked(state.cars) ? -1 : wish;
       if (pad) {
         await gamepad(x, y);
       } else {
