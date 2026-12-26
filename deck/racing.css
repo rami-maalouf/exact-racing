@@ -447,14 +447,15 @@ body {
   padding: 0 6px;
   font: 700 11px/18px Archivo, sans-serif;
   letter-spacing: 0.05em;
+  color: #15130a00;
+  background: #ffc24700;
+  text-shadow: none;
+  transition: 0.18s;
+}
+/* the colours fade and not the lamp as a whole. for that a new browser would stop the picture at the first one. */
+.lamps .on {
   color: #15130a;
   background: #ffc247;
-  text-shadow: none;
-  opacity: 0;
-  transition: opacity 0.18s;
-}
-.lamps .on {
-  opacity: 1;
   transition: none;
 }
 #live {
