@@ -144,6 +144,18 @@ body {
 #garage .setup {
   cursor: grab;
 }
+/* the browser prepares the blur behind a menu when it first draws one, and the picture stops for up to 80 ms. this small
+corner does that in the garage, so that the first pause does not stop a race. */
+#garage::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  backdrop-filter: blur(9px);
+}
 #garage:active,
 #garage:active .setup {
   cursor: grabbing;
