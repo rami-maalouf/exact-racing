@@ -138,7 +138,10 @@ function apart(trees, track, ground) {
 
 export async function build(ctx, [land, forest, bodies]) {
   const { scene, track, turn } = ctx;
-  land.trees = apart(mown(thinned(land.trees), track), track, land.ground);
+  const few = thinned(land.trees);
+  await turn();
+  land.trees = apart(mown(few, track), track, land.ground);
+  await turn();
   // at the end of the summer the oaks and hornbeams of the park are a deep green.
   Object.assign(ctx, { land, forest, signs, coat: painting(track), leaves: [0.8, 0.84, 1.7] });
   const people = audience(ctx, bodies);
@@ -154,7 +157,8 @@ export async function build(ctx, [land, forest, bodies]) {
     await turn();
     marshalPosts(ctx, ground, posts);
     const full = new Set();
-    for (const [x, , z, tall, kind] of land.trees) {
+    for (const [i, [x, , z, tall, kind]] of land.trees.entries()) {
+      if (i % 4000 === 0) await turn();
       const reach = Math.floor(kind) === 10 ? 0.35 * tall : 0.7;
       for (let u = Math.floor(x - reach); u <= x + reach; u++) for (let v = Math.floor(z - reach); v <= z + reach; v++) full.add(u * 65536 + v);
     }
