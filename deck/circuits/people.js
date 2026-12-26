@@ -45,6 +45,11 @@ const TOPS = {
     0xf0eee8, 0xe4e2dc, 0xc22026, 0xb5232b, 0xd8dade, 0x1c1c20, 0x25304f, 0xf28a1c, 0x7a8a96, 0x3f6fa8, 0x1f5c54,
     0xe8d9a8,
   ],
+  // a crowd in red, with white shirts and dark ones between.
+  monza: [
+    0xc8161d, 0xb5121b, 0xd8232a, 0xa81018, 0xc22026, 0xdb2b30, 0xf0eee8, 0xe4e2dc, 0x1c1c20, 0x25304f, 0xf2cf1d,
+    0x8f979c,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.
@@ -80,7 +85,8 @@ export function audience({ random, track, built }, set) {
   }
 
   // friends on the grass. they come in groups, with ways between them, and fewer come to the ends and to the top.
-  function slope([from, to, side, inner, outer], ground, wood) {
+  // they need ground that lies this far above the road.
+  function slope([from, to, side, inner, outer, least = 0.4], ground, wood) {
     const places = [];
     for (let s = from; s < to; s += 2.4)
       for (let k = inner; k < outer; k += 2.2) {
@@ -95,7 +101,7 @@ export function audience({ random, track, built }, set) {
           const wall = side < 0 ? p.left.wall : p.right.wall;
           const { x, z } = local(p, side * (wall + k + (i % 3 === 2 ? 0.8 : 0) + loose(0.3)));
           const foot = ground(x, z);
-          if (built(x, z) || wood(x, z) || foot < p.y + 0.4) continue;
+          if (built(x, z) || wood(x, z) || foot < p.y + least) continue;
           const facing = p.h - (side * Math.PI) / 2 + loose(random() < 0.2 ? 1.4 : 0.35);
           const kinds = random() < 0.05 ? set.fans : sits ? sit : stand;
           // they sit on the ground and not on a chair, so their feet go down into the grass.

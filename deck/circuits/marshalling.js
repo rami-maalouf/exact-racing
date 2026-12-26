@@ -37,6 +37,9 @@ export const panels = {
   montreal: [
     -4, -401, -605, 822, -1047, 1193, -1410, -1651, -1922, 2155, 2553, -2844, 3219, -3754, 4026,
   ],
+  monza: [
+    -2, -422, -784, 1088, -1350, -1582, 1964, -2372, -2818, 3054, 3430, -3540, 3796, 4426, -4972, -5346, -5498,
+  ],
 };
 
 // what the race directors ask for before a blind place: a panel repeats the yellow of the next one, as places in the

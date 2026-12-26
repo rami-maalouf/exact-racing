@@ -39,6 +39,7 @@ skies = {
     "interlagos": dict(photo="kloofendal_38d_partly_cloudy", white=(1.0, 1.02, 0.98), blue=(-0.05, 0.13, 0.45), bright=1.5, air=(1.0, 1.03, 1.1), fill=(0.22, 0.27, 0.37), ground=(0.12, 0.125, 0.08)),
     "austin": dict(photo="rustig_koppie", white=(1.0, 1.05, 0.95), blue=(0.0, 0.05, 0.08), bright=7, air=(1.7, 1.2, 0.88), fill=(0.2, 0.25, 0.36), ground=(0.16, 0.145, 0.09)),
     "montreal": dict(photo="autumn_field", white=(1.0, 1.0, 1.0), blue=(0.0, 0.0, 0.08), bright=2.9, air=(1.4, 0.97, 0.85), fill=(0.215, 0.265, 0.37), ground=(0.1, 0.12, 0.07)),
+    "monza": dict(photo="kloofendal_43d_clear", flip=True, white=(1.0, 1.0, 1.0), blue=(-0.05, 0.1, 0.42), bright=1.2, air=(1.3, 1.33, 1.36), fill=(0.22, 0.27, 0.37), ground=(0.1, 0.12, 0.06)),
 }
 PICTURE, EDGE, RANGE = 2048, 0.49, 5  # pixels, where the horizon lies, and the brightest ratio
 LOW, HIGH = 0.5, 6.5  # below this height the photographs hold no sky, only a smear

@@ -160,6 +160,24 @@ https://www.usgs.gov/3d-elevation-program
 https://naip-usdaonline.hub.arcgis.com/
 https://geographic.texas.gov/
 
+Monza: the aerial picture of 2024 (Ortofoto AGEA 2024, © AGEA, Agenzia per le
+Erogazioni in Agricoltura) and the 1 m laser survey of 2009 and 2010 (Piano
+Straordinario di Telerilevamento, © Ministero dell'Ambiente e della Sicurezza
+Energetica). Both are used under CC BY 4.0. We traced the white lines, kerbs,
+gravel and barriers in the picture, took height, slope and crossfall of the
+road from the laser cells, carried them across below the old banking, smoothed
+them and scaled the lap to its official length. The first line for the search
+of the road comes from the F1 Circuits above. From the same picture and the same
+survey we made the ground with its colours, the trees with their places and
+heights, the old banking, the colour of the road, and the places and sizes of
+the stands and buildings; trees, roofs, cars and shade are taken out of the
+pictures. The country to the horizon and the mountains behind it come from the
+Copernicus WorldDEM-30, and its colours from the ESA WorldCover picture, both
+named above.
+https://geodati.gov.it/
+https://gn.mase.gov.it/portale/distribuzione-dati-pst
+https://creativecommons.org/licenses/by/4.0/
+
 The trees of the circuits are grown by a script and drawn in Blender. Their
 bark comes from the pine bark in coast/credits.txt, which also names the other
 materials. The skies are named in sky/credits.txt.

@@ -37,17 +37,19 @@ const runs = {
   interlagos: [180, 270],
   austin: [440, 510],
   montreal: [30, 30],
+  monza: [440, 530],
 };
 function checkWarnings(t) {
   const sites = panels[t.key];
-  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29, austin: 20, montreal: 15 }[t.key] ?? 16);
+  assert.equal(sites.length, { spa: 21, vegas: 21, monaco: 19, silverstone: 17, suzuka: 29, austin: 20, montreal: 15, monza: 17 }[t.key] ?? 16);
   const lamps = new Float32Array(sites.length);
   for (let i = 0; i < sites.length; i++) {
     const s = Math.abs(sites[i]);
     assert.ok(s < t.length && (i === 0 || s > Math.abs(sites[i - 1])));
   }
   const stop = (s) => Object.freeze({ s, h: t.at(s).h, speed: 0, impact: 0, finish: 0 });
-  const first = stop(t.length + 3);
+  // just after the control line, and before the first panel, which hangs at 2 m in monza.
+  const first = stop(t.length + Math.min(3, Math.abs(sites[0]) / 2));
   const next = stop(Math.abs(sites[0]) + 10);
   const race = Object.freeze({ phase: "racing", time: 70, cars: [first] });
   advisories(t, { ...race, phase: "grid" }, lamps);

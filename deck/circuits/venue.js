@@ -13,6 +13,7 @@ const places = {
   interlagos: () => import("./interlagos/scenery.js"),
   austin: () => import("./austin/scenery.js"),
   montreal: () => import("./montreal/scenery.js"),
+  monza: () => import("./monza/scenery.js"),
 };
 const countryside = () => import("./countryside.js");
 

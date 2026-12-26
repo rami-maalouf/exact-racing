@@ -342,6 +342,7 @@ mod tests {
             &crate::track::INTERLAGOS,
             &crate::track::AUSTIN,
             &crate::track::MONTREAL,
+            &crate::track::MONZA,
         ] {
             for spec in [Spec::GT, Spec::FORMULA] {
                 let s = track.length() - 2. * spec.half_length + 0.09;
