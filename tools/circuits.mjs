@@ -37,7 +37,7 @@ const runs = {
   interlagos: [180, 270],
   austin: [440, 510],
   montreal: [30, 30],
-  monza: [440, 280],
+  monza: [440, 530],
 };
 function checkWarnings(t) {
   const sites = panels[t.key];
@@ -48,7 +48,8 @@ function checkWarnings(t) {
     assert.ok(s < t.length && (i === 0 || s > Math.abs(sites[i - 1])));
   }
   const stop = (s) => Object.freeze({ s, h: t.at(s).h, speed: 0, impact: 0, finish: 0 });
-  const first = stop(t.length + 3);
+  // just after the control line, and before the first panel, which hangs at 2 m in monza.
+  const first = stop(t.length + Math.min(3, Math.abs(sites[0]) / 2));
   const next = stop(Math.abs(sites[0]) + 10);
   const race = Object.freeze({ phase: "racing", time: 70, cars: [first] });
   advisories(t, { ...race, phase: "grid" }, lamps);
