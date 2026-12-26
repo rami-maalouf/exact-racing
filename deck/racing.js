@@ -870,15 +870,19 @@ function follow() {
   }
   steps.shift()?.();
 }
-// the same on the grid, where the lights leave time to begin again with the right car and the right rivals.
-let wrong = 0;
+// the same on the grid, where the lights leave time to begin again with the right car and the right rivals. two tries are
+// enough: a car that the world does not know must not hold up the race.
+let wrong = 0,
+  tries = 0;
 function agree() {
   const { rivals } = options.setup;
-  if (state.phase !== "grid" || state.paused || (state.model === options.model && state.rivals === rivals)) wrong = 0;
-  else if (++wrong === 20) {
+  if (state.phase !== "grid" || (state.model === options.model && state.rivals === rivals)) wrong = tries = 0;
+  else if (!state.paused && tries < 2 && ++wrong === 20) {
+    wrong = -40;
+    tries++;
     steps = [say("selected-car", ""), say("selected-rivals", ""), ...rest(6)];
     steps.push(say("selected-car", options.model), say("selected-rivals", rivals), () => send("restart"));
-  } else if (wrong > 90) wrong = 0;
+  }
   steps.shift()?.();
 }
 function release() {

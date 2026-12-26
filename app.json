@@ -39,6 +39,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/session.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/timing.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/setup.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/near.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/shutter.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/live.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/telemetry.js"}},
