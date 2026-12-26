@@ -104,7 +104,6 @@ async function layout(name) {
   }
 }
 
-const rivals = () => /^(Rookie|Club|Pro|Elite)$/.test(document.querySelector("#selection").textContent);
 async function duel() {
   await game.keyboard.press("Escape");
   await game.waitForSelector("#pause");
@@ -117,9 +116,6 @@ async function duel() {
     await command(direction);
     await phone.waitForFunction(text => document.querySelector("#selection").textContent === text, label);
   };
-  // the rivals stand between the start and the sessions.
-  await command("up");
-  await phone.waitForFunction(rivals);
   await choose("up", "Time trial");
   await choose("right", "Multiplayer");
   await choose("select", "Quick race");
@@ -244,13 +240,13 @@ try {
   await phone.waitForSelector("#menu");
   await localPad(0, 0);
   await wait(() => document.querySelector("#pad-name").textContent === "PlayStation connected");
-  await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = true);
-  await phone.waitForFunction(rivals);
-  await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = false);
-  await game.waitForTimeout(100);
-  await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = true);
-  await phone.waitForFunction(() => document.querySelector("#selection").textContent === "Time trial");
-  await game.evaluate(() => navigator.getGamepads()[0].buttons[12].pressed = false);
+  // up goes to the rivals and then to the sessions, each time to the choice that is on.
+  for (const [button, label] of [[12, "Pro"], [12, "Race"], [15, "Time trial"]]) {
+    await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = true, button);
+    await phone.waitForFunction(text => document.querySelector("#selection").textContent === text, label);
+    await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = false, button);
+    await game.waitForTimeout(100);
+  }
   await command("select");
   await wait(() => document.querySelector('[data-action="trial"]').getAttribute("aria-pressed") === "true");
   await command("down");

@@ -37,7 +37,11 @@ function move(current, buttons, direction) {
   const column = row => row.entries.some(entry => entry.left < from.right && from.left < entry.right);
   const next = ahead.find(column) || ahead[0] || rows.at(direction === "up" ? -1 : 0);
   const distance = entry => Math.abs(entry.x - from.x);
-  return next.entries.sort((a, b) => distance(a) - distance(b))[0].button;
+  const nearest = next.entries.sort((a, b) => distance(a) - distance(b))[0].button;
+  // come into a switch at the choice that is on, so that one press of select never changes it.
+  const group = nearest.closest(".switch");
+  if (!group || group.contains(current)) return nearest;
+  return buttons.find(button => group.contains(button) && button.getAttribute("aria-pressed") === "true") || nearest;
 }
 
 export function navigation(root) {
