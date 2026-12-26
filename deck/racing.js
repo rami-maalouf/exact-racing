@@ -8,7 +8,7 @@ import { framing, reach, room } from "./framing.js";
 import { selector, shelf, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
 import { recorder, playback } from "./recording.js";
-import { raceBook, bestRun, recordKey, savedTime } from "./runs.js";
+import { raceBook, bestRun, recordKey, sameEvent, savedTime } from "./runs.js";
 import { driverBook, profile } from "./sync.js";
 import { accountPanel } from "./account.js";
 import { multiplayer, colors } from "./multiplayer.js";
@@ -18,13 +18,15 @@ import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
 import { fewest, most, markOf, placeOn, standing } from "./lineup.js";
+import { neighbours, order } from "./near.js";
+import { gridCheck } from "./agree.js";
 import { level, levels, nextLevel } from "./levels.js";
 import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
 import { soloGame } from "./solo.js";
 import { raceHistory } from "./history.js";
-import { time, gap, lapTable } from "./timing.js";
+import { time, gap, lapTable, lapTime } from "./timing.js";
 import { driverControls, nextCamera } from "./controls.js";
 import { wheel } from "./touch.js";
 
@@ -101,8 +103,9 @@ root.innerHTML = `
     <div id="position"><div id="place"></div><div id="lap"></div></div>
     <div id="order" aria-label="Running order"></div>
     <div id="gap" hidden><span>Ghost</span><strong></strong><small></small></div>
+    <div id="near" hidden><div><b></b><span></span></div><div><b></b><span></span></div></div>
     <div class="timing">
-      <strong id="clock"></strong><small id="split"></small>
+      <strong id="clock"></strong><small id="split"><span></span><b></b></small>
       <strong id="lights"></strong>
     </div>
     <div class="buttons"><button class="round" data-action="camera" aria-label="Switch camera">${icon("camera")}</button><button class="round" data-action="pause" aria-label="Pause">${icon("pause")}</button></div>
@@ -140,6 +143,7 @@ root.innerHTML = `
       <span class="margin" hidden></span>
       <div id="classification" class="roster"></div>
       <div class="lap-table"></div>
+      <div class="field" hidden></div>
       <p></p>
       <div class="save-state" role="status"></div>
       ${action("restart", "Race again")}
@@ -258,6 +262,18 @@ function record() {
   const best = bestRun(book.runs, { ...options, circuit: track.key, length: track.length }, false);
   return best && (!saved || best.time < saved) ? best.time : saved;
 }
+// the best time on each circuit with this car, from any place of the grid.
+function circuitTimes() {
+  for (const { key, length, name } of circuits) {
+    const event = { ...options, circuit: key, start: undefined },
+      runs = book.runs.filter((run) => !run.assisted && run.length === length && sameEvent(run, event));
+    const best = Math.min(...runs.map((run) => run.time));
+    const text = runs.length ? time(best) : "",
+      button = '[data-action="venue-' + key + '"]';
+    set(button + " small", text);
+    keep(button).setAttribute("aria-label", name + (text && ", your best time " + text));
+  }
+}
 function selectTrack(next) {
   if (track === next) return;
   track = next;
@@ -286,7 +302,10 @@ function challenge(drive) {
 function startAttempt(s) {
   const session = { capture: recorder(), drive: pinned };
   attempt = session;
-  if (s.auto || pinned) return;
+  if (s.auto) return;
+  // the sectors of the best run on this circuit, or of the chosen ghost.
+  session.best = pinned?.run ?? bestRun(book.runs, { ...s, start: options.start, length: track.length }, false);
+  if (pinned) return;
   const best = bestRun(book.runs, { ...s, start: options.start, length: track.length });
   if (!best) return;
   // keep a single reference throughout both laps, including after a pause.
@@ -354,6 +373,81 @@ function updateGhost(s) {
   set("#gap strong", delta.value);
   set("#gap small", delta.label);
 }
+// the time of the last sector, or of the whole first lap, and how it compares with the best run.
+function updateSplit(s) {
+  const k = s.sectors.length,
+    lap = k === 3,
+    best = attempt?.best;
+  const last = (sectors) => (lap ? lapTime(sectors, 0) : sectors[k - 1]);
+  set(
+    "#split span",
+    k === 0
+      ? best
+        ? "Best   " + time(best.time)
+        : vehicle(vehicleId(s)).short
+      : lap
+        ? "Lap 1   " + time(s.last)
+        : "S" + (((k - 1) % 3) + 1) + "   " + s.sectors[k - 1].toFixed(3),
+  );
+  const change = k && best?.sectors?.length ? gap(last(s.sectors) - last(best.sectors), 3) : undefined;
+  keep("#split b").dataset.gap = change?.label ?? "";
+  set("#split b", change?.value ?? "");
+}
+// the place of the car ahead and of the car behind, and the time to them. four times in a second is enough to read it.
+const near = neighbours();
+let told = { at: 0 };
+const away = ({ seconds, metres }) =>
+  seconds === undefined ? Math.round(Math.abs(metres)) + " m" : Math.abs(seconds).toFixed(Math.abs(seconds) < 10 ? 2 : 1) + " s";
+function updateNear(s) {
+  const show = s.phase === "racing" && !s.trial && !s.online;
+  hide("#near", !show);
+  if (!show) return;
+  const field = order(s.cars),
+    place = field.indexOf(0),
+    cars = field[place - 1] + "," + field[place + 1];
+  if (cars === told.cars && s.time >= told.at && s.time < told.at + 0.25) return;
+  told = { cars, at: s.time };
+  [place - 1, place + 1].forEach((i, row) => {
+    const car = field[i],
+      line = "#near div:nth-child(" + (row + 1) + ")";
+    hide(line, car === undefined);
+    if (car === undefined) return;
+    keep(line).style.setProperty("--team", markOf(car));
+    set(line + " b", "P" + (i + 1));
+    set(line + " span", away(near.to(s, car)));
+  });
+}
+// a place that is gained or lost lights up for a moment.
+let placeLight;
+function lightPlace(s) {
+  if (s.trial || s.phase !== "racing" || previous?.phase !== "racing" || !previous.place || s.place === previous.place) return;
+  const background = s.place < previous.place ? "#83ffbd" : "#ffac87";
+  placeLight?.cancel();
+  placeLight = keep("#place").animate([{ background }, { background, offset: 0.45 }, {}], 1300);
+}
+// the winner, the driver and the cars around the driver at the finish.
+function finishOrder(s, alone) {
+  const node = $("#finish .field");
+  node.hidden = alone;
+  if (alone) return;
+  const field = order(s.cars),
+    place = field.indexOf(0);
+  const rows = [...new Set([0, place - 1, place, place + 1])].filter((i) => field[i] !== undefined);
+  node.replaceChildren(
+    ...rows.map((i) => {
+      const car = field[i],
+        cell = document.createElement("div"),
+        name = document.createElement("b"),
+        lead = document.createElement("span");
+      cell.style.setProperty("--team", markOf(car));
+      cell.classList.toggle("own", !car);
+      name.textContent = "P" + (i + 1);
+      lead.textContent = car ? (i < place ? "−" : "+") + away(near.to(s, car)) : "You";
+      cell.append(name, lead);
+      return cell;
+    }),
+  );
+}
 // the grid of the next race: how many cars, where the driver stands, and the teams in their colours.
 function lineUp() {
   hide("#garage .lineup", options.trial);
@@ -388,6 +482,7 @@ function lineUp() {
 function choices() {
   picker.refresh();
   lineUp();
+  circuitTimes();
   for (const [id, active] of Object.entries({
     formula: options.formula,
     gt: !options.formula,
@@ -460,6 +555,7 @@ function results(s) {
     try {
       localStorage.setItem(recordKey(track.key, options), String(s.time));
     } catch {}
+  finishOrder(s, s.trial || s.online || s.retired);
   const type = vehicle(vehicleId(s)).label;
   set("#finish .eyebrow", type + " / " + track.name);
   const alone = s.trial || s.online;
@@ -624,7 +720,8 @@ function act(id) {
         break;
       }
       give("selected-car", options.model);
-      give("selected-grid", options.grid.cars + "," + options.grid.place);
+      launched = options.grid.cars + "," + options.grid.place;
+      give("selected-grid", launched);
       give("selected-rivals", options.setup.rivals);
       // a ghost can call from the finish line of one circuit straight to the grid of another.
       steps = state.circuit === track.key ? [] : laying(road(track.key));
@@ -745,20 +842,43 @@ const analog = (held) => give("analog", options.setup.packet(held));
 // stands on the chosen circuit before a race can begin. it hears of the car and the rivals too, because the pilots study
 // the road with them. each step waits for the next picture, so that none of them stops.
 const laying = (file) => Array.from({ length: parts }, (_, i) => () => give("road" + (i + 1), text(file, i)));
+// a world that has just started can miss a word, and nobody tells the page: a race would then never start. so the page
+// gives the road again when the world has not moved to it in time.
+const firstWait = 1500;
 let going,
+  patience = Infinity,
+  wait = firstWait,
   steps = [];
+const rest = (frames) => Array.from({ length: frames }, () => () => {});
+const say = (name, value) => {
+  const field = test(name);
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+};
+let launched;
+const agree = gridCheck(say, send);
 function follow() {
-  if (raw) {
-    give("selected-car", options.model);
-    give("selected-rivals", options.setup.rivals);
-  }
+  if (!raw) return;
+  give("selected-car", options.model);
+  give("selected-rivals", options.setup.rivals);
+  const late = !steps.length && performance.now() > patience;
   if (state.circuit === track.key) {
     if (going) steps = [() => test("forget-road").click()];
     going = undefined;
-  } else if (raw && going !== track.key && loaded(track.key)) {
-    const key = (going = track.key);
-    // it looks for the road when it begins again on another circuit.
-    steps = [...laying(road(key)), () => test("venue-" + key).click(), () => test("menu").click()];
+  } else if ((going !== track.key || late) && loaded(track.key)) {
+    const twice = going === track.key,
+      key = (going = track.key);
+    wait = twice ? Math.min(2 * wait, 12000) : firstWait;
+    // it looks for the road when it begins again on another circuit. only a word that differs from the last one arrives,
+    // so the second time everything is forgotten first.
+    steps = [
+      ...(twice ? [() => test("forget-road").click(), ...rest(12)] : []),
+      ...Array.from({ length: parts }, (_, i) => () => say("road" + (i + 1), text(road(key), i))),
+      () => test("venue-" + key).click(),
+      () => test("menu").click(),
+      () => (patience = performance.now() + wait),
+    ];
+    patience = Infinity;
   }
   steps.shift()?.();
 }
@@ -847,6 +967,7 @@ function status(s) {
     ahead(track.key);
     showCircuit(root, track, dots);
   }
+  if (!s.online) near.sample(s);
   const phase = s.paused ? "paused" : s.phase;
   if (s.phase === "menu") {
     // the simulation also speaks when it moves to another circuit, and then a chosen ghost and its car still wait.
@@ -857,7 +978,10 @@ function status(s) {
   } else if (s.online) {
     if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
   } else {
-    if (!attempt || (s.phase === "grid" && previous?.phase !== "grid") || (previous?.auto && !s.auto)) {
+    // a race that begins again with another car or another field needs its own ghost, best time and recording.
+    const line = (r) => [r.model, r.cars.length, r.place].join(),
+      fresh = s.phase === "grid" && (previous?.phase !== "grid" || line(previous) !== line(s));
+    if (!attempt || fresh || (previous?.auto && !s.auto)) {
       startAttempt(s);
     }
     attempt.capture.sample(s);
@@ -889,17 +1013,11 @@ function status(s) {
   hide("#takeover", !s.auto);
   hide(".touch", s.auto);
   set("#place", s.trial ? "Solo" : "P" + s.place + " / " + s.cars.length);
-  set("#lap", "Lap " + s.lap + " / 2");
+  set("#lap", s.lap === 2 ? "Final lap" : "Lap 1 / 2");
   set("#clock", time(s.time));
-  const k = s.sectors.length;
-  set(
-    "#split",
-    k === 0
-      ? vehicle(vehicleId(s)).short
-      : k === 3
-        ? "Lap 1   " + time(s.last)
-        : "S" + (((k - 1) % 3) + 1) + "   " + s.sectors[k - 1].toFixed(3),
-  );
+  updateSplit(s);
+  updateNear(s);
+  lightPlace(s);
   // read the same speed envelope as the road panels. this display has no input path.
   const point = s.guide.find(([station]) => station >= c.s + Math.max(4, c.speed * 0.18));
   const showTarget =
@@ -1130,7 +1248,10 @@ function tick(now) {
     if (solo && state.phase !== "finished") solo.advance(dt, held);
     if (!solo && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
     syncState();
-    if (!solo && state.phase === "menu") follow();
+    if (!solo) {
+      if (state.phase === "menu") follow();
+      agree(state, { model: options.model, rivals: options.setup.rivals, grid: launched });
+    }
     if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
   }
   if (wish && needs[wish]()) act(wish);

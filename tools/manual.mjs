@@ -40,11 +40,11 @@ async function drive(car) {
     assert.equal(grid.assisted, false);
   };
   try {
-    // each picture shows one tick, so a busy machine sees the same collision.
-    const go = await patient(page, 1000 / 60);
-    // the check knows where the three rivals of a small grid drive. the other car of the team is the first in the list, then
-    // the one in front, and the third stands ahead on the same side as the driver.
-    await page.addInitScript(() => localStorage.setItem("exact-racing:setup", '{"drivers":4}'));
+    const go = await patient(page);
+    // the driver starts last of four. the third rival is the one ahead in the same lane.
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("exact-racing:setup")) localStorage.setItem("exact-racing:setup", '{"drivers":4}');
+    });
     await page.goto(url);
     await page.waitForSelector("#garage", { timeout: 35000 });
     await started(page);
@@ -63,7 +63,7 @@ async function drive(car) {
         // of the car ahead as soon as there is an angle to it.
         const alongside = state.formula
           ? rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5
-          : rival.s - driver.s < 7.2 && rival.offset < driver.offset - 1.2;
+          : rival.s - driver.s < 5.8 && rival.offset < driver.offset - 1.2;
         if (state.phase !== "racing" || !alongside) return false;
         // the race stands until the key is down.
         window.hold();
@@ -194,7 +194,8 @@ async function drive(car) {
         await page.keyboard.down("w");
         const approach = await wait(5.95);
         assert.equal(await page.isVisible("#target"), visible);
-        assert.ok(approach.guide.some((p) => p[3] > 0.7));
+        // after a standing start the first bend asks this car for less than half of its brake.
+        assert.ok(approach.guide.some((p) => p[3] > 0.3));
         await shot(visible ? "braking" : "no-guide");
         const impact = await page.waitForFunction(
           () => {

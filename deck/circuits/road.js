@@ -3,6 +3,7 @@ import { light } from "../light.js";
 import { ground } from "../surface.js";
 import { panel, weather, wires, zinc } from "../armco.js";
 import { seams } from "../relief.js";
+import { vehicles } from "../models.js";
 import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
@@ -475,14 +476,10 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
   });
 }
 
-// how far from the middle most cars pass this point of the lap. nobody has measured
-// costa aurelia, so its line comes from the bends behind and ahead.
-export function driven(track, i) {
-  const { lines } = track;
-  if (lines.length) return lines.reduce((sum, line) => sum + line[i], 0) / lines.length;
-  const bend = (...ahead) => ahead.reduce((sum, s) => sum + track.at(i * track.step + s).bend, 0) / ahead.length;
-  return 4.75 * Math.tanh(101 * bend(-18, -9, 0, 9, 18) - 75 * bend(34, 54, 70) - 35 * bend(-54));
-}
+// how far from the middle most cars pass this point of the lap. the film cars are guests: the rubber comes from the
+// racing cars, as in the pictures of tools/tarmac.py.
+const racers = vehicles.flatMap(({ city }, i) => (city === null ? [] : i));
+const driven = ({ lines }, i) => racers.reduce((sum, car) => sum + lines[car][i], 0) / racers.length;
 
 // the longitudinal coordinates and crossfalls are shared with the tyre solver.
 export async function asphalt(ctx) {

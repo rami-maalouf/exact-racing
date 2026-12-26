@@ -35,7 +35,7 @@ const labels = {
 export const selector = circuits
   .map(
     (track) =>
-      `<button type="button" data-action="venue-${track.key}" aria-label="${track.name}">${outline(track, true)}${labels[track.key][0]}</button>`,
+      `<button type="button" data-action="venue-${track.key}" aria-label="${track.name}">${outline(track, true)}<span>${labels[track.key][0]}<small></small></span></button>`,
   )
   .join("");
 

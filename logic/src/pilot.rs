@@ -123,7 +123,7 @@ impl Car {
             let gap = self.offset - other.offset;
             let side = gap - 0.55 * (here.offset - line.at(other.s).offset);
             let closing = (v - other.speed).max(0.);
-            if paired.is_some() {
+            if !course.roomy {
                 let extent = if distance < 0. { 15. } else { 34. };
                 let risk = ((extent - distance.abs()) / (extent - 7.)).clamp(0., 1.);
                 traffic = traffic.max(risk);
@@ -229,10 +229,14 @@ impl Car {
                 }
             }
         }
-        if let Some(node) = paired {
-            let pass = node.speed * pace * 0.93;
-            speed += (pass - speed).min(0.) * traffic;
+        let upcoming = course.at(self.s + v * 0.5).bend;
+        let load = upcoming * here.speed * here.speed / spec.grip_at(here.speed);
+        if course.roomy {
+            // only who passes on the outside of a bend leaves the line there, and would run wide at its speed.
+            traffic = (-lane * load).clamp(0., 1.);
         }
+        let pass = paired.speed * pace * 0.93;
+        speed += (pass - speed).min(0.) * traffic;
         let width = 1. - lane.abs().max(traffic) * 0.45;
         let mut offset = here.offset * width + lane * 1.95 + drift;
         let mut heading = math::atan2(slope * width, length);
@@ -264,8 +268,6 @@ impl Car {
         // an inside pass has a tighter radius than the solo line. allow
         // extra turning grip before reaching the bend, while there is still
         // room to brake. on a straight the additional margin falls to zero.
-        let upcoming = course.at(self.s + v * 0.5).bend;
-        let load = upcoming * here.speed * here.speed / spec.grip_at(here.speed);
         let inside = (lane * load).clamp(0., 1.);
         speed *= 1. - 0.035 * lane.abs() - 0.03 * inside;
         // check the radius of the actual passing lane. start shedding the
@@ -291,9 +293,7 @@ impl Car {
         // the solo line can unwind while an outside car is still beside
         // us. keep turning along our own radius until we clear its nose.
         let mut curve = line.at(self.s + look).curve;
-        if let Some(pair) = paired {
-            curve += traffic * (pair.curve - curve);
-        }
+        curve += traffic * (paired.curve - curve);
         if holding > 0. {
             let next = course.at(self.s + look).bend;
             let lane_curve = next / (1. - offset * next).max(0.6);
@@ -613,7 +613,7 @@ mod tests {
             let mut peak_brake = 0_f32;
             for _ in 0..60 * 160 {
                 tick(&mut car, spec, line);
-                assert!(car.offset.abs() < 6.5);
+                assert!(car.offset.abs() < car.road().half);
                 if car.s >= AURELIA.length() {
                     error += (line.at(car.s).speed - car.speed).abs();
                     count += 1;

@@ -31,6 +31,8 @@ try {
   await page.goto(process.argv[2] || "http://127.0.0.1:8794/");
   await page.waitForSelector("#garage");
   await started(page);
+  // before the first picture the car still stands as its file has it.
+  await page.waitForSelector("#racing.drawn");
   // safari finds a finger beside the place that it touches when the page reaches under the camera only later.
   const [first, now] = await page.evaluate(() => [window.fit, document.querySelector("meta[name=viewport]").content]);
   assert(first.includes("viewport-fit=cover") && first === now, "the page reaches under the camera too late: " + first);
@@ -48,31 +50,37 @@ try {
     await shot(String(width));
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  // check the drawn chassis rather than an input flag or the slowly
-  // drifting menu camera. a half turn should reverse its forward axis.
-  const direction = () =>
+  // read the drawn chassis rather than an input flag or the slowly drifting menu camera: where its nose points, and
+  // which rows of the page it reaches.
+  const chassis = () =>
     page.evaluate(async () => {
-      const { Scene, Vector3 } = await import("/deck/three.js");
+      const { Box3, Scene, Vector3 } = await import("/deck/three.js");
       const previous = Scene.prototype.onAfterRender;
-      let nose;
-      Scene.prototype.onAfterRender = function (...args) {
+      let seen;
+      Scene.prototype.onAfterRender = function (renderer, scene, camera, ...rest) {
         this.traverseVisible((mesh) => {
-          if (mesh.name === "Chassis") nose = mesh.getWorldDirection(new Vector3()).toArray();
+          // a car that is only drawn to prepare its shaders still stands at the origin of the world.
+          if (mesh.name !== "Chassis" || Math.hypot(...mesh.getWorldPosition(new Vector3()).toArray()) < 5) return;
+          const { min, max } = new Box3().setFromObject(mesh);
+          const row = (y) =>
+            ((1 - new Vector3((min.x + max.x) / 2, y, (min.z + max.z) / 2).project(camera).y) / 2) * innerHeight;
+          seen = { nose: mesh.getWorldDirection(new Vector3()).toArray(), high: row(max.y), low: row(min.y) };
         });
-        previous.apply(this, args);
+        previous.call(this, renderer, scene, camera, ...rest);
       };
       try {
-        for (let i = 0; i < 10 && !nose; i++) await new Promise(requestAnimationFrame);
-        return nose;
+        for (let i = 0; i < 120 && !seen; i++) await new Promise(requestAnimationFrame);
+        return seen;
       } finally {
         Scene.prototype.onAfterRender = previous;
       }
     });
-  const forward = await direction();
+  // a half turn should reverse its forward axis.
+  const { nose: forward } = await chassis();
   await touch("touchStart", [{ x: 276, y: 342, id: 1 }]);
   await touch("touchMove", [{ x: 120, y: 342, id: 1 }]);
   await touch("touchEnd");
-  const rear = await direction();
+  const { nose: rear } = await chassis();
   assert(forward.reduce((dot, value, i) => dot + value * rear[i], 0) < -0.99);
   assert.equal((await read()).phase, "menu");
   await shot("rotated");
@@ -214,28 +222,6 @@ try {
   await shot("garage-side");
   await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
   // upright, the car stands between the name of the circuit and the choices, for a race and for the shorter list of a trial.
-  const car = () =>
-    page.evaluate(async () => {
-      const { Box3, Scene, Vector3 } = await import("/deck/three.js");
-      const previous = Scene.prototype.onAfterRender;
-      let rows;
-      Scene.prototype.onAfterRender = function (renderer, scene, camera, ...rest) {
-        this.traverseVisible((mesh) => {
-          if (mesh.name !== "Chassis" || rows) return;
-          const { min, max } = new Box3().setFromObject(mesh);
-          rows = [min.y, max.y].map(
-            (y) => ((1 - new Vector3((min.x + max.x) / 2, y, (min.z + max.z) / 2).project(camera).y) / 2) * innerHeight,
-          );
-        });
-        previous.call(this, renderer, scene, camera, ...rest);
-      };
-      try {
-        for (let i = 0; i < 10 && !rows; i++) await new Promise(requestAnimationFrame);
-        return rows;
-      } finally {
-        Scene.prototype.onAfterRender = previous;
-      }
-    });
   for (const [width, height] of [
     [402, 714],
     [390, 844],
@@ -244,7 +230,7 @@ try {
     for (const id of ["race", "trial"]) {
       await button(id).tap();
       await page.waitForTimeout(900);
-      const [low, high] = await car();
+      const { high, low } = await chassis();
       const name = await page.locator("#garage h1").boundingBox();
       const choices = await page.locator("#garage .settings").boundingBox();
       const where = `${id} at ${width} by ${height}: ${[name.y + name.height, high, low, choices.y].map(Math.round)}`;

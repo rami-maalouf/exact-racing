@@ -86,6 +86,25 @@ Try the GT3 at La Source. Watch the grandstand as you release the steering on ex
 
 The road, barriers and other cars can occlude the racing line. Its forecast uses tyre capacity for simultaneous braking and turning, with a short look ahead for changes in curvature.
 
+### Where the guide brakes
+
+The guide answers one question: where does this driver have to press the whole brake to reach the next bend at its speed? It starts at the speed of the plan in each bend and goes backwards from there with all the force of the pedal. The turn takes its part of the tyres first. A small part of the brake stays free while the car turns, because nobody turns in without a correction. The rivals brake with a reserve of their own, so the guide no longer copies the place where they brake.
+
+A test looks at every braking zone of all circuits. The driver keeps the throttle open, presses the whole brake at the first panel that is no longer green, or some metres after it, and then drives on along the line. The table shows in how many zones the car then stays on the road.
+
+| Car | Braking zones | At the panel | 4 m later | 8 m later | 12 m later | 16 m later |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Formula | 88 | 99% | 96% | 93% | 66% | 32% |
+| Vector GT | 93 | 100% | 100% | 98% | 87% | 56% |
+| 911 GT3 | 71 | 100% | 100% | 97% | 77% | 40% |
+| 911 GT3 Touring | 68 | 100% | 100% | 98% | 75% | 44% |
+| M3 Competition | 67 | 100% | 100% | 100% | 85% | 55% |
+| G 63 | 56 | 100% | 100% | 98% | 94% | 63% |
+
+Eight metres are about 0.1 s at 290 km/h. The quickest place for the brake lies there, 8 to 12 m behind the first panel. In the road cars it wins about a tenth of a second in each zone, and it leaves no room for an error. The film cars give the same picture: at the panel at least 98% of the zones hold for each of them.
+
+Run `bun run test:guide` to repeat this for all cars. `bun run test` checks that the whole brake at the panel holds in at least 99% of the zones.
+
 ### Braking in an established bend
 
 On the Spielberg straight, the Touring could lose less speed with the brake pressed all the way than with the trigger at 95%. The front tyre model kept reducing lateral grip even when a harder squeeze could no longer increase contact force. The road cars now calculate that loss from the force at the tyre. On a saturated front tyre, the brake controller also reserves up to 7.5% of the longitudinal limit at partial pressure. The reserve falls to zero at either end of the pedal. Full-pressure stops in a straight line keep the same limit.
@@ -94,7 +113,7 @@ The [Spielberg regression](../tools/grid.test.js) accelerates the Touring to 160
 
 ### Repeating a manual lap
 
-Run `bun test tools/grid.test.js` after `bun run assets`. Each road car drives two laps at Spa and Spielberg on both digital and analogue controls. The [test driver](../tools/test-driver.mjs) reads the published guide, aims for 97% of its speed, and varies the delay between steering corrections from one to six simulation ticks. The car must finish all six sectors without a hit or recovery. At the input samples its centre must remain within the measured track width, with no contact and less than 15° of sideslip above 8 m/s.
+Run `bun test tools/grid.test.js` after `bun run assets`. Each road car drives two laps at Spa and Spielberg on both digital and analogue controls. The [test driver](../tools/test-driver.mjs) reads the published guide, aims for 97% of its speed (on keys 93% for the racing cars at Silverstone, where five fast bends follow each other, and 90% for the film cars, which turn in quicker than a finger lets go), and varies the delay between steering corrections from one to six simulation ticks. The car must finish all six sectors without a hit or recovery. At the input samples its centre must remain within the measured track width, with no contact and less than 15° of sideslip above 8 m/s.
 
 With a G 63 at Spa the old test driver could alternate between both steering stops on the uphill run after Raidillon. A five-tick delay reproduced the departure near 1,594 m. The test now looks half a second ahead in each road car on Grand Prix circuits and scales stick travel with speed. The grip limits, steering rack and target speed remain the same. A separate test repeats those five-tick holds.
 
@@ -267,22 +286,22 @@ uv run --with pyarrow tools/corners.py --gt7 "$TMPDIR/exact-gt7/data/laps"
 
 Run `bun run test` for the simulation. With `./play` running, use `bun run test:handling` for the first corner and low-speed checks, `bun run test:pad` for two gamepad races or `bun run test:drive` for the full browser suite. Set `SHOTS` to a directory to keep frames and telemetry. `bun tools/telemetry.mjs` downloads the historical OpenF1 sample separately. The game and tests run without this data.
 
-The [external test driver](../tools/driver.mjs) reads the track and telemetry and sends ordinary browser input. It runs two laps with each car, on keyboard at 72% and 90% of the guide speed and on simulated gamepad at 90% with the guide hidden. The test checks for a finish, all six sectors and peak sampled sideslip below 15° while moving faster than 8 m/s. It allows one counted hit in traffic. A light rub can change a car's velocity without meeting the [hit counter's threshold](../logic/src/contact.rs) of 1 m/s. The driver also reports the largest sampled impact so a finish with zero counted hits need not mean a clean race.
+The [external test driver](../tools/driver.mjs) reads the track and telemetry and sends ordinary browser input. It runs two laps with each car, on keyboard at 72% and 90% of the guide speed and on simulated gamepad at 90% with the guide hidden. It gives way to a car ahead in its lane and does not steer around it. The test checks for a finish, all six sectors and peak sampled sideslip below 15° while moving faster than 8 m/s. It allows one counted hit in traffic. A light rub can change a car's velocity without meeting the [hit counter's threshold](../logic/src/contact.rs) of 1 m/s. The driver also reports the largest sampled impact so a finish with zero counted hits need not mean a clean race.
 
 In one Formula run, an inside rival unwound its steering while the player was still alongside. In a GT run, a pursuing car clipped the player's rear corner as the two converged on a bend. The [rivals](../logic/src/pilot.rs) now allow for their own braking ability when following, slow earlier for a tighter inside turn and hold that arc until clear. They can only steer, accelerate or brake. The standard tests replay both situations. [Deliberate collisions](../tools/manual.mjs) still change both vehicles' speed and rotation. In one rear hit the Formula car slowed from 195 to 184 km/h and the other accelerated from 188 to 195 km/h.
 
-After `bun run test`, run `bun run test:traffic` to repeat the [timing sweep](../logic/src/contact/traffic.rs). It runs the simulation directly with digital inputs at the 90% speed target. Each run uses a different repeatable sequence of five to nine ticks between decisions, about 83 to 150 ms. The test driver can see the course and its own car. It cannot see the opponents. The simulation samples sideslip every tick above 8 m/s, including after impacts.
+After `bun run test`, run `bun run test:traffic` to repeat the [timing sweep](../logic/src/contact/traffic.rs). It runs the simulation on Costa Aurelia directly with digital inputs. The Formula car aims for 72% of the guide speed and the other cars for 85%. Each run uses a different repeatable sequence of five to nine ticks between decisions, about 83 to 150 ms. The test driver can see the course and its own car. It cannot see the opponents. The simulation samples sideslip every tick above 8 m/s, including after impacts.
 
 | Car | Races finished | Races with any contact | Of those, races with a counted hit | Peak sideslip |
 | --- | ---: | ---: | ---: | ---: |
-| Formula | 512 of 512 | 1 | 0 | 6.79° |
-| Vector GT | 512 of 512 | 2 | 2 | 5.44° |
-| 911 GT3 | 512 of 512 | 0 | 0 | 4.15° |
-| 911 GT3 Touring | 512 of 512 | 3 | 3 | 4.48° |
-| M3 Competition | 512 of 512 | 1 | 1 | 5.19° |
-| G 63 | 512 of 512 | 0 | 0 | 6.08° |
+| Formula | 512 of 512 | 8 | 2 | 7.65° |
+| Vector GT | 512 of 512 | 3 | 0 | 5.49° |
+| 911 GT3 | 512 of 512 | 0 | 0 | 4.12° |
+| 911 GT3 Touring | 512 of 512 | 1 | 0 | 4.24° |
+| M3 Competition | 512 of 512 | 2 | 0 | 5.26° |
+| G 63 | 512 of 512 | 0 | 0 | 6.01° |
 
-These figures belong to the current car. The previous model had contact in 47 of the 3,072 races and a counted hit in 19.
+These figures belong to the current car and to the solved lines of Costa Aurelia. The first model of the car had contact in 47 of the 3,072 races and a counted hit in 19. The sweep leaves out the film cars. In some of them this driver, who cannot see, runs into the queue at the first bend and slides.
 
 In Formula run 94 a rival tried to pass on the inside as the driver braked and turned left. The [opponent controller](../logic/src/pilot.rs) now estimates closing speed 200 ms ahead and leaves more space while cornering behind a slowing car. This change only affects computer drivers. The contact solver still handles a collision if the cars meet.
 

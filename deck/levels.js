@@ -5,7 +5,8 @@ export const levels = [
   { id: "pro", label: "Pro", hint: "Fast and clean" },
   { id: "elite", label: "Elite", hint: "On the limit" },
 ];
-export const usualLevel = "pro";
+// who comes for the first time meets these.
+export const usualLevel = "club";
 export const levelIndex = (id) => {
   const i = levels.findIndex((level) => level.id === id);
   return i < 0 ? levelIndex(usualLevel) : i;

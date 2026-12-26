@@ -685,13 +685,19 @@ body {
   gap: 16px;
   margin: 24px 0 32px;
 }
-.sheet .other,
-.tuning {
+.sheet .other {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* the last row fills its width, however many choices there are. */
+.tuning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 #racing .tuning button {
+  flex: 1 1 calc(50% - 8px);
   font-size: 14px;
   background: #ffffff0c;
   padding: 8px 13px;
@@ -947,9 +953,6 @@ body {
   .sheet {
     padding: 20px;
   }
-  .tuning {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   #garage header {
@@ -994,6 +997,13 @@ body {
     min-height: 30px;
     font-size: 14px;
   }
+  /* the title gives its room to the two rows at the bottom, so that a finger meets only one of them. */
+  .settings {
+    gap: 4px;
+  }
+  #racing .secondary button {
+    min-height: 34px;
+  }
   .stepper b {
     font-size: 13px;
   }
@@ -1031,63 +1041,86 @@ body {
     font-size: 32px;
     margin: 6px 0 12px;
   }
-  .sheet .keys {
-    display: none;
-  }
-  /* the whole pause is on the screen at once, with the way on and the way out in one row below the settings. */
+  /* the choices take three rows, and the three ways out of the pause share one, so that nothing hides below the edge. */
   #pause .sheet {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    width: min(96vw, 720px);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-  }
-  #pause .tuning {
-    display: contents;
+    column-gap: 12px;
   }
   #pause .sheet > * {
-    grid-column: span 2;
+    flex: 0 0 100%;
+  }
+  #racing #pause .sheet > .primary {
+    flex: 1 1 0;
+    width: auto;
+    min-height: 46px;
+  }
+  #racing #pause .sheet > .other {
+    flex: 1 1 0;
+    margin: 0;
+  }
+  /* a browser with several tabs leaves only 290 pixels. so the circuit stands beside the title. */
+  #pause .sheet > :is(h2, .eyebrow) {
+    flex: 1 1 0;
+  }
+  #racing #pause h2 {
+    order: -2;
+    margin: 0 0 8px;
   }
   #pause .eyebrow {
     order: -1;
     justify-content: flex-end;
   }
-  #racing #pause h2 {
-    order: -2;
-    margin: 0;
-  }
   #racing #pause .ghost-info {
-    margin: 0 5px;
-    white-space: pre-wrap;
+    margin: 6px 0 8px;
   }
-  #pause .sheet > .primary {
-    grid-column: 1 / span 2;
-  }
-  #racing #pause .other {
-    grid-column: 3 / span 2;
-    margin: 0;
-  }
-  /* the result stands beside the ways on. */
+  /* the result stands on the left, and what to do next on the right. */
   #finish .sheet {
+    width: min(96vw, 740px);
     columns: 2;
-    column-gap: 28px;
+    column-gap: 32px;
   }
-  #finish .eyebrow {
-    letter-spacing: 0.1em;
-    white-space: nowrap;
+  #finish .sheet > :is(.eyebrow, h2, .lap-table, .field, p, button, .other) {
+    break-inside: avoid;
   }
-  #racing #finish :is(.against, .margin) {
+  #finish .margin:not([hidden]) {
     display: block;
-    margin: 4px 0 0;
-  }
-  #finish table {
-    margin-top: 10px;
-  }
-  #finish :is(td, th) {
-    padding: 8px 0;
+    margin: 2px 0 0;
   }
   #racing #finish p {
     break-before: column;
-    margin: 2px 0 6px;
+    margin-top: 0;
+  }
+  #finish table {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  #finish :is(td, th) {
+    padding: 6px 0;
+  }
+  #finish .field {
+    margin-top: 12px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  #finish .field > div {
+    padding: 5px 7px;
+  }
+  #finish .field span {
+    font-size: 12px;
+  }
+  #racing .tuning button {
+    flex-basis: calc(25% - 8px);
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .tuning {
+    margin-bottom: 4px;
+  }
+  .sheet .keys {
+    display: none;
   }
 }
 .timing {
@@ -1416,6 +1449,32 @@ body {
 #garage h1 {
   white-space: nowrap;
 }
+/* a title of one line leaves the room of its second line above it. so the choices and the start stay where they are when
+the driver goes from one circuit to the next. */
+#racing {
+  --title: clamp(82px, min(9vw, 15vh), 208px);
+}
+@media (max-height: 940px) {
+  #racing {
+    --title: clamp(70px, min(9vw, 11.4vh), 104px);
+  }
+}
+@media (max-height: 720px) {
+  #racing {
+    --title: clamp(54px, 13vh, 86px);
+  }
+}
+@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
+  #garage h1 {
+    font-size: var(--title);
+  }
+  #garage .setup:not(:has(h1 br)) {
+    padding-top: calc(0.99 * var(--title));
+  }
+  #racing[data-venue="spa"] .setup {
+    padding-top: calc(0.385 * var(--title));
+  }
+}
 #racing[data-venue="spa"] h1 span {
   font-size: 0.49em;
   line-height: 1.15;
@@ -1591,6 +1650,84 @@ body {
 #gap small:empty {
   display: none;
 }
+/* the car ahead and the car behind, each with the colour of its team. the line of the ghost stands above them. */
+#near {
+  position: absolute;
+  top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 53px);
+  left: 3vw;
+  display: grid;
+  gap: 2px;
+  transform: skewX(-7deg);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#gap:not([hidden]) + #near {
+  margin-top: 38px;
+}
+#near > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 124px;
+  padding: 5px 12px 5px 10px;
+  background: #090e17d9;
+  border-left: 4px solid var(--team);
+}
+#near span {
+  font-weight: 500;
+}
+.timing #split b {
+  margin-left: 0.9em;
+  letter-spacing: 0.04em;
+}
+.timing #split b:empty {
+  display: none;
+}
+/* the order at the finish: the winner, the driver and the cars next to the driver. */
+#finish .field {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#finish .field > div {
+  flex: 1 1 0;
+  display: grid;
+  gap: 3px;
+  padding: 7px 9px;
+  background: #ffffff0c;
+  border-left: 4px solid var(--team);
+  white-space: nowrap;
+}
+#finish .field .own {
+  background: #ffffff26;
+}
+#finish .field span {
+  font-size: 13px;
+  color: #d8dde3;
+}
+#racing .venues button > span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+/* the names of one row stand on one line, with a time below them or without. */
+@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
+  #racing .venues button {
+    justify-content: start;
+    padding-top: 8px;
+  }
+}
+.venues small {
+  font-size: 0.9em;
+  font-weight: 500;
+  color: #b9c6d5;
+  font-variant-numeric: tabular-nums;
+}
+.venues small:empty {
+  display: none;
+}
 [data-gap="Ahead"] {
   color: #83ffbd;
 }
@@ -1708,6 +1845,17 @@ body {
     font-size: 14px;
     gap: 7px;
   }
+  #near {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 44px);
+    font-size: 12px;
+  }
+  #gap:not([hidden]) + #near {
+    margin-top: 32px;
+  }
+  #near > div {
+    padding: 3px 9px 3px 8px;
+    min-width: 104px;
+  }
 }
 @media (max-aspect-ratio: 24/25) {
   #gap {
@@ -1719,6 +1867,15 @@ body {
   #gap span,
   #gap small {
     font-size: 10px;
+  }
+  #near,
+  #gap:not([hidden]) + #near {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 84px);
+    margin-top: 0;
+  }
+  #near > div {
+    min-width: 98px;
+    gap: 8px;
   }
   #finish :is(.against, .margin):not([hidden]) {
     display: block;

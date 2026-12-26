@@ -87,11 +87,15 @@ pub struct Circuit {
     pub start: f32,
     pub sectors: [f32; 2],
     pub rows: Vec<Station>,
-    pub paths: Option<[Vec<f32>; Model::ALL.len()]>,
+    // the racing line of each car, as distances from the middle of the road. tools/apex.py finds them.
+    pub paths: [Vec<f32>; Model::ALL.len()],
     // the part of the brake that the plan leaves out at the full side load of a turn.
     pub ease: f32,
     // people use less of a wide road than the line does, so the plan leaves them the grip for a tighter bend.
     pub wide: bool,
+    // two cars fit side by side in every bend, so nobody slows down only because another car is near. costa aurelia alone is
+    // so wide all the way round.
+    pub roomy: bool,
     // the part of the racing line that a driver surely uses. the plan also holds the speed for this shorter cut.
     pub cut: f32,
     plans: [[OnceLock<Line>; Level::PLANS]; Model::ALL.len()],
@@ -111,11 +115,11 @@ impl Circuit {
             .chunks_exact(4)
             .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
         let mut next = || numbers.next().expect("a whole road");
-        let [count, lines, step, start, first, second, ease, cut, wide] =
+        let [count, _, step, start, first, second, ease, cut, wide] =
             std::array::from_fn(|_| next());
         let mut column = || (0..count as usize).map(|_| next()).collect();
         let columns: [Vec<f32>; 21] = std::array::from_fn(|_| column());
-        let rows = (0..count as usize).map(|i| {
+        let rows: Vec<_> = (0..count as usize).map(|i| {
             let middle: [f32; 9] = std::array::from_fn(|c| columns[c][i]);
             let [x, z, h, bend, y, grade, sag, bank, half] = middle;
             let side = |from: usize| Verge::new(std::array::from_fn(|c| columns[from + c][i]));
@@ -132,15 +136,16 @@ impl Circuit {
                 left: side(9),
                 right: side(15),
             }
-        });
+        }).collect();
         Self {
             id,
             key: Self::name(file).to_owned(),
             step,
             start,
             sectors: [first, second],
-            rows: rows.collect(),
-            paths: (lines > 0.).then(|| std::array::from_fn(|_| column())),
+            roomy: rows.iter().all(|r: &Station| r.half > 7.4),
+            rows,
+            paths: std::array::from_fn(|_| column()),
             ease,
             wide: wide > 0.,
             cut,

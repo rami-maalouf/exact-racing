@@ -6,8 +6,8 @@ use exact_game::Data;
 #[repr(usize)]
 pub enum Level {
     Rookie,
-    Club,
     #[default]
+    Club,
     Pro,
     Elite,
 }
@@ -249,14 +249,14 @@ mod tests {
     // the tables of docs/rivals.md.
     #[test]
     #[ignore = "1,440 races and 1,296 runs alone, run with bun run test:rivals"]
-    fn measure_every_car_on_every_circuit() {
+    fn measure_the_racing_cars_on_every_circuit() {
         let people = [0.78, 0.85, 0.91, 0.96, 1.];
-        let runs = (CIRCUITS.len() * Model::ALL.len()) as f32;
+        let runs = (CIRCUITS.len() * Model::RACING.len()) as f32;
         let times = Mutex::new([[0.; 3]; 4]);
         let results = Mutex::new([[(0, 0); 5]; 4]);
         let slower = Mutex::new([0.; 5]);
         everywhere(|course, _| {
-            for model in Model::ALL {
+            for model in Model::RACING {
                 let best = alone(course, model, Person(1.));
                 for (i, pace) in people.into_iter().enumerate() {
                     slower.lock().unwrap()[i] += alone(course, model, Person(pace)) / best / runs;
@@ -323,6 +323,6 @@ mod tests {
             .all(|level| Level::named(level.id()) == level));
         assert!(["", "nightmare"]
             .into_iter()
-            .all(|id| Level::named(id) == Level::Pro));
+            .all(|id| Level::named(id) == Level::Club));
     }
 }

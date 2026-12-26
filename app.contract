@@ -13,7 +13,7 @@ component ExactRacing
   state formula = false
   state vehicle = "gt3"
   state grid = "20,20"
-  state rivals = "pro"
+  state rivals = "club"
   state automatic = false
   state reverse = false
   state paused = false
