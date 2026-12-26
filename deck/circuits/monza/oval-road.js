@@ -140,10 +140,15 @@ export function ovalRoad(ctx, ground) {
   }
   // wings of the same concrete hold the earth on both sides of the cut, lower the farther they are from the bridge.
   for (const [{ s, top, foot }, side, way] of ends) {
-    for (let i = 0; i < 4; i++) {
-      const q = track.at(s + way * (0.9 + i * 1.7));
-      block(q, side * ((side < 0 ? q.left : q.right).wall + 1.15 + i * 0.35), 0, -1, 0.7, (top.y - foot.y) * (0.92 - 0.19 * i), 1.75, 0x96948a, 0, 700);
+    const line = [];
+    for (let i = 0; i <= 4; i++) {
+      const q = track.at(s + way * i * 1.9),
+        off = side * ((side < 0 ? q.left : q.right).wall + 0.75 + i * 0.35),
+        high = (top.y - foot.y) * (1 - 0.2 * i);
+      line.push([local(q, off, -1), local(q, off, high - 1), local(q, off + side * 0.6, high - 1), local(q, off + side * 0.6, -1)]);
     }
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) quad(wall, line[i][k], line[i + 1][k], line[i + 1][k + 1], line[i][k + 1], 0, 0, 1, 1, 900);
+    quad(wall, ...line[4], 0, 0, 1, 1, 900);
   }
   for (let s = 3592; s < 3628; s += 2.2) {
     const q = track.at(s),

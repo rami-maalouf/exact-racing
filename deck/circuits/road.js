@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44], monza: [0.6, 0.56, 0.49] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44], monza: [0.4, 0.37, 0.315] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof. and it can paint
 // its kerbs and the ground behind them: glsl, and the pictures that it reads.
@@ -197,6 +197,10 @@ function surface({ track, texture, land, mirror, paintwork, coat = {}, street = 
         float rubber=used.r*dark;
         vec3 colour=vec3(.137,.132,.126)*age*used.b*rock.z*(1.-.62*rubber);
         colour*=1.-.6*used.g*(1.-dark)/(1.+12.*trail);
+        #ifdef MONZA
+          // the whole lap got new tarmac in 2024, and it is still nearly black.
+          colour*=.5;
+        #endif
         float relief=1.-.55*max(rubber,dark*.6);
         float polish=.05+.04*(1.-dark);
         // where one layer of tarmac meets the next, tar closes the gap.

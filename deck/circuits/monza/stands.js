@@ -2,6 +2,7 @@ import { bleacher } from "../grandstands.js";
 import { local } from "../kit.js";
 import { stand } from "../sites.js";
 import { terraces } from "../terraces.js";
+import { below } from "./buildings.js";
 import { oval } from "./oval.js";
 
 // the stands are read from the picture of 2024, pulled straight along the road. each one is the middle of its front edge
@@ -78,6 +79,7 @@ export async function seating(ctx, people, ground, palette) {
     if (!p.roof) continue;
     const top = first + rows * rise + room,
       front = 3.5;
+    block(p, (2 - depth) / 2, 0, top + (2 - depth) * 0.0225 - 0.05, depth + 4.6, 0.05, length + 0.4, below, 0.045, 900);
     // the hall below the seats is closed, and the back wall ends an arm below the roof.
     block(p, 0.35, 0, -2, 0.35, 1.5 + first, length, concrete, 0, 1100);
     block(p, -depth - 0.4, 0, -2, 0.35, top - 0.4, length, 0x8d9290, 0, 1100);

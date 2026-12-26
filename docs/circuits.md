@@ -237,7 +237,7 @@ Monza uses the [aerial picture of Italy of 2024](https://geoportale.agea.gov.it/
 
 Height, slope and crossfall come from the laser cells on the road. Below the old banking the laser sees only the bridge, so there the height is carried across from both sides. The laser model is older than the asphalt of 2024, and we could not measure that difference. The check below shows how well both agree with a car of 2026.
 
-The trees have their places and heights from the same two sources. The [old oval](../tools/monza/banking.py) beside and above the lap is measured too: its line, its width and how steep it stands. The Alps on the horizon are [computed](../tools/monza/skyline.py) from the Copernicus height model, as an eye at the start would see them on a clear day.
+The trees and the tower at the stripe have their places and heights from the same two sources. The [old oval](../tools/monza/banking.py) beside and above the lap is measured too: its line, its width and how steep it stands. The Alps on the horizon are [computed](../tools/monza/skyline.py) from the Copernicus height model, as an eye at the start would see them on a clear day.
 
 The aerial picture shows the building works of 2024, so the paint, the kerbs and the gravel at Turns 1, 2, 4 and 5 were corrected by eye with photographs taken after the works. The papers of the FIA for 2026 give the length, the start, the sectors, the light panels and what changed since. These parts are estimates: the height and the colours of kerbs and foam blocks, the fronts and the inside of all buildings, the rows of the stands, four of the five large screens, and where people stand between the trees. The names on the boards are our own.
 

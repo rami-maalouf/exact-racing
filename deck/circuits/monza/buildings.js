@@ -10,6 +10,8 @@ const white = 0xe9eae6,
   alloy = 0x9aa1a4,
   iron = 0x3a4147,
   ink = 0x1b2024;
+// a roof from below. the light that comes up from the grass would make a white one yellow.
+export const below = 0x4d5357;
 
 // a piece of the straight as a frame of its own: s along the lap, metres to the right and up, all falling with the road.
 function frame({ track, quad, solid }, from, to) {
@@ -55,7 +57,7 @@ function glazing(top, low, bar) {
 // garages, over them a floor of glass that leans out over the lane, and on its roof open rows of seats below a white
 // frame of steel. the picture of 2024 gives the plan, the laser its two heights: 9.4 m for the seats and 12.9 m for the roof.
 function pitHouse(ctx, people) {
-  const { block, beam, solid, clear, random, label, paint } = ctx;
+  const { block, beam, clear, random, label, paint } = ctx;
   const from = 0,
     to = 248,
     f = frame(ctx, from, to),
@@ -94,8 +96,7 @@ function pitHouse(ctx, people) {
     slab(26.9, 2.9, 0.1, 0.08, 0xf6f2e2, s - 2, s + 2, 420);
     for (let k = 0; k < 2; k++) {
       const q = at(25.6 - random() * 1.6, s - 1.6 + k * 1.3, 0);
-      solid(q.clone().setY(q.y + 0.8), 0.42, 1.55, 0.36, k ? tint : iron, p.h, 0, 0, 300);
-      solid(q.clone().setY(q.y + 1.68), 0.24, 0.28, 0.24, 0xc3957d, 0, 0, 0, 300, ctx.stone);
+      people.wait({ x: q.x, z: q.z, h: p.h + Math.PI }, q.y - 0.05);
     }
   }
   // seats on the terrace, in blocks between the stairs.
@@ -110,11 +111,13 @@ function pitHouse(ctx, people) {
   }
   slab(44, 8.4, 12, 2.9, 0x7f8686, 12, 238);
   // the roof of white bars, with sheets between them.
-  const lid = paint(0xd6d8d4);
+  const lid = paint(0xd6d8d4),
+    ceiling = paint(below);
   for (let s = 11.5, k = 0; s < 238; s += 11.35, k++) {
     const end = s + 11.35;
     for (const [d, y, e, z] of [[24.4, 12.2, 36, 13], [36, 13, 50, 12.1]]) {
       ctx.quad(lid, at(d, s, y), at(d, end, y), at(e, end, z), at(e, s, z), 0, 0, 1, 1, 1500);
+      ctx.quad(ceiling, at(d, s, y - 0.06), at(d, end, y - 0.06), at(e, end, z - 0.06), at(e, s, z - 0.06), 0, 0, 1, 1, 900);
       beam(at(d, s, y + 0.35), at(e, s, z + 0.35), 0.2, white, false, 1300);
       beam(at(d, s, y - 0.25), at(e, s, z - 0.25), 0.14, white, false, 700);
       for (let i = 0; i < 6; i++) {
@@ -166,6 +169,7 @@ function podium(ctx) {
   // three steps, and a half roof on two posts.
   for (const [along, high] of [[-1.6, 0.35], [0, 0.6], [1.6, 0.25]]) block({ ...centre, h: p.h }, 1.4, along, floor, 1.2, high, 1.5, white, 0, 500);
   disc(floor + 3.6, 0.3, 0.98, white);
+  disc(floor + 3.56, 0.03, 0.93, below);
   for (const a of [-1.15, 1.15]) beam(ring(a, floor, 0.95), ring(a, floor + 3.7, 0.95), 0.2, white, true, 900);
   for (const along of [-1, 1]) {
     beam(local(p, 18.6, floor + 0.2, along), local(p, 23.6, 8.1, along), 0.22, white, false, 900);
@@ -174,12 +178,12 @@ function podium(ctx) {
   quad(paint(0x8b9194), local(p, 18.6, floor + 0.15, -1), local(p, 18.6, floor + 0.15, 1), local(p, 23.6, 8, 1), local(p, 23.6, 8, -1), 0, 0, 1, 1, 900);
 }
 
-// a narrow house of glass over the fence, with a stair at its foot. the length of its shade in the picture gives its height.
+// a narrow house of glass over the fence, with a stair at its foot. the laser gives its height, and how far the roof reaches.
 function tower(ctx, s, side, tall, round) {
   const { track, block, beam, clear, paint, mesh } = ctx,
     p = anchor(track.at(s), side, 0),
     glass = glazing("#8fb4c4", "#27414f", "#e6e8e4"),
-    low = 6.2;
+    low = round ? 6.2 : 4.6;
   clear(p, 8, 8);
   if (round) {
     const at = (r, y, high, material) => mesh(new T.CylinderGeometry(r, r, high, 24, 1, high > 1 && material === glass).translate(p.x, p.y + y + high / 2, p.z), material, 2200);
@@ -191,7 +195,7 @@ function tower(ctx, s, side, tall, round) {
     block(p, 0, 0, low - 0.4, 4.6, 0.6, 5.6, white, 0, 2200);
     for (const [x, z] of [[-2, -2.4], [2, -2.4], [-2, 2.4], [2, 2.4]]) block(p, x, z, -1, 0.5, tall + 1, 0.5, white, 0, 2200);
     block(p, -1.4, 0, -1, 1.5, tall, 2, pale, 0, 1600);
-    const floors = 7,
+    const floors = 3,
       high = (tall - low) / floors;
     for (let i = 0; i < floors; i++) {
       const y = low + i * high;
@@ -202,10 +206,11 @@ function tower(ctx, s, side, tall, round) {
       }
       block(p, 0, 0, y, 4.5, 0.3, 5.5, white, 0, 1600);
     }
-    // a wide deck lies on top, and its roof reaches out over the road.
-    block(p, 0, 0, tall, 5.2, 0.4, 6.4, white, 0, 2200);
+    // a wide deck lies on top, and its roof reaches out over the verge.
+    block(p, 0, 0, tall, 5.2, 0.4, 6.2, white, 0, 2200);
     block(p, 0, 0, tall + 0.4, 4, 2.1, 5, 0x2b3942, 0, 1600);
-    block(p, 0, 0, tall + 2.5, 5.6, 0.35, 6.8, white, 0, 2200);
+    block(p, 1.7, 0, tall + 2.5, 8.2, 0.35, 5.8, white, 0, 2200);
+    for (const z of [-2.4, 2.4]) beam(local(p, 2.2, tall + 0.6, z), local(p, 5.4, tall + 2.4, z), 0.2, white, false, 900);
   }
   // the stair leads away from the road.
   const way = Math.sign(side);
@@ -313,8 +318,13 @@ function footbridges(ctx) {
       quad(sign, at(7.5, low - 0.1), at(-7.5, low - 0.1), at(-7.5, low + 1.6), at(7.5, low + 1.6), 0, 0, 1, 1, 1300);
     }
     // stairs at both ends, along the road.
-    for (const d of [from, to])
+    for (const d of [from, to]) {
       for (let i = 0; i < 16; i++) block(p, d, wide / 2 + i * 0.55, low - (i + 1) * 0.36, 2, 0.09, 0.5, alloy, 0, 420);
+      for (const e of [d - 1, d + 1]) {
+        beam(local(p, e, low - 0.15, wide / 2 - 0.3), local(p, e, low - 6, wide / 2 + 8.7), 0.24, 0x68737a, false, 700);
+        beam(local(p, e, low + 0.95, wide / 2 - 0.3), local(p, e, low - 4.9, wide / 2 + 8.7), 0.08, 0x68737a, false, 500);
+      }
+    }
     clear({ ...local(p, from), h: p.h }, 5, 22);
     clear({ ...local(p, to), h: p.h }, 5, 22);
   }
@@ -362,7 +372,7 @@ export function buildings(ctx, people, ground) {
   f.slab(24, -1.2, 7.6, 1.13, 0x9c9d98);
   pitHouse(ctx, people);
   podium(ctx);
-  tower(ctx, 0.5, -13.4, 22.5, false);
+  tower(ctx, 1.4, -11.9, 13.1, false);
   tower(ctx, 586, -13, 16, true);
   whiteHall(ctx);
   tents(ctx);
