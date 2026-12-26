@@ -1404,6 +1404,32 @@ corner does that in the garage, so that the first pause does not stop a race. */
 #garage h1 {
   white-space: nowrap;
 }
+/* a title of one line leaves the room of its second line above it. so the choices and the start stay where they are when
+the driver goes from one circuit to the next. */
+#racing {
+  --title: clamp(82px, min(9vw, 15vh), 208px);
+}
+@media (max-height: 940px) {
+  #racing {
+    --title: clamp(70px, min(9vw, 11.4vh), 104px);
+  }
+}
+@media (max-height: 720px) {
+  #racing {
+    --title: clamp(54px, 13vh, 86px);
+  }
+}
+@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
+  #garage h1 {
+    font-size: var(--title);
+  }
+  #garage .setup:not(:has(h1 br)) {
+    padding-top: calc(0.99 * var(--title));
+  }
+  #racing[data-venue="spa"] .setup {
+    padding-top: calc(0.385 * var(--title));
+  }
+}
 #racing[data-venue="spa"] h1 span {
   font-size: 0.49em;
   line-height: 1.15;
