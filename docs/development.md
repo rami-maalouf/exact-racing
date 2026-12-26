@@ -1,0 +1,60 @@
+# Development and checks
+
+[Run the game locally](../README.md#run-the-game-locally) first. All commands run from the root of this repository, with `EXACT` set to the checkout of the engine.
+
+On the Mac with the Exact drive, source `/Volumes/Exact/env.sh` instead. It selects the engine, its tools and the caches on the drive.
+
+## Change a circuit
+
+[Track stations](../tools/courses.js) are worked out from the surveys, and scenery and physics share them. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to write the [road files](../logic/roads) and the [cards](../deck/cards.js), which are all that the page knows about a circuit that nobody has chosen yet. The simulation and the picture read the road of the chosen circuit from the same file, so a visitor loads only the road that they drive. After a circuit has got another module or picture, run `bun tools/needs.mjs` while the game runs, so that the page asks for [all files of a chosen circuit](../deck/needs.js) at once. Costa Aurelia is built in. [Three.js](../deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. [One last pass](../deck/picture.js) adds up the frames, spreads bright light and turns linear light into display colours. The world is drawn with fewer samples when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
+
+## Commands
+
+| Command | What it checks or runs |
+| --- | --- |
+| `bun run dev` | Build the local Three.js bundle and start Exact's web development loop |
+| `bun run release` | Build the game and shared multiplayer physics with production settings |
+| `bun run test:accounts` | Check guest saves, email sign-in, reserved usernames, replay transfer and revocation on the paired local Workers |
+| `bun run test:rooms` | Check quick matching, joining by code, touch, delayed packets, reconnect and retirement on the paired local Workers |
+| `bun run test:webgl` | Disable WebGPU, drive both car classes and verify that results, ghosts and replays still work with WebGL 2 |
+| `bun tools/verify-site.mjs` | Compare the staged Workers with the production build and check guest identity and login routing. Append `https://race.opencitystreets.com/` to verify the public release. |
+| `MEMBER=1 bun run test:multiplayer` | Drive a full private race with a signed-in driver and a guest, then verify the rematch and replays. Omit `MEMBER=1` to race two guests |
+| `bun run build` | Check the geometry, bundle Three.js and package the web game |
+| `bun run test` | Track consistency, ghost timing and playback, Rust gameplay, determinism and Contract diagnostics |
+| `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |
+| `bun run test:laps` | On the running game, drive and open the telemetry screen, then check every view, corner zoom, comparison, playback, CSV export and four screen sizes |
+| `bun run test:garage` | Check all five cars, steering-wheel and road visibility, retries and small screens in the running game |
+| `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
+| `FULL=1 bun run test:circuits` | Also complete two laps in both car classes on every Grand Prix circuit and check timing, results and frame intervals |
+| `FULL=cockpit bun run test:circuits` | Measure the same full runs from the driver’s seat with the live mirrors active |
+| `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
+| `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
+| `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
+| `bun run test:handling` | Ten first-corner runs on keys, simulated gamepad and touch, ten brake-first turns, four mid-corner brake applications and four brake-to-throttle transitions |
+| `bun run test:braking` | After `bun run test`, check 134,400 mid-corner brake applications across all six chassis for sudden straightening, slides and inconsistent stopping power |
+| `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
+| `bun run test:controls` | Simulate PlayStation, Xbox, gestures and motion permissions in the local game. Append the paired Worker URL to test that build |
+| `DUEL=1 bun run test:phone` | Pair two browser pages through the local racing Worker, exercise manual approval and QR, and race a guest on a simulated Xbox controller. Use `BROWSER=webkit` or `BROWSER=firefox` for the phone browser |
+| `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
+| `bun run test:traffic` | After `bun run test`, run 3,072 two-lap races in the simulation with varied timing of steering and pedal inputs |
+| `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
+| `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
+| `uv run tools/corners.py` | After `bun run test`, replay public F1 25 telemetry through the Rust car. The [GT7 check](handling.md#replaying-player-telemetry) uses a separate dataset |
+
+The browser checks use the SDK's Playwright Chromium installation by default. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](../tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The coastal test samples six seconds of animation callbacks at 1440 by 900. `FULL=1 bun run test:circuits` measures those intervals and the minimum canvas width through both laps of each Grand Prix run. Physical pairing, vibration, motion sensor quality, input latency and sustained performance need checks on the target hardware.
+
+The [SDK baseline](../pins.json) covers the garage and save checks in [proof.mjs](../proof.mjs) on Linux and web in development and release builds. The proof includes the local Three.js bundle and the racing physics and verifies a rendered frame on web.
+
+The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](../deck/solo.js) runs the same Rust game from [the grid module](../grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
+
+## Personal development sync
+
+Use this only with your own browser profile. The helper merges the **guest history at http://localhost:8794** with one real driver account. Races played at 127.0.0.1 or another port have separate storage. Use a separate browser profile for test laps.
+
+Build with `bun run build`. With port 8794 free, run `bun tools/personal/start.mjs USERNAME DRIVER_NUMBER` on the development host. Sign in through the game window it opens. In the browser with your local saves, open the private URL from `~/.exact-racing-private/pair.txt` on that host. Anyone with that link and access to the server can read and add races for this session. Keep it private.
+
+The first connection saves a dated `.races` backup on the host in the same private directory. Leave the paired tab and sign-in window open. Sync runs once a minute and when the tab regains focus. Refresh the game to see incoming results. Closing the tab pauses transfers. Restart the helper and pair again after signing out or when the session expires.
+
+The helper adds missing results and replays in both directions, verifies uploads, and stops on conflicting results. It never deletes races. The live catalog distinguishes only Formula and Vector GT, so other car models stay local. The standard server and release builds omit this helper.
+
+Run `bun tools/personal/check.mjs` after building to test both directions in an isolated browser with an in-memory account.

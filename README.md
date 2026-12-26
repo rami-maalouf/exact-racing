@@ -1,35 +1,71 @@
-# Exact Racing
+<h1 align="center">Exact Racing</h1>
+<p align="center">A free, open-source racing game in your browser. Ten circuits, nine of them measured from real survey data.</p>
+<p align="center">
+  <strong><a href="https://race.opencitystreets.com/">Race&nbsp;now</a></strong> ·
+  <a href="#pick-a-circuit">Pick&nbsp;a&nbsp;circuit</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#race-your-friends">Race&nbsp;your&nbsp;friends</a> ·
+  <a href="#run-the-game-locally">Run&nbsp;it&nbsp;locally</a>
+</p>
 
-[Race online](https://race.opencitystreets.com/) on desktop or phone. Choose your circuit and car, then open **Multiplayer**. **Quick race** finds a grid running that combination. **Create private room** gives you a link and seven-character code. Friends can use either, even if they picked a different track. When two to four drivers have marked themselves ready, the lights start for everyone.
+[![The Formula car at the foot of Eau Rouge, with three rivals ahead on the way up to Raidillon](docs/eau-rouge.webp)](https://race.opencitystreets.com/?track=spa)
 
-Guests get a random name that stays in this browser. Open the driver icon to use your Play the 6ix / Open City Streets account, reserve a username or back up your races. After signing in you can add this device's guest races from **Driver profile**. Each account has its own local copy and private backup. Sign in on another device to see results and load recordings on demand.
+There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race three rivals for two laps, drive alone against your own ghost, or open a private room for up to four drivers.
 
-[Play on this Mac](http://127.0.0.1:8794/) or run `./play` with the Exact drive mounted. The launcher builds the game when needed and opens the local circuit. Use `./play --no-open` to keep it in the terminal. The game runs in a desktop or touch browser with WebGL 2 and the Exact web runtime.
+The cars are not on rails. Each wheel has its own speed and grip, and the racing line gives advice but never steers. The same simulation runs in your browser and on the server that decides an online race.
+
+## Pick a circuit
+
+Select a picture to open that circuit. All of them run in their racing direction, on the main course and with the pits closed.
+
+<table>
+  <tr>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=spa"><img src="docs/circuits/spa.webp" alt="Four road cars on the way down to Eau Rouge, with Raidillon ahead"><br><strong>Spa-Francorchamps</strong></a> · 7.004 km<br>Use the nose camera through the compression at Eau Rouge and the blind crest at Raidillon.</td>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=monaco"><img src="docs/circuits/monaco.webp" alt="Four road cars beside the harbour of Monaco, below the houses and the mountain"><br><strong>Monaco</strong></a> · 3.337 km<br>Hold the throttle in the tunnel, then brake for the chicane in the bright light of the harbour.</td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=vegas"><img src="docs/circuits/vegas.webp" alt="The lit hotels of the Strip at night"><br><strong>Las Vegas</strong></a> · 6.201 km<br>Race at night down the long straight to Turn 14, then brake hard between the walls.</td>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=silverstone"><img src="docs/circuits/silverstone.webp" alt="Road cars in a quick bend at Silverstone below white clouds"><br><strong>Silverstone</strong></a> · 5.891 km<br>Lift for Copse, then keep the car in balance through the quick bends from Maggotts to Chapel.</td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=suzuka"><img src="docs/circuits/suzuka.webp" alt="The big wheel and the full stands of Suzuka near the end of the lap"><br><strong>Suzuka</strong></a> · 5.807 km<br>Find one rhythm for the S curves, then dive below your own lap behind Turn 9.</td>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=interlagos"><img src="docs/circuits/interlagos.webp" alt="The long back straight of Interlagos with São Paulo on the horizon"><br><strong>Interlagos</strong></a> · 4.309 km<br>Brake downhill for Turn 1, then hold the throttle from Junção up the long climb to the line.</td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=austin"><img src="docs/circuits/austin.webp" alt="The start straight of Austin with the climb to Turn 1 ahead"><br><strong>Austin</strong></a> · 5.513 km<br>Climb to Turn 1, which you cannot see before you brake, and use the whole width of the road.</td>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=montreal"><img src="docs/circuits/montreal.webp" alt="The pit building of Montreal at the end of the lap"><br><strong>Montreal</strong></a> · 4.361 km<br>Brake late from the long straight into the last chicane and leave room for the wall at its exit.</td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=spielberg"><img src="docs/circuits/spielberg.webp" alt="The green hills of Styria behind the start of the climb to Turn 3"><br><strong>Red Bull Ring</strong></a> · 4.326 km<br>Brake uphill for Turn 3 and compare the downhill stop into Turn 4.</td>
+    <td valign="top" width="50%"><a href="https://race.opencitystreets.com/?track=aurelia"><img src="docs/circuits/aurelia.webp" alt="A windmill and salt pans in evening light on the coast"><br><strong>Costa Aurelia</strong></a> · 2.402 km<br>Practise steering under braking on our own coastal circuit.</td>
+  </tr>
+</table>
+
+The nine Grand Prix circuits use height surveys, air pictures and measured road edges. The [circuit notes](docs/circuits.md) name the source of each one, its accuracy and what we had to estimate. Costa Aurelia is a circuit of our own.
+
+## Pick a car
+
+| Car | What it is like |
+| --- | --- |
+| **Porsche 911 GT3** | The car you start with. It drives the rear wheels and has a large wing |
+| **Porsche 911 GT3 Touring** | The GT3 without the large wing |
+| **BMW M3 Competition** | A sedan that drives the rear wheels |
+| **Mercedes-AMG G 63** | Tall and heavy. Brake earlier than in the other cars |
+| **Formula** | An open-wheel car of our own, and the fastest one here |
+
+In the [garage](docs/garage.jpg), use the row of track maps or the left and right arrow keys to change the circuit. The [arrow beside the name of the car](docs/road-cars.jpg) opens the other road cars. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
+
+**Race** puts you at the back of a grid of four. **Time trial** gives you two laps alone. Both begin with a standing start and time three sectors in each lap.
+
+## Drive the first corner
 
 ![Formula arriving too fast for the first corner, with red markers falling away to yellow](docs/first-corner.jpg)
-
-Choose a circuit in the [garage](docs/garage.jpg) from the row of track maps or with the left and right arrow keys. Start with the **Porsche 911 GT3**, or use the [arrow beside its name](docs/road-cars.jpg) to choose the **911 GT3 Touring**, **BMW M3 Competition** or **Mercedes-AMG G 63**. **Formula** switches to the open-wheel car. Drag the car or press **A** and **D** to [inspect the model](docs/vehicles.md) from different angles. Race three opponents from the back of the grid or run two solo laps in **Time trial**. Both sessions use a standing start and time three sectors per lap.
-
-| Open on this Mac | Lap | What to try |
-| --- | ---: | --- |
-| [Costa Aurelia](http://127.0.0.1:8794/?track=aurelia) | 2.402 km | Practise steering under braking on the original coastal circuit. |
-| [Spa-Francorchamps](http://127.0.0.1:8794/?track=spa) | 7.004 km | Try the nose camera through the compression at Eau Rouge and the blind crest at Raidillon. |
-| [Red Bull Ring](http://127.0.0.1:8794/?track=spielberg) | 4.326 km | Brake uphill for Turn 3 and compare the downhill stop into Turn 4. |
-| [Las Vegas](http://127.0.0.1:8794/?track=vegas) | 6.201 km | Hold the throttle at night down the long straight to Turn 14, then brake hard between the walls. |
-| [Monaco](http://127.0.0.1:8794/?track=monaco) | 3.337 km | Hold the throttle in the tunnel, then brake for the chicane in the bright light of the harbour. |
-| [Silverstone](http://127.0.0.1:8794/?track=silverstone) | 5.891 km | Lift for Copse, then keep the car in balance through the quick bends from Maggotts to Chapel. |
-| [Suzuka](http://127.0.0.1:8794/?track=suzuka) | 5.807 km | Find one rhythm for the S curves, then dive below your own lap behind Turn 9. |
-| [Interlagos](http://127.0.0.1:8794/?track=interlagos) | 4.309 km | Brake downhill for Turn 1, then hold the throttle from Junção up the long climb to the line. |
-| [Austin](http://127.0.0.1:8794/?track=austin) | 5.513 km | Climb to Turn 1, which you cannot see before you brake, and use the whole width of the road. |
-| [Montreal](http://127.0.0.1:8794/?track=montreal) | 4.361 km | Brake late from the long straight into the last chicane and leave room for the wall at its exit. |
-
-The Grand Prix layouts use surveyed terrain, measured road edges and original scenery. See the [circuit notes](docs/circuits.md) for data sources, accuracy and the limits of the reconstruction. The sprint races use the main course, with the pits closed.
-
-## Driving the first corner
 
 **You steer and operate both pedals.** Hold your starting lane while the cars beside you accelerate. When there is space, move left for the first right turn and use the distance boards to judge your braking point. You can start steering right while you slow down. Ease off the brakes to tighten the turn, then build throttle as you unwind the wheel. Allow more braking distance in the road cars, especially the G 63. If you enter too fast, the front tyres can run out of grip and carry you wide.
 
 Each panel pivots around its own trailing edge. A steep red panel calls for heavy braking. Ease off through yellow. Flat green means the guide sees no immediate need to brake. The dash shows the target speed just ahead on the planned path. If you run wide or arrive sideways, you may need to slow down further. Press G twice to hide both the markers and the target. The controls stay the same.
+
+## Controls
 
 | Action | Input |
 | --- | --- |
@@ -55,13 +91,9 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 
 Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed, and a little less from the driver's seat. With reduced motion the lens stays fixed. **Motion blur** in the pause menu can be off, low or full. It starts low on a computer and off on a phone or with reduced motion. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 
-## PlayStation, Xbox and touch controls
+### PlayStation and Xbox
 
 Pair your controller in your device's Bluetooth settings or connect it by USB. With the game in front, press a button to wake the controller. Open **Controls > Gamepad** to check steering and trigger movement. The browser needs to expose the standard gamepad layout. Where vibration is available you can turn feedback on or off. It follows the wheels that you see: a kerb on the left shakes the left hand, first for the front wheel and then for the rear one. Gravel, impacts, gear changes and sliding tyres have their own feel. A controller with motors in its triggers also pulses the brake when a wheel locks and the throttle when one spins.
-
-## Sound
-
-The browser computes the sound while you drive, in its audio thread. Each engine has its own firing order, pipes, intake and gears. Each tyre has its own voice: it sings before it slides, rattles over the teeth of a kerb at their true rate and throws stones against the floor. The front axle meets a kerb first and the rear axle follows a wheelbase later. A compression makes the road roar through the shell of the car, a crest makes it quiet, and the brakes growl and knock when the electronics hold them at the limit. Pit walls, bridges, woods and the crowd change what you hear, and a rival passes with distance, direction and Doppler. The [mix](deck/sound/mix.js) reads one row of numbers per picture. Only the [voices of the crowd](deck/credits.txt) are recordings.
 
 | Action | PlayStation | Xbox |
 | --- | --- | --- |
@@ -74,17 +106,23 @@ The browser computes the sound while you drive, in its audio thread. Each engine
 | Pause or resume | Options | Menu |
 | Navigate / select / back | D-pad / Cross / Circle | D-pad / A / B |
 
+### Phone
+
 **Race on your phone.** In **Controls > Touch**, choose Buttons, Wheel or Tilt. Hold the phone steady as you grant motion access. Tap the wheel to recenter, or drag it to return to touch steering. You can also drag on the left side of the road to steer or on the right to look around. Use your other thumb for the pedals.
 
 **Use your phone as a controller.** On the race screen open **Controls > Phone** and scan the QR code. Alternatively, open [the controller](https://race.opencitystreets.com/controller/) on your phone, enter the six digits and confirm that the numbers match on both screens. Keep the game in front and the controller open. Use the phone to choose a session and drive with touch or tilt. Tap **Map** to follow the field. Pairing works for guests. Disconnect from either screen and request a new code to switch phones.
 
-## Racing with friends
+## Race your friends
+
+Open **Multiplayer** in the garage. **Quick race** finds a grid with your circuit and car. **Create private room** gives you a link and a code of seven characters. Friends can use either, even if they picked a different track. When two to four drivers have marked themselves ready, the lights start for everyone.
 
 The host selects one model for the whole grid. Quick race matches the circuit and model. Only connected drivers take seats. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.
 
 Escape opens settings and brakes your car while the others continue racing. A brief connection loss holds your seat for 15 seconds. Leaving the race retires the car. After the first finish the remaining drivers have 90 seconds to complete their laps, with a 20-minute limit for the race. At the results screen the remaining drivers can choose **Ready for rematch**. Online races are saved separately from solo records. Use **Race history** in the garage to watch a finished multiplayer race from your own car.
 
-## Racing your ghost
+Guests get a random name that stays in this browser. Open the driver icon to use your Play the 6ix / Open City Streets account, reserve a username or back up your races. After signing in you can add this device's guest races from **Driver profile**. Each account has its own local copy and private backup. Sign in on another device to see results and load recordings on demand.
+
+## Race your ghost
 
 Finish a manual race or time trial without using **Recover car**. The next time you start with that car, circuit and session, the [translucent car](docs/ghost.jpg) follows your quickest recorded two-lap run from the same grid slot. Its cyan diamond on the map stays visible even when the car is out of sight. The gap measures how much earlier or later you reached the same point on the same lap. A green minus means you’re ahead. An orange plus means you’re behind. Passing through the ghost has no effect on either car.
 
@@ -102,17 +140,30 @@ Press **T** on the finish screen, or select a run in Race history and choose **T
 
 The map shows where you gain and lose time. **Where the time goes** names the most expensive corners and gives the cause of each loss. Choose a corner to zoom the map and the charts to it and see both driving lines. [The telemetry notes](docs/telemetry.md) describe every channel, the controls and the CSV export.
 
-### Personal development sync
+## Sound
 
-Use this only with your own browser profile. The helper merges the **guest history at http://localhost:8794** with one real driver account. Races played at 127.0.0.1 or another port have separate storage. Use a separate browser profile for test laps.
+The browser computes the sound while you drive, in its audio thread. Each engine has its own firing order, pipes, intake and gears. Each tyre has its own voice: it sings before it slides, rattles over the teeth of a kerb at their true rate and throws stones against the floor. The front axle meets a kerb first and the rear axle follows a wheelbase later. A compression makes the road roar through the shell of the car, a crest makes it quiet, and the brakes growl and knock when the electronics hold them at the limit. Pit walls, bridges, woods and the crowd change what you hear, and a rival passes with distance, direction and Doppler. The [mix](deck/sound/mix.js) reads one row of numbers per picture. Only the [voices of the crowd](deck/credits.txt) are recordings.
 
-Build with `bun run build`. With port 8794 free, run `bun tools/personal/start.mjs USERNAME DRIVER_NUMBER` on the development host. Sign in through the game window it opens. In the browser with your local saves, open the private URL from `~/.exact-racing-private/pair.txt` on that host. Anyone with that link and access to the server can read and add races for this session. Keep it private.
+## Run the game locally
 
-The first connection saves a dated `.races` backup on the host in the same private directory. Leave the paired tab and sign-in window open. Sync runs once a minute and when the tab regains focus. Refresh the game to see incoming results. Closing the tab pauses transfers. Restart the helper and pair again after signing out or when the session expires.
+You need Git, [Bun](https://bun.sh/) and Rust via [rustup](https://rustup.rs/). The game is built with [Exact](https://github.com/expo/exact), an open-source engine. Follow the [Exact prerequisites](https://github.com/expo/exact/tree/e1d19108811792027266e7184f8c1d5321cf5aea#quick-start) for your platform, and use the revision below. Local play needs no sign-in, no Cloudflare account and no map API key.
 
-The helper adds missing results and replays in both directions, verifies uploads, and stops on conflicting results. It never deletes races. The live catalog distinguishes only Formula and Vector GT, so other car models stay local. The standard server and release builds omit this helper.
+```sh
+git clone https://github.com/rami-maalouf/exact-racing.git
+git clone https://github.com/expo/exact.git expo-exact
+cd expo-exact
+git checkout --detach e1d19108811792027266e7184f8c1d5321cf5aea
+bun scripts/exact.mjs setup
+cd ../exact-racing
+export EXACT="$PWD/../expo-exact"
+bun install --frozen-lockfile
+bun exact.mjs --help
+./play
+```
 
-Run `bun tools/personal/check.mjs` after building to test both directions in an isolated browser with an in-memory account.
+`bun exact.mjs --help` links the engine into `.exact/checkout`. The build needs this link, so run it once before the first build. `./play` builds the game when something has changed and opens [the local game](http://127.0.0.1:8794/). Use `./play --no-open` to keep it in the terminal. Your browser needs WebGL 2. The multiplayer rooms run on a separate server, whose code is in [Open City Streets](https://github.com/rami-maalouf/open-city-streets/blob/main/hosting/README.md#running-the-racing-site).
+
+The [development notes](docs/development.md) list every check, and explain how to change a circuit.
 
 ## How the driving works
 
@@ -136,50 +187,11 @@ In the [ChronoRush footage](https://x.com/chronorushfr/status/213436765718101229
 
 Useful technical background includes [planar vehicle motion](https://www.mathworks.com/help/vdynblks/ref/vehiclebody3dof.html), [Project Chrono's tyre models](https://api.projectchrono.org/wheeled_tire.html), [TUM's trajectory planning](https://github.com/TUMFTM/global_racetrajectory_optimization), [Box2D contact manifolds](https://box2d.org/documentation/md_simulation.html) and [collision impulses and friction](https://gafferongames.com/post/collision_response_and_coulomb_friction/). This game implements its own simplified models.
 
-## Development and checks
-
-Use Bun and the Exact SDK checkout selected by `EXACT` or `.exact/checkout`. On this Mac, source `/Volumes/Exact/env.sh` first to select the SDK toolchain and SSD caches. On a fresh checkout run `bun install --frozen-lockfile` and `bun exact.mjs --help` before building.
-
-[Track stations](tools/courses.js) are worked out from the surveys, and scenery and physics share them. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After a circuit has got another module or picture, run `bun tools/needs.mjs` while the game runs, so that the page asks for [all its files](deck/needs.js) at once. After any geometry or path change, run `bun tools/track.mjs` to write the [road files](logic/roads) and the [cards](deck/cards.js), which are all that the page knows about a circuit that nobody has chosen yet. The simulation and the picture read the road of the chosen circuit from the same file, so a visitor loads only the road that they drive. Costa Aurelia is built in. [Three.js](deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. [One last pass](deck/picture.js) adds up the frames, spreads bright light and turns linear light into display colours. The world is drawn with fewer samples when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
-
-| Command | What it checks or runs |
-| --- | --- |
-| `bun run dev` | Build the local Three.js bundle and start Exact's web development loop |
-| `bun run release` | Build the game and shared multiplayer physics with production settings |
-| `bun run test:accounts` | Check guest saves, email sign-in, reserved usernames, replay transfer and revocation on the paired local Workers |
-| `bun run test:rooms` | Check quick matching, joining by code, touch, delayed packets, reconnect and retirement on the paired local Workers |
-| `bun run test:webgl` | Disable WebGPU, drive both car classes and verify that results, ghosts and replays still work with WebGL 2 |
-| `bun tools/verify-site.mjs` | Compare the staged Workers with the production build and check guest identity and login routing. Append `https://race.opencitystreets.com/` to verify the public release. |
-| `MEMBER=1 bun run test:multiplayer` | Drive a full private race with a signed-in driver and a guest, then verify the rematch and replays. Omit `MEMBER=1` to race two guests |
-| `bun run build` | Check the geometry, bundle Three.js and package the web game |
-| `bun run test` | Track consistency, ghost timing and playback, Rust gameplay, determinism and Contract diagnostics |
-| `bun run test:history` | On the running game, check saved results, filters, export, replay, touch layouts and faster and slower two-lap retries against a ghost |
-| `bun run test:laps` | On the running game, drive and open the telemetry screen, then check every view, corner zoom, comparison, playback, CSV export and four screen sizes |
-| `bun run test:garage` | Check all five selectable models, steering-wheel and road visibility, retries and small screens in the running game |
-| `bun run test:circuits` | On the running game, select every circuit and check deep links, the grid, both classes, steering, camera, pause and restart |
-| `FULL=1 bun run test:circuits` | Also complete two laps in both car classes on every Grand Prix circuit and check timing, results and frame intervals |
-| `FULL=cockpit bun run test:circuits` | Measure the same full runs from the driver’s seat with the live mirrors active |
-| `bun exact.mjs test web` | The web host exposes the Exact world and telemetry |
-| `bun exact.mjs prove --hosts linux,web --compare-saves` | After `bun run vendor`, compare the development build across hosts, reload modes and save continuations |
-| `bun tools/manual.mjs` | With the local game running, check two-car contact, steering response, braking, reverse and driving with the guide hidden |
-| `bun run test:handling` | Ten first-corner runs on keys, simulated gamepad and touch, ten brake-first turns, four mid-corner brake applications and four brake-to-throttle transitions |
-| `bun run test:braking` | After `bun run test`, check 134,400 mid-corner brake applications across all six chassis for sudden straightening, slides and inconsistent stopping power |
-| `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
-| `bun run test:controls` | Simulate PlayStation, Xbox, gestures and motion permissions in the local game. Append the paired Worker URL to test that build |
-| `DUEL=1 bun run test:phone` | Pair two browser pages through the local racing Worker, exercise manual approval and QR, and race a guest on a simulated Xbox controller. Use `BROWSER=webkit` or `BROWSER=firefox` for the phone browser |
-| `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
-| `bun run test:traffic` | After `bun run test`, run 3,072 two-lap races in the simulation with varied timing of steering and pedal inputs |
-| `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
-| `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
-| `uv run tools/corners.py` | After `bun run test`, replay public F1 25 telemetry through the Rust car. The [GT7 check](docs/handling.md#replaying-player-telemetry) uses a separate dataset |
-
-The browser checks use the SDK's Playwright Chromium installation by default. Set `SHOTS` to an existing directory to keep screenshots and turn telemetry. The [test driver](tools/driver.mjs) reads the circuit and published state, then sends key presses or gamepad samples from outside the game. The coastal test samples six seconds of animation callbacks at 1440 by 900. `FULL=1 bun run test:circuits` measures those intervals and the minimum canvas width through both laps of each Grand Prix run. Physical pairing, vibration, motion sensor quality, input latency and sustained performance need checks on the target hardware.
-
-The [SDK baseline](pins.json) covers the garage and save checks in [proof.mjs](proof.mjs) on Linux and web in development and release builds. The proof includes the local Three.js bundle and the racing physics and verifies a rendered frame on web.
-
-The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](deck/solo.js) runs the same Rust game from [the grid module](grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
+## Data and credits
 
 See the [vehicle and circuit data credits](deck/credits.txt), [centreline licence](deck/survey/geometry-license.txt), [licence of the people](deck/crowd/rocketbox-license.txt), [scenery credits](deck/coast/credits.txt), [sky credits](deck/sky/credits.txt), [Archivo](deck/archivo-license.txt) and [Anton](deck/anton-license.txt) licences. The build copies the Three.js licence alongside the bundled library. The [meshoptimizer decoder](deck/meshopt-license.txt) is bundled for offline use.
+
+The city game [Open City Streets](https://github.com/rami-maalouf/open-city-streets) shares the road cars and the driver accounts with this one.
 
 ## License
 
