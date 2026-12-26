@@ -22,9 +22,8 @@ const scenario = trial ? (pad ? "pad-trial" : "keys-trial") : pad ? "pad" : pace
 const compare = process.env.HISTORY === "1";
 const rivals = level(process.env.RIVALS);
 const webglOnly = process.env.WEBGL_ONLY === "1";
-const gp = track.corners.length > 0;
 const intervals =
-  gp && trial ? [24, 31, 43, 32, 36, 26, 29] : paced ? [100, 124, 94, 107, 127, 85, 120, 140, 114] : [17];
+  trial ? [24, 31, 43, 32, 36, 26, 29] : paced ? [100, 124, 94, 107, 127, 85, 120, 140, 114] : [17];
 
 async function race(context, car, reference) {
   const page = await context.newPage();
@@ -200,7 +199,7 @@ async function race(context, car, reference) {
       // include the telemetry round trip and key changes in each timed
       // correction. otherwise a busy frame extends an already long key hold.
       const interval = intervals[samples++ % intervals.length];
-      const delay = gp && trial ? interval - (performance.now() - sampledAt) : interval;
+      const delay = trial ? interval - (performance.now() - sampledAt) : interval;
       if (delay > 0) await page.waitForTimeout(delay);
     }
     await finish();
