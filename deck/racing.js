@@ -18,6 +18,7 @@ import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures } from "./setup.js";
 import { fewest, most, markOf, placeOn, standing } from "./lineup.js";
 import { neighbours, order } from "./near.js";
+import { gridCheck } from "./agree.js";
 import { level, levels, nextLevel } from "./levels.js";
 import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
@@ -261,12 +262,14 @@ function record() {
 }
 // the best time on each circuit with this car, from any place of the grid.
 function circuitTimes() {
-  for (const { key, length } of circuits) {
+  for (const { key, length, name } of circuits) {
     const event = { ...options, circuit: key, start: undefined },
       runs = book.runs.filter((run) => !run.assisted && run.length === length && sameEvent(run, event));
     const best = Math.min(...runs.map((run) => run.time));
-    const text = runs.length ? time(best) : "";
-    set('[data-action="venue-' + key + '"] small', text);
+    const text = runs.length ? time(best) : "",
+      button = '[data-action="venue-' + key + '"]';
+    set(button + " small", text);
+    keep(button).setAttribute("aria-label", name + (text && ", your best time " + text));
   }
 }
 function selectTrack(next) {
@@ -715,7 +718,8 @@ function act(id) {
         break;
       }
       give("selected-car", options.model);
-      give("selected-grid", options.grid.cars + "," + options.grid.place);
+      launched = options.grid.cars + "," + options.grid.place;
+      give("selected-grid", launched);
       give("selected-rivals", options.setup.rivals);
       // a ghost can call from the finish line of one circuit straight to the grid of another.
       steps = state.circuit === track.key ? [] : laying(road(track.key));
@@ -836,16 +840,21 @@ const analog = (held) => give("analog", options.setup.packet(held));
 // stands on the chosen circuit before a race can begin. it hears of the car and the rivals too, because the pilots study
 // the road with them. each step waits for the next picture, so that none of them stops.
 const laying = (file) => Array.from({ length: parts }, (_, i) => () => give("road" + (i + 1), text(file, i)));
-// a world that has just started can miss a word, and nobody tells the page: a race would then never start, or start with
-// another car. so the page compares what the world shows with what it asked for, and says it again when time is up.
+// a world that has just started can miss a word, and nobody tells the page: a race would then never start. so the page
+// gives the road again when the world has not moved to it in time.
+const firstWait = 1500;
 let going,
-  patience = Infinity;
-let steps = [];
+  patience = Infinity,
+  wait = firstWait,
+  steps = [];
 const rest = (frames) => Array.from({ length: frames }, () => () => {});
-const say = (name, value) => () => {
-  test(name).value = value;
-  test(name).dispatchEvent(new Event("input", { bubbles: true }));
+const say = (name, value) => {
+  const field = test(name);
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
 };
+let launched;
+const agree = gridCheck(say, send);
 function follow() {
   if (!raw) return;
   give("selected-car", options.model);
@@ -855,33 +864,19 @@ function follow() {
     if (going) steps = [() => test("forget-road").click()];
     going = undefined;
   } else if ((going !== track.key || late) && loaded(track.key)) {
-    const again = going === track.key,
+    const twice = going === track.key,
       key = (going = track.key);
+    wait = twice ? Math.min(2 * wait, 12000) : firstWait;
     // it looks for the road when it begins again on another circuit. only a word that differs from the last one arrives,
     // so the second time everything is forgotten first.
     steps = [
-      ...(again ? [() => test("forget-road").click(), ...rest(12)] : []),
-      ...Array.from({ length: parts }, (_, i) => say("road" + (i + 1), text(road(key), i))),
+      ...(twice ? [() => test("forget-road").click(), ...rest(12)] : []),
+      ...Array.from({ length: parts }, (_, i) => () => say("road" + (i + 1), text(road(key), i))),
       () => test("venue-" + key).click(),
       () => test("menu").click(),
-      () => (patience = performance.now() + 1500),
+      () => (patience = performance.now() + wait),
     ];
     patience = Infinity;
-  }
-  steps.shift()?.();
-}
-// the same on the grid, where the lights leave time to begin again with the right car and the right rivals. two tries are
-// enough: a car that the world does not know must not hold up the race.
-let wrong = 0,
-  tries = 0;
-function agree() {
-  const { rivals } = options.setup;
-  if (state.phase !== "grid" || (state.model === options.model && state.rivals === rivals)) wrong = tries = 0;
-  else if (!state.paused && tries < 2 && ++wrong === 20) {
-    wrong = -40;
-    tries++;
-    steps = [say("selected-car", ""), say("selected-rivals", ""), ...rest(6)];
-    steps.push(say("selected-car", options.model), say("selected-rivals", rivals), () => send("restart"));
   }
   steps.shift()?.();
 }
@@ -981,7 +976,9 @@ function status(s) {
   } else if (s.online) {
     if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
   } else {
-    if (!attempt || (s.phase === "grid" && previous?.phase !== "grid") || (previous?.auto && !s.auto)) {
+    // a race that begins again with another car needs the ghost and the best time of that car.
+    const fresh = s.phase === "grid" && (previous?.phase !== "grid" || previous.model !== s.model);
+    if (!attempt || fresh || (previous?.auto && !s.auto)) {
       startAttempt(s);
     }
     attempt.capture.sample(s);
@@ -1248,8 +1245,10 @@ function tick(now) {
     if (solo && state.phase !== "finished") solo.advance(dt, held);
     if (!solo && !state.paused && ["grid", "racing"].includes(state.phase)) analog(held);
     syncState();
-    if (!solo && state.phase === "menu") follow();
-    else if (!solo) agree();
+    if (!solo) {
+      if (state.phase === "menu") follow();
+      agree(state, { model: options.model, rivals: options.setup.rivals, grid: launched });
+    }
     if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
   }
   if (wish && needs[wish]()) act(wish);
