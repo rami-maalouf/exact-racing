@@ -14,7 +14,7 @@ export function follower(camera, renderer) {
   const chase = chaseArm(), head = neck();
   // behind the car the camera is a weight on a soft boom. it runs on towards the car under
   // braking, falls back when the car leaps away, sinks into a compression and floats over a crest.
-  const boom = sway(0.8, 0.75), crane = sway(0.95, 0.62), swing = sway(1.3, 0.4), tilt = sway(2.4, 0.3);
+  const boom = sway(0.8, 0.75), crane = sway(0.95, 0.85), swing = sway(1.3, 0.4), tilt = sway(2.4, 0.3);
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
   let cockpit;
 
@@ -33,7 +33,8 @@ export function follower(camera, renderer) {
       tilt.rate -= Math.sign(knock.y) * Math.min(0.28, knock.force * 0.03);
     }
     boom.step(soft(-0.042 * c.ax, 0.62), dt);
-    crane.step(soft((lift < 0 ? -0.045 : -0.03) * lift + 0.011 * Math.min(0, c.ax), 0.34), dt);
+    // limit travel over short dips independently of brake dive.
+    crane.step(soft(-0.005 * lift, 0.05) + soft(0.011 * Math.min(0, c.ax), 0.29), dt);
     swing.step(0, dt);
     tilt.step(-0.05 * shake.right, dt);
   }
@@ -81,7 +82,15 @@ export function follower(camera, renderer) {
     const pan = chase.follow(c.h, time, camera.aspect, calm);
     const h = (lookBack ? c.h + Math.PI : pan) + (options.pan || 0) * 1.65;
     camera.userData.head = lens.eye;
-    const [pitch] = slope(road, h);
+    // follow the climb over roughly a second of driving. stay close to the local
+    // tangent on sharp crests and leave the bank and the car's own pitch alone.
+    const span = Math.min(30, speed * 0.45);
+    let grade = road.grade;
+    if (!still && span > 1) {
+      const average = (track.at(c.s + span).y - track.at(c.s - span).y) / (2 * span);
+      grade += clamp(average - grade, -0.025, 0.025);
+    }
+    const [pitch] = slope({ grade, h: road.h, bank: road.bank }, h);
     // the transport controls sit over the bottom of the replay.
     if (state.replay) {
       const lift = Math.min(height * 0.18, height < 560 ? 69 : 105);
