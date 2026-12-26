@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 import { display } from "./cockpit-kit.js";
 
 const white = "#f3f9ff",
@@ -11,7 +12,7 @@ export function instruments(parent, formula) {
   const canvas = document.createElement("canvas");
   const width = (canvas.width = formula ? 448 : 640);
   const height = (canvas.height = formula ? 224 : 204);
-  const ctx = canvas.getContext("2d", { alpha: false });
+  const ctx = brush(canvas, { alpha: false });
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.minFilter = T.LinearFilter;

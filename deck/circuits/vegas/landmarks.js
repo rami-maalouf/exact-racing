@@ -1,4 +1,5 @@
 import * as T from "../../three.js";
+import { brush } from "../../brush.js";
 import { light } from "../../light.js";
 import { local } from "../kit.js";
 import { floor } from "./ground.js";
@@ -224,7 +225,7 @@ function interiors() {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const canvas = Object.assign(document.createElement("canvas"), { width: 1024, height: 256 });
-  const ink = canvas.getContext("2d");
+  const ink = brush(canvas);
   const box = (colour, x, y, wide, high) => ((ink.fillStyle = colour), ink.fillRect(x, y, wide, high));
   for (let k = 0; k < 4; k++) {
     const x = k * 256;

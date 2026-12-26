@@ -1,4 +1,5 @@
 import * as T from "../../three.js";
+import { brush } from "../../brush.js";
 import { ground, trees } from "./city.js";
 
 const { x, z, step, wide, heights } = ground;
@@ -46,7 +47,7 @@ export function land({ mesh }, { map, frame }) {
   const far = document.createElement("canvas");
   far.width = 2048;
   far.height = 128;
-  const c = far.getContext("2d");
+  const c = brush(far);
   let seed = 5;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   c.fillStyle = "#040507";
@@ -77,7 +78,7 @@ export function land({ mesh }, { map, frame }) {
 function leaves(draw) {
   const image = document.createElement("canvas");
   image.width = image.height = 256;
-  const c = image.getContext("2d");
+  const c = brush(image);
   let seed = 11;
   draw(c, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
   const map = new T.CanvasTexture(image);

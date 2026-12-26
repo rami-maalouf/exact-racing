@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 
 // the loose parts that stand in a headlamp get a one in the first number of inside. a part that leaves the box of the
 // lamp, as the line of the bonnet does, is no part of it.
@@ -40,7 +41,7 @@ function spill(source) {
   const mask = document.createElement("canvas");
   mask.width = Math.ceil(w * scale);
   mask.height = Math.ceil(h * scale);
-  const pen = mask.getContext("2d");
+  const pen = brush(mask);
   const p = lamps.attributes.position;
   for (let i = 0; i < lamps.index.count; i += 3) {
     pen.beginPath();
@@ -51,7 +52,7 @@ function spill(source) {
     pen.fill();
   }
   const canvas = mask.cloneNode();
-  const ctx = canvas.getContext("2d");
+  const ctx = brush(canvas);
   ctx.shadowOffsetX = canvas.width;
   ctx.shadowColor = "#ff1303";
   for (const [radius, alpha] of [

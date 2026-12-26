@@ -55,6 +55,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/drive.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/three.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/car-light.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/brush.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/light.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/sky.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/night.js"}},

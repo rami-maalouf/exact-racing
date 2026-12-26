@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
 import { carLoader, dress, motor } from "./vector.js";
@@ -14,7 +15,7 @@ function badge() {
   const canvas = document.createElement("canvas");
   canvas.width = 384;
   canvas.height = 144;
-  const ctx = canvas.getContext("2d");
+  const ctx = brush(canvas);
   ctx.fillStyle = "#101217";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.font = "italic 900 102px Arial";

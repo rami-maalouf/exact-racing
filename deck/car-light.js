@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 import { light } from "./light.js";
 import { grit } from "./surface.js";
 import { front, span } from "./whirl.js";
@@ -396,7 +397,7 @@ function lettering() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 64;
-  const ctx = canvas.getContext("2d");
+  const ctx = brush(canvas);
   ctx.fillStyle = "#fff";
   ctx.font = "italic 900 50px Arial";
   ctx.letterSpacing = "14px";

@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 import { light } from "./light.js";
 import { tubes } from "./tubes.js";
 
@@ -6,7 +7,7 @@ export function panel(width, height, paint) {
   const image = document.createElement("canvas");
   image.width = width;
   image.height = height;
-  paint(image.getContext("2d"));
+  paint(brush(image));
   const map = new T.CanvasTexture(image);
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
