@@ -976,8 +976,9 @@ function status(s) {
   } else if (s.online) {
     if (attempt?.capture !== online.capture) attempt = { capture: online.capture };
   } else {
-    // a race that begins again with another car needs the ghost and the best time of that car.
-    const fresh = s.phase === "grid" && (previous?.phase !== "grid" || previous.model !== s.model);
+    // a race that begins again with another car or another field needs its own ghost, best time and recording.
+    const line = (r) => [r.model, r.cars.length, r.place].join(),
+      fresh = s.phase === "grid" && (previous?.phase !== "grid" || line(previous) !== line(s));
     if (!attempt || fresh || (previous?.auto && !s.auto)) {
       startAttempt(s);
     }
