@@ -158,7 +158,6 @@
   #pair-code span { margin: 0 4px; }
   #controllers .pad-guide { column-gap: 14px; }
   .pad-guide b { font-size: 13px; }
-  #racing #pause .tuning { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #racing #pause .tuning button { padding: 6px 10px; font-size: 13px; }
   #racing #hud [data-wheel] { width: min(43vw, 170px); }
   #control-message { bottom: 28%; }
@@ -190,4 +189,18 @@
   #racing #controllers h2 { margin-top: 0; }
   #controllers [data-page="touch"] strong { display: none; }
   #controllers [data-page="touch"] > p { margin: 10px 0; font-size: 13px; }
+}
+/* the round buttons are as large as a fingertip, and the two rows at the bottom of the garage do not overlap. */
+@media (pointer: coarse) and (min-width: 380px) {
+  #racing #hud .round { width: 44px; height: 44px; min-height: 44px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 970px) {
+  #racing #garage .garage-tools [data-action] { width: 44px; height: 44px; min-height: 44px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #garage .tweaks { margin-top: -4px; }
+}
+/* the mirror of the cockpit reaches almost to the edge here. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  #hud[data-camera="cockpit"] .buttons { right: max(1vw, env(safe-area-inset-right)); gap: 4px; }
 }

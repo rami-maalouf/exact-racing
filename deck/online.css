@@ -172,7 +172,6 @@
 #racing.in-race #pause :is([data-action="ghost"], [data-action="restart"], [data-action="recover"], .keys),
 #racing.in-race #finish [data-action="history"] { display: none; }
 #racing.in-race .sheet .other { grid-template-columns: 1fr; }
-#racing.in-race #pause .tuning { grid-template-columns: 1fr 1fr; }
 #racing.in-race #pause .ghost-info { margin: 24px 0; line-height: 1.5; }
 #racing.in-race #finish .primary:disabled { background: #283542; color: #b7c3d3; cursor: default; }
 #racing.in-race #finish .primary:disabled svg { display: none; }

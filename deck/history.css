@@ -224,6 +224,11 @@
 #racing .run-actions svg {
   width: 18px;
 }
+/* without results there is little to say, and the window is as small as that. */
+#history:not(.reviewing) .log:has(.log-empty:not([hidden])) {
+  height: auto;
+  min-height: min(420px, 91dvh);
+}
 .log-empty {
   align-self: center;
   margin: auto;
