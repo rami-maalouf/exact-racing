@@ -7,7 +7,7 @@ import { onRoad } from "./kit.js";
 import { turf } from "./turf.js";
 
 // the colour of the gravel, which comes from a quarry nearby.
-const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44] };
+const quarry = { spa: [0.64, 0.54, 0.43], spielberg: [0.55, 0.52, 0.46], aurelia: [0.52, 0.43, 0.31], vegas: [0.5, 0.45, 0.38], monaco: [0.5, 0.48, 0.45], silverstone: [0.63, 0.52, 0.37], suzuka: [0.36, 0.318, 0.258], interlagos: [0.56, 0.47, 0.38], austin: [0.6, 0.54, 0.45], montreal: [0.5, 0.48, 0.44], monza: [0.6, 0.56, 0.49] };
 
 // a place can have a street of its own: glsl for its paint, and for the light under a roof. and it can paint
 // its kerbs and the ground behind them: glsl, and the pictures that it reads.
@@ -614,6 +614,8 @@ const nets = {
       ? [[0, 608], [714, 896], [1080, 1280], [1400, 1480], [1796, 1880], [2942, 2962], [3166, 3760], [3818, 4004], [4114, 4198], [4386, 4478], [5068, 5300], [5418, 5514]]
       : [[0, 1212], [1336, 1394], [1412, 1730], [1860, 1890], [1928, 2576], [2610, 3784], [3866, 3936], [4152, 4244], [4306, 4360], [4384, 5056], [5240, 5348], [5472, 5514]]
     ).some(([from, to]) => s >= from && s < to),
+  // every photograph of the lap shows a fence of wire behind the rails.
+  monza: () => true,
 };
 const walls = {
   spa: (s) => s < 300 || (s > 517 && s < 1024),
@@ -621,6 +623,7 @@ const walls = {
   silverstone: (s) => s < 385 || (s > 2640 && s < 3005),
   interlagos: (s) => s < 355 || s > 4140,
   austin: (s) => s < 424 || s > 5396,
+  monza: (s) => s < 348 || s > 5698,
 };
 // where cushions stand before a wall that lies far from the road. a circuit without a row has them at all of these walls.
 const soft = {

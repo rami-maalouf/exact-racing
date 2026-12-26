@@ -126,6 +126,18 @@ const hours = {
     exposure: 1.12,
     usual: -2.3,
   },
+  // ten to four on the first sunday of september, some laps before the flag. the sun stands behind the main stand, so its
+  // roof throws a shade on the seats, and the air over the plain is milky.
+  monza: {
+    bearing: 230,
+    height: 40,
+    sunlight: [1.1, 0.99, 0.84],
+    haze: [0.0001, 0.00013, 0.00018],
+    floor: 172,
+    depth: 700,
+    exposure: 1.08,
+    usual: -2.3,
+  },
 };
 
 // towards the sun. it changes in place before a circuit is built, because the

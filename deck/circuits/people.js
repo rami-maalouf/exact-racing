@@ -45,6 +45,11 @@ const TOPS = {
     0xf0eee8, 0xe4e2dc, 0xc22026, 0xb5232b, 0xd8dade, 0x1c1c20, 0x25304f, 0xf28a1c, 0x7a8a96, 0x3f6fa8, 0x1f5c54,
     0xe8d9a8,
   ],
+  // a crowd in red, with white shirts and dark ones between.
+  monza: [
+    0xc8161d, 0xb5121b, 0xd8232a, 0xa81018, 0xc22026, 0xdb2b30, 0xf0eee8, 0xe4e2dc, 0x1c1c20, 0x25304f, 0xf2cf1d,
+    0x8f979c,
+  ],
 };
 
 // who watches at spa and at the ring. a stand or a slope knows its places, and here somebody takes them.

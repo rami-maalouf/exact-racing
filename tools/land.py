@@ -31,19 +31,19 @@ import forest  # the kinds of trees, in the order that the game knows them
 CELL = 2  # metres between the finest corners
 NEAR = 2048  # cells along one side of the square with fine data
 STEP = 16  # fine cells between two coarse samples outside it
-REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13, "montreal": 13, "austin": 13}  # the whole square is 2 ** n cells wide
+REACH = {"spa": 13, "spielberg": 15, "silverstone": 13, "suzuka": 15, "interlagos": 13, "montreal": 13, "austin": 13, "monza": 13}  # the whole square is 2 ** n cells wide
 STATION = 50  # metres of road that share one list of visible land
 BLOCK = 1500  # triangles that are drawn or left out together
 GAIN = 4  # the pictures store reflectance times this
-SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330, "austin": 330}  # metres around the circuit in the near picture
-PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25}
+SITTING = {"spa": 330, "spielberg": 420, "silverstone": 380, "suzuka": 330, "interlagos": 420, "montreal": 330, "austin": 330, "monza": 340}  # metres around the circuit in the near picture
+PIXEL = {"spa": 1.75, "spielberg": 1.25, "silverstone": 1.25, "suzuka": 1.25, "interlagos": 1.25, "montreal": 1.25, "austin": 1.25, "monza": 1.25}
 YOUNG = 6  # metres that a forest has grown since the laser survey
 NARROW = {"interlagos": 4, "suzuka": 6}  # a forest roof under twice as many cells wide stays flat here, because it looks like a spike
 # bare ground in the picture: over how many metres its tone runs, and how dark and bright it can be. the bowl of interlagos
 # holds old asphalt with clear edges, and the car parks of both are pale.
 BARE = {"interlagos": (1.2, 0.07, 0.2), "austin": (5, 0.13, 0.33)}
-FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56)}  # bearing and height of the sun over the survey plane. a laser makes no shade
-SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28)}  # the same for the sun of the game, from deck/light.js
+FLIGHT = {"spa": (120, 55), "spielberg": (135, 55), "silverstone": (180, 90), "suzuka": (207, 40), "interlagos": (359, 36), "montreal": (246, 51), "austin": (116, 56), "monza": (99, 46)}  # bearing and height of the sun over the survey plane. a laser makes no shade
+SUN = {"spa": (248, 27), "spielberg": (218, 48), "silverstone": (257, 39), "suzuka": (236, 43), "interlagos": (267, 38), "montreal": (271, 29), "austin": (233.5, 28), "monza": (230, 40)}  # the same for the sun of the game, from deck/light.js
 THICK = {"montreal"}  # the survey saw these woods without leaves. trees between the tops close them again
 KINDS = {name: k for k, name in enumerate(forest.sets["forest"]["kinds"])}
 SMALL = {"austin": 0.006}  # the least height of a free tree as a share of its distance. low bushes dot the open country of austin. at most places 0.012
@@ -61,7 +61,7 @@ LOW = {"austin": (1.2, 8)}  # how high the plants of a closed wood are, and how 
 SCRUB = {"austin": (0.04, 0.051, 0.02)}
 INFRARED = {"spa": ("infrared.jpg", 0.12), "austin": ("infrared.tif", 0.05)}  # infrared and red of the same flight, and from which share on something is alive
 FRESH = {"austin": (0.45, 0.998, 0.3)}  # which grass counts as dry, which as fresh, and how fresh the mown strip is. at most places (0.05, 0.7, 0.9)
-BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": [], "austin": []}  # white stems beside the road: from, to, side
+BIRCHES = {"spa": [(1480, 2360, -1)], "spielberg": [], "silverstone": [], "suzuka": [], "interlagos": [], "montreal": [], "austin": [], "monza": []}  # white stems beside the road: from, to, side
 # the slope left of kemmel, from the survey picture and from photographs. the service road runs at the foot of the trees,
 # so many metres along the circuit and so many away from it. the shoulder below it is mown, and nobody mows the rest.
 KEMMEL = [(1690, 22), (1725, 31), (1760, 35), (1800, 36), (1830, 37.5), (1870, 39), (1910, 40), (1945, 37.5), (2000, 37.5), (2060, 38.5),
@@ -80,6 +80,7 @@ LANES = {
     "suzuka": [(-237, -173, "in"), (-173, 396, 28.5), (396, 485, "out")],
     "interlagos": [],
     "montreal": [(-303, 62, -23.4)],  # on the left
+    "monza": [(-95, 350, 25)],
 }
 
 
@@ -684,8 +685,8 @@ class Land:
             near, inside = self.infrared.at(x, z, 1.5)
             infrared, red = (np.where(inside, seen, sky) for seen, sky in zip(np.moveaxis(linear(near), -1, 0), (infrared, red)))
             return infrared - red > 0.25 * (infrared + red), np.ones(x.shape, np.float32)
-        if self.key in ("silverstone", "montreal"):
-            # hardly a needle tree grows there. the island of montreal has maples, poplars and willows.
+        if self.key in ("silverstone", "montreal", "monza"):
+            # hardly a needle tree grows there. the island of montreal has maples, poplars and willows, the park of monza oaks and hornbeams.
             return infrared - red > 0.2 * (infrared + red), np.ones(x.shape, np.float32)
         if self.key == "interlagos":
             # the laser survey of the city names its plants, so the crowns in the file hold no roofs. no needle tree grows there.
@@ -980,11 +981,12 @@ class Land:
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
             ground += (np.clip(light, 0.08, 0.13)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
-        if self.key == "montreal":
+        if self.key in ("montreal", "monza"):
             # grass filled the places that a roof, a shade or a car hides. the open picture knows what is asphalt.
             tarmac = nd.gaussian_filter(np.nan_to_num(sample(survey.grid(self.key, "tarmac"), self.key, x, z)), 0.6)[..., None]
             light = nd.gaussian_filter(ground @ [0.21, 0.72, 0.07], 1.5)
-            ground += (np.clip(light, 0.075, 0.12)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
+            # the old banking is pale concrete.
+            ground += (np.clip(light, 0.075, 0.22 if self.key == "monza" else 0.12)[..., None] * [1.03, 1, 0.94] - ground) * tarmac
         # needles, moss and shade near the edge of the forest, then the mean colour of its crowns.
         within = near(np.maximum(self.inside, 0))[..., None]
         ground += (np.array([0.03, 0.031, 0.013]) - ground) * np.clip(within / 5, 0, 1)

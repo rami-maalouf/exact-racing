@@ -6,7 +6,7 @@ const silver = 0xb5b9b9,
   white = 0xdbdcdb,
   iron = 0x555e66,
   dark = 0x202733;
-const rows = { steel: 0x767e88, blue: 0x265f9b, red: 0x952a27, black: 0x263641 };
+const rows = { steel: 0x767e88, blue: 0x265f9b, red: 0x952a27, black: 0x263641, green: 0x1f8a63 };
 
 function roof(ctx, p, length, depth, level, type) {
   const { block, beam } = ctx;

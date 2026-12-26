@@ -74,6 +74,14 @@ PLACES = {
         "shade": [],
         "tone": (0.3, 1.5),
     },
+    # may of 2024, in the middle of the works: the black tarmac of that year already lies, and there is no rubber on it.
+    "monza": {
+        "turn": 0,
+        "scale": 1.0000609,
+        "move": (-521922.479320, 5051751.418897),
+        "shade": [(254, 350), (3590, 3622)],
+        "tone": (0.45, 1.6),
+    },
 }
 
 
@@ -145,11 +153,20 @@ def quebec(folder):
     return np.moveaxis(sheet, 0, -1), np.array([302000, -5042100]), 0.2
 
 
+def lombardy(folder):
+    """the picture of agea of 2024 at 0.4 m, cc by 4.0. tools/monza/survey.py keeps it as an array."""
+    sheet = np.load(folder / "picture-2024.npy", mmap_mode="r")
+    at = json.loads((folder / "picture-2024.json").read_text())
+    return np.moveaxis(sheet, 0, -1), np.array(at["corner"]), at["step"]
+
+
 def photograph(key, low, high, folder):
     if key == "interlagos":
         return paulo(folder)
     if key == "montreal":
         return quebec(folder)
+    if key == "monza":
+        return lombardy(folder)
     places, tile, size, step, corner = {"spa": wallonia, "spielberg": austria, "suzuka": japan, "austin": texas}[key](low, high)
     file = folder / f"{key}-aerial.png"
     if not file.exists():

@@ -25,7 +25,7 @@ import rasterio
 from PIL import Image
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject
-from scipy.ndimage import gaussian_filter, grey_opening
+from scipy.ndimage import binary_closing, binary_dilation, binary_opening, gaussian_filter, generate_binary_structure, grey_opening, label
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import survey
@@ -112,6 +112,33 @@ def route():
     (ROOT / "it-1922.geojson").write_bytes(get("https://raw.githubusercontent.com/bacinger/f1-circuits/master/circuits/it-1922.geojson"))
 
 
+def paved():
+    """how much of each metre is asphalt or concrete: grey in the picture, under the open sky and no roof."""
+    with rasterio.open(ROOT / "ground.tif") as low, rasterio.open(ROOT / "tops.tif") as high, rasterio.open(ROOT / "air.tif") as file:
+        form, above, colour = low.profile, high.read(1) - low.read(1), np.zeros((3, *low.shape), "f4")
+        for band in range(3):
+            reproject(rasterio.band(file, band + 1), colour[band], dst_transform=low.transform, dst_crs=ZONE, resampling=Resampling.average)
+    red, green, blue = colour
+    light = colour.mean(0)
+    # soil and gravel are yellow, grass is green and shade is dark. the old concrete of the banking is only a little warm.
+    grey = (red - blue < np.interp(light, (60, 110, 200), (16, 14, 26))) & (green - np.maximum(red, blue) < 6) & (light > 62)
+    ring = generate_binary_structure(2, 1)
+    grey = binary_opening(binary_closing(grey, ring, iterations=2), ring, iterations=1)
+    names, _ = label(grey)
+    grey &= (np.bincount(names.ravel()) > 80)[names] & (names > 0)
+    grey &= ~binary_dilation(np.nan_to_num(above) > 2.5, iterations=1)
+    with rasterio.open(ROOT / "tarmac.tif", "w", **form) as file:
+        file.write(grey.astype("f4"), 1)
+    print("tarmac", f"{grey.mean():.1%} paved")
+
+
+def picture():
+    """the picture as an array for tools/tarmac.py, which gets this folder as its first argument."""
+    with rasterio.open(ROOT / "air.tif") as file:
+        np.save(ROOT / "picture-2024.npy", file.read([1, 2, 3]))
+        (ROOT / "picture-2024.json").write_text(json.dumps({"corner": [file.transform.c, -file.transform.f], "step": file.transform.a}))
+
+
 def country(reach=9000, step=25):
     """the plain and the first hills. the model of copernicus sees the top of houses and trees, so the ground is the lowest place around."""
     west, north = round(np.mean(BOX[::2])) - reach, round(np.mean(BOX[1::2])) + reach
@@ -138,6 +165,6 @@ def country(reach=9000, step=25):
 
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
-    jobs = {"route": route, "air": air, "ground": lambda: laser("ground", "dtm_1x1"), "tops": lambda: laser("tops", "dsm_first_1x1"), "last": lambda: laser("last", "dsm_last_1x1"), "country": country}
+    jobs = {"route": route, "air": air, "ground": lambda: laser("ground", "dtm_1x1"), "tops": lambda: laser("tops", "dsm_first_1x1"), "last": lambda: laser("last", "dsm_last_1x1"), "paved": paved, "picture": picture, "country": country}
     for name in sys.argv[1:] or jobs:
         jobs[name]()
