@@ -806,7 +806,7 @@ function status(s) {
   set("#gear", c.gear === 0 ? "R" : c.gear);
   hide("#direction", s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5);
   set("#direction", c.gear === 0 ? "Drive" : "Reverse");
-  keep(".revs i").style.transform = "scaleX(" + c.rpm / vehicle(vehicleId(s)).rpm + ")";
+  keep(".revs i").style.clipPath = "inset(0 " + (100 - (100 * c.rpm) / vehicle(vehicleId(s)).rpm) + "% 0 0)";
   if (options.setup.live) live(c, vehicleId(s), performance.now());
   keep(".pedals i").style.transform = "scaleX(" + c.brake + ")";
   keep(".pedals i+i").style.transform = "scaleX(" + c.throttle + ")";

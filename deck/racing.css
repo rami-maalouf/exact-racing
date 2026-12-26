@@ -412,15 +412,19 @@ body {
   height: 7px;
   position: relative;
 }
-.revs {
-  mask: repeating-linear-gradient(90deg, black 0 4%, transparent 4% 5%);
-}
 .revs i,
 .pedals i {
   display: block;
   transform-origin: left;
   height: 100%;
   background: var(--accent);
+}
+/* the engine speed in twenty pieces. a mask would cut them too, but a new browser stops the picture to prepare one. */
+.revs {
+  background: repeating-linear-gradient(90deg, #ffffff4a 0 4%, transparent 4% 5%);
+}
+.revs i {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 4%, transparent 4% 5%);
 }
 .pedals {
   display: grid;
