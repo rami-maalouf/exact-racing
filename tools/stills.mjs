@@ -23,7 +23,9 @@ async function capture({ key, width, height }) {
   const { circuit } = await import("/deck/track.js");
   const canvas = document.createElement("canvas");
   canvas.style.cssText = `width:${width}px;height:${height}px`;
-  document.body.replaceChildren(canvas);
+  // the view measures the title and the choices of the garage page. here they take no room.
+  const settings = Object.assign(document.createElement("div"), { className: "settings" });
+  document.body.replaceChildren(canvas, document.createElement("h1"), settings);
   const view = createView(canvas, document.body);
   await view.prepare("gt3", key);
   for (let i = 0; i < 20; i++)
@@ -52,7 +54,7 @@ try {
       if (pathname === "/deck/framing.js")
         return route.fulfill({
           contentType: "text/javascript",
-          body: `export const framing = () => (${JSON.stringify(lens)});\nexport const reach = ${JSON.stringify(reach)};`,
+          body: `export const framing = () => (${JSON.stringify(lens)});\nexport const reach = ${JSON.stringify(reach)};\nexport const room = () => ({ left: 0, top: 0, bottom: ${height} });`,
         });
       return route.fulfill({ path: fileURLToPath(new URL(".." + pathname, import.meta.url)) });
     });
