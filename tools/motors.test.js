@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import * as T from "../deck/three.js";
 import { carLoader, motor } from "../deck/vector.js";
 import { placeCars } from "../deck/drive.js";
@@ -12,6 +12,12 @@ import { chaseArm, chaseLens } from "../deck/chase.js";
 
 await Promise.all(circuits.map(({ key }) => surveyed(key)));
 
+// bun has no browser bitmap decoder. read the embedded image headers so
+// the gltf loader keeps the maps instead of silently dropping each one.
+if (!globalThis.createImageBitmap && Bun.Image) {
+  globalThis.createImageBitmap = (blob) => new Bun.Image(blob).metadata();
+  afterAll(() => { delete globalThis.createImageBitmap; });
+}
 const loader = carLoader();
 const dye = {
   body: new T.MeshStandardMaterial(),
@@ -298,6 +304,7 @@ test("wheel replacement keeps the bonnet and centres both sides of the truck ove
     body.updateMatrixWorld(true);
     const ray = new T.Raycaster();
     if (id === "dj") {
+      expect(body.children.length).toBeLessThan(15);
       for (const x of [-0.3, 0.3]) {
         ray.set(new T.Vector3(x, 2, 1.3), new T.Vector3(0, -1, 0));
         const hit = ray.intersectObject(body.getObjectByName("Paint"))[0];
@@ -318,6 +325,33 @@ test("wheel replacement keeps the bonnet and centres both sides of the truck ove
     }
     if (id === "sally" || id === "snot-rod") {
       expect(body.children.some((part) => ["SALLY1", "[Color_009]", "Tires"].includes(part.material?.name))).toBe(false);
+    }
+  }
+});
+
+test("rounded body panels retain their decals, share buffers and fit the grid budget", async () => {
+  for (const id of ["sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64"]) {
+    const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+    prepareFilm(scene, id);
+    const { body } = motor(scene);
+    const rival = motor(scene).body;
+    let triangles = 0;
+    body.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const { attributes, index } = mesh.geometry;
+      expect(attributes.position.array.every(Number.isFinite)).toBe(true);
+      expect(attributes.normal.array.every(Number.isFinite)).toBe(true);
+      if (mesh.material.map?.image.width > 4) expect(attributes.uv.count).toBe(attributes.position.count);
+      triangles += index.count / 3;
+    });
+    expect(triangles).toBeLessThan(32000);
+    for (const name of ["Paint", "Brakelight"]) {
+      expect(body.getObjectByName(name).geometry).toBe(rival.getObjectByName(name).geometry);
+    }
+    if (id === "sally") {
+      const paint = body.getObjectByName("Paint").geometry;
+      expect(paint.boundingBox.max.x).toBeGreaterThan(0.82);
+      expect(body.getObjectByName("Fittings").geometry).toBe(rival.getObjectByName("Fittings").geometry);
     }
   }
 });

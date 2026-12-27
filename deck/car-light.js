@@ -246,6 +246,18 @@ const skin = `
   vec2 skin = facet.y > max(facet.x, facet.z) ? vPanel.xz : facet.x > facet.z ? vPanel.zy : vPanel.xy;
   vec2 ax = dFdx(skin), ay = dFdy(skin);
   float pixel = max(length(ax), length(ay)), dust = 0.;
+  #ifdef OXIDE
+    // worn enamel on steel. sample in body space so the mottling stays
+    // attached to moving panels even when their original uv map is flat.
+    vec2 at = vec2(vPanel.z + .8 * vPanel.x, vPanel.y - .36 * vPanel.x);
+    float grain = texture2D(stones, at * .41).b;
+    float chips = texture2D(stones, at * .041).b;
+    float worn = .55 * sin(at.x * 4. + sin(at.y * 6.)) * sin(at.y * 8. + sin(at.x * 6.));
+    float enamel = smoothstep(.56, .87, worn + .62 * chips + .26 * grain);
+    diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.69, 1.46, 1.12), vec3(.09, .161, .149), enamel);
+    diffuseColor.rgb *= .64 + .4 * chips + .38 * grain;
+    roughnessFactor = mix(.82, .52, enamel);
+  #endif
   if (vDirt > .01) {
     float blotch = sin(skin.x * 9. + 2. * sin(skin.y * 7.)) * sin(skin.y * 11. + 1.7 * sin(skin.x * 5.));
     dust = vDirt * (.6 + .3 * blotch + textureGrad(stones, skin * .6, ax * 2.4, ay * 2.4).b);
@@ -275,10 +287,12 @@ const layers = `
   #include <lights_physical_fragment>
   material.specularColor = min(diffuseColor.rgb * 2.5, vec3(.9)) * metalnessFactor;
   material.specularF90 = metalnessFactor;
-  material.clearcoat *= 1. - .8 * dust;
-  // clear lacquer mirrors a little straight on and much at a flat angle, over any colour.
-  material.clearcoatF0 = vec3(.045);
-  material.clearcoatF90 = .8;
+  #ifdef USE_CLEARCOAT
+    material.clearcoat *= 1. - .8 * dust;
+    // clear lacquer mirrors a little straight on and much at a flat angle, over any colour.
+    material.clearcoatF0 = vec3(.045);
+    material.clearcoatF90 = .8;
+  #endif
 `;
 
 // the brake and the barrel lie deep behind the spokes, and turned metal draws its mirror
@@ -492,6 +506,7 @@ export function circuitLight() {
       material.clearcoatRoughness = 0.02;
     }
     if (name === "Paint") {
+      if (material.userData.oxidized) material.defines.OXIDE = "";
       const filmPaint = !geometry.attributes.color;
       material.metalness = filmPaint ? 0.14 : 0.6;
       material.roughness = filmPaint ? 0.34 : 0.4;

@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { fitPanels } from "./panel-fit.js";
 import { wheel } from "./road-wheel.js";
 
 // the imported wheels range from paper-thin photographs to solid black
@@ -14,7 +15,7 @@ const wheels = {
   "bobby-swift": [0.96, 0.39, 0x574685, 8],
   "tow-mater": [0.81, 0.41, 0x966246, 6],
   "doc-hudson": [0.62, 0.27, 0xa89e94, 0],
-  sally: [0.65, 0.26, 0xcbd3e3, 5],
+  sally: [0.691, 0.253, 0xcbd3e3, 5],
   sarge: [0.63, 0.28, 0x636849, 6],
   fillmore: [0.82, 0.32, 0xc8c9ba, 0],
   guido: [0.24, 0.1, 0x5187b4, 0],
@@ -50,6 +51,13 @@ function restorePanels(source, body) {
   paint.material.side = T.DoubleSide;
   // the separate hub caps would stick through a steered wheel.
   for (const n of [25, 28, 31, 34]) body.getObjectByName("Object_370" + n).removeFromParent();
+  // these loose fragments all use chassis coordinates. batch by the two
+  // opaque atlases, leaving the glass and the brake mask independent.
+  for (const name of ["material_0", "material_3"]) {
+    const parts = body.children.filter((mesh) => mesh.material.name === name);
+    parts[0].geometry = T.mergeGeometries(parts.map((part) => part.geometry));
+    body.remove(...parts.slice(1));
+  }
   body.userData.axles = [-0.79, 1.095];
 }
 
@@ -139,6 +147,7 @@ export function prepareFilm(source, id) {
   fitWheels(source, id);
   const body = source.getObjectByName("Chassis");
   if (id === "larry-rv" || id === "guido") rearLights(body, id === "larry-rv");
+  fitPanels(body, id);
   const bounds = new T.Box3().setFromObject(body, true);
   const size = bounds.getSize(new T.Vector3());
   body.userData.preview = {
