@@ -420,7 +420,7 @@ test("rounded body panels retain their decals, share buffers and fit the grid bu
   for (const id of ["sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64"]) {
     const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
     prepareFilm(scene, id);
-    const { body } = motor(scene);
+    const { body, wheels } = motor(scene);
     const rival = motor(scene).body;
     let triangles = 0;
     body.traverse((mesh) => {
@@ -432,6 +432,19 @@ test("rounded body panels retain their decals, share buffers and fit the grid bu
       triangles += index.count / 3;
     });
     expect(triangles).toBeLessThan(32000);
+    if (id === "cruz-ramirez") {
+      const paint = body.getObjectByName("Paint");
+      paint.updateWorldMatrix(true, false);
+      const ray = new T.Raycaster();
+      for (const { position } of wheels) {
+        for (let i = -8; i <= 8; i++) {
+          const angle = i * Math.PI / 18;
+          ray.set(position, new T.Vector3(0, Math.cos(angle), Math.sin(angle)));
+          const gap = ray.intersectObject(paint, false)[0].distance - position.y;
+          expect(Math.abs(gap - 0.042)).toBeLessThan(0.006);
+        }
+      }
+    }
     for (const name of ["Paint", "Brakelight"]) {
       expect(body.getObjectByName(name).geometry).toBe(rival.getObjectByName(name).geometry);
     }

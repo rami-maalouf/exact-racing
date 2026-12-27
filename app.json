@@ -110,6 +110,7 @@
         {"link":{"rel":"modulepreload","href":"./deck/film.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/arch-liners.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/panel-fit.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/arch-fit.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/coach-lamps.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/road-wheel.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/shadows.js"}},

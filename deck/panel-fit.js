@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { fitArch, relaxArch } from "./arch-fit.js";
 import { coachGlass, coachLamps } from "./coach-lamps.js";
 
 // the older imports were extruded from a side elevation. their doors,
@@ -67,11 +68,13 @@ function contour(body, id, [half, length, belt, roof, flare, sweep]) {
       - high * (flare * 0.5 + 0.09) - end * (coupe ? 0.115 : 0.065);
     const crown = smoothstep(y, 0.48, belt) * (1 - high);
     const shoulder = coupe && z > 0 ? 0.045 * arch * side ** 3 * crown : 0;
-    return p.set(
+    p.set(
       x * width / half,
       y - (coupe ? 0.11 * smoothstep(y, 0.4, 1.65) : high * 0.055) - 0.055 * side ** 4 * (crown + high) + shoulder,
       z - Math.sign(z) * end * sweep * side ** 4,
     );
+    if (id === "cruz-ramirez") fitArch(p, y, z, body.userData);
+    return p;
   }
   // transform normals with the local slope so reflections continue over
   // the old triangle edges. the same bend applies to glass and brake masks.
@@ -79,7 +82,8 @@ function contour(body, id, [half, length, belt, roof, flare, sweep]) {
   const dx = new T.Vector3(), dy = new T.Vector3(), dz = new T.Vector3();
   for (const mesh of body.children) {
     if (!mesh.isMesh) continue;
-    const geometry = refine(mesh.geometry, 0.235);
+    const fenders = id === "cruz-ramirez" && mesh.name === "Paint";
+    const geometry = refine(mesh.geometry, fenders ? 0.115 : 0.235);
     const { position, normal } = geometry.attributes;
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
@@ -92,6 +96,7 @@ function contour(body, id, [half, length, belt, roof, flare, sweep]) {
       position.setXYZ(i, p.x, p.y, p.z);
       normal.setXYZ(i, n.x, n.y, n.z);
     }
+    if (fenders) relaxArch(geometry);
     geometry.computeBoundingBox();
     mesh.geometry = geometry;
   }
