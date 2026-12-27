@@ -1,6 +1,6 @@
 import { vehicle, vehicleId } from "./models.js";
 import { gamepad } from "./gamepad.js";
-import { touchControls } from "./touch.js";
+import { analogSteering, touchControls } from "./touch.js";
 import { controllerPanel } from "./controller-panel.js";
 import { navigation } from "./navigation.js";
 
@@ -14,10 +14,17 @@ export function driverControls(root, icon, act) {
   const toast = root.querySelector("#control-message");
   let timer, panel, phone, phoneStamp = 0, lastSend = -Infinity, lastMode, previousMode;
   let keyRear = false, lastPad, hand = "", activeTouch, cameraX = 0, cameraY = 0;
-  let initial = "buttons";
+  const landscape = matchMedia("(pointer: coarse) and (orientation: landscape) and (max-height: 560px)");
+  const defaultMode = () => landscape.matches ? "analog" : "buttons";
+  let preference;
   try {
-    if (localStorage.getItem("exact-racing:steering") === "wheel") initial = "wheel";
+    const saved = localStorage.getItem("exact-racing:steering");
+    if (["analog", "buttons", "wheel"].includes(saved)) preference = saved;
   } catch {}
+  function remember(mode) {
+    preference = mode;
+    try { localStorage.setItem("exact-racing:steering", mode); } catch {}
+  }
   function notify(text) {
     clearTimeout(timer);
     toast.textContent = text;
@@ -25,7 +32,8 @@ export function driverControls(root, icon, act) {
     timer = setTimeout(() => { toast.hidden = true; }, 2600);
   }
   const touch = touchControls(root.querySelector("#hud"), {
-    initial, road: root.querySelector("#asphalt"),
+    initial: preference || defaultMode(), road: root.querySelector("#asphalt"),
+    remember,
     notice(text) {
       if (panel.open) panel.mode(touch.mode, text);
       else notify(text);
@@ -34,10 +42,12 @@ export function driverControls(root, icon, act) {
       if (activeTouch === mode) return;
       activeTouch = mode;
       panel.mode(mode);
-      if (mode !== "tilt") try { localStorage.setItem("exact-racing:steering", mode); } catch {}
     },
   });
-  activeTouch = initial;
+  activeTouch = touch.mode;
+  landscape.addEventListener("change", () => {
+    if (!preference && touch.mode !== "tilt") touch.setMode(defaultMode());
+  });
 
   function mode() {
     if (document.hidden || !document.hasFocus()) return "off";
@@ -128,7 +138,8 @@ export function driverControls(root, icon, act) {
     options.tilt = cameraY;
     options.behind = !!(driving && (keyRear || fingers.rear || phone?.rear || device.rear));
     if (!driving || state.auto) return [0, 0];
-    const x = fingers.x || phone?.x || device.x || 0;
+    const steer = touch.mode === "analog" ? analogSteering(fingers.x, state.cars[0].speed) : fingers.x;
+    const x = steer || phone?.x || device.x || 0;
     const brake = Math.min(0, fingers.y, phone?.y || 0, device.y || 0);
     const y = brake || fingers.y || phone?.y || device.y || 0;
     return [x, y];

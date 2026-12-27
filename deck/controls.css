@@ -94,6 +94,9 @@
 #pad-meters div:nth-child(2) i { width: 50%; margin-left: 50%; background: #75eaff; }
 #pad-meters div:last-child i { background: #89edb3; }
 #steering-modes { display: grid; gap: 6px; margin-bottom: 12px; }
+#controllers [data-page="touch"] > strong { margin-bottom: 12px; }
+#analog-guide > div:last-child { grid-column: 1 / -1; }
+#analog-guide > div { align-content: start; }
 #racing #steering-modes button {
   justify-content: space-between;
   padding: 0 14px;
@@ -129,6 +132,109 @@
 #racing #hud[data-steering="tilt"] [data-wheel] { color: #8fe9fb; }
 #racing #hud [data-wheel] span { pointer-events: none; }
 #racing #hud .touch button:active { transform: none; }
+.axis, #racing #hud[data-steering="analog"] .touch button { display: none; }
+@media (pointer: coarse) {
+  /* the guides are transparent to both thumbs. the road keeps each pointer until it lifts. */
+  #racing #hud[data-steering="analog"] .touch { display: contents; }
+  #hud[data-steering="analog"] .axis {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    bottom: var(--pedal-bottom);
+    height: min(var(--pedal-height), 74px);
+    width: min(40vw, 154px);
+    gap: 10px;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: #091220a6;
+    border: 1px solid #ffffff57;
+    border-radius: 16px;
+    pointer-events: none;
+    --ink: #90edff;
+  }
+  .steer-axis { left: 3vw; flex-direction: column; }
+  .pedal-axis { right: 3vw; flex-direction: column; }
+  .pedal-axis b { color: #95ffca; width: 80px; }
+  .pedal-axis b:last-child { color: #ff9b81; }
+  .axis b::before, .steer-axis b::after {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(-45deg);
+    margin-right: 12px;
+  }
+  .pedal-axis b:last-child::before { transform: rotate(135deg); vertical-align: 3px; }
+  .steer-axis b::before { transform: rotate(-135deg); color: var(--ink); }
+  .steer-axis b::after { transform: rotate(45deg); margin: 0 0 0 12px; color: var(--ink); }
+  .axis i {
+    display: block;
+    width: 72%;
+    height: 4px;
+    border-radius: 4px;
+    background: #ffffff61;
+    position: relative;
+  }
+  .pedal-axis:not(.held) i {
+    position: absolute;
+    left: calc(50% - 60px);
+    width: 44px;
+    transform: rotate(-90deg);
+  }
+  .pedal-axis:not(.held) b { margin-left: 36px; }
+  .axis i::before, .axis i::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    background: var(--ink);
+  }
+  .axis i::before {
+    width: 50%;
+    height: 100%;
+    transform-origin: left;
+    transform: scaleX(var(--travel, 0));
+  }
+  .axis i::after {
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px #111c2dc9;
+    transform: translate(calc(-50% + var(--travel, 0) * var(--range, 0px)), -50%);
+  }
+  #hud[data-steering="analog"] .axis.held {
+    --travel: var(--value);
+    --half: calc(var(--range) + 14px);
+    width: calc(2 * var(--half));
+    height: 28px;
+    bottom: auto;
+    right: auto;
+    background: #080e1999;
+    border-color: #ffffff38;
+    transform: translate(-50%, -50%);
+    left: clamp(var(--half), var(--x) - var(--left), 100% - var(--half));
+    top: clamp(16px, var(--y), 100% - 16px - env(safe-area-inset-bottom));
+  }
+  .axis.held b { display: none; }
+  .axis.held i { width: calc(2 * var(--range)); }
+  #hud[data-steering="analog"] .pedal-axis.held {
+    --ink: #85ffbd;
+    left: clamp(16px, var(--x) - var(--left), 100% - 16px);
+    top: clamp(var(--half), var(--y), 100% - var(--half) - env(safe-area-inset-bottom));
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+  #hud[data-steering="analog"] .pedal-axis.held.braking { --ink: #ff785a; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #hud[data-camera="cockpit"][data-steering="analog"] .axis:not(.held) {
+    width: min(154px, 22% - 6px);
+    font-size: clamp(11px, 2.2vw, 13px);
+  }
+}
 @media (max-width: 1360px) and (min-aspect-ratio: 24/25), (max-width: 780px) {
   #racing .garage-tools [data-action="controls"] { width: 42px; padding: 0; }
   #racing .garage-tools [data-action="controls"] span { display: none; }
@@ -165,7 +271,8 @@
 @media (max-height: 500px) and (min-width: 520px) {
   #racing #controllers { padding: 16px 22px; width: min(94vw, 720px); }
   #controllers .pit-head { margin-bottom: 12px; }
-  #controllers #steering-modes { grid-template-columns: repeat(3, 1fr); }
+  #controllers #steering-modes { grid-template-columns: repeat(4, 1fr); }
+  #analog-guide > div:last-child { grid-column: auto; }
   #racing #steering-modes button { padding: 6px; flex-direction: column; gap: 5px; }
   #controllers .pad-guide { grid-template-columns: repeat(3, 1fr); gap: 0 12px; }
   .pad-guide > div { padding: 6px 0; }
@@ -188,6 +295,9 @@
   #racing #controllers .pit-head { margin-bottom: 6px; }
   #racing #controllers h2 { margin-top: 0; }
   #controllers [data-page="touch"] strong { display: none; }
+  #controllers #steering-modes { margin: 8px 0; }
+  #controllers #steering-modes span { font-size: 12px; }
+  #controllers [data-page="touch"] .pad-guide { margin-top: 8px; }
   #controllers [data-page="touch"] > p { margin: 10px 0; font-size: 13px; }
 }
 /* the round buttons are as large as a fingertip, and the two rows at the bottom of the garage do not overlap. */

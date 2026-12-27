@@ -60,6 +60,10 @@ try {
     await shot(String(width));
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  // keep the button layout for the rotation and pedal checks, even in landscape.
+  await button("controls").tap();
+  await page.tap('button[data-steering="buttons"]');
+  await page.tap("#controllers [data-close]");
   // read the drawn chassis rather than an input flag or the slowly drifting menu camera: where its nose points, and
   // which rows of the page it reaches.
   const chassis = () =>

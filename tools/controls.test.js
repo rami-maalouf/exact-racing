@@ -1,7 +1,27 @@
 import { expect, test } from "bun:test";
 import { axes, gamepad, layout } from "../deck/gamepad.js";
 import { driverSetup } from "../deck/setup.js";
-import { acrossScreen, turn } from "../deck/touch.js";
+import { acrossScreen, analogSteering, thumbAxis, turn } from "../deck/touch.js";
+
+test("thumb travel has a quiet center and reaches both stops even near the edge", () => {
+  for (const sign of [-1, 1]) {
+    assertAxis(sign, 64, 200);
+    assertAxis(sign, 32, 40);
+  }
+  function assertAxis(sign, end, space) {
+    expect(thumbAxis(4 * sign, 64, space)).toBe(0);
+    expect(thumbAxis((end + 4) / 2 * sign, 64, space)).toBe(0.5 * sign);
+    expect(thumbAxis(end * sign, 64, space)).toBe(sign);
+    expect(thumbAxis(100 * sign, 64, space)).toBe(sign);
+  }
+});
+
+test("speed softens small corrections without limiting steering travel", () => {
+  expect(analogSteering(0.25, 0)).toBe(0.25);
+  expect(analogSteering(0.25, 70)).toBeLessThan(analogSteering(0.25, 35));
+  expect(analogSteering(-0.25, 70)).toBe(-analogSteering(0.25, 70));
+  for (const x of [-1, 0, 1]) expect(analogSteering(x, 90)).toBe(x);
+});
 
 function device(id = "Xbox Wireless Controller", index = 0) {
   return {

@@ -45,20 +45,25 @@ export function controllerPanel(root, icon, touch, notify, onPhone) {
       <button class="outline" id="rumble" aria-pressed="true" hidden></button>
     </div>
     <div data-page="touch" hidden>
-      <strong>Steering on this screen</strong>
-      <p>Hold your phone steady before choosing Tilt. Allow motion access if asked.</p>
+      <strong>Drive on this screen</strong>
       <div id="steering-modes" role="group" aria-label="Steering">
-        <button data-steering="buttons">Buttons<span>Tap left or right</span></button>
+        <button data-steering="analog">Analog<span>Two thumbs</span></button>
+        <button data-steering="buttons">Buttons<span>Tap to steer</span></button>
         <button data-steering="wheel">Wheel<span>Drag to steer</span></button>
-        <button data-steering="tilt">Tilt<span>Turn your phone</span></button>
+        <button data-steering="tilt">Tilt<span>Turn phone</span></button>
       </div>
       <p id="motion-note" role="status"></p>
-      <div class="pad-guide">
+      <div class="pad-guide" id="analog-guide">
+        <div><b>Left thumb</b>Slide left or right to steer.</div>
+        <div><b>Right thumb</b>Slide up for gas, down to brake.</div>
+        <div><b>Coast or straighten</b>Return to your starting point or lift.</div>
+      </div>
+      <div class="pad-guide" id="touch-guide">
         <div><b>Drag on the left</b>Steer</div>
         <div><b>Drag on the right</b>Look around</div>
         <div><b>Slide between pedals</b>Gas / brake</div>
       </div>
-      <small>For two screens, choose Phone to drive this game from a second device.</small>
+      <small id="touch-tip"></small>
     </div>
     <div data-page="phone" hidden>
       <strong id="pair-title" role="status"></strong>
@@ -129,12 +134,17 @@ export function controllerPanel(root, icon, touch, notify, onPhone) {
   showRumble();
 
   function mode(value, text) {
+    $("#analog-guide").hidden = value !== "analog";
+    $("#touch-guide").hidden = value === "analog";
+    $("#touch-tip").textContent = value === "analog"
+      ? "Start anywhere on each side. Slide farther to turn harder or press the pedal more."
+      : "For Tilt, hold your phone steady and allow motion access.";
     for (const b of dialog.querySelectorAll("button[data-steering]"))
       b.setAttribute("aria-pressed", value === b.dataset.steering);
     $("#motion-note").textContent = text || (value === "tilt" ? "Tap the wheel to recenter or drag it to return to touch." : "");
   }
   for (const b of dialog.querySelectorAll("button[data-steering]")) {
-    b.onclick = () => touch.setMode(b.dataset.steering);
+    b.onclick = () => touch.choose(b.dataset.steering);
   }
   mode(touch.mode);
 

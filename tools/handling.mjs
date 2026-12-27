@@ -24,6 +24,7 @@ async function trial(car, input, late) {
   page.on("pageerror", (e) => errors.push(e.message));
   try {
     const gamepad = pad && (await connectGamepad(page));
+    if (touch) await page.addInitScript(() => localStorage.setItem("exact-racing:steering", "buttons"));
     const go = await patient(page);
     await page.goto(url.href);
     await started(page);
