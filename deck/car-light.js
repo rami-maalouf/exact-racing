@@ -270,7 +270,7 @@ const skin = `
     normal = normalize(normal + vec3(bow * vec2(over, 1. - over), 0.) * seen);
     diffuseColor.rgb = (diffuseColor.rgb + .012) * (1. + seen * (1.4 * over - .7));
   } else {
-    #ifdef USE_COLOR
+    #if defined(USE_COLOR) && !defined(ENAMEL)
       open = smoothstep(.12, .75, vColor.g);
       diffuseColor.rgb = .8 * pow(diffuseColor.rgb, vec3(1.2));
       metalnessFactor *= 1. - smoothstep(.4, .5, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
@@ -435,6 +435,10 @@ function pieces(paths) {
   }));
 }
 
+// lean partway towards the next finer mip for lettering at race distance.
+// keep trilinear and anisotropic filtering for oblique, moving panels.
+const artwork = T.ShaderChunk.map_fragment.replace("texture2D( map, vMapUv )", "texture(map, vMapUv, lodShift - .38)");
+
 export function circuitLight() {
   // the letters on the tyres are painted when the first shader needs them.
   const walls = { value: null };
@@ -481,6 +485,7 @@ export function circuitLight() {
     const both = ["Brakelight", "Headlight", "Metal", "Cockpit", "Driver", "Calliper", "Rim"].includes(name);
     if (both || name === "Trim") Object.assign(material.defines, { LAMP: "" }, both && { WHEEL: "" });
     const before = material.onBeforeCompile;
+    if (material.map?.userData.livery) material.defines.LIVERY = "";
     const key = material.customProgramCacheKey() + "-circuit-light" + (paint ? "-paint" : plain && name === "Rubber" ? "-plain" : "");
     material.customProgramCacheKey = () => key;
     material.onBeforeCompile = (shader, renderer) => {
@@ -488,6 +493,7 @@ export function circuitLight() {
       walls.value ??= lettering();
       if (rim) own.spokes.value = front(first);
       Object.assign(shader.uniforms, shared, place, own);
+      if ("LIVERY" in material.defines) shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", artwork);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>" + knows)
         .replace("#include <project_vertex>", corner + (paint ? "vSunny = 1.;" : inward));
@@ -507,7 +513,9 @@ export function circuitLight() {
     }
     if (name === "Paint") {
       if (material.userData.oxidized) material.defines.OXIDE = "";
-      const filmPaint = !geometry.attributes.color;
+      // these vertex colours are actual paint, not cavity masks.
+      if (material.userData.enamel) material.defines.ENAMEL = "";
+      const filmPaint = !geometry.attributes.color || material.userData.enamel;
       material.metalness = filmPaint ? 0.14 : 0.6;
       material.roughness = filmPaint ? 0.34 : 0.4;
     }

@@ -432,7 +432,7 @@ test("the lift wear plates sit on the forks and the camper lights face outward",
 });
 
 test("the race cars have paired lamp housings, raised shoulders and tapered cabins", async () => {
-  for (const [id, x, y] of [["leak-less-52", 0.75, 0.885], ["cruz-ramirez", 0.69, 0.908]]) {
+  for (const [id, x, y] of [["leak-less-52", 0.75, 0.97], ["cruz-ramirez", 0.69, 0.908]]) {
     const { front, side } = await garageViews(id);
     for (const sign of [-1, 1]) {
       expect(front(sign * x, y).name).toBe("Fittings");
@@ -465,6 +465,23 @@ test("rolled fenders and inset cab windows clear the original side panels on bot
     const { side } = await garageViews(id);
     for (const sign of [-1, 1]) {
       for (const [y, z] of samples) expect(side(sign, y, z).object.name).toBe("Fittings");
+    }
+  }
+});
+
+test("decal filtering follows the painted panels without changing the other cars", async () => {
+  const light = circuitLight();
+  for (const id of ["leak-less-52", "cruz-ramirez", "fillmore", "sarge", "larry-rv", "guido", "shu-todoroki", "tow-mater"]) {
+    const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+    prepareFilm(scene, id);
+    const { body, paint } = motor(scene);
+    body.traverse(light.coat);
+    const decals = body.children.filter((part) => part.material?.defines?.LIVERY !== undefined);
+    expect(decals.length > 0).toBe(!["guido", "shu-todoroki", "tow-mater"].includes(id));
+    expect(paint.defines.ENAMEL !== undefined).toBe(id === "leak-less-52");
+    for (const { material } of decals) {
+      expect(material.map.minFilter).toBe(T.LinearMipmapLinearFilter);
+      expect(material.map.generateMipmaps).toBe(true);
     }
   }
 });

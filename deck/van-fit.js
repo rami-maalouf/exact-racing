@@ -42,9 +42,9 @@ function batchPaint(body) {
     if (!part.name.startsWith("Geom3D") || material.map || material.transparent) continue;
     const color = material.color.clone();
     if (color.r !== color.b || color.g !== color.b) color.offsetHSL(0, 0.1, -0.07);
-    const colors = new Float32Array(geometry.attributes.position.count * 3);
-    for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i);
-    geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
+    const colors = new T.Uint16BufferAttribute(geometry.attributes.position.count * 3, 3, true);
+    for (let i = 0; i < colors.count; i++) colors.setXYZ(i, color.r, color.g, color.b);
+    geometry.setAttribute("color", colors);
     geometry.deleteAttribute("uv");
     pieces.push(geometry);
     part.removeFromParent();

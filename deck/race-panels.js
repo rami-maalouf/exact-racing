@@ -33,11 +33,22 @@ export function raceSection(p, x, y, z, stock, axles) {
   // room to flow back into the bonnet above it.
   const gap = Math.hypot(a, Math.max(0, y - (stock ? 0.48 : 0.428)));
   const panel = ease(gap, stock ? 0.523 : 0.478, stock ? 0.969 : 0.85);
-  const height = y - shoulderDrop * panel - (stock ? 0.089 : 0.041) * top - 0.031 * sill * (1 - arch);
-  const rake = top * cabin * (z > 0 ? -0.058 : 0.032);
-  const chin = stock ? ease(z, 2.24, 2.55) * (1 - ease(y, 0.12, 0.69)) * 0.114 : 0;
-  const sweep = stock ? (0.77 * panel + 0.23) * s ** 3 : panel * s ** 4;
-  return p.set(x * width / half, height, z - corner * sweep + rake - chin);
+  const drop = shoulderDrop * panel * (stock ? 1 - 0.44 * s ** 3 : 1);
+  const height = y - drop - (stock ? 0.089 : 0.041) * top - 0.031 * sill * (1 - arch);
+  const rake = top * cabin * (0.032 - 0.09 * ease(z, -0.45, 0.44));
+  const chin = stock ? ease(z, 2.24, 2.55) * (1 - ease(y, 0.12, 0.69)) * 0.09 : 0;
+  const sweep = stock ? (0.65 * panel + 0.35) * s ** 3 : panel * s ** 4;
+  p.set(x * width / half, height, z - corner * sweep + rake - chin);
+  if (stock) {
+    // roll the shoulders into the bonnet and round the corners of the
+    // bluff nose. taper both changes out before they reach the wheel lips.
+    const ridge = ease(y, 1.03, 1.34) * (1 - top) * Math.max(front, rear);
+    const nose = ease(z, 2.28, 2.75) * ease(y, 0.17, 0.71);
+    const edge = s ** 5;
+    p.x -= Math.sign(x) * edge * (0.037 * ridge + 0.028 * nose);
+    p.y -= 0.019 * ridge * edge;
+  }
+  return p;
 }
 
 // the importer designated a door number as the paint. combine the actual
@@ -60,15 +71,16 @@ function stockPaint(body) {
     const tint = colors[material.name];
     if (tint !== undefined) {
       const color = new T.Color(tint);
-      const array = new Float32Array(geometry.attributes.position.count * 3);
       const pos = geometry.attributes.position;
+      const colors = new T.Uint16BufferAttribute(pos.count * 3, 3, true);
       const floor = new T.Color(0x1e242b);
       for (let i = 0; i < pos.count; i++) {
         const low = (pos.getZ(i) < -1.46 && pos.getY(i) < 0.6)
           || (material.name === "Trim" && pos.getY(i) < 1.05);
-        (low ? floor : color).toArray(array, 3 * i);
+        const { r, g, b } = low ? floor : color;
+        colors.setXYZ(i, r, g, b);
       }
-      geometry.setAttribute("color", new T.BufferAttribute(array, 3));
+      geometry.setAttribute("color", colors);
       geometry.deleteAttribute("uv");
       panels.push(geometry);
       if (mesh !== paint) mesh.removeFromParent();
@@ -81,6 +93,7 @@ function stockPaint(body) {
   paint.geometry = T.mergeGeometries(panels);
   paint.geometry.computeBoundingBox();
   paint.material = new T.MeshPhysicalMaterial({ name: "Paint", clearcoat: 1, side: T.DoubleSide, vertexColors: true });
+  paint.material.userData.enamel = true;
   for (const group of decals.values()) {
     const [first, ...rest] = group;
     if (rest.length) {

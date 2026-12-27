@@ -164,10 +164,12 @@ export function prepareFilm(source, id) {
     scale: Math.max(size.z / 4.45, bounds.max.y / 1.84),
   };
   const seen = new Set();
+  const decals = ["leak-less-52", "cruz-ramirez", "sarge", "larry-rv", "fillmore"].includes(id);
   body.traverse(({ material }) => {
     if (!material || seen.has(material)) return;
     seen.add(material);
     if (material.map) material.map.anisotropy = 8;
+    if (decals && material.map?.image.width > 64) material.map.userData.livery = true;
     // a soft bounce in the colour of the livery keeps the face and the
     // shadow side readable against the sun without whitening the paint.
     if (material.name === "Paint" && material.map) {
