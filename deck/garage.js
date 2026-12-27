@@ -1,10 +1,11 @@
+import { constructors, constructorAt, selectTeam } from "./lineup.js";
 import { roadCars, vehicle } from "./models.js";
 
 export const carChoices = `
   <div class="switch vehicle-choice" role="group" aria-label="Car">
     <button data-action="formula">Formula</button>
     <button data-action="gt"></button>
-    <button data-action="models" aria-label="Choose road car" aria-haspopup="dialog">
+    <button data-action="models" aria-label="Choose car or Formula team" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
   </div>`;
@@ -27,6 +28,10 @@ export function carPicker(root, options, prepare, changed) {
       </button>
     </header>
     <div class="car-list">
+      <h3>Formula teams · 2026</h3>
+      ${constructors.map((team, i) => `<button data-action="team-${i}">
+        <span>${team.name}</span><b>${team.numbers.join(" / ")}</b>
+      </button>`).join("")}
       <h3>Road cars</h3>
       ${stock.map(row).join("")}
       <h3>Pixar Cars</h3>
@@ -45,10 +50,13 @@ export function carPicker(root, options, prepare, changed) {
     gt.textContent = short;
     gt.title = label;
     gt.setAttribute("aria-label", label);
+    constructors.forEach((team, i) => {
+      dialog.querySelector('[data-action="team-' + i + '"]').setAttribute("aria-pressed", options.formula && team === constructorAt(0));
+    });
     for (const car of roadCars) {
       dialog
         .querySelector('[data-action="pick-' + car.id + '"]')
-        .setAttribute("aria-pressed", car.id === road);
+        .setAttribute("aria-pressed", !options.formula && car.id === road);
     }
   }
   function open() {
@@ -72,7 +80,7 @@ export function carPicker(root, options, prepare, changed) {
     const { left, right, top, bottom } = dialog.getBoundingClientRect();
     if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) dialog.close();
   });
-  async function choose(id) {
+  async function choose(id, team) {
     const token = (pending = {});
     status("Loading " + vehicle(id).label + "…");
     try {
@@ -87,6 +95,10 @@ export function carPicker(root, options, prepare, changed) {
     if (token !== pending) return;
     options.model = id;
     const url = new URL(location.href);
+    if (team) {
+      selectTeam(team);
+      url.searchParams.set("team", team.name);
+    }
     url.searchParams.set("car", id);
     history.replaceState(history.state, "", url);
     cancel();
@@ -95,6 +107,7 @@ export function carPicker(root, options, prepare, changed) {
   function act(action) {
     if (action === "models") open();
     else if (action === "cancel-car") dialog.close();
+    else if (action.startsWith("team-")) choose("formula", constructors[Number(action.slice(5))]);
     else if (action === "formula") choose("formula");
     else if (action === "gt") {
       if (pending || road !== options.model) choose(road);

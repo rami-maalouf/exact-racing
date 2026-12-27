@@ -8,7 +8,7 @@ const remoteLobby = new Set(["quick", "host", "ready", "close", "leave", "previo
 
 function allowed(button) {
   const { action, room } = button.dataset;
-  return remoteChoices.has(action) || action?.startsWith("venue-") || action?.startsWith("pick-") || remoteLobby.has(room);
+  return remoteChoices.has(action) || action?.startsWith("venue-") || action?.startsWith("team-") || action?.startsWith("pick-") || remoteLobby.has(room);
 }
 
 const visible = el => !el.disabled && el.getClientRects().length > 0;

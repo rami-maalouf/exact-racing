@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { standing, teamOf } from "../deck/lineup.js";
+import { standing, teamOf, constructors, constructorAt, selectTeam, most } from "../deck/lineup.js";
 import { driverSetup } from "../deck/setup.js";
 import { soloGame } from "../deck/solo.js";
 import { road } from "../deck/roads.js";
@@ -41,5 +41,20 @@ test("the chosen grid stays between visits, and nonsense gives the usual one", (
   for (const grid of [{ drivers: 21 }, { drivers: "many", start: 40 }, { drivers: 1.5, start: -1 }]) {
     disk.set("exact-racing:setup", JSON.stringify(grid));
     expect(driverSetup(storage)).toMatchObject({ drivers: 20, start: 0 });
+  }
+});
+
+test("each Formula selection leads a unique grid of numbered pairs", () => {
+  const original = constructorAt(0);
+  try {
+    for (const team of constructors) {
+      selectTeam(team);
+      const grid = Array.from({ length: most }, (_, i) => constructorAt(teamOf(i)));
+      expect(grid[0]).toBe(team);
+      expect(new Set(grid).size).toBe(most / 2);
+      expect(new Set(grid.map((entry, i) => entry.numbers[i % 2])).size).toBe(most);
+    }
+  } finally {
+    selectTeam(original);
   }
 });

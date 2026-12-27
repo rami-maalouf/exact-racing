@@ -42,3 +42,30 @@ export function standing(cars, place) {
   let next = 2;
   return Array.from({ length: cars }, (_, row) => (row === own ? 0 : row === mate ? 1 : next++));
 }
+
+// opening-round pairs. the first ten constructors fill the twenty-car grid.
+export const constructors = [
+  ["Ferrari", "HP", "Shell", "#df1025", "#fffafa", "#14151b", 16, 44, "#ff4545", "#fbef19"],
+  ["McLaren", "Mastercard", "Google", "#ff7800", "#17191b", "#ffac21", 1, 81, "#dbff00", "#ff502a"],
+  ["Mercedes", "PETRONAS", "INEOS", "#a2afb4", "#0a1016", "#00e1c4", 63, 12, "#319aff", "#42fcba"],
+  ["Red Bull", "ORACLE", "Mobil 1", "#12278a", "#e61935", "#ffcc09", 3, 6, "#fff4db", "#397fff"],
+  ["Williams", "Atlassian", "Barclays", "#123bb3", "#091635", "#46cbff", 23, 55, "#ff7284", "#ffbb18"],
+  ["Aston Martin", "aramco", "Honda", "#006457", "#092825", "#cbfa18", 14, 18, "#47adff", "#c5ff39"],
+  ["Alpine", "BWT", "MSC", "#1154d1", "#ff91cf", "#f6f7ff", 10, 43, "#fc71ae", "#7bdeff"],
+  ["Audi", "Revolut", "bp", "#b6babe", "#15151a", "#ff3016", 27, 5, "#ebff21", "#1de272"],
+  ["Haas", "TOYOTA", "GR", "#fafafa", "#262731", "#ef1632", 31, 87, "#fb3137", "#fff33a"],
+  ["Racing Bulls", "VISA", "Cash App", "#f7faff", "#2440bd", "#ffcb15", 30, 41, "#ff5997", "#58e6ff"],
+  ["Cadillac", "TWG", "Telcel", "#eeeeec", "#151518", "#999a9c", 11, 77, "#ffdc27", "#45beff"],
+].map(([name, partner, nose, base, panel, stripe, a, b, first, second]) =>
+  ({ name, partner, nose, base, panel, stripe, numbers: [a, b], helmets: [first, second] }));
+
+let selected = constructors.find(c => c.name === new URLSearchParams(globalThis.location?.search).get("team")) ?? constructors[0];
+export function selectTeam(team) {
+  selected = team;
+}
+export function constructorAt(index, online = false) {
+  // room slots are shared across clients, local garage choices are not.
+  if (online) return constructors[index];
+  if (!index) return selected;
+  return constructors[index] === selected ? constructors[0] : constructors[index];
+}

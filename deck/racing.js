@@ -17,7 +17,7 @@ import { loaded, parts, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures, maxLaps } from "./setup.js";
-import { fewest, most, markOf, placeOn, standing } from "./lineup.js";
+import { fewest, most, constructorAt, teamOf, markOf as defaultMark, placeOn, standing } from "./lineup.js";
 import { neighbours, order } from "./near.js";
 import { gridCheck } from "./agree.js";
 import { level, levels, nextLevel } from "./levels.js";
@@ -410,6 +410,8 @@ const near = neighbours();
 let told = { at: 0 };
 const away = ({ seconds, metres }) =>
   seconds === undefined ? Math.round(Math.abs(metres)) + " m" : Math.abs(seconds).toFixed(Math.abs(seconds) < 10 ? 2 : 1) + " s";
+const markOf = car => options.formula ? constructorAt(teamOf(car)).base : defaultMark(car);
+
 function updateNear(s) {
   const show = s.phase === "racing" && !s.trial && !s.online;
   hide("#near", !show);
@@ -489,8 +491,9 @@ function lineUp() {
     button.setAttribute("aria-label", label);
   }
   const rows = keep("#garage .rows");
-  if (rows.dataset.of === cars + "," + place) return;
-  rows.dataset.of = cars + "," + place;
+  const gridKey = [cars, place, options.model, constructorAt(0).name].join(",");
+  if (rows.dataset.of === gridKey) return;
+  rows.dataset.of = gridKey;
   rows.replaceChildren(...standing(cars, place).map((car) => {
     const pip = document.createElement("i");
     pip.style.background = markOf(car);
@@ -1118,7 +1121,7 @@ function status(s) {
     const car = s.cars[i];
     dot.style.display = car && !(car.finish < 0) ? "" : "none";
     if (!car) return;
-    dot.setAttribute("fill", s.online ? colors[car.slot ?? i] : markOf(i));
+    dot.setAttribute("fill", s.online ? (vehicleId(s) === "formula" ? constructorAt(teamOf(car.slot ?? i), true).base : colors[car.slot ?? i]) : markOf(i));
     const p = track.at(car.s);
     dot.setAttribute("cx", p.x);
     dot.setAttribute("cy", p.z);

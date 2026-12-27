@@ -8,8 +8,8 @@ import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
 import { exhaust } from "./exhaust.js";
 import { ride } from "./ride.js";
-import { colours } from "./team.js";
-import { teams } from "./lineup.js";
+import { colours, formulaKit } from "./team.js";
+import { teams, constructorAt, teamOf } from "./lineup.js";
 
 function badge() {
   const canvas = document.createElement("canvas");
@@ -105,16 +105,21 @@ const cambers = {
 function createCar(id, index, source, plate, lighting) {
   const formula = id === "formula", licensed = film.has(id);
   const root = restful(new T.Group());
+  const lettering = formula || id === "vector" ? colours(index, formula ? constructorAt(teamOf(index)) : undefined) : null;
   const rig = motor(
     source,
     formula || licensed ? null : plate.clone(),
-    formula || id === "vector" ? colours(index) : null,
+    formula ? { ...lettering, body: lettering.body.clone() } : lettering,
     id !== "touring",
   );
   // the driver's own team has the colour of the car in the garage.
   // white preserves the baked liveries. solid paint has its own finish.
   const finish = rig.body.userData.finish ?? 0xffffff;
-  const wear = (team) => rig.paint.color.setHex(licensed ? finish : teams[team - 1]?.paint ?? finishes[id]);
+  const kit = formula && formulaKit(rig, index);
+  function wear(team, online) {
+    if (formula) kit(constructorAt(teamOf(index), online));
+    else rig.paint.color.setHex(licensed ? finish : teams[team - 1]?.paint ?? finishes[id]);
+  }
   wear(0);
   const brakes = brakeLights(source, rig);
   const offset = formula ? -0.196 : 0;

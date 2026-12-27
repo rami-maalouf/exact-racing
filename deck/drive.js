@@ -36,7 +36,7 @@ export function placeCars(fleet, state, dt, track) {
     model.root.visible = (car.finish ?? 0) >= 0;
     if (!model.root.visible) continue;
     // on a shared grid everybody drives alone.
-    model.wear(state.online ? car.slot : teamOf(i));
+    model.wear(state.online ? car.slot : teamOf(i), state.online);
     const road = roadContact(track, car.s, car.offset);
     pose(model.root, road, car.h);
     model.root.translateZ(model.offset);

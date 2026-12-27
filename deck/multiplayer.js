@@ -2,7 +2,7 @@ import { vehicle, vehicleId } from "./models.js";
 import { circuit, circuits } from "./track.js";
 import { outline } from "./venues.js";
 import { levels } from "./levels.js";
-import { colors, most } from "./lineup.js";
+import { colors, most, constructorAt, teamOf } from "./lineup.js";
 import { ranking } from "./grid.js";
 import { driverInput, physics, session } from "./session.js";
 import { onlineSite } from "./account.js";
@@ -55,7 +55,7 @@ function table(node, lobby = false) {
           down.setAttribute("aria-label", "Move " + driver.name + " down");
         }
       }
-      row.style.setProperty("--team", colors[slot]);
+      row.style.setProperty("--team", vehicleId(room) === "formula" ? constructorAt(teamOf(slot), true).base : colors[slot]);
       const content = [i + 1, driver ? driver.name + (own && (!order || results) ? " · You" : "") : "Open seat", label];
       for (let j = 0; j < content.length; j++) {
         if (row.children[j].textContent !== String(content[j])) row.children[j].textContent = content[j];
