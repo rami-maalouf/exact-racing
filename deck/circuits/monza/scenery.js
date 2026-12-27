@@ -173,7 +173,7 @@ export async function build(ctx, [land, forest, bodies]) {
         { x, z } = local(p, side);
       return [x, z, p.h + Math.sign(side) * lean];
     };
-    watched = screens(ctx, ground, [beside(812, -25, 1.25), beside(1160, 26, 1.2), beside(2306, 25, 1.2), beside(5010, 40, 1.3), beside(455, -34, 1.2)]);
+    watched = screens(ctx, ground, [beside(812, -25, 1.25), beside(1160, 26, 1.2), beside(2306, 30, 1.2), beside(5010, 40, 1.3), beside(455, -34, 1.2)]);
     await turn();
   });
   const watch = await crowd(scene, bodies, people.rows.splice(0), turn, people.tops);

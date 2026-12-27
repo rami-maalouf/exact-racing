@@ -47,7 +47,7 @@ const signs = {
 };
 
 // large screens: metres after the line, and metres behind the barrier. their places are estimates.
-const sights = [[214, 14], [440, -14, 0.3], [1560, -38, -0.3], [1420, 9, 0.3], [2210, -9, 0.3], [3130, -10, 0.3], [4880, 14], [5215, 24, 0.2]];
+const sights = [[214, 14], [440, -14, 0.3], [1560, -38, -0.3], [1420, 9, 0.3], [2210, -9, 0.3], [3110, -12, 0.3], [4880, 14], [5215, 24, 0.2]];
 
 // the posts of the marshals from the circuit map: metres after the line, negative on the left.
 const posts = [

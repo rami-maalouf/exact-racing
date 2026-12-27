@@ -142,7 +142,7 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
     marshalPosts(ctx, ground, panels.montreal.map((s, i) => [s + 7 * Math.sign(s), i + 1]).slice(1));
     // the race on a screen: opposite the long stand, behind the hairpin and behind the last chicane. their places are estimates.
     watched = screens(ctx, ground, [
-      [6.5, 137, 3.75],
+      [-29.1, 133.3, -3.39],
       [-352, -1612, 6.1],
       [-58, -385, 2.95],
     ]);

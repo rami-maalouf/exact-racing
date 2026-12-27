@@ -3,7 +3,7 @@ import { once } from "../../layers.js";
 import { nearest } from "../../lap.js";
 import { light } from "../../light.js";
 import { blocks } from "./city.js";
-import { floor } from "./ground.js";
+import { floor, outside } from "./ground.js";
 
 // how the houses look at night. wash is the colour of the light on the walls, rooms the colour of the windows with how
 // many of them shine, and trim the line of light under the roof.
@@ -182,12 +182,13 @@ function facade(random, roofs) {
 export async function hotels(ctx, roofs, { screen }) {
   const { spread, random, track, turn } = ctx;
   const lap = track.points.filter((_, i) => i % 8 === 0),
-    beside = nearest(lap);
+    beside = nearest(lap),
+    behind = outside(track);
   const cells = new Map();
   for (const [n, [foot, roof, ...line]] of blocks.entries()) {
     if (n % 200 === 199) await turn();
     const corners = [];
-    for (let i = 0; i < line.length; i += 2) corners.push(new T.Vector2(line[i] / 10, line[i + 1] / 10));
+    for (let i = 0; i < line.length; i += 2) corners.push(new T.Vector2(...behind(line[i] / 10, line[i + 1] / 10)));
     if (T.ShapeUtils.area(corners) < 0) corners.reverse();
     const x = corners.reduce((sum, p) => sum + p.x, 0) / corners.length,
       z = corners.reduce((sum, p) => sum + p.y, 0) / corners.length;

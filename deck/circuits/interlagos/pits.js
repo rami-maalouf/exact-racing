@@ -22,6 +22,13 @@ const entry = [
   [-209, 24.9, 29.7], [-197, 25.9, 29.7],
 ];
 
+// before the last bend the lane lies on a wall over laranjinha: how far that wall stands to the left of the middle of the road.
+// it follows the barrier of the road below. in front of it a car would drive through the wall.
+const foot = [
+  [-260, 31.1], [-252, 31.6], [-244, 32.8], [-236, 33.9], [-228, 34.9], [-220, 35.7], [-212, 36.3], [-204, 36.8], [-196, 36.9],
+  [-164, 36.9], [-156, 36.5], [-148, 35.9], [-140, 35.5], [-132, 35.45], [-124, 35.9], [-116, 36.9], [-96, 36.9],
+];
+
 // beyond its end a table goes on as between its last two rows.
 function measured(table, s) {
   const next = table.findIndex(([at]) => at >= s),
@@ -66,7 +73,8 @@ export function pits(ctx) {
     return { points: [...points, end.clone().setY(end.y - deep)], colours, rail };
   };
   const beside = (table, s, kind) => {
-    const [, a, b, end, up] = measured(table, s),
+    const [, a, b, far, up] = measured(table, s),
+      end = table === lane && s < -96 ? Math.min(far, measured(foot, s)[1] - 0.3) : far,
       p = from(s, 0),
       // the asphalt before the tyres falls away from the road, the rest is level.
       high = (d) => (s < -90 ? (up * d) / ((a + b) / 2) : up);
@@ -153,9 +161,10 @@ export function pits(ctx) {
     coat = cast(bright);
   // before the last bend the lane lies on a wall of concrete, 8 m above the tyres of laranjinha.
   for (let s = -260; s < -96; s += step) {
-    const [p, q] = [from(s, 0), from(s + step, 0)];
-    quad(bare, local(p, 36.9, -11), local(q, 36.9, -11), local(q, 36.8, -1), local(p, 36.8, -1), s / 8, 0, step / 8, 1, 900);
-    quad(paint(white), local(p, 36.7, -1), local(q, 36.7, -1), local(q, 36.7, -0.2), local(p, 36.7, -0.2), 0, 0, 1, 1, 900);
+    const [p, q] = [from(s, 0), from(s + step, 0)],
+      [a, b] = [measured(foot, s)[1], measured(foot, s + step)[1]];
+    quad(bare, local(p, a, -11), local(q, b, -11), local(q, b - 0.1, -1), local(p, a - 0.1, -1), s / 8, 0, step / 8, 1, 900);
+    quad(paint(white), local(p, a - 0.2, -1), local(q, b - 0.2, -1), local(q, b - 0.2, -0.2), local(p, a - 0.2, -0.2), 0, 0, 1, 1, 900);
   }
   // along the start both walls are painted, as in the photographs of 2026. they hide the rail of the kit.
   for (let s = -170; s < 344; s += step)

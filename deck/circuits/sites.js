@@ -40,7 +40,7 @@ export const stands = {
     { s: 2460, side: -60, up: 2.2, length: 78, rows: 13, seats: "steel" },
     { s: 3930, side: 71, up: 5.2, length: 157, rows: 17, seats: "blue" },
     { s: 4552, side: -63, up: 4, length: 73, rows: 14, seats: "steel" },
-    { s: 6745, side: -18.5, up: 0.6, length: 72, rows: 14, seats: "red", roof: "silver" },
+    { s: 6745, side: -40, up: 0.6, length: 72, rows: 14, seats: "red", roof: "silver" },
     { x: 17, z: 94, y: 416, turn: -31.6, length: 53, rows: 15, seats: "steel" },
   ],
   spielberg: [

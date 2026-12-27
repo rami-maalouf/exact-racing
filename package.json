@@ -26,6 +26,7 @@
     "test:rewind": "bun tools/rewind.mjs",
     "test:phone": "bun tools/phone.mjs",
     "test:circuits": "bun tools/circuits.mjs",
+    "test:clearway": "bun tools/clearway.mjs",
     "test:traffic": "cd .shells && cargo test --offline --locked -p exact-racing-logic --lib contact::traffic::race_with_uneven_key_timing -- --ignored --exact --nocapture",
     "test:rivals": "cd .shells && cargo test --offline --locked -p exact-racing-logic --lib level::tests::measure -- --ignored --nocapture",
     "test:guide": "cd .shells && cargo test --offline --locked -p exact-racing-logic --lib advice::tests::measure -- --ignored --nocapture",

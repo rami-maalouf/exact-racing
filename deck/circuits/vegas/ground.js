@@ -1,5 +1,6 @@
 import * as T from "../../three.js";
 import { brush, forgetPicture } from "../../brush.js";
+import { nearest } from "../../lap.js";
 import { ground, trees } from "./city.js";
 
 const { x, z, step, wide, heights } = ground;
@@ -14,6 +15,18 @@ export function floor(px, pz) {
   const low = at(i, j) + (at(i + 1, j) - at(i, j)) * (c - i),
     high = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * (c - i);
   return low + (high - low) * (r - j);
+}
+
+// the survey is older than the race. a plant or the corner of a house that stood where the cars now run off moves behind the
+// barrier, because nothing stops a car before it.
+export function outside(track) {
+  const station = nearest(track.points);
+  return (x, z) => {
+    const p = track.points[station(x, z)],
+      side = (x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h),
+      inside = (side < 0 ? p.left : p.right).wall + 1.5 - Math.abs(side);
+    return inside > 0 ? [x + Math.cos(p.h) * Math.sign(side) * inside, z + Math.sin(p.h) * Math.sign(side) * inside] : [x, z];
+  };
 }
 
 // the picture from tools/vegas/city.py covers this frame. its light is in it already.
@@ -163,7 +176,8 @@ function bush() {
 }
 
 export function palms(ctx) {
-  const { solid, random, add } = ctx,
+  const { solid, random, add, track } = ctx,
+    behind = outside(track),
     trunk = new T.CylinderGeometry(0.36, 0.5, 1, 6, 1, true);
   const kinds = { palm: [crown(), leaves(frond)], tree: [bush(), leaves(branch)] };
   const cells = new Map(),
@@ -171,6 +185,7 @@ export function palms(ctx) {
   for (const [tx, tz, , height] of trees) {
     const h = height / 10,
       at = new T.Vector3(tx / 10, 0, tz / 10);
+    [at.x, at.z] = behind(at.x, at.z);
     at.y = floor(at.x, at.z);
     const kind = h > 7 ? "palm" : "tree";
     solid(at.clone().setY(at.y + h * (h > 7 ? 0.48 : 0.2)), h > 7 ? 0.55 : 0.3, h * (h > 7 ? 0.96 : 0.4), h > 7 ? 0.55 : 0.3, 0x7d644a, random() * 6, 0, 0, 480, trunk);

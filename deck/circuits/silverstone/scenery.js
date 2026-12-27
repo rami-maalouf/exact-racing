@@ -223,7 +223,7 @@ export async function build(ctx, [land, forest, bodies]) {
         { x, z } = local(p, side);
       return [x, z, p.h - Math.sign(side) * 0.35];
     };
-    watchScreens = screens(ctx, ground, [beside(620, 50), beside(2330, 60), beside(3180, 62), beside(4190, 58), beside(5190, 60), beside(5830, 58)]);
+    watchScreens = screens(ctx, ground, [beside(620, 64), beside(2330, 48), beside(3180, 62), beside(4190, 60), beside(5190, 66), beside(5830, 58)]);
     transport(ctx, ground, 196, -118, 0.6 - Math.PI / 2, 24, 9);
     transport(ctx, ground, 168, -78, 0.6 - Math.PI / 2, 20, 9);
     eventVillage(ctx, ground, 236, -72, 0.6, 22);

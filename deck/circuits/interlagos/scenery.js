@@ -99,8 +99,17 @@ const signs = {
   ],
 };
 
+// two corners of the land stand right behind the barrier of laranjinha, as high as a car, and the triangles before them would
+// reach over the barrier. they come down to the ground beside them. each is a place, and how many metres it falls.
+const heaps = [[-20, -232, 3], [-20, -230, 2]];
+function level({ x, z, cell, corners }) {
+  for (let i = 0; i < corners.length; i += 4)
+    for (const [px, pz, fall] of heaps) if (corners[i] === (px - x) / cell && corners[i + 2] === (pz - z) / cell) corners[i + 1] -= 16 * fall;
+}
+
 export async function build(ctx, [land, houses, forest, bodies]) {
   const { scene, track, turn } = ctx;
+  level(land);
   Object.assign(ctx, { land, forest, signs, paintwork: paintwork(track) });
   const people = audience(ctx, bodies);
   let watchScreens;

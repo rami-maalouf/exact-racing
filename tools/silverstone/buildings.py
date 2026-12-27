@@ -62,7 +62,8 @@ def measure():
         floor = ground[box][row, column]
         for points, up, middle, along, length, depth in split(points, height[box][row, column]):
             far, k = tree.query(middle)
-            if far > REACH or depth < 3:
+            # the laser sees the deck of a bridge as a roof. as a building it would stand on the road like a wall.
+            if far > REACH or depth < 3 or tree.query(points)[0].min() < 4:
                 continue
             # its direction is the one of the road beside it, so that a driver sees the front of a stand.
             along = along * (1 if along @ ahead[k] > 0 else -1)
