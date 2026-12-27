@@ -92,6 +92,8 @@ impl Draft {
             // the barriers of a street leave it no room to run wide.
             Model::Vector if course.street() => 0.73,
             Model::Vector => 0.84,
+            // leave room for steering corrections on this narrow, short chassis.
+            Model::Dj => 0.68,
             _ => {
                 let roll = spec.grip * spec.height / (2. * 9.81 * spec.half_track);
                 0.89 - 0.32 * roll * roll

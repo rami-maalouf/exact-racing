@@ -449,6 +449,9 @@ fn road_car_brakes_stay_progressive_on_loaded_tyres() {
         (Model::Touring, 315., 0.8, 0., 60),
         (Model::M3, 195., 0.45, 1., 96),
         (Model::G63, 215., 0.3, 0., 96),
+        (Model::Dj, 95., 0.6, 1., 144),
+        (Model::Sarge, 95., 0.6, 1., 60),
+        (Model::DocHudson, 55., 1., 0., 240),
     ] {
         for sign in [-1., 1.] {
             compare_brake_pressures(model.spec(), kmh, sign * steer, pedal, lead);
