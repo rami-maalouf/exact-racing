@@ -205,7 +205,7 @@ try {
 const engine = powerUnit();
 const live = livePanel($("#live"));
 const inputs = driverControls(root, icon, act);
-const note = rescueNote(root, act);
+const note = rescueNote(root);
 let attempt, pinned, ghostCar, finishedRun;
 // the garage needs nothing from the simulation, so it opens before that has started.
 let state = { phase: "menu", time: 0, cars: [], guide: [], sectors: [] },
@@ -840,7 +840,37 @@ root.addEventListener("click", (event) => {
   const id = event.target.closest("[data-action]")?.dataset.action;
   if (id) act(id);
 });
-// a second finger on the glass never makes a click, so shift on contact.
+// two thumbs steering and braking are not a pinch. if the browser has already
+// zoomed, give it the gestures back so the driver can pinch out again.
+const viewport = window.visualViewport;
+const zoomed = () => viewport?.scale > 1.01;
+const fit = () => root.toggleAttribute("data-zoomed", zoomed());
+viewport?.addEventListener("resize", fit);
+fit();
+root.addEventListener("gesturestart", (event) => {
+  if (!zoomed()) event.preventDefault();
+});
+// safari can merge two quick taps into one click, or omit the click entirely
+// while the other thumb holds a pedal. consume the native gesture and use
+// each contact once. mouse, keyboard and assistive clicks still work above.
+function drivingTouch(event) {
+  if (zoomed() || !event.cancelable) return;
+  event.preventDefault();
+  const button = event.target.closest("[data-action]");
+  if (button) act(button.dataset.action);
+}
+for (const surface of [$("#asphalt"), $("#hud")])
+  surface.addEventListener("touchstart", drivingTouch, { passive: false });
+// a short tap steps once. holding already advanced the number on a timer.
+for (const button of root.querySelectorAll("[data-held]")) {
+  button.addEventListener("touchend", (event) => {
+    if (zoomed() || !event.cancelable) return;
+    event.preventDefault();
+    const { clientX, clientY } = event.changedTouches[0];
+    if (!stepped && !button.disabled && button.contains(document.elementFromPoint(clientX, clientY)))
+      act(button.dataset.action);
+  }, { passive: false });
+}
 $(".paddles").addEventListener("pointerdown", (event) => {
   const step = event.target.closest("[data-shift]")?.dataset.shift;
   if (step) act(step > 0 ? "shift-up" : "shift-down");

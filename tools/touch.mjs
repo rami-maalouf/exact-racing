@@ -7,6 +7,7 @@ const browser = await chromium.launch({ channel: "chromium", headless: true });
 try {
   const page = await browser.newPage({
     hasTouch: true,
+    isMobile: true,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1.5,
   });
@@ -23,11 +24,20 @@ try {
   const read = () =>
     page.evaluate(() => JSON.parse(document.querySelector("[data-testid=race-state]").textContent));
   const session = await page.context().newCDPSession(page);
-  const finger = async (key, id) => {
-    const { x, y, width, height } = await page.locator('[data-key="' + key + '"]').boundingBox();
+  const point = async (locator, id) => {
+    const { x, y, width, height } = await locator.boundingBox();
     return { x: x + width / 2, y: y + height / 2, id };
   };
+  const finger = (key, id) => point(page.locator('[data-key="' + key + '"]'), id);
   const touch = (type, touchPoints = []) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const doubleTap = async (locator) => {
+    const at = await point(locator, 1);
+    for (let i = 0; i < 2; i++) {
+      await touch("touchStart", [at]);
+      await touch("touchEnd");
+    }
+    assert.equal(await page.evaluate(() => visualViewport.scale), 1);
+  };
   await page.goto(process.argv[2] || "http://127.0.0.1:8794/");
   await page.waitForSelector("#garage");
   await started(page);
@@ -99,6 +109,10 @@ try {
     assert.deepEqual(await selection(id), selected);
     if (id === "trial") await shot("trial");
   }
+  await doubleTap(button("more-laps"));
+  assert.equal(await page.textContent("#laps b"), "4 laps");
+  await doubleTap(button("fewer-laps"));
+  assert.equal(await page.textContent("#laps b"), "2 laps");
   await button("launch").tap();
   await page.waitForSelector("#hud");
   await shot("grid");
@@ -121,8 +135,7 @@ try {
   }
   await shot("stopped");
   const camera = button("camera", "#hud");
-  await camera.tap();
-  await camera.tap();
+  await doubleTap(camera);
   await page.waitForSelector('#hud[data-camera="cockpit"]');
   for (const width of [844, 568, 480]) {
     await page.setViewportSize({ width, height: width === 844 ? 390 : 320 });
@@ -178,7 +191,29 @@ try {
   await shot("brake");
   await touch("touchEnd");
   await expectInput(0, 0, 0);
-  await button("pause", "#hud").tap();
+  // steering and looking around together must leave the page at its original scale.
+  const pinch = async (start, end) => {
+    const pair = (d) => [
+      { x: 195 - d, y: 410, id: 1 },
+      { x: 195 + d, y: 410, id: 2 },
+    ];
+    await touch("touchStart", pair(start));
+    for (let i = 1; i <= 10; i++) await touch("touchMove", pair(start + ((end - start) * i) / 10));
+    await touch("touchEnd");
+  };
+  await pinch(54, 145);
+  assert.equal(await page.evaluate(() => visualViewport.scale), 1);
+  // if the browser already magnified the page, a pinch must get the driver back.
+  await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+  await page.waitForFunction(
+    () => visualViewport.scale === 2 && getComputedStyle(document.querySelector("#asphalt")).touchAction !== "none",
+  );
+  await pinch(145, 32);
+  await page.waitForFunction(() => visualViewport.scale === 1);
+  // a secondary touch has no click. pause must still open with the other thumb on the gas.
+  await touch("touchStart", [gas]);
+  await touch("touchStart", [gas, await point(button("pause", "#hud"), 2)]);
+  await touch("touchEnd");
   await page.waitForSelector("#pause");
   await shot("pause");
   await page.setViewportSize({ width: 844, height: 390 });
@@ -240,7 +275,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "touch launch, reverse, steering and pedal slides, brake priority, release, pause, rotation and the ends of the screen passed",
+    "touch launch, double taps, zoom recovery, reverse, steering, pedals, two-thumb pause, rotation and safe areas passed",
   );
 } finally {
   await browser.close();

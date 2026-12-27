@@ -15,6 +15,8 @@ body {
   height: 100%;
   background: #101517;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 #exact-root {
   opacity: 0;
@@ -76,6 +78,7 @@ body {
 #asphalt {
   z-index: -1;
   opacity: 0;
+  touch-action: none;
 }
 /* the scene grows out of the still picture behind it. */
 #racing.drawn #asphalt {
@@ -96,6 +99,8 @@ body {
 }
 #racing button {
   font: inherit;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
   letter-spacing: inherit;
   color: inherit;
   display: flex;
@@ -312,7 +317,6 @@ body {
   padding: 0;
   font-size: 22px;
   font-weight: 500;
-  touch-action: manipulation;
   position: relative;
 }
 /* a finger may land beside the sign. */
@@ -432,6 +436,11 @@ body {
 }
 #hud button {
   pointer-events: auto;
+}
+/* when safari has already magnified the page, let a pinch reach it even over the wheel and pedals. */
+#racing[data-zoomed],
+#racing[data-zoomed] * {
+  touch-action: manipulation !important;
 }
 #position,
 .timing,

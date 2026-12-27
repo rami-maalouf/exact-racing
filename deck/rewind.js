@@ -5,16 +5,9 @@ export const rescue = `<div id="rescue" role="status" hidden><span></span>
   <button data-action="rewind"><kbd></kbd>Rewind</button>
   <button data-action="restart"><kbd>Shift R</kbd>Restart</button></div>`;
 
-export function rescueNote(root, act) {
+export function rescueNote(root) {
   const box = root.querySelector("#rescue"), note = box.querySelector("span"), key = box.querySelector("kbd");
   let shown;
-  // a second finger on the glass never makes a click, and the first one often holds a pedal.
-  box.addEventListener("pointerdown", (event) => {
-    const button = event.target.closest("[data-action]");
-    if (!button || event.pointerType !== "touch" || event.isPrimary) return;
-    event.preventDefault();
-    act(button.dataset.action);
-  });
   // pad: the name of the controller while it drives the car.
   return (state, enabled, pad) => {
     const text = !enabled || state.online ? "" : state.rewinding ? "Rewinding" : notes[state.trouble] ?? "";
