@@ -51,6 +51,26 @@ export function raceSection(p, x, y, z, stock, axles) {
   return p;
 }
 
+// the narrow strips beside the back window can turn over when bent.
+// double-sided lacquer flips its lighting on a back face. keep the winding
+// aligned with the smooth panel normals without moving any window seams.
+function orientPaint({ attributes: { position, normal }, index }) {
+  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), face = new T.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const u = index.getX(i), v = index.getX(i + 1), w = index.getX(i + 2);
+    a.fromBufferAttribute(position, u);
+    b.fromBufferAttribute(position, v).sub(a);
+    c.fromBufferAttribute(position, w).sub(a);
+    face.crossVectors(b, c);
+    a.fromBufferAttribute(normal, u);
+    a.add(b.fromBufferAttribute(normal, v)).add(c.fromBufferAttribute(normal, w));
+    if (face.dot(a) < 0) {
+      index.setX(i + 1, w);
+      index.setX(i + 2, v);
+    }
+  }
+}
+
 // the importer designated a door number as the paint. combine the actual
 // coloured sheets into one enamel shell, retaining the original artwork.
 function stockPaint(body) {
@@ -91,6 +111,7 @@ function stockPaint(body) {
     }
   }
   paint.geometry = T.mergeGeometries(panels);
+  orientPaint(paint.geometry);
   paint.geometry.computeBoundingBox();
   paint.material = new T.MeshPhysicalMaterial({ name: "Paint", clearcoat: 1, side: T.DoubleSide, vertexColors: true });
   paint.material.userData.enamel = true;

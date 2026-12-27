@@ -443,6 +443,22 @@ test("the race cars have paired lamp housings, raised shoulders and tapered cabi
   }
 });
 
+test("the stock car enamel faces out along the rear glass and across the rest of the shell", async () => {
+  const { scene } = await loader.parseAsync(await glb("leak-less-52").arrayBuffer(), "");
+  prepareFilm(scene, "leak-less-52");
+  const { index, attributes: { position, normal } } = motor(scene).body.getObjectByName("Paint").geometry;
+  const triangle = new T.Triangle(), face = new T.Vector3(), smooth = new T.Vector3(), vertex = new T.Vector3();
+  let reversed = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    triangle.setFromAttributeAndIndices(position, ...corners).getNormal(face);
+    smooth.setScalar(0);
+    for (const j of corners) smooth.add(vertex.fromBufferAttribute(normal, j));
+    if (face.dot(smooth) < 0) reversed++;
+  }
+  expect(reversed).toBe(0);
+});
+
 test("the fastback has rear quarter glass and the van sits square over both wheel tracks", async () => {
   const classic = await garageViews("doc-hudson");
   for (const sign of [-1, 1]) {
