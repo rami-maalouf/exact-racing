@@ -53,6 +53,7 @@ const glyphs = {
 function icon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${glyphs[name]}</svg>`;
 }
+const offline = document.documentElement.hasAttribute("data-offline");
 let track = circuit(new URL(location.href).searchParams.get("track") ?? "spa");
 const controls =
   "<span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>Q</kbd> Look back</span><span><kbd>Esc</kbd> Pause</span>";
@@ -242,7 +243,7 @@ async function prepare(id, key = track.key) {
 // so when two tries in a row have failed and the server answers, an old page loads itself again in the garage.
 let misses = 0;
 async function renew() {
-  if (performance.now() < 60000) return;
+  if (offline || performance.now() < 60000) return;
   const { ok } = await fetch(location.href, { method: "HEAD", cache: "no-store" }).catch(() => ({}));
   if (ok && state.phase === "menu" && !root.querySelector("dialog[open]")) location.reload();
 }
@@ -295,7 +296,7 @@ function selectTrack(next) {
   show(false);
   const url = new URL(location.href);
   url.searchParams.set("track", track.key);
-  history.replaceState(history.state, "", url);
+  if (!offline) history.replaceState(history.state, "", url);
 }
 function setGhost(enabled) {
   options.ghost = enabled;
@@ -1163,6 +1164,11 @@ async function refreshProfile() {
 }
 
 async function boot() {
+  // the phone bundles the same rust simulation as the browser fallback, without a second world behind it.
+  if (offline) {
+    await startSolo();
+    if (!solo) return;
+  }
   requestAnimationFrame(tick);
   identity = await signedIn;
   function changed() {
@@ -1228,6 +1234,13 @@ async function boot() {
 // an error that leaves nothing to play with takes the place of the garage.
 function trouble(text) {
   set("#loading", text);
+  if (offline) {
+    const retry = document.createElement("button");
+    retry.textContent = "Retry";
+    retry.className = "primary";
+    retry.onclick = () => location.reload();
+    $("#loading").append(retry);
+  }
   $("#loading").hidden = false;
   garage.hidden = true;
   previousPhase = undefined;
@@ -1239,7 +1252,7 @@ async function startSolo() {
     solo = soloGame(await physics(), options.setup);
     document.querySelector("#exact-root")?.setAttribute("inert", "");
   } catch {
-    trouble("Unable to load the simulation. Check your connection and reload.");
+    trouble(offline ? "Unable to load the simulation." : "Unable to load the simulation. Check your connection and reload.");
   }
 }
 

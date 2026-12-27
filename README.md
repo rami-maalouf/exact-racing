@@ -198,6 +198,14 @@ bun exact.mjs --help
 
 The [development notes](docs/development.md) list every check, and explain how to change a circuit.
 
+### iPhone prototype
+
+On a Mac with Xcode, follow the setup above through `bun exact.mjs --help`. Run `bun run ios` to build and install Exact Racing on the iPhone 17 simulator. Open Exact Racing from its Home Screen. Use `bun run ios --device --phone "My iPhone"` for a paired iPhone with Developer Mode and an Apple development profile covering `com.exact.racing`. For an archive that another service can sign, run `bun run ios --device --archive ExactRacing.ipa --unsigned`.
+
+The native Exact host loads the bundled game in WebKit. The Three.js renderer and the Rust simulation compiled to WebAssembly run locally, including on the first launch. Races and time trials use the Formula teams and four road car choices. The prototype leaves out the fan-made character models and hides sign-in, multiplayer and phone pairing. Your web account and Safari history stay separate.
+
+`bun run test:mobile` stages the same local files and tests the garage, driving, camera, pause, rotation and a full grid in WebKit with external requests blocked. The app shell lives in `mobile/`. The build stages a separate Exact project under `target/` for each iOS target.
+
 ## How the driving works
 
 The [Exact simulation](logic/src/lib.rs) samples controls 60 times a second. It integrates [vehicle motion](logic/src/vehicle.rs) and resolves [contacts](logic/src/contact.rs) four times per tick. Each wheel has its own speed, so it can lock or spin. Each tyre divides the grip it has between turning and braking or accelerating. Weight transfer, downforce, temperature, wear and the surface under that wheel affect the amount available. The car can travel sideways while its nose rotates. Steering unwinds when released, with no correction toward a path.

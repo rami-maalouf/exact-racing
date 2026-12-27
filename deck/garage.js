@@ -15,7 +15,8 @@ export function carPicker(root, options, prepare, changed) {
   dialog.id = "road-cars";
   dialog.setAttribute("aria-labelledby", "cars-heading");
   const stock = roadCars.filter((car) => car.city);
-  const cast = roadCars.filter((car) => !car.city);
+  const cast = document.documentElement.hasAttribute("data-offline") ? [] : roadCars.filter((car) => !car.city);
+  const available = [...stock, ...cast];
   const row = ({ id, label, mass, frontDrive, top, gears }) => `
       <button data-action="pick-${id}">
         <span>${label}<small>${frontDrive ? "AWD" : "RWD"} · ${gears.length}-speed · ${mass} kg</small></span>
@@ -34,7 +35,7 @@ export function carPicker(root, options, prepare, changed) {
       </button>`).join("")}
       <h3>Road cars</h3>
       ${stock.map(row).join("")}
-      <h3>Pixar Cars</h3>
+      ${cast.length ? "<h3>Pixar Cars</h3>" : ""}
       ${cast.map(row).join("")}
     </div>
     <p role="status" hidden></p>`;
@@ -53,7 +54,7 @@ export function carPicker(root, options, prepare, changed) {
     constructors.forEach((team, i) => {
       dialog.querySelector('[data-action="team-' + i + '"]').setAttribute("aria-pressed", options.formula && team === constructorAt(0));
     });
-    for (const car of roadCars) {
+    for (const car of available) {
       dialog
         .querySelector('[data-action="pick-' + car.id + '"]')
         .setAttribute("aria-pressed", !options.formula && car.id === road);
@@ -89,7 +90,7 @@ export function carPicker(root, options, prepare, changed) {
       if (token !== pending) return;
       pending = null;
       if (!dialog.open) open();
-      status("Couldn’t load " + vehicle(id).label + ". Check your connection and try again.");
+      status("Couldn’t load " + vehicle(id).label + ". Try again.");
       return;
     }
     if (token !== pending) return;
@@ -100,7 +101,7 @@ export function carPicker(root, options, prepare, changed) {
       url.searchParams.set("team", team.name);
     }
     url.searchParams.set("car", id);
-    history.replaceState(history.state, "", url);
+    if (!document.documentElement.hasAttribute("data-offline")) history.replaceState(history.state, "", url);
     cancel();
     if (dialog.open) dialog.close();
   }

@@ -845,7 +845,7 @@ body {
     margin-left: auto;
     color: #ff977b;
   }
-  #racing .touch button:nth-last-child(-n + 2) {
+  #racing .touch button:is([data-key="brake"], [data-key="gas"]) {
     font-size: 16px;
   }
   #racing .touch button.on {
@@ -1328,7 +1328,7 @@ body {
   #place {
     font-size: 13px;
   }
-  #racing .touch button:nth-last-child(-n + 2) {
+  #racing .touch button:is([data-key="brake"], [data-key="gas"]) {
     font-size: 13px;
   }
 }

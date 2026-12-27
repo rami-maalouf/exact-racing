@@ -7,6 +7,7 @@ __pycache__/
 /.exact/
 /.shells/
 /app.contract.d.ts
+/mobile/app.contract.d.ts
 /assets/
 /.baked-assets.json
 

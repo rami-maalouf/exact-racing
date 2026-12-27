@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-offline>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exact Racing</title>
+<link rel="stylesheet" href="history.css">
+<link rel="stylesheet" href="garage.css">
+<link rel="stylesheet" href="online.css">
+<link rel="stylesheet" href="controls.css">
+<link rel="stylesheet" href="telemetry.css">
+<link rel="stylesheet" href="stills.css">
+<link rel="stylesheet" href="racing.css">
+<style>
+  html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  #racing [data-action="online"], #racing [data-action="account"], #controllers [data-tab="phone"] { display: none; }
+  #racing .switch.sessions, #racing #controllers .switch { grid-template-columns: repeat(2, 1fr); }
+  #boot-message { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font: 600 16px Archivo, sans-serif; }
+</style>
+<body>
+<div id="boot-message" role="status">Preparing the garage…</div>
+<script type="module">
+  const start = document.getElementById("boot-message");
+  try {
+    await import("./racing.js");
+    start.remove();
+  } catch (error) {
+    start.textContent = "Unable to open the garage. " + error.message;
+  }
+</script>
+</body>
+</html>

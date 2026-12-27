@@ -1,0 +1,11 @@
+{
+  "name": "Exact Racing",
+  "app": { "id": "com.exact.racing", "name": "Exact Racing" },
+  "version": "0.1.0",
+  "icons": [{ "src": "assets/icon.png", "sizes": "1024x1024", "type": "image/png" }],
+  "userInterfaceStyle": "dark",
+  "deploy": { "store": { "ios": "0" } },
+  "host": {
+    "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone"] }
+  }
+}

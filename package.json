@@ -8,6 +8,8 @@
     "assets": "bun tools/motors/specs.mjs --check && bun tools/track.mjs --check && bun run vendor && bun run grid && bun tools/preload.mjs",
     "stills": "bun tools/stills.mjs",
     "build": "bun run assets && bun exact.mjs web-build",
+    "ios": "bun run assets && bun tools/mobile.mjs",
+    "test:mobile": "bun run assets && bun tools/mobile.mjs --stage && bun tools/mobile-check.mjs",
     "release": "bun run assets && EXACT_UPDATE_TRUST=production bun exact.mjs web-build --json",
     "dev": "bun run assets && bun exact.mjs web",
     "test": "bun run assets && bun test tools/ --timeout 60000 && bun exact.mjs test-rust && bun exact.mjs contract build app.contract --json",
