@@ -70,16 +70,21 @@ pub fn steer_toward(
     // road cars need more wheel travel. allow quick hands at a hairpin,
     // then take more time over the smaller angles used on a straight.
     let travel = 1.23 * (0.235 + 0.27 * fast * fast.sqrt() + 0.20 * (lock - 0.43));
+    let turn_rate = 1. / travel;
     let returning = error * *position < 0.;
     let reversing = demand * *position < 0.;
-    let (rate, acceleration) = if returning {
-        // self-alignment helps on release. actively unwinding through centre
-        // must be quicker still to catch the rear before the tyres bite.
-        if reversing { (7., 105.) } else { (6.5, 110.) }
+    let (rate, acceleration) = if reversing {
+        // unwind quickly, but slow to the new turn's rate by centre.
+        // otherwise a reversal carries the unwind speed into the next bend.
+        let acceleration = 105.;
+        let crossing = (turn_rate * turn_rate + 1.6 * acceleration * position.abs()).sqrt();
+        (crossing.min(7.), acceleration)
+    } else if returning {
+        (6.5, 110.)
     } else {
-        // a stick asking for a small correction still has a short throw.
+        // build hand speed over 160 ms. short stick corrections need less travel.
         let small = (1. - demand.abs() * 2.).max(0.);
-        (1. / travel, 13. / travel + 60. * small)
+        (turn_rate, turn_rate / 0.16 + 12. * small)
     };
     // reserve the distance needed to stop at the target, even on release.
     let target = error.signum() * rate.min((1.6 * acceleration * error.abs()).sqrt());

@@ -138,7 +138,7 @@ fn a_small_steering_tap_during_launch_settles_after_release() {
             "50 ms steering tap at 1.2 s, angle after 1.2 s {change:.2} deg, yaw {:.3} rad/s",
             car.yaw
         );
-        assert!((0.15..0.4).contains(&change));
+        assert!((0.03..0.12).contains(&change));
         assert!(car.yaw.abs() < 0.02);
         assert_eq!(car.steer, 0.);
     }
@@ -316,7 +316,7 @@ fn shifts_unload_smoothly_without_cutting_the_engine() {
 fn in_turn(spec: Spec, kmh: f32, steer: f32, pedal: f32) -> Car {
     let mut car = rolling(spec, kmh / 3.6, 0.);
     // compare braking from the same settled rack angle at every speed.
-    for _ in 0..168 {
+    for _ in 0..204 {
         car.offset = 0.;
         car.drive(input(steer, pedal), spec, DT);
     }
@@ -449,6 +449,9 @@ fn road_car_brakes_stay_progressive_on_loaded_tyres() {
         (Model::Touring, 315., 0.8, 0., 60),
         (Model::M3, 195., 0.45, 1., 96),
         (Model::G63, 215., 0.3, 0., 96),
+        (Model::Dj, 95., 0.6, 1., 144),
+        (Model::Sarge, 95., 0.6, 1., 60),
+        (Model::DocHudson, 55., 1., 0., 240),
     ] {
         for sign in [-1., 1.] {
             compare_brake_pressures(model.spec(), kmh, sign * steer, pedal, lead);

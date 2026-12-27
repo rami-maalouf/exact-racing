@@ -74,10 +74,9 @@ try {
   await b.keyboard.press("g");
   await a.keyboard.down("w");
   const cdp = await b.context().newCDPSession(b);
-  const gas = await b.locator('[data-key="gas"]').boundingBox();
-  await cdp.send("Input.dispatchTouchEvent", {
-    type: "touchStart", touchPoints: [{ x: gas.x + 20, y: gas.y + 20 }],
-  });
+  assert.equal(await b.getAttribute("#hud", "data-steering"), "analog");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 710, y: 285 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 710, y: 195 }] });
   await b.waitForFunction(() => +document.querySelector("#speed").textContent > 42);
   const before = await read(b);
   assert.equal(before.circuit, "spielberg");

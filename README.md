@@ -89,7 +89,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Accelerate, brake, steer | W, S, A, D or arrow keys. Space also brakes |
 | Open Controls | K or the gamepad icon in the garage or pause menu |
 | Controller | Left stick to steer, right stick to look, analogue triggers for the pedals |
-| Touch | Steer with one thumb and slide the other between gas and brake. Brake takes priority |
+| Touch | In Analog, slide your left thumb sideways to steer. Slide your right thumb up for gas or down to brake |
 | Select reverse or drive | Stop, press V or tap the direction button, then use the accelerator |
 | Start or resume | Enter |
 | Pause, change settings or recover the car | Escape |
@@ -129,7 +129,9 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 
 ### Phone
 
-**Race on your phone.** In **Controls > Touch**, choose Buttons, Wheel or Tilt. Hold the phone steady as you grant motion access. Tap the wheel to recenter, or drag it to return to touch steering. You can also drag on the left side of the road to steer or on the right to look around. Use your other thumb for the pedals.
+**Race on your phone.** Turn the phone sideways for **Analog**. Place one thumb anywhere on each side of the road. Slide your left thumb sideways to steer. Slide your right thumb up for gas or down to brake. The farther you slide, the stronger the input. Return to where you started or lift that thumb to straighten the wheel or coast. You can lift and reposition one thumb while the other keeps driving.
+
+**Controls > Touch** lets you choose Analog, Buttons, Wheel or Tilt. The game remembers your choice of Analog, Buttons or Wheel across rotations and visits. With Buttons, Wheel or Tilt, slide between the pedals and drag on the right side of the road to look around. For Tilt, hold your phone steady as you grant motion access. Tap the wheel to recenter or drag it to switch to Wheel.
 
 **Use your phone as a controller.** On the race screen open **Controls > Phone** and scan the QR code. Alternatively, open [the controller](https://race.opencitystreets.com/controller/) on your phone, enter the six digits and confirm that the numbers match on both screens. Keep the game in front and the controller open. Use the phone to choose a session and drive with touch or tilt. Tap **Map** to follow the field. Pairing works for guests. Disconnect from either screen and request a new code to switch phones.
 

@@ -121,7 +121,11 @@ root.innerHTML = `
     ${rescue}
     <button id="direction" data-action="reverse" hidden></button>
     <button id="takeover" data-action="auto" hidden>Take control</button>
-    <div class="touch"><button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
+    <div class="touch">
+      <button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake">Brake</button><button data-key="gas">Gas</button>
+      <div class="axis steer-axis" aria-hidden="true"><b>Steer</b><i></i></div>
+      <div class="axis pedal-axis" aria-hidden="true"><b>Gas</b><i></i><b>Brake</b></div>
+    </div>
   </section>
   <div id="connection" role="status" hidden></div>
   <div id="control-message" role="status" hidden></div>
@@ -854,8 +858,10 @@ root.addEventListener("gesturestart", (event) => {
 // while the other thumb holds a pedal. consume the native gesture and use
 // each contact once. mouse, keyboard and assistive clicks still work above.
 function drivingTouch(event) {
-  if (zoomed() || !event.cancelable) return;
-  event.preventDefault();
+  if (zoomed()) return;
+  // after a drag, a new finger can arrive without a cancelable gesture or a click.
+  if (event.cancelable) event.preventDefault();
+  else if (event.touches.length === 1) return;
   const button = event.target.closest("[data-action]");
   if (button) act(button.dataset.action);
 }

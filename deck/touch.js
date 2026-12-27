@@ -12,6 +12,18 @@ export function turn(delta) {
   return Math.sign(delta) * Math.min(1, Math.max(0, (Math.abs(delta) - 0.04) / 0.42)) || 0;
 }
 
+// keep a small neutral band and reach full travel before the edge of the glass.
+export function thumbAxis(delta, range, available) {
+  const distance = Math.min(range, Math.max(12, available - 8));
+  return Math.sign(delta) * Math.min(1, Math.max(0, (Math.abs(delta) - 4) / (distance - 4))) || 0;
+}
+
+// soften small corrections on a straight without taking away full lock.
+export function analogSteering(x, speed) {
+  const fast = Math.min(1, Math.abs(speed) / 70);
+  return x * (1 - 0.32 * fast * (1 - Math.abs(x)));
+}
+
 export const wheel = `<button type="button" data-wheel aria-label="Drag to steer">
   <svg viewBox="0 0 80 80" aria-hidden="true" fill="none">
     <g stroke="currentColor" stroke-width="6"><circle cx="40" cy="40" r="35"/>
@@ -20,11 +32,13 @@ export const wheel = `<button type="button" data-wheel aria-label="Drag to steer
     <path d="M34 5h12" stroke="#ff572b" stroke-width="8"/>
   </svg><span>Drag to steer</span></button>`;
 
-export function touchControls(surface, { initial, road, update, notice }) {
+export function touchControls(surface, { initial, road, update, notice, remember }) {
   const handle = surface.querySelector("[data-wheel]");
   const rim = handle.querySelector("svg");
   const hint = handle.querySelector("span");
   const keys = surface.querySelectorAll("[data-key]");
+  const steer = surface.querySelector(".steer-axis");
+  const pedals = surface.querySelector(".pedal-axis");
   const pointers = new Map();
   const input = { x: 0, y: 0, lookX: 0, lookY: 0, rear: false };
   let mode = initial, previous = initial, sensor, timer, steering = 0;
@@ -33,9 +47,11 @@ export function touchControls(surface, { initial, road, update, notice }) {
     const pressed = new Set();
     input.lookX = input.lookY = 0;
     input.x = steering;
+    input.y = 0;
     for (const p of pointers.values()) {
       if (p.role === "key") pressed.add(p.key);
-      if (p.role === "wheel") input.x = p.x;
+      if (p.role === "wheel" || p.role === "steer") input.x = p.x;
+      if (p.role === "pedals") input.y = p.y;
       if (p.role === "look") {
         input.lookX = p.x;
         input.lookY = p.y;
@@ -43,10 +59,12 @@ export function touchControls(surface, { initial, road, update, notice }) {
     }
     if (pressed.has("brake")) pressed.delete("gas");
     if (pressed.has("left") || pressed.has("right")) input.x = +pressed.has("right") - +pressed.has("left");
-    input.y = +pressed.has("gas") - +pressed.has("brake");
+    if (pressed.has("gas") || pressed.has("brake")) input.y = +pressed.has("gas") - +pressed.has("brake");
     input.rear = pressed.has("rear");
-    for (const key of keys) key.classList.toggle("on", pressed.has(key.dataset.key));
-    rim.style.transform = "rotate(" + input.x * 118 + "deg)";
+    if (mode !== "analog") {
+      for (const key of keys) key.classList.toggle("on", pressed.has(key.dataset.key));
+      rim.style.transform = "rotate(" + input.x * 118 + "deg)";
+    }
     update(input, mode);
   }
 
@@ -58,7 +76,10 @@ export function touchControls(surface, { initial, road, update, notice }) {
   }
 
   function release() {
-    for (const [id, p] of pointers) if (p.el.hasPointerCapture(id)) p.el.releasePointerCapture(id);
+    for (const [id, p] of pointers) {
+      p.axis?.classList.remove("held");
+      if (p.el.hasPointerCapture(id)) p.el.releasePointerCapture(id);
+    }
     pointers.clear();
     steering = 0;
     refresh();
@@ -129,6 +150,13 @@ export function touchControls(surface, { initial, road, update, notice }) {
   function move(e, p) {
     if (p.role === "key") {
       p.key = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-key]")?.dataset.key;
+    } else if (p.axis) {
+      const dx = e.clientX - p.startX;
+      const dy = p.startY - e.clientY;
+      if (p.role === "steer") p.x = thumbAxis(dx, p.range, dx < 0 ? p.startX : innerWidth - p.startX);
+      else p.y = thumbAxis(dy, p.range, dy > 0 ? p.startY : innerHeight - p.startY);
+      p.axis.style.setProperty("--value", p.x || p.y);
+      p.axis.classList.toggle("braking", p.y < 0);
     } else {
       const dx = e.clientX - p.startX;
       if (p.role === "wheel" && mode === "tilt" && Math.abs(dx) > 8) {
@@ -137,6 +165,7 @@ export function touchControls(surface, { initial, road, update, notice }) {
         window.removeEventListener("deviceorientation", orientation);
         sensor = null;
         previous = mode = "wheel";
+        remember?.(mode);
         steering = 0;
         label();
       }
@@ -146,6 +175,28 @@ export function touchControls(surface, { initial, road, update, notice }) {
     refresh();
   }
 
+  // place each guide once, beside the thumb and clear of the instruments.
+  // the neutral point stays at the original touch even when the guide has to move.
+  function showAxis(p) {
+    const horizontal = p.role === "steer";
+    const instrument = surface.querySelector(horizontal ? "#minimap" : "#dash").getBoundingClientRect();
+    let x = p.startX, y = p.startY;
+    if (horizontal) {
+      y -= 40;
+      if (x - p.range - 14 < instrument.right && y + 16 > instrument.top && y - 16 < instrument.bottom)
+        y = instrument.bottom + 20 < innerHeight - 30 ? instrument.bottom + 20 : instrument.top - 20;
+    } else {
+      x -= 44;
+      if (x + 16 > instrument.left && x - 16 < instrument.right && y + p.range > instrument.top - 40)
+        x = instrument.right + 60 < innerWidth && surface.dataset.camera === "cockpit"
+          ? instrument.right + 24 : instrument.left - 24;
+    }
+    p.axis.style.setProperty("--x", x + "px");
+    p.axis.style.setProperty("--y", y + "px");
+    p.axis.style.setProperty("--range", p.range + "px");
+    p.axis.classList.add("held");
+  }
+
   function down(e) {
     if (e.button !== 0 || pointers.has(e.pointerId)) return;
     const el = e.target.closest("[data-key],[data-wheel],[data-look]") || (e.target === road && road);
@@ -153,19 +204,27 @@ export function touchControls(surface, { initial, road, update, notice }) {
     let role = el.hasAttribute("data-key") ? "key" : el.hasAttribute("data-wheel") ? "wheel" : "look";
     if (el === road) {
       if (surface.hidden || surface.querySelector(".touch").hidden || e.pointerType === "mouse") return;
-      if (e.clientX < innerWidth / 2) role = "wheel";
+      const left = e.clientX < innerWidth / 2;
+      if (mode === "analog") role = left ? "steer" : "pedals";
+      else if (left) role = "wheel";
     }
     if (role !== "key" && [...pointers.values()].some(p => p.role === role)) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
     const range = Math.max(48, Math.min(108, (el === road ? innerWidth / 2 : el.clientWidth) * 0.4));
     const p = { role, el, range, startX: e.clientX, startY: e.clientY, x: 0, y: 0 };
+    if (role === "steer" || role === "pedals") {
+      p.axis = role === "steer" ? steer : pedals;
+      p.range = Math.max(44, Math.min(72, Math.min(innerWidth, innerHeight) * 0.17));
+      showAxis(p);
+    }
     pointers.set(e.pointerId, p);
     if (mode === "tilt" && role === "wheel") centre();
     move(e, p);
   }
 
   function up(e) {
+    pointers.get(e.pointerId)?.axis?.classList.remove("held");
     if (pointers.delete(e.pointerId)) refresh();
   }
 
@@ -186,5 +245,9 @@ export function touchControls(surface, { initial, road, update, notice }) {
   screen.orientation?.addEventListener?.("change", reset);
   document.addEventListener("visibilitychange", reset);
   label();
-  return { input, release, centre, setMode, get mode() { return mode; } };
+  function choose(next) {
+    if (next !== "tilt") remember?.(next);
+    return setMode(next);
+  }
+  return { input, release, centre, setMode, choose, get mode() { return mode; } };
 }

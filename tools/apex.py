@@ -239,9 +239,13 @@ def bake():
             tall = bool(car and car["height"] >= 0.7)
             if film:
                 trail = 0.6
+                # keep the tested paths on the five circuits with tighter clearances.
+                tight = name in {"interlagos", "austin", "montreal", "monza", "miami"}
                 if name in {"spa", "silverstone"} and model in {"snot-rod", "jackson-storm", "shu-todoroki"}:
                     extra = 1.6
-                elif model in {"snot-rod", "jackson-storm", "shu-todoroki", "leak-less-52"}:
+                elif model in {"snot-rod", "jackson-storm", "shu-todoroki"}:
+                    extra = 0.7 if tight else 1.1
+                elif model == "leak-less-52" and not tight:
                     extra = 1.1
                 elif model in {"doc-hudson", "guido"}:
                     extra = 0.7
