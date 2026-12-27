@@ -372,3 +372,124 @@ fn production_grids_can_finish_without_cutting_corners_or_contact() {
     }
     assert_eq!(failures, 0);
 }
+
+// run through the same race and contact steps as the local game. loading the
+// named road here keeps each case independent of the order of the tests.
+fn traffic(circuit: &'static course::Circuit, level: Level, formula: bool, grid: &str) -> (Options, Race) {
+    let mut options = grand_prix(&circuit.key, formula, false);
+    options.rivals = level.id().into();
+    options.grid = grid.into();
+    let mut race = Race::grid(&options);
+    assert_eq!(race.cars[0].venue, circuit.id);
+    race.ticks = COUNTDOWN;
+    (options, race)
+}
+
+#[test]
+fn a_rival_holds_a_parallel_lane_as_the_player_draws_level() {
+    for level in Level::ALL {
+        for side in [-2.35, 2.35] {
+            // 29 cm between the cars. start level, then repeat from behind.
+            for (behind, speed, ticks) in [(0., 40., 60), (8., 46., 90)] {
+                let (mut o, mut race) = traffic(&MONZA, level, true, "2");
+                o.automatic = false;
+                for car in &mut race.cars {
+                    car.s = 50.;
+                    car.offset = 0.;
+                    car.gear = 4;
+                    car.speed = 40.;
+                }
+                race.cars[0].offset = side;
+                race.cars[0].speed = speed;
+                race.cars[1].s += behind;
+                for _ in 0..ticks {
+                    race.advance(&o, Controls { pedal: 1., ..Default::default() });
+                    let rival = race.cars[1];
+                    assert_eq!(rival.impact, 0., "{level:?} {side}");
+                    assert!(rival.brake == 0. && rival.offset.abs() < 0.5, "{level:?} {side}");
+                }
+                let lead = race.cars[0].s - race.cars[1].s;
+                assert!(lead.abs() < 2., "{level:?} {side} lead {lead}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_rival_pulls_out_and_passes_a_slower_driver_on_a_straight() {
+    for level in Level::ALL {
+        let (mut o, mut race) = traffic(&MONZA, level, true, "2");
+        o.automatic = false;
+        for (car, (s, speed)) in race.cars.iter_mut().zip([(55., 36.), (42., 40.)]) {
+            car.s = s;
+            car.speed = speed;
+            car.offset = 0.;
+            car.gear = 3;
+        }
+        for _ in 0..field::HZ * 4 {
+            race.advance(&o, Controls { pedal: 0.3, ..Default::default() });
+            assert_eq!(race.cars[1].impact, 0., "{level:?}");
+        }
+        assert!(race.cars[1].s > race.cars[0].s + 5., "{level:?}");
+    }
+}
+
+#[test]
+fn a_full_grid_gets_through_the_first_monaco_corner_without_contact() {
+    for level in Level::ALL {
+        for formula in [false, true] {
+            let (o, mut race) = traffic(&MONACO, level, formula, "20");
+            for _ in 0..field::HZ * 35 {
+                race.advance(&o, Controls::default());
+            }
+            for car in race.cars {
+                assert!(car.s > 230. && car.hits == 0, "{level:?} {formula} at {}", car.s);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_queue_makes_room_for_two_spun_cars_at_the_monaco_hairpin() {
+    for level in Level::ALL {
+        for formula in [false, true] {
+            let (o, mut race) = traffic(&MONACO, level, formula, "20,1");
+            // opposite spins with less than a metre between the following cars.
+            for (i, car) in race.cars.iter_mut().enumerate() {
+                car.s = 1250. - i as f32 * 5.5;
+                (car.offset, car.relative, car.speed) = match i {
+                    0 => (1.8, 1.45, 0.),
+                    1 => (-1.8, -1.25, 0.),
+                    _ => (0., 0., 8.),
+                };
+            }
+            for _ in 0..field::HZ * 35 {
+                race.advance(&o, Controls::default());
+            }
+            for car in race.cars {
+                assert!(car.s > 1280., "{level:?} {formula} stuck at {}", car.s);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_boxed_in_rival_can_back_out_and_pass_a_driver_holding_the_brake() {
+    for heading in [0., 0.65, 1.45] {
+        let (mut o, mut race) = traffic(&MONACO, Level::Pro, true, "8,1");
+        o.automatic = false;
+        for (i, car) in race.cars.iter_mut().enumerate() {
+            car.s = 1250. - i as f32 * 5.5;
+            car.offset = if i == 0 { 1.8 } else { 1.5 };
+            car.speed = if i == 0 { 0. } else { 4. };
+        }
+        race.cars[0].relative = heading;
+        for _ in 0..field::HZ * 40 {
+            race.advance(&o, Controls { pedal: -1., ..Default::default() });
+        }
+        assert!((race.cars[0].s - 1250.).abs() < 2.);
+        for car in &race.cars[1..] {
+            assert!(car.s > 1280., "heading {heading}, stuck at {}", car.s);
+        }
+    }
+}

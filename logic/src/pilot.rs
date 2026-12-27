@@ -10,6 +10,11 @@ fn watchful(course: &Circuit) -> bool {
     course.key == "austin"
 }
 
+// use the same signed distance when the pack straddles the finish line.
+fn separation(delta: f32, lap: f32) -> f32 {
+    (delta + lap * 0.5).rem_euclid(lap) - lap * 0.5
+}
+
 impl Car {
     // opponents and demonstration runs use only the driver's pedals and rack.
     pub(crate) fn controller(
@@ -26,12 +31,17 @@ impl Car {
         let lap = course.length();
         // beside another car, a barrier at the edge of a street asks for more room than a kerb.
         let margin = (road.half - 1.5).min(road.left.wall.min(road.right.wall) - 2.55);
+        if self.speed.abs() < 10. {
+            if let Some(input) = self.make_room(spec, others, id) {
+                return input;
+            }
+        }
         if self.relative.abs() > 0.78
             || (self.offset.abs() > road.half - 0.4 && self.speed < 12.)
             || self.gear == 0
             || self.speed < -1.
         {
-            return self.rejoin(spec);
+            return self.rejoin(spec, false);
         }
         let v = self.speed.max(0.);
         let mut spec = road.loaded(spec, v);
@@ -39,7 +49,6 @@ impl Car {
         let clean = spec.grip_at(v);
         spec.downforce *= 1. - self.chassis.wash;
         let dirty = (spec.grip_at(v) / clean).sqrt();
-        let horizon = (v * 0.45).max(7.);
         let here = line.at(self.s);
         let bend = road.bend;
         let length = (1. - here.offset * bend).max(0.6);
@@ -59,19 +68,30 @@ impl Car {
         let rear = if watchful { 24. } else { 15. };
         let mut lane = 0_f32;
         let mut holding = 0_f32;
+        let mut defend = false;
+        let mut attack: Option<(f32, f32)> = None;
         let mut traffic = 0_f32;
         let mut blocked = 0_f32;
-        let mut around = None;
+        let mut around: Option<(f32, f32, f32)> = None;
         let mut care = 0_f32;
         let paired = line.paired(self.s + look);
         let mut left = f32::NEG_INFINITY;
         let mut right = f32::INFINITY;
         let file = course.single_file(self.s, v);
+        let queued = v < 8. && others.iter().any(|c| {
+            c.finish == 0. && c.speed.abs() < 8.
+                && (c.brake > 0. || c.gear == 0 || c.relative.abs() > 0.55)
+                && separation(c.s - self.s, lap).abs() < 40.
+        });
         for (i, other) in others.iter().enumerate() {
             if i == id || other.finish > 0. {
                 continue;
             }
-            let distance = (other.s - self.s + lap * 0.5).rem_euclid(lap) - lap * 0.5;
+            let distance = separation(other.s - self.s, lap);
+            // creeping through a queue, let the driver in front pick the exit.
+            if queued && other.speed.abs() < 8. && distance < -spec.half_length {
+                continue;
+            }
             // a car that stands on the road leaves one way: round it, on its wider side or on the side where this
             // car already is. the road ends at the kerbs, and between the walls of a street at the walls.
             let there = course.at(other.s);
@@ -97,12 +117,16 @@ impl Car {
                 } else {
                     (walls.1 - walls.0 - 2. * other.offset).signum()
                 };
-                let aim = other.offset + side * (2. * spec.half_width + 1.1).min(room(side));
+                let (sin, cos) = math::sin_cos(other.relative);
+                let across = spec.half_length * sin.abs() + spec.half_width * cos.abs() - spec.half_width;
+                let aim = other.offset + side * (2. * spec.half_width + 1.1 + across).min(room(side));
                 let near = ((25. + 2.2 * v - distance) / 25.).clamp(0., 1.);
                 // slow, as for a yellow flag, until the car is back on the line.
                 care = care.max(0.5 * near.min((60. + distance) / 25.));
                 if distance > -2. * spec.half_length && near > 0. {
-                    around = Some((aim, near));
+                    if around.is_none_or(|(ahead, _, _)| distance < ahead) {
+                        around = Some((distance, aim, near));
+                    }
                     // the sideways way that is left takes its time, so come slowly enough to have it.
                     let left = 2. * spec.half_width + 0.6 - side * gap;
                     let ahead = distance - 2. * spec.half_length - 1.;
@@ -149,6 +173,25 @@ impl Car {
             } else {
                 10.
             };
+            // a faster driver arriving in a parallel lane need not push us
+            // off ours. keep the larger margins for converging cars and bends.
+            let arriving = (-notice..0.).contains(&distance)
+                && gain > 1.
+                && building > 0.
+                && (other.relative - self.relative).abs() * v < 0.6
+                && (other.lateral - self.lateral).abs() < 0.6
+                && !others.iter().enumerate().any(|(j, c)| {
+                    j != id && j != i && c.finish == 0. && separation(c.s - self.s, lap).abs() < 15.
+                });
+            let room = gap.abs() - 2. * spec.half_width;
+            let racing = v > 8.
+                && (0.05..1.1).contains(&room)
+                && (arriving || distance.abs() < 2. * spec.half_length)
+                && (v - other.speed).abs() < 15.
+                && self.offset.abs() < margin
+                && turning < 0.4
+                && (other.relative - self.relative).abs() < 0.08
+                && self.ay.abs() < 0.35 * spec.grip_at(v);
             if side.abs() > 0.75 && distance.abs() < notice && !apart {
                 // when braking with a faster car close behind, open the gap
                 // before its nose reaches the outside corner of the bumper.
@@ -164,7 +207,7 @@ impl Car {
                 // hold the arc once level. a car still behind must yield.
                 holding = holding.max(near * (1. - distance / spec.half_length).clamp(0., 1.));
                 let (sin, cos) = math::sin_cos(other.relative);
-                let clearance = 2. * spec.half_width + 1.6;
+                let clearance = 2. * spec.half_width + if racing { 0.32 } else { 1.6 };
                 let travel = 0.2 * (sin * other.speed + cos * other.lateral).clamp(-6., 6.);
                 let edge = other.offset + side.signum() * clearance + travel;
                 // yield if the car ahead is squeezing us onto the kerb.
@@ -179,6 +222,36 @@ impl Car {
                     left = left.max(-margin + near * (edge + margin));
                 } else {
                     right = right.min(margin + near * (edge - margin));
+                }
+            }
+            if racing {
+                defend = true;
+                continue;
+            }
+            // pick a side early enough to be off the slower car's bumper
+            // before we catch it. keep following until the bodies clear.
+            if !file && (2. * spec.half_length..22.).contains(&distance)
+                && attack.is_none_or(|(ahead, _)| distance < ahead)
+                && other.speed > 12. && closing > 0.2 && speed > other.speed + 5.
+                && other.brake == 0. && other.throttle < 0.8
+                && gap.abs() < 2. * spec.half_width + 0.9
+                && turning < 0.2 && building > 0.
+                && other.relative.abs() < 0.08
+            {
+                let side = if gap.abs() > 0.4 { gap.signum() } else {
+                    (line.at(self.s + v).offset - other.offset).signum()
+                };
+                let aim = other.offset + side * (2. * spec.half_width + 0.65);
+                let occupied = others.iter().enumerate().any(|(j, c)| {
+                    j != id && j != i && c.finish == 0.
+                        && (c.offset - aim).abs() < 2. * spec.half_width + 0.6
+                        && (-12.0..distance + 10.).contains(&separation(c.s - self.s, lap))
+                });
+                if aim.abs() < margin && !occupied {
+                    attack = Some((distance, aim));
+                    if gap.abs() > 2. * spec.half_width + 0.3 {
+                        continue;
+                    }
                 }
             }
             let range = if distance < 0. {
@@ -213,17 +286,18 @@ impl Car {
             } else {
                 0.
             };
+            let narrow = file && course.walled();
             let behind = distance > spec.half_length
-                && (apart || gap.abs() < 2. * spec.half_width + 0.9 + 3. * approach);
+                && (apart || narrow || gap.abs() < 2. * spec.half_width + 0.9 + 3. * approach);
             if distance > 0. && (side.abs() < 2.65 || behind) {
                 // leave time to scrub off 1.5 m/s of closing speed even
                 // when the car has little downforce to help it brake.
-                let headway = (1.5 / spec.braking(v)).max(0.075) + 0.09 * approach;
+                let headway = (1.5 / spec.braking(v)).max(if narrow { 0.14 } else { 0.075 }) + 0.09 * approach;
                 // reserve room for the nose of a long car and the distance
                 // lost while matching a braking driver's speed. a car that
                 // has already drawn alongside can continue its pass.
                 let gain = (closing - 0.2 * other.ax).max(0.);
-                let follow = if behind && spec.max < 90. {
+                let follow = if behind && (spec.max < 90. || narrow) {
                     (2. * spec.half_length - 4.4).max(0.)
                         + 0.22 * gain
                         + gain * gain / (2. * spec.braking(v))
@@ -248,8 +322,18 @@ impl Car {
         let width = 1. - lane.abs().max(traffic) * 0.45;
         let mut offset = here.offset * width + lane * 1.95 + drift;
         let mut heading = math::atan2(slope * width, length);
+        if defend {
+            offset = self.offset;
+            heading = 0.;
+        } else if let Some((_, aim)) = attack {
+            offset = aim;
+            heading = 0.;
+        }
         speed *= 1. - care;
-        if let Some((aim, near)) = around {
+        // use a tighter turning circle to clear a stopped car at walking pace.
+        let mut horizon = (v * 0.45).max(7.);
+        if let Some((_, aim, near)) = around {
+            horizon = horizon.min((v * 0.5).max(4.5));
             offset += (aim - offset) * near;
             heading *= 1. - near;
         }
@@ -290,7 +374,7 @@ impl Car {
         // close a large gap at a shallow angle. a sudden swerve would need more
         // grip to straighten up again than the corner leaves.
         let reach = if around.is_some() {
-            (3. / v.max(1.)).min(0.3)
+            (3. / v.max(1.)).min(0.65)
         } else if alongside {
             0.2
         } else {
@@ -405,7 +489,76 @@ impl Car {
         (lo + hi) * 0.5
     }
 
-    fn rejoin(&self, spec: Spec) -> Controls {
+    // a driver backing out of a spin needs room behind. pass that request
+    // down a stopped queue with the reverse lights, even while braking.
+    fn make_room(&self, spec: Spec, others: &[Car], id: usize) -> Option<Controls> {
+        let lap = self.circuit().length();
+        // a spun car can be nose to door with another driver well before
+        // the wall. back away and straighten just as for a blocked turn.
+        if self.relative.abs() > 0.55 {
+            if self.speed.abs() >= 1. || self.gear == 0 {
+                return None;
+            }
+            let (sin, cos) = math::sin_cos(self.relative);
+            let blocked = others.iter().enumerate().any(|(i, c)| {
+                let along = separation(c.s - self.s, lap);
+                let across = c.offset - self.offset;
+                i != id && c.finish == 0. && c.speed.abs() < 2.
+                    && (0. ..2. * spec.half_length + 0.5).contains(&(along * cos + across * sin))
+                    && (across * cos - along * sin).abs() < 2. * spec.half_width
+            });
+            return blocked.then(|| self.rejoin(spec, true));
+        }
+        let length = 2. * spec.half_length;
+        let mut front = f32::INFINITY;
+        let mut trapped = false;
+        let mut rear = f32::INFINITY;
+        for (i, other) in others.iter().enumerate() {
+            if i == id || other.finish > 0. {
+                continue;
+            }
+            let distance = separation(other.s - self.s, lap);
+            if distance > length + 8. {
+                continue;
+            }
+            let across = (other.offset - self.offset).abs();
+            let sideways = other.relative.abs() > 0.55;
+            let parked = other.speed.abs() < 0.5 && other.throttle < 0.1 && other.gear != 0;
+            if distance > 0. && other.speed.abs() < 5.5 {
+                // a parked car needs a run-up to go round it. start backing
+                // only when pinned, then stay in reverse until we can turn.
+                if parked && across < 2. * spec.half_width + 0.2 && self.speed < 1. {
+                    trapped |= distance < length + if self.gear == 0 { 8. } else { 1. };
+                } else if (other.gear == 0 || (sideways && !parked))
+                    && across < 2. * spec.half_width + if sideways { 2. } else { 0.6 }
+                {
+                    front = front.min(distance - length);
+                }
+            } else if distance < 0. && across < 2. * spec.half_width + 0.4 {
+                // reserve half a second for the next driver to react.
+                rear = rear.min(-distance - length - 0.5 * other.speed);
+            }
+        }
+        if !trapped && front > 4. {
+            return None;
+        }
+        let reverse = trapped || front < if self.gear == 0 { 2. } else { 1. };
+        let speed = (rear * 1.8).clamp(0., 2.5);
+        let pedal = if reverse && speed > 0. && self.speed < 0.5 {
+            ((speed + self.speed) * 0.4).clamp(-1., 0.5)
+        } else {
+            -1.
+        };
+        Some(Controls {
+            steer: (self.relative * 2. + self.offset * 0.15).clamp(-1., 1.),
+            pedal,
+            reverse,
+            servo: true,
+            ..Controls::default()
+        })
+    }
+
+    fn rejoin(&self, spec: Spec, blocked: bool) -> Controls {
         let side = self.relative.signum();
         // back out of a blocked turn until there is room to steer forward. on a street the nose meets the wall early.
         let nose = spec.half_length * math::sin_cos(self.relative).0.abs();
@@ -414,7 +567,7 @@ impl Car {
         } else {
             4.5_f32.min(self.road().side(side).wall - nose - 0.4)
         };
-        let reverse = self.offset * side > threshold && self.relative.abs() > 0.42;
+        let reverse = blocked || (self.offset * side > threshold && self.relative.abs() > 0.42);
         let sign = if reverse { -1. } else { 1. };
         let pedal = if self.speed * sign < -1. {
             -1.

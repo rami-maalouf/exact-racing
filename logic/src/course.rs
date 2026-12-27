@@ -165,9 +165,11 @@ impl Circuit {
 
     // most bends of montreal are ten metres wide between their walls, with room for one car. nobody tries to pass there:
     // from the braking zone on, the pilots go in single file.
+    // at monaco, fall in behind before the tightest bends between the barriers.
     // the two chicanes of monza turn a car twice within 50 m, and two cars side by side push each other over the kerb.
     pub fn single_file(&self, s: f32, v: f32) -> bool {
         let (bend, half) = match self.key.as_str() {
+            "monaco" => (0.05, 5.),
             "montreal" => (0.012, 5.6),
             "monza" => (0.05, 8.),
             _ => return false,

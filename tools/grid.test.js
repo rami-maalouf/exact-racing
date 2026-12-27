@@ -339,6 +339,32 @@ describe("network physics", () => {
     }
   }
 
+  test("a mixed grid clears a blocked Monaco hairpin and predicts the recovery identically", () => {
+    const ai = Array.from({ length: 19 }, (_, i) => ["rookie", "club", "pro", "elite"][i % 4]);
+    const start = () => grid(wasm, road("monaco"), true, 20, "formula", ai);
+    const room = start(), browser = start();
+    const jam = room.snapshot();
+    jam[0] = 40 * 60;
+    // all cars have passed sector one. the human stops across the road
+    // with the next car less than a metre off the bumper.
+    for (let i = 0; i < 20; i++) {
+      const base = 2 + i * width;
+      jam[base] = 1250 - i * 5.5;
+      jam[base + 1] = i ? 1.5 : 1.8;
+      jam[base + 2] = i ? 4 : 0;
+      jam[base + 5] = i ? 0 : 1.45;
+      jam[base + 29] = 20 + i;
+    }
+    room.restore(jam);
+    room.control(0, 1, 0, -1, false);
+    browser.restore(room.snapshot(2 * 60));
+    expect(browser.snapshot(15 * 60)).toEqual(room.snapshot(15 * 60));
+    room.step(43 * 60);
+    const [player, ...rivals] = room.state(0, false).cars;
+    expect(Math.abs(player.s - 1250)).toBeLessThan(2);
+    expect(rivals.every(car => car.s > 1280)).toBe(true);
+  });
+
   test("finish order uses actual line crossings and split clocks stay independent", () => {
     const sim = grid(wasm, road("spa"), true, 2);
     const start = sim.snapshot(180);
