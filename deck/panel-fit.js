@@ -1,6 +1,7 @@
 import * as T from "./three.js";
 import { fitArch, relaxArch } from "./arch-fit.js";
 import { coachGlass, coachLamps } from "./coach-lamps.js";
+import { camperTrim, liftTrim } from "./utility-trim.js";
 
 // the older imports were extruded from a side elevation. their doors,
 // windows and even the roof can span a whole car in two triangles. split
@@ -110,6 +111,10 @@ export function fitPanels(body, id) {
     paint.userData.oxidized = true;
   }
   if (id === "sarge") fittings(body, utilityTrim);
+  if (id === "larry-rv") {
+    body.getObjectByName("Geom3D018").material.color.setHex(0x3a414a);
+    fittings(body, camperTrim);
+  }
   if (id === "shu-todoroki") {
     // the two textured quads sit behind the opaque outer windshield.
     const driver = body.getObjectByName("Driver");
@@ -119,6 +124,7 @@ export function fitPanels(body, id) {
     }
   }
   if (id === "guido") {
+    fittings(body, liftTrim);
     // half the cab and engine cover were wound inside out.
     body.getObjectByName("Paint").material.side = T.DoubleSide;
     const glass = body.getObjectByName("Geom3D003").material;

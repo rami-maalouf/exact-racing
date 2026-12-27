@@ -416,6 +416,21 @@ test("the outer panes write depth and the new lamp lenses are clear of the body"
   }
 });
 
+test("the lift wear plates sit on the forks and the camper lights face outward", async () => {
+  const { scene } = await loader.parseAsync(await glb("guido").arrayBuffer(), "");
+  prepareFilm(scene, "guido");
+  const { body } = motor(scene);
+  body.updateMatrixWorld(true);
+  const camper = await garageViews("larry-rv");
+  for (const sign of [-1, 1]) {
+    const ray = new T.Raycaster(new T.Vector3(sign * 0.249, 1, 0.54), new T.Vector3(0, -1, 0));
+    const [plate, fork] = ray.intersectObject(body);
+    expect(plate.object.name).toBe("Fittings");
+    expect(fork.point.y).toBeGreaterThan(plate.point.y - 0.013);
+    expect(camper.front(-0.039 + sign * 0.636, 1.273).name).toBe("Fittings");
+  }
+});
+
 test("rounded body panels retain their decals, share buffers and fit the grid budget", async () => {
   for (const id of ["sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64"]) {
     const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
