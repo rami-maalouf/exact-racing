@@ -297,6 +297,39 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
 });
 
+test("mcqueen's tyre shader sees hub coordinates and a separate rolling surface", async () => {
+  const { scene } = await loader.parseAsync(await glb("lightning-mcqueen").arrayBuffer(), "");
+  prepareFilm(scene, "mcqueen");
+  const { wheels, body, radius, far } = motor(scene);
+  const { widths, track } = body.userData;
+  const identity = new T.Matrix4();
+  for (const [i, wheel] of wheels.entries()) {
+    const parts = wheel.userData.hub.children;
+    const opposite = wheels[i ^ 1].userData.hub.children;
+    // the pressure shader spins the raw position before the mesh transform.
+    // a world-space bounding box alone cannot catch an offset in these buffers.
+    for (const [j, mesh] of parts.entries()) {
+      mesh.updateMatrix();
+      expect(mesh.matrix.equals(identity), mesh.name).toBe(true);
+      expect(mesh.geometry).toBe(opposite[j].geometry);
+      const p = mesh.geometry.attributes.position;
+      let outer = 0;
+      for (let k = 0; k < p.count; k++) outer = Math.max(outer, Math.hypot(p.getY(k), p.getZ(k)));
+      expect(outer).toBeLessThan(radius + 0.001);
+    }
+    const band = parts.find((mesh) => mesh.material.name === "Tread");
+    expect(band.material.map.isDataTexture).toBe(true);
+    expect(band.geometry.attributes.uv.count).toBe(band.geometry.attributes.position.count);
+    const sidewall = parts.find((mesh) => mesh.material.name === "Rubber");
+    expect(sidewall.material.map).toBeTruthy();
+    expect(sidewall.material.map).not.toBe(band.material.map);
+    const box = new T.Box3().setFromObject(band, true);
+    expect(box.max.y - box.min.y).toBeCloseTo(2 * radius, 3);
+  }
+  const farBox = new T.Box3().setFromObject(far, true);
+  expect(farBox.max.x).toBeCloseTo(track[0] + widths[0] / 2, 4);
+});
+
 test("the truck windscreen keeps both decals with clear glass between them", async () => {
   const { scene, parser } = await loader.parseAsync(await glb("tow-mater").arrayBuffer(), "");
   prepareFilm(scene, "tow-mater");

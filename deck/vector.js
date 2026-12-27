@@ -114,12 +114,12 @@ function silhouette(source, body, wheels, radius, winged) {
     const trim = body.getObjectByName("Trim");
     if (!trim?.geometry.attributes.color) {
       const geometry = T.mergeGeometries(
-        wheels.map((pivot) => {
-          const { geometry: tread } = pivot.userData.hub.children.find((mesh) => mesh.material.name === "Rubber");
-          if (!tread.boundingBox) tread.computeBoundingBox();
-          const { min, max } = tread.boundingBox, { x, y, z } = pivot.position;
+        wheels.map((pivot, i) => {
+          // the first rubber mesh on a multipart wheel may only cover its hub.
+          const width = body.userData.widths[i < 2 ? 0 : 1];
+          const { x, y, z } = pivot.position;
           const r = pivot.userData.radius ?? radius;
-          return new T.CylinderGeometry(r, r, max.x - min.x, 20).rotateZ(Math.PI / 2).translate(x, y, z);
+          return new T.CylinderGeometry(r, r, width, 20).rotateZ(Math.PI / 2).translate(x, y, z);
         }),
       );
       known.set(winged, new T.Mesh(geometry, new T.MeshStandardMaterial({ color: 0x202229, roughness: 0.72 })));
@@ -203,19 +203,22 @@ export function motor(source, tag, lettering, winged = true) {
     const stands = [];
     for (const mesh of [...pivot.children]) {
       if (mesh.material.name === "Calliper") continue;
-      if (mesh.material.name === "Rubber") {
-        const procedural = Boolean(mesh.geometry.attributes.color);
+      const band = mesh.material.name === "Tread";
+      if (mesh.material.name === "Rubber" || band) {
+        const tinted = Boolean(mesh.geometry.attributes.color);
+        const procedural = tinted || band;
         if (!mesh.material.map) {
           const rubber = mesh.material;
           if (procedural) {
-            rubber.map = tyreTexture(body.userData.slicks);
-            if (body.userData.slicks) {
+            const slick = body.userData.slicks || band;
+            rubber.map = tyreTexture(slick);
+            if (slick) {
               rubber.roughnessMap = rubber.map;
               rubber.roughness = 1;
             }
           }
-          // the procedural tyres carry their black in vertex colours.
-          const black = procedural ? 1 : 0.032;
+          // a separate tread has no vertex tint.
+          const black = tinted ? 1 : 0.032;
           rubber.color.setScalar(1.46 * black);
         }
         const tread = tyre(mesh.material, procedural);

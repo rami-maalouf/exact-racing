@@ -11,7 +11,7 @@ cars-character-references.md). Run with the repo Blender:
 The rig follows the deck convention: a Chassis group whose children are
 named parts (Paint, Driver, Trim, Brakelight), and four wheel pivots
 (RearL/RearR/FrontL/FrontR) whose children are single-material meshes with
-Rubber/Rim/Metal materials. Right wheels share the left geometry, mirrored
+Rubber/Tread/Rim/Metal materials. Right wheels share the left geometry, mirrored
 by a -1 scale like build.py. The model is scaled uniformly to McQueen's
 official width of 78 in (1.981 m); his stylised proportions then give
 about 4.0 m long and 1.6 m tall.
@@ -54,10 +54,12 @@ FINISH = {  # roughness, metallic, coat
     "Trim": (0.42, 0.27, 0),
     "Metal": (0.235, 0.72, 0),
     "Rubber": (0.75, 0.02, 0),
+    "Tread": (0.81, 0, 0),
     "Rim": (0.31, 0.61, 0),
     "Cockpit": (0.51, 0.09, 0),
 }
-TYRE = {"Material.009": "Rim", "Material.012": "Metal"}  # the rest are Rubber
+# the band uses repeating tread coordinates, not the painted sidewall atlas.
+TYRE = {"Material.009": "Rim", "Material.012": "Metal", "mcq_tires.009": "Tread"}
 
 
 def root_of(o):
@@ -296,7 +298,11 @@ def build():
             mat = face_material(o)
             o.data.materials.clear()
             o.data.materials.append(canon_material(TYRE.get(mat.name if mat else "", "Rubber")))
-            keep_world(o, pivot_obj)
+            # the tyre shader applies pressure before the object transform.
+            # bake the scale and hub offset once, before mirroring this wheel.
+            o.data.transform(Matrix.Translation(-pivot_obj.location) @ o.matrix_world)
+            o.parent = pivot_obj
+            o.matrix_basis = Matrix.Identity(4)
             keep.add(o)
         # the right pivot shares these buffers, mirrored like build.py.
         other = bpy.data.objects.new(key[:-1] + "R", None)
@@ -309,7 +315,6 @@ def build():
             twin = bpy.data.objects.new(child.name, child.data)
             bpy.context.collection.objects.link(twin)
             twin.parent = other
-            twin.matrix_basis = child.matrix_basis.copy()
             keep.add(twin)
 
     # his lamps are painted into the livery. light the red chamber, between
