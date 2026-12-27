@@ -20,6 +20,7 @@ struct Grid {
     count: usize,
     tick: i32,
     cars: [Car; DRIVERS],
+    opponents: [Option<Level>; DRIVERS],
     input: [Controls; DRIVERS],
     sequence: [u32; DRIVERS],
     split: [usize; DRIVERS],
@@ -39,6 +40,7 @@ impl Grid {
                 field::grid_car(track, model.spec(), i, if i % 2 == 0 { -2. } else { 2. })
             }),
             input: [Controls::default(); DRIVERS],
+            opponents: [None; DRIVERS],
             sequence: [0; DRIVERS],
             split: [0; DRIVERS],
             stamps: [[0.; SPLITS]; DRIVERS],
@@ -53,6 +55,17 @@ impl Grid {
             return;
         }
         let spec = self.model.spec();
+        let cars = &self.cars[..self.count];
+        for (i, car) in cars.iter().enumerate() {
+            let Some(level) = self.opponents[i] else {
+                continue;
+            };
+            let same = |other: &&Option<Level>| **other == Some(level);
+            let rank = self.opponents[..i].iter().filter(same).count() + 1;
+            let total = self.opponents.iter().filter(same).count();
+            let line = car.circuit().plan_of(self.model, level);
+            self.input[i] = car.controller(line, spec, level.hand(rank, total, car), cars, i);
+        }
         field::advance(
             &mut self.cars[..self.count],
             &self.input,
@@ -187,6 +200,11 @@ pub extern "C" fn grid(venue: usize, model: usize, count: usize) -> *const f32 {
         *race = Grid::new(venue, Model::ALL[model], count);
         race.wire.as_ptr()
     })
+}
+
+#[no_mangle]
+pub extern "C" fn opponent(slot: usize, difficulty: usize) {
+    RACE.with_borrow_mut(|race| race.opponents[slot] = Some(Level::ALL[difficulty]));
 }
 
 #[no_mangle]

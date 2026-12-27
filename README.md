@@ -137,9 +137,11 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 
 ## Race your friends
 
-Open **Multiplayer** in the garage. **Quick race** finds a grid with your circuit and car. **Create private room** gives you a link and a code of seven characters. Friends can use either, even if they picked a different track. When two to four drivers have marked themselves ready, the lights start for everyone.
+Open **Multiplayer** in the garage. **Quick race** finds other people with your circuit and car. **Create private room** opens **Race setup** and gives you an invite link and a seven-character code. Friends can use either, even if they picked a different track.
 
-The host selects one model for the whole grid. Quick race matches the circuit and model. Only connected drivers take seats. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.
+The host can choose a circuit from the list or use the arrows to browse. Use **−** and **+** beside Rookie, Club, Pro or Elite to mix AI drivers on the grid. There are four places in total, including yours. Remove an AI driver to make room for a friend. You can also race against just the AI. Everyone sees changes immediately and must ready up again after an edit. With at least two cars on the grid, the lights start as soon as all human drivers are ready.
+
+The host's garage car sets the model for the whole grid. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.
 
 Escape opens settings and brakes your car while the others continue racing. A brief connection loss holds your seat for 15 seconds. Leaving the race retires the car. After the first finish the remaining drivers have 90 seconds to complete their laps, with a 20-minute limit for the race. At the results screen the remaining drivers can choose **Ready for rematch**. Online races are saved separately from solo records. Use **Race history** in the garage to watch a finished multiplayer race from your own car.
 

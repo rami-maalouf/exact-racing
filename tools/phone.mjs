@@ -128,6 +128,8 @@ async function duel() {
   await rival.waitForSelector(".lobby");
   await command("select");
   await rival.waitForSelector(".prepared");
+  // the roster is visible while the joining driver is still loading the circuit.
+  await rival.waitForSelector('[data-room="ready"]:enabled');
   await rival.evaluate(() => navigator.getGamepads()[0].buttons[0] = { value: 1, pressed: true });
   await rival.waitForSelector("#hud");
   await phone.waitForSelector("#drive");

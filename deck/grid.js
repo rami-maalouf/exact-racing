@@ -1,6 +1,7 @@
 import { readChassis, words as chassis } from "./chassis.js";
 import { vehicle, vehicleId } from "./models.js";
 import { lay, nameOf } from "./roads.js";
+import { levels } from "./levels.js";
 
 // shared by the room and browser. only the room accepts controls over the
 // network. all clients receive the same compact, resumable physics snapshot.
@@ -32,12 +33,19 @@ export function acknowledged(frame, slot) {
 }
 
 // the road is the file of a circuit in deck/roads, unpacked.
-export function grid(module, road, formula, count, model = vehicleId({ formula })) {
+export function grid(module, road, formula, count, model = vehicleId({ formula }), ai = []) {
   if ((model === "formula") !== formula) throw Error("Invalid class");
   if (!Number.isInteger(count) || count < 2 || count > 4) throw Error("Invalid grid");
   const circuit = nameOf(road);
   const sim = new WebAssembly.Instance(module).exports;
   const ptr = sim.grid(lay(sim, road), vehicle(model).index, count);
+  // human slots come first. the room and every predictor keep the same drivers across restores.
+  if (ai.length >= count) throw Error("Missing human driver");
+  ai.forEach((id, index) => {
+    const difficulty = levels.findIndex(level => level.id === id);
+    if (difficulty < 0) throw Error("Invalid difficulty");
+    sim.opponent(count - ai.length + index, difficulty);
+  });
   const words = base(count);
   const frame = () => new Float32Array(sim.memory.buffer, ptr, words);
 

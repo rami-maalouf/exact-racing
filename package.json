@@ -17,6 +17,7 @@
     "test:laps": "bun tools/laps.mjs",
     "test:accounts": "bun tools/account.mjs",
     "test:rooms": "bun tools/rooms.mjs",
+    "test:room-setup": "bun tools/room-setup.mjs",
     "test:multiplayer": "bun tools/multiplayer.mjs",
     "test:webgl": "WEBGL_ONLY=1 TRIAL=1 PAD=1 bun tools/driver.mjs",
     "test:handling": "bun tools/handling.mjs && bun tools/turning.mjs",

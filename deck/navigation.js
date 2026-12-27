@@ -4,7 +4,7 @@ const remoteChoices = new Set([
   "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-laps", "more-laps", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
   "camera", "line", "audio", "aids", "gears", "live", "rewinds", "recover", "pause", "restart", "menu",
 ]);
-const remoteLobby = new Set(["quick", "host", "ready", "close", "leave"]);
+const remoteLobby = new Set(["quick", "host", "ready", "close", "leave", "previous", "next", "add", "remove"]);
 
 function allowed(button) {
   const { action, room } = button.dataset;
@@ -82,7 +82,7 @@ export function navigation(root) {
     if (remote && selected && !allowed(selected)) return;
     controller = remote;
     if (!scope) return;
-    if (scope.id === "multiplayer" && !screen && scope.querySelector('[data-room="quick"]:disabled')) {
+    if (scope.id === "multiplayer" && scope.querySelector(screen ? '[data-room="ready"]:disabled' : '[data-room="quick"]:disabled')) {
       mark(null);
       return;
     }

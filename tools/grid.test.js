@@ -244,6 +244,32 @@ test("a module numbers its roads in the order in which they come, after the coas
 });
 
 describe("network physics", () => {
+  test("mixed AI drivers use the same controls after a snapshot or a fresh connection", () => {
+    const start = () => grid(wasm, road("spielberg"), true, 4, "formula", ["elite", "rookie"]);
+    const room = start();
+    room.control(0, 1, 0, 1, false);
+    const frame = room.snapshot(480);
+    const browser = start();
+    browser.restore(frame);
+    expect(browser.snapshot(120)).toEqual(room.snapshot(120));
+    expect(room.state(0).cars.slice(2).every(car => car.speed > 5)).toBeTrue();
+    expect(() => grid(wasm, road("spa"), true, 2, "formula", ["invalid"])).toThrow();
+    expect(() => grid(wasm, road("spa"), true, 2, "formula", ["pro", "club"])).toThrow();
+  });
+
+  test("a private grid can run two laps with one human and any difficulty", () => {
+    const times = ["rookie", "club", "pro", "elite"].map(level => {
+      const room = grid(wasm, road("aurelia"), true, 2, "formula", [level]);
+      room.retire(0);
+      const [winner] = ranking(room.snapshot(60 * 130));
+      expect(winner.slot).toBe(1);
+      expect(winner.finish).toBeGreaterThan(0);
+      expect(room.state(1).sectors).toHaveLength(6);
+      return winner.finish;
+    });
+    for (let i = 1; i < times.length; i++) expect(times[i]).toBeLessThan(times[i - 1]);
+  });
+
   for (const course of courses) {
     for (const formula of [true, false]) {
       test(course + (formula ? " formula" : " gt") + " restores the entire field, including contact", () => {

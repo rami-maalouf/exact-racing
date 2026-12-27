@@ -1,5 +1,7 @@
 import { vehicle, vehicleId } from "./models.js";
-import { circuit } from "./track.js";
+import { circuit, circuits } from "./track.js";
+import { outline } from "./venues.js";
+import { levels } from "./levels.js";
 import { ranking } from "./grid.js";
 import { driverInput, physics, session } from "./session.js";
 import { onlineSite } from "./account.js";
@@ -23,11 +25,12 @@ function table(node, slots) {
       if (row.hidden) continue;
       const place = order?.[i];
       const own = slot === room.slot;
+      const host = !order && !room.quick && slot === 0;
       const finish = place?.finish;
       const label = !driver ? "" : finish < 0 ? "DNF" : results && driver.ready ? "Ready"
         : finish ? time(finish) : !driver.connected ? "Offline"
         : place ? (results ? "Racing" : own ? "You" : "")
-        : driver.ready ? "Ready" : "Waiting";
+        : driver.ai ? "" : driver.ready ? "Ready" : host ? "Host" : "Waiting";
       row.classList.toggle("own", own);
       row.classList.toggle("vacant", !driver);
       row.classList.toggle("prepared", !!driver?.ready);
@@ -64,8 +67,31 @@ export function multiplayer(root, identity, icon, callbacks) {
       </form>
     </div>
     <div class="lobby" hidden>
+      <div class="race-options" hidden>
+        <div class="room-track">
+          <div class="track-shape"></div>
+          <div class="track-caption"></div>
+          <div class="track-choice">
+            <button data-room="previous" aria-label="Previous circuit">${icon("back")}</button>
+            <select aria-label="Circuit">${circuits.map(t => `<option value="${t.key}">${t.name}</option>`).join("")}</select>
+            <button data-room="next" aria-label="Next circuit">${icon("arrow")}</button>
+          </div>
+        </div>
+        <div class="opponents">
+          <h3>AI drivers <span></span></h3>
+          ${levels.map(({ id, label, hint }) => `
+            <div class="difficulty" data-level="${id}">
+              <div>${label}<small>${hint}</small></div>
+              <div class="stepper">
+                <button data-room="remove" aria-label="Remove ${label} AI driver">−</button>
+                <span aria-live="polite">0</span>
+                <button data-room="add" aria-label="Add ${label} AI driver">+</button>
+              </div>
+            </div>`).join("")}
+        </div>
+      </div>
       <div class="invite pit-row"><strong></strong><button data-room="copy">Copy invite</button></div>
-      <div class="roster"></div>
+      <div class="roster"><h3 hidden>Starting grid <span></span></h3></div>
       <p></p>
       <button class="primary" data-room="ready"><span>Ready</span>${icon("arrow")}</button>
       <button data-room="leave">Leave room</button>
@@ -84,6 +110,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   const input = driverInput();
   let track, model, socket, wasm, room, race, order, pending, paused, reconnectBy, retry;
   let pingAt = 0, lastPacket = 0, lastTable = 0;
+  let preparing = false;
 
   function route(hash = "") {
     history.replaceState(history.state, "", location.pathname + location.search + hash);
@@ -94,6 +121,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   }
 
   function choose(message = "") {
+    dialog.classList.remove("private-room");
     $(".eyebrow").textContent = track.name + " / " + vehicle(model).label;
     $("h2").textContent = "Multiplayer";
     $(".join").hidden = false;
@@ -101,7 +129,7 @@ export function multiplayer(root, identity, icon, callbacks) {
     $(".license strong").textContent = identity?.player?.name || identity?.guest || "Local driver";
     $(".license span").textContent = identity?.player ? "#" + identity.player.number : "This device";
     $(".join p").textContent = identity
-      ? "Find drivers for a two-lap race or invite friends to a private grid. Up to four drivers, no sign-up needed."
+      ? "Find a two-lap race or create a private room to choose a circuit, invite friends and add AI drivers."
       : local ? "Open the racing site to play with friends. You can race as a guest."
       : "Multiplayer is offline. Reconnect or return to the garage to play on this device.";
     $(".join form").hidden = action("host").hidden = !identity;
@@ -112,18 +140,51 @@ export function multiplayer(root, identity, icon, callbacks) {
     dialog.scrollTop = 0;
   }
 
+  function drawSetup() {
+    const host = room.slot === 0;
+    const course = circuit(room.loading || room.circuit);
+    const full = room.roster.length === colors.length;
+    $(".opponents").hidden = !host;
+    $(".roster h3 span").textContent = room.roster.length + " / " + colors.length;
+    $(".opponents h3 span").textContent = full ? "Grid full" : room.ai.length + " added";
+    if ($(".track-shape").dataset.key !== course.key) {
+      $(".track-shape").dataset.key = course.key;
+      $(".track-shape").innerHTML = outline(course);
+      $(".track-caption").textContent = course.country + "  /  " + (course.length / 1000).toFixed(3) + " km";
+    }
+    $(".track-choice select").value = course.key;
+    $(".track-choice select").disabled = !host || !!room.loading;
+    for (const button of dialog.querySelectorAll(".track-choice button")) {
+      button.hidden = !host;
+      button.disabled = !!room.loading;
+    }
+    for (const row of dialog.querySelectorAll(".difficulty")) {
+      const count = room.ai.filter(id => id === row.dataset.level).length;
+      row.querySelector("span").textContent = count;
+      row.querySelector('[data-room="remove"]').disabled = count === 0;
+      row.querySelector('[data-room="add"]').disabled = full;
+    }
+  }
+
   function drawLobby() {
+    const setup = !room.quick && !!room.ai;
+    dialog.classList.toggle("private-room", setup);
+    $(".race-options").hidden = $(".roster h3").hidden = !setup;
     $(".join").hidden = true;
     $(".lobby").hidden = false;
-    $(".eyebrow").textContent = circuit(room.circuit).name + " / " + vehicle(vehicleId(room)).label;
-    $("h2").textContent = room.quick ? "Quick race" : "Private room";
+    $(".eyebrow").textContent = (setup ? "Private room / 2 laps" : circuit(room.circuit).name) + " / " + vehicle(vehicleId(room)).label;
+    $("h2").textContent = room.quick ? "Quick race" : setup ? "Race setup" : "Private room";
+    if (setup) drawSetup();
     $(".invite strong").textContent = room.code;
     lobby(room);
     const ready = room.roster[room.slot].ready;
-    $('[data-room="ready"] span').textContent = ready ? "Cancel ready" : "Ready to race";
+    const loading = preparing || room.loading;
+    action("ready").disabled = !!loading;
+    $('[data-room="ready"] span').textContent = loading ? "Loading circuit…" : ready ? "Cancel ready" : "Ready to race";
     $(".lobby p").textContent = room.roster.length < 2
-      ? room.quick ? "Searching for drivers. You can also share your invite." : "Share your invite or room code with a friend to start."
-      : "The lights start when everyone is ready. Two laps, no AI drivers.";
+      ? room.quick ? "Searching for drivers. You can also share your invite." : "Invite a friend or add an AI driver to race."
+      : setup && room.slot !== 0 ? "The host sets the circuit and AI drivers. Everyone must be ready to start."
+      : "The lights start when everyone is ready.";
   }
 
   function drawResults() {
@@ -204,16 +265,16 @@ export function multiplayer(root, identity, icon, callbacks) {
     drawResults();
   }
 
-  function received(event) {
+  function received(data) {
     const now = performance.now();
     lastPacket = now;
-    if (typeof event.data === "string") {
-      const info = JSON.parse(event.data);
-      if (info.type === "room") update(info);
-      if (info.type === "pong") race?.latency(now - info.sent);
+    if (data.type) {
+      if (data.type === "room") update(data);
+      if (data.type === "road-error") notice("Couldn’t change circuit. Try again.");
+      if (data.type === "pong") race?.latency(now - data.sent);
       return;
     }
-    const frame = new Float32Array(event.data);
+    const frame = new Float32Array(data);
     race.receive(frame, now);
     order = ranking(frame);
     if (room.phase === "results" || order.some(p => p.slot === room.slot && p.finish)) drawResults();
@@ -257,20 +318,26 @@ export function multiplayer(root, identity, icon, callbacks) {
     ws.onclose = event => { if (ws === socket) lost(event.code); };
     // an invite may load a different car and circuit. hold the first snapshot behind
     // the room announcement so a returning driver also gets the right chassis.
-    let prepared;
+    let prepared, course;
     ws.onmessage = event => {
       if (ws !== socket) return;
-      if (!prepared) {
-        const info = JSON.parse(event.data);
-        // the network handshake succeeded; do not let local gpu warmup trigger a socket timeout.
-        if (info.type === "room") clearTimeout(pending);
-        prepared = callbacks.prepare(vehicleId(info), info.circuit);
-        prepared.catch(() => {
-          if (ws === socket) fail("Couldn’t load the room’s car or circuit. Check your connection and try again.");
+      const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      if (data.type === "room" && course !== data.circuit) {
+        clearTimeout(pending);
+        course = data.circuit;
+        preparing = true;
+        const task = prepared = callbacks.prepare(vehicleId(data), course);
+        task.then(() => {
+          if (ws !== socket || task !== prepared) return;
+          preparing = false;
+          if (room?.phase === "lobby") drawLobby();
+        }, () => {
+          if (ws === socket && task === prepared) fail("Couldn’t load the room’s car or circuit. Check your connection and try again.");
         });
       }
+      if (data.phase === "lobby" || data.type === "road-error") return received(data);
       prepared.then(() => {
-        if (ws === socket) received(event);
+        if (ws === socket) received(data);
       }, () => {});
     };
   }
@@ -295,7 +362,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   function ready() {
     if (room && room.phase !== "race") {
       callbacks.audio();
-      send(["ready", !room.roster[room.slot].ready]);
+      send(["ready", !room.roster[room.slot].ready, room.revision]);
     }
   }
 
@@ -319,8 +386,15 @@ export function multiplayer(root, identity, icon, callbacks) {
     if (!valid.test(code)) return notice("Enter the seven characters from your friend’s room.");
     join(code);
   };
+  $(".track-choice select").onchange = event => send(["circuit", event.target.value]);
   dialog.onclick = async event => {
-    const id = event.target.closest("[data-room]")?.dataset.room;
+    const button = event.target.closest("[data-room]");
+    const id = button?.dataset.room;
+    if (id === "add" || id === "remove") send(["ai", button.closest(".difficulty").dataset.level, id === "add" ? 1 : -1]);
+    if (id === "previous" || id === "next") {
+      const index = circuits.indexOf(circuit(room.circuit));
+      send(["circuit", circuits.at((index + (id === "next" ? 1 : -1)) % circuits.length).key]);
+    }
     if (id === "close") leave();
     if (id === "leave") {
       disconnect();
