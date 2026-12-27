@@ -20,10 +20,12 @@ if (!(await Bun.file(join(output, "exact.mjs")).exists())) {
 }
 // keep the timestamps of unchanged assets so incremental builds can reuse them.
 async function stage(source, destination) {
-  const from = Bun.file(join(root, source));
-  const to = Bun.file(join(output, destination));
-  if (await to.exists() && from.size === to.size && Buffer.from(await from.arrayBuffer()).equals(await to.bytes())) return;
-  await Bun.write(to, from);
+  const bytes = Buffer.from(await Bun.file(join(root, source)).arrayBuffer());
+  const path = join(output, destination);
+  const previous = Bun.file(path);
+  if (await previous.exists() && bytes.equals(await previous.bytes())) return;
+  // a previously inspected bun file can cap a copy at the old file size.
+  if (await Bun.write(path, bytes) !== bytes.length) throw new Error("Incomplete iOS asset: " + destination);
 }
 for (const name of ["app.contract", "app.json", "app.test.contract", "app.ts"])
   await stage("mobile/" + name, name);
