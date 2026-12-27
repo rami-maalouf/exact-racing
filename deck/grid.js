@@ -6,9 +6,9 @@ import { lay, nameOf } from "./roads.js";
 // network. all clients receive the same compact, resumable physics snapshot.
 export const courses = ["aurelia", "spa", "spielberg", "vegas", "monaco", "silverstone", "suzuka", "interlagos", "austin", "montreal", "monza", "miami"];
 export const hz = 60;
-// a different car model makes older times and predictions incomparable. 2 brought the four tyre
-// model, and 3 the wheel that takes its time to turn when a key asks for it.
-export const physics = 3;
+// keep records and predictions separate when handling changes. version 4
+// builds steering speed more gradually and slows reversals at centre.
+export const physics = 4;
 const detail = 35;
 export const width = detail + chassis.length;
 const base = (slot) => 2 + width * slot;

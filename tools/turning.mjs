@@ -91,9 +91,9 @@ async function test(car) {
               if (started) entry ??= previous;
               rows.push({ time: s.time, ...c });
             }
-            // a full turn on the straight reaches the barrier soon after half a second.
-            const duration = mode === "corner" ? 0.52 : kmh === 45 && mode !== "pickup" ? 0.82 : 0.62;
-            if (!entry || s.time < entry.time + duration) return requestAnimationFrame(sample);
+            // stop at the measured tick. the barrier is two ticks beyond the braking sample.
+            const duration = mode === "corner" ? 0.5 : kmh === 45 && mode !== "pickup" ? 0.8 : 0.6;
+            if (!entry || s.time < entry.time + duration - 0.001) return requestAnimationFrame(sample);
             clearTimeout(timeout);
             resolve({ rows, entry });
           }
@@ -172,6 +172,8 @@ async function test(car) {
       assert.ok(after(0.15).speed > after(0.1).speed, label + " brakes held on after release");
       return;
     }
+    const tap = Math.abs(after(0.1).steer);
+    assert.ok(tap > 0.05 && tap < 0.12, label + " abrupt or delayed steering");
     const angle = turned(end);
     console.log(label, "entry km/h", (entry.speed * 3.6).toFixed(1), "degrees", angle.toFixed(1));
     assert.ok(stick ? end.steer < -0.65 && end.steer > -0.8 : end.steer === 1);
@@ -205,9 +207,10 @@ async function test(car) {
     const { arc: released } = await measure(45, "release");
     await measure(125, "corner");
     await measure(110, "corner", true);
-    // compare turn-in at the same 600 ms mark, then require 18 degrees
-    // in the hairpin once the gentler wheel has settled at 800 ms.
-    assert.ok(braking > 18 && slow > fast * 1.1 && medium > fast * 1.25, car + " weak turn while slowing");
+    // formula almost stops under full braking at the hairpin. compare both
+    // the initial arc and the extra rotation once the wheel reaches lock.
+    const minimum = car === "formula" ? 16 : 26;
+    assert.ok(braking > minimum && slow > fast && medium > fast * 1.25, car + " weak turn while slowing");
     assert.ok(partial > medium * 0.65 && partial < medium + 1, car + " inconsistent stick response");
     assert.ok(released > braking + 1, car + " brake release did not free front grip");
     assert.deepEqual(errors, []);

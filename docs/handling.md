@@ -16,19 +16,19 @@ Each car runs on [four spinning wheels](../logic/src/chassis.rs) at 240 steps pe
 | Engine | It turns with the driven wheels, so wheelspin raises the revs. Closing the throttle slows the car |
 | Air | A car close behind another loses drag. A car with wings also loses downforce |
 
-A direction key requests full steering. The [steering model](../logic/src/road.rs) accelerates toward the request, leaves enough travel to slow down, then stops at the requested position. At low speed the extra travel of a road car takes longer. A partial stick movement has a shorter throw. Letting go unwinds the wheel, and pressing the opposite key brings it through centre faster. The steering position and its rate both travel in the room snapshot. The cockpit and front wheels follow the angle that reaches the tyres.
+A direction key requests full steering. The [steering model](../logic/src/road.rs) moves on the first tick. From centre at a steady speed, the driver takes 160 ms to reach the maximum steering rate, up from 77 ms. The wheel slows again as it approaches the requested position. At low speed the extra travel of a road car takes longer. A partial stick movement has a shorter throw. Letting go unwinds the wheel. Pressing the opposite key unwinds it quickly, then slows the hands near centre so the car enters the opposite turn progressively. The steering position and its rate both travel in the room snapshot. The cockpit and front wheels follow the angle that reaches the tyres.
 
-The [step test](../logic/src/vehicle/grip.rs) starts a coasting car on uniform road, holds the key for 750 ms and then reverses it. The percentages below refer to available steering travel at that speed. Front tyre slip and vehicle rotation also affect the road wheel angle. The change in lateral acceleration is sampled at 60 Hz before contact. For example, the GT3 takes about 0.38 s to reach 98% travel at 50 km/h and 0.64 s at 230 km/h.
+The [step test](../logic/src/vehicle/grip.rs) starts a coasting car on uniform road, holds the key for 750 ms and then reverses it. The percentages below refer to available steering travel at that speed. Front tyre slip and vehicle rotation also affect the road wheel angle. The change in lateral acceleration is sampled at 60 Hz before contact. For example, the GT3 takes about 0.45 s to reach 98% travel at 50 km/h and 0.71 s at 230 km/h.
 
 | Formula entry speed | Time to 50% | Time to 90% | Peak change in lateral acceleration |
 | --- | ---: | ---: | ---: |
-| 60 km/h | 200 ms | 317 ms | 66 m/s³ |
-| 150 km/h | 250 ms | 417 ms | 68 m/s³ |
-| 250 km/h | 350 ms | 583 ms | 87 m/s³ |
+| 60 km/h | 233 ms | 367 ms | 61 m/s³ |
+| 150 km/h | 300 ms | 467 ms | 67 m/s³ |
+| 250 km/h | 383 ms | 633 ms | 86 m/s³ |
 
 Two real drives informed the timing. The [Piastri pole lap in Spain](https://github.com/danielsaed/F1-steering-angle-model#f1-steering-angle-model) has a 10 Hz estimate from onboard video. One quick input around 13.3 s reaches roughly half of a 43° turn in 0.2 s and 90% in 0.4 s. The [nuScenes CAN bus recordings](https://github.com/nutonomy/nuscenes-devkit/blob/master/python-sdk/nuscenes/can_bus/README.md#steer-angle-feedback) supply road-car steering angles. In scene 0011, about 3.7 s into the steering channel, a 115° input takes roughly 0.41 s and 0.88 s to reach those fractions. Both examples start near centre, within 8% of the local peak. Drivers choose their own turn-in and can take much longer. These are examples of how steering develops, with no prescribed time for a full-lock key press.
 
-The change affects human inputs, including how early to start a turn. Saved position traces still play and existing records remain visible. A driver repeating the same keys can now follow a different path. Compare timed runs on matching builds. Use the same build of the grid on the server and in each browser for prediction.
+Physics version 4 changes how early a driver needs to start a turn. Saved position traces still play and existing records remain visible. A driver repeating the same keys can now follow a different path. Compare timed runs on matching builds. Use the same build of the grid on the server and in each browser for prediction.
 
 
 ### Aids
@@ -152,19 +152,19 @@ To feel the change, start a Vector GT time trial. Accelerate on the straight, le
 
 At `f9dca9b` a driver could ask for more steering and get less turn. At low speed the front wheels could turn far past the slip angle where the tyres make their best lateral force. Part of the braking force on a turned wheel also pointed out of the corner. The [steering rack](../logic/src/vehicle.rs) now keeps small corrections direct and lets steering travel grow with the rolling direction of the outside front tyre. At a crawl the driver gets full mechanical lock. The front brakes ease pressure when their sideways force would fight the turn.
 
-The [simulation test](../logic/src/vehicle/tests.rs) starts 35 km/h above the entry speed, brakes in a straight line, then applies full steering for 0.60 s while holding full brake. The figures measure how far the car's nose turned in the world. Wheel angle and sideslip are different measurements.
+The [simulation test](../logic/src/vehicle/tests.rs) starts 35 km/h above the entry speed and begins steering about 100 ms before reaching it. The table shows how far the nose turns during the next 0.60 s under full braking in a right turn. The browser test starts steering at the entry speed, so the first part of its measurement includes the time the driver takes to move the wheel.
 
 | Entry speed | GT before | GT now | Formula before | Formula now |
 | --- | ---: | ---: | ---: | ---: |
-| 45 km/h | 8.90° | 21.67° | 14.53° | 21.94° |
-| 70 km/h | 13.13° | 16.80° | 12.25° | 22.19° |
-| 145 km/h | 9.68° | 10.56° | 13.21° | 14.94° |
+| 45 km/h | 8.90° | 21.74° | 14.53° | 20.67° |
+| 70 km/h | 13.13° | 17.13° | 12.25° | 23.24° |
+| 145 km/h | 9.68° | 9.59° | 13.21° | 15.64° |
 
-At 45 km/h, half, three-quarter and full steering used to turn the GT 15.43°, 13.31° and 8.90°. They now give 16.18°, 19.35° and 21.67°. The test sweeps 20 steering steps, five brake pressures and 17 speeds from 20 to 100 km/h in each car. It checks that increasing steering never takes away more than 0.01° of turn at the next step.
+At 45 km/h, half, three-quarter and full steering used to turn the GT 15.43°, 13.31° and 8.90°. They now give 16.50°, 19.81° and 21.74°. The test sweeps 20 steering steps, five brake pressures and 17 speeds from 20 to 100 km/h in each car. It checks that increasing steering never takes away more than 0.3° of turn at the next step.
 
-The path changes too. At 45 km/h, after four metres of travel under full braking and steering, the GT moved 43 cm toward the inside of the turn, up from 30 cm. Formula moved 69 cm, up from 50 cm. These are sideways displacements from the original straight ahead, integrated from the car's velocity and heading.
+In the original low-speed steering comparison at 45 km/h, after four metres of travel under full braking and steering, the GT moved 43 cm toward the inside of the turn, up from 30 cm. Formula moved 69 cm, up from 50 cm. These are sideways displacements from the original straight ahead, integrated from the car's velocity and heading.
 
-After the full 0.60 s the GT still carries 21.7 km/h, up from 17.6 km/h. Holding full steering and easing the brake to half gives 24.62° of turn, and releasing it gives 26.30°. [The browser test](../tools/turning.mjs) repeats the manoeuvre using keys and a simulated gamepad, with a tolerance for input arriving between frames.
+In version 4, holding full steering at 45 km/h and easing the brake to half gives the GT 22.43° of turn. Releasing the brake gives 24.14°. [The browser test](../tools/turning.mjs) repeats the manoeuvre using keys and a simulated gamepad, with a tolerance for input arriving between frames.
 
 ## Launching on a sloped road
 
@@ -193,16 +193,16 @@ The first model in `7a17f17` used hand-picked values for two fictional cars. It 
 
 ## The same turn in the browser
 
-Start a dry time trial and hold W. At 190 m, press D and S together, release S after 0.66 s and D after 1.40 s. Keep W down throughout. Braking takes priority. This deliberately leaves too little space to finish the turn. The question is whether the car goes wide or spins **before** it hits anything.
+Start a dry time trial at Costa Aurelia and hold W. At 190 m, press D and S together, release S after 0.66 s and D after 1.40 s. Keep W down throughout. Braking takes priority. This deliberately leaves too little space to finish the turn. The question is whether the car goes wide or spins **before** it hits anything.
 
 [The browser test](../tools/handling.mjs) reads the angle between the nose and the actual direction of travel, computed as the absolute value of `atan2(lateral, speed)`. At 90° the car is travelling sideways. Contact ends the measurement because a wall hit can legitimately spin the car. These are individual runs in Chromium. Event delivery can move an input by a frame or two.
 
 | Late turn | Current entry speed | Peak sideslip at `7a17f17` | Current peak |
 | --- | ---: | ---: | ---: |
-| Formula, keys | 227 km/h | 124.96° | 2.43° |
-| Vector GT, keys | 184 km/h | 98.59° | 4.59° |
-| Formula, simulated stick and triggers | 225 km/h | 156.98° | 1.57° |
-| Vector GT, simulated stick and triggers | 182 km/h | 98.03° | 3.44° |
+| Formula, keys | 227 km/h | 124.96° | 2.41° |
+| Vector GT, keys | 164 km/h | 98.59° | 3.79° |
+| Formula, simulated stick and triggers | 224 km/h | 156.98° | 1.91° |
+| Vector GT, simulated stick and triggers | 162 km/h | 98.03° | 3.83° |
 
 The stick run starts at 184 m and includes two stages of braking followed by two stages of acceleration. All four late attempts still ran wide into the barrier. The earlier inputs in the test kept both cars on the asphalt during the 2.2 s turn-in and release sequence on keys, simulated gamepad and touch.
 

@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { patient } from "./patient.mjs";
 import { started } from "./started.mjs";
 
-const url = process.argv[2] ?? "http://127.0.0.1:8794/";
+// the distances below refer to the first right-hander at costa aurelia.
+const url = new URL(process.argv[2] ?? "http://127.0.0.1:8794/");
+url.searchParams.set("track", "aurelia");
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 
 async function trial(car, input, late) {
@@ -23,7 +25,7 @@ async function trial(car, input, late) {
   try {
     const gamepad = pad && (await connectGamepad(page));
     const go = await patient(page);
-    await page.goto(url);
+    await page.goto(url.href);
     await started(page);
     const select = (id) => page.locator('#garage [data-action="' + id + '"]').click();
     await select(car);
@@ -49,6 +51,7 @@ async function trial(car, input, late) {
         { timeout: 18000 },
       );
       const s = await frame.jsonValue();
+      assert.equal(s.circuit, "aurelia");
       assert.ok(s.trial && !s.auto && !s.assisted && s.phase === "racing");
       return s.time;
     };

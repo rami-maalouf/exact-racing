@@ -15,7 +15,9 @@ function targetSpeed(guide, player, horizon) {
 export function testDriver(track, { car, pace, pad, paced }) {
   const formula = car === "formula";
   // between walls a person keeps a reserve and looks round each corner, not across it.
-  const walled = track.points.every((p) => p.left.wall + p.right.wall < 2 * p.half + 10);
+  const narrow = track.points.filter((p) => p.left.wall + p.right.wall < 2 * p.half + 10).length;
+  const walled = narrow === track.points.length;
+  const street = narrow > 0.9 * track.points.length;
   if (walled) pace = Math.min(pace, formula ? 0.8 : 0.86);
   // allow for steering travel before the apex. the tall g 63 also
   // needs extra clearance while it rolls back after a correction.
@@ -26,11 +28,14 @@ export function testDriver(track, { car, pace, pad, paced }) {
   // the film cars turn in quicker than a finger lets go, so on keys they ask early for a turn and keep a reserve.
   const film = vehicle(car).city === null;
   if (film && !pad) pace = Math.min(pace, 0.9);
-  const early = pad ? 0.1 : film ? 0.5 : 0.25;
+  // on open circuits, start moving the wheel earlier as hand speed builds.
+  // on tight streets a longer sight line cuts across the barriers.
+  const early = pad ? 0.1 : film ? 0.5 : street ? 0.25 : 0.4;
   const keys = formula ? 0.48 : flow ? 0.6 : 0.64;
   const preview = pad ? (formula ? 0.33 : 0.6) : keys;
   const margin = flow || film ? 0.95 : formula || car === "g63" ? 0.75 : 0.9;
-  const lookAhead = preview * (walled ? 1.1 : 1);
+  const lead = pad || street ? 0 : film ? 0.05 : 0.07;
+  const lookAhead = walled ? preview * 1.1 : preview + lead;
   const clamp = (x) => Math.max(-1, Math.min(1, x));
   return (player, guide) => {
     const v = Math.max(8, player.speed);
