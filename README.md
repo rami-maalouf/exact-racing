@@ -214,6 +214,19 @@ See the [vehicle and circuit data credits](deck/credits.txt), [centreline licenc
 
 The city game [Open City Streets](https://github.com/rami-maalouf/open-city-streets) shares the road cars and the driver accounts with this one.
 
+### Character model credits
+
+Thanks to the artists who made it possible to race these *Cars* characters together.
+
+| Character | 3D artist | Original model |
+| --- | --- | --- |
+| Lightning McQueen | [Tri-Core Studio](https://tricorestudio.gumroad.com/) | [Lightning McQueen 3d model (Unrigged)](https://tricorestudio.gumroad.com/l/cohfck) |
+| Jackson Storm | [Kreanym](https://sketchfab.com/kreanym) | [Cars 3: Jackson Storm](https://sketchfab.com/3d-models/cars-3-jackson-storm-376a9117f2c24cc0a0f4be922732f595) |
+| Tow Mater | [kisterstudio](https://blendswap.com/profile/10812), original rig by [antonvdh](https://blendswap.com/profile/21569) | [TOW MATER from CARS](https://blendswap.com/blend/17496) |
+| DJ | [Dazzleblaze](https://sketchfab.com/Dazzleblaze19) | [DJ cars](https://sketchfab.com/3d-models/dj-cars-204384c8084c4467bb02c268fa10eb1f) |
+
+The [full credits](deck/credits.txt) cover all 16 character models, their sources, licence notices and the changes made for the game.
+
 ## License
 
-The [MIT License](LICENSE) covers the original software and documentation, including commercial reuse. Include the copyright and license notice with copies or substantial portions. The map data, fonts, people, sounds and scenery keep their own terms, which the [credits](deck/credits.txt) list. The road, land and buildings of Interlagos stay under [CC BY-SA 4.0](deck/survey/interlagos-license.txt), and `deck/survey/silverstone-map.js` is available under the Open Database License.
+The [MIT License](LICENSE) covers the original software and documentation, including commercial reuse. Include the copyright and license notice with copies or substantial portions. Third-party character models, map data, fonts, people, sounds and scenery keep their own terms. See the [credits](deck/credits.txt) before reusing these assets. The road, land and buildings of Interlagos stay under [CC BY-SA 4.0](deck/survey/interlagos-license.txt), and `deck/survey/silverstone-map.js` is available under the Open Database License.

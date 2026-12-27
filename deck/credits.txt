@@ -33,6 +33,97 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Character models
+
+Thanks to the artists who made these fan models of characters from
+Disney and Pixar's Cars films. The project's MIT licence does not cover
+these models or the underlying characters.
+
+For the game, we scaled and oriented the models, adapted their materials,
+set up wheel pivots and brake lights, and exported optimised GLB files.
+The conversion scripts are tools/motors/mcqueen.py and tools/motors/pixar.py.
+
+Lightning McQueen (lightning-mcqueen.glb)
+
+"Lightning McQueen 3d model (Unrigged)" by Tri-Core Studio
+https://tricorestudio.gumroad.com/l/cohfck
+We used the FBX and textures from Gumroad. The listing does not specify
+redistribution terms for that download.
+
+Tow Mater (tow-mater.glb)
+
+"TOW MATER from CARS" by kisterstudio, original rig by antonvdh
+https://blendswap.com/blend/17496
+https://blendswap.com/profile/10812
+https://blendswap.com/profile/21569
+We removed the scene props and simplified the wheel meshes.
+The downloaded Blend Swap notice specifies Creative Commons
+Attribution-ShareAlike 3.0 for the model and adaptations.
+https://creativecommons.org/licenses/by-sa/3.0/
+The same notice separately marks this fan art as unavailable for
+commercial use.
+
+Sketchfab models
+
+The following six source models are licensed under Creative Commons
+Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+"Cars 3: Jackson Storm" by Kreanym (jackson-storm.glb)
+https://sketchfab.com/kreanym
+https://sketchfab.com/3d-models/cars-3-jackson-storm-376a9117f2c24cc0a0f4be922732f595
+
+"DJ cars" by Dazzleblaze (dj.glb)
+https://sketchfab.com/Dazzleblaze19
+https://sketchfab.com/3d-models/dj-cars-204384c8084c4467bb02c268fa10eb1f
+We also removed the road and flames from the original scene.
+
+"Bobby Swift" by blendbee22 (bobby-swift.glb)
+https://sketchfab.com/blendbee22
+https://sketchfab.com/3d-models/bobby-swift-ec9563b2937b443bb7053a3d4dbcd755
+
+"Cruz Ramirez" by Gyorgio2008 (cruz-ramirez.glb)
+https://sketchfab.com/gyorgio2008
+https://sketchfab.com/3d-models/cruz-ramirez-3d3781fdfbe6439885282865bc48b28f
+
+"Shu Todoroki" by vehicar91 (shu-todoroki.glb)
+https://sketchfab.com/vehicar91
+https://sketchfab.com/3d-models/shu-todoroki-fbbf476fc44a4b208e504d7debbf5f23
+
+"Snotrod" by mike69420 (snot-rod.glb)
+https://sketchfab.com/mike69420
+https://sketchfab.com/3d-models/snotrod-a86c0cf24ed74ab6b3dd793693a66fea
+
+SketchUp 3D Warehouse models
+
+The following credits name the contributors listed on 3D Warehouse.
+See the 3D Warehouse Terms of Use and General Model License Agreement.
+https://3dwarehouse.sketchup.com/tou
+
+Doc Hudson by Price T. (doc-hudson.glb)
+https://3dwarehouse.sketchup.com/model/4b23e980aabf7bb292f0902c522b7d7f/Doc-Hudson
+
+Fillmore by mo2ar7 (fillmore.glb)
+https://3dwarehouse.sketchup.com/model/8614ae4c1d377a3b209a4a89577be65c/Disney-Cars-Fillmore-The-Hippie-Van
+
+Guido by Jill B. (guido.glb)
+https://3dwarehouse.sketchup.com/model/b0311ef8-f41b-4439-86a3-d495f33d8b0d/guido-cars
+
+Sally Carrera by dominicrusho (sally.glb)
+https://3dwarehouse.sketchup.com/model/f378c54fdc9a5dd4ba6d6cddf62a644b/Sally-from-Pixar-cars-V3
+
+Sarge by dominicrusho (sarge.glb)
+https://3dwarehouse.sketchup.com/model/5307c8eb3bec335bba6d6cddf62a644b/Sarge-from-Pixars-Cars-V2
+
+Larry RV by dominicrusho (larry-rv.glb)
+https://3dwarehouse.sketchup.com/model/6226e4875d43799215c3f92f810cab08/Larry-RV-Piston-Cup-Race-Fan-from-Pixars-Cars
+
+Winford Bradford Rutherford (RPM 64) by dominicrusho (rpm-64.glb)
+https://3dwarehouse.sketchup.com/model/3198aa20a8d02e9afb3142927c4d7a05/RPM-64-from-Disney-Pixars-Cars
+
+Claude Scruggs (Leak Less 52) by dominicrusho (leak-less-52.glb)
+https://3dwarehouse.sketchup.com/model/81b09b1c6ce197c2fb3142927c4d7a05/Leak-Less-52
+
 Circuit data and scenery
 
 The search for the road of every Grand Prix course began with the centre lines of
