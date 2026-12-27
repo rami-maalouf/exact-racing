@@ -3,6 +3,8 @@ import { fitArch, relaxArch } from "./arch-fit.js";
 import { coachGlass, coachLamps } from "./coach-lamps.js";
 import { camperTrim, liftTrim } from "./utility-trim.js";
 import { raceSection, raceTrim } from "./race-panels.js";
+import { fitClassic } from "./classic-fit.js";
+import { fitVan } from "./van-fit.js";
 
 // the older imports were extruded from a side elevation. their doors,
 // windows and even the roof can span a whole car in two triangles. split
@@ -87,6 +89,8 @@ function contour(body, id, [half, length, belt, roof, flare, sweep] = []) {
   const dx = new T.Vector3(), dy = new T.Vector3(), dz = new T.Vector3();
   for (const mesh of body.children) {
     if (!mesh.isMesh) continue;
+    // only the badge and windscreen survive the classic's panel rebuild.
+    if (id === "doc-hudson" && !/^Geom3D00[4678]$/.test(mesh.name)) continue;
     if (sport && ["Object_11", "Object_13", "Object_15", "Object_17", "Object_19"].includes(mesh.name)) {
       mesh.position.y -= 0.062;
       continue;
@@ -159,17 +163,12 @@ export function fitPanels(body, id) {
     coachGlass(body, van);
     fittings(body, (add) => {
       coachLamps(add, van);
-      if (!van) classicTrim(add);
-    });
-  }
-  if (id === "doc-hudson") {
-    for (const { material } of body.children) {
-      if (["<Linen>", "Trim"].includes(material.name)) {
-        material.metalness = 0.84;
-        material.roughness = 0.23;
+      if (!van) {
+        classicTrim(add);
+        fitClassic(body, add);
       }
-      if (material.name === "<DarkGray>") material.color.setHex(0x1f2731);
-    }
+    });
+    if (van) fitVan(body, fittings);
   }
   if (id === "snot-rod") {
     // this map is one circular decal. the old renderer repeated the
@@ -269,6 +268,7 @@ function classicTrim(add) {
   // the arched grille follows the swept nose.
   for (let i = -9; i <= 9; i++) {
     const x = 0.068 * i, height = 0.17 * Math.sqrt(1 - (x / 0.67) ** 2);
-    add(oval(0.012, height, 0.018), 0xd5dce2, x + 0.02, 0.48 + height, 2.51 - 0.219 * (x / 0.74) ** 4);
+    const bar = new T.SphereGeometry(1, 8, 5).scale(0.012, height, 0.018);
+    add(bar, 0xd5dce2, x + 0.02, 0.48 + height, 2.51 - 0.219 * (x / 0.74) ** 4);
   }
 }

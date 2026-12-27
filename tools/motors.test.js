@@ -401,7 +401,7 @@ test("wheel wells block the track and the lift has two solid sides and no statio
 test("the outer panes write depth and the new lamp lenses are clear of the body", async () => {
   for (const [id, y, z, lamps] of [
     ["doc-hudson", 1.2, 0.4, [[-0.662, 0.83], [0.67, 0.829]]],
-    ["fillmore", 1.58, 0.07, [[-0.735, 0.839], [0.498, 0.791], [-0.794, 1.132], [0.583, 1.079]]],
+    ["fillmore", 1.58, 0.07, [[-0.645, 0.815], [0.643, 0.814], [-0.717, 1.106], [0.715, 1.105]]],
     ["larry-rv", 2.2, -1.2, []],
     ["leak-less-52", 1.32, -0.21, []],
   ]) {
@@ -441,6 +441,20 @@ test("the race cars have paired lamp housings, raised shoulders and tapered cabi
       expect(door - window).toBeGreaterThan(0.071);
     }
   }
+});
+
+test("the fastback has rear quarter glass and the van sits square over both wheel tracks", async () => {
+  const classic = await garageViews("doc-hudson");
+  for (const sign of [-1, 1]) {
+    expect(classic.side(sign, 1.2, -0.75).object.name).toBe("SideGlass");
+  }
+  const { scene } = await loader.parseAsync(await glb("fillmore").arrayBuffer(), "");
+  prepareFilm(scene, "fillmore");
+  const { body } = motor(scene);
+  const lights = new T.Box3().setFromObject(body.getObjectByName("Brakelight"), true);
+  expect(Math.abs(lights.getCenter(new T.Vector3()).x)).toBeLessThan(0.01);
+  expect(body.getObjectByName("Livery").geometry.attributes.color.count).toBeGreaterThan(0);
+  expect(body.children.length).toBeLessThan(14);
 });
 
 test("rounded body panels retain their decals, share buffers and fit the grid budget", async () => {

@@ -114,6 +114,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/coach-lamps.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/utility-trim.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/race-panels.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/classic-fit.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/van-fit.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/road-wheel.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/shadows.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/vector.js"}},
