@@ -95,9 +95,9 @@ export function follower(camera, renderer) {
       grade += clamp(average - grade, -0.025, 0.025);
     }
     const [pitch] = slope({ grade, h: road.h, bank: road.bank }, h);
-    // the transport controls sit over the bottom of the replay.
-    if (state.replay) {
-      const lift = Math.min(height * 0.18, height < 560 ? 69 : 105);
+    // leave room below the car for replay controls or the landscape phone dashboard.
+    if (state.replay || options.centerDash) {
+      const lift = state.replay ? Math.min(height * 0.18, height < 560 ? 69 : 105) : Math.min(height * 0.15, 54);
       camera.setViewOffset(width, height, 0, lift, width, height);
     }
     // what the weight of the camera adds: metres back, to the right and up, then radians

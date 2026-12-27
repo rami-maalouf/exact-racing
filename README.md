@@ -131,6 +131,8 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 
 **Race on your phone.** Turn the phone sideways for **Analog**. Place one thumb anywhere on each side of the road. Slide your left thumb sideways to steer. Slide your right thumb up for gas or down to brake. The farther you slide, the stronger the input. Return to where you started or lift that thumb to straighten the wheel or coast. You can lift and reposition one thumb while the other keeps driving.
 
+In landscape Analog mode, the corner hints fade on your first touch or just after the start. The blue gauge below your speed shows steering. The gauge beside your gear rises in green for gas and drops in red for braking. When stopped, tap **Reverse** near the camera button to back up.
+
 **Controls > Touch** lets you choose Analog, Buttons, Wheel or Tilt. The game remembers your choice of Analog, Buttons or Wheel across rotations and visits. With Buttons, Wheel or Tilt, slide between the pedals and drag on the right side of the road to look around. For Tilt, hold your phone steady as you grant motion access. Tap the wheel to recenter or drag it to switch to Wheel.
 
 **Use your phone as a controller.** On the race screen open **Controls > Phone** and scan the QR code. Alternatively, open [the controller](https://race.opencitystreets.com/controller/) on your phone, enter the six digits and confirm that the numbers match on both screens. Keep the game in front and the controller open. Use the phone to choose a session and drive with touch or tilt. Tap **Map** to follow the field. Pairing works for guests. Disconnect from either screen and request a new code to switch phones.

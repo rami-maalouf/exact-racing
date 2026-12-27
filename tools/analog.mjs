@@ -43,6 +43,11 @@ try {
     window.car = () => telemetry().cars[0];
   });
   await shot("grid");
+  assert.equal(await page.locator(".steer-axis b").evaluate(el => getComputedStyle(el).opacity), "1");
+  await touch("touchStart", { id: 1, x: 128, y: 276 });
+  await hintsHidden();
+  await touch("touchEnd");
+  await hintsHidden();
   await page.waitForSelector("#target");
   await shot("idle");
   assert.equal(await page.locator("#hud .touch button:visible").count(), 0);
@@ -51,15 +56,37 @@ try {
     return Math.abs(c.steer - steer) < 0.055 && Math.abs(c.throttle - Math.max(0, pedal)) < 0.04 &&
       Math.abs(c.brake - Math.max(0, -pedal)) < 0.04;
   }, [steer, pedal], { timeout: 3200 });
-  async function clearInstruments() {
-    for (const [guide, instrument] of [[".steer-axis", "#minimap"], [".pedal-axis", "#dash"]]) {
-      const a = await page.locator(guide).boundingBox();
-      const b = await page.locator(instrument).boundingBox();
-      assert(a && b);
-      assert(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y,
-        guide + " covers " + instrument);
+  async function instruments() {
+    const box = selector => page.locator(selector).boundingBox();
+    const dash = await box("#dash");
+    const map = await box("#minimap");
+    const steering = await box(".steer-axis i");
+    const pedal = await box(".pedal-axis i");
+    const { width, height } = page.viewportSize();
+    assert(Math.abs(dash.x + dash.width / 2 - width / 2) < 1);
+    assert(dash.y >= height * 0.65);
+    assert(map.x + map.width <= (await box("#position")).x && map.y + map.height < height / 2);
+    for (const track of [steering, pedal]) {
+      assert(track.x >= dash.x && track.x + track.width <= dash.x + dash.width);
+      assert(track.y >= dash.y && track.y + track.height <= dash.y + dash.height);
     }
+    const speed = await box("#speed"), gear = await box("#gear");
+    assert(steering.y >= speed.y + speed.height);
+    assert(pedal.x >= gear.x + gear.width);
+    const reverse = await box("#direction");
+    if (reverse) {
+      const clock = await box("#clock");
+      assert(reverse.y + reverse.height < height / 2);
+      if (clock) assert(reverse.x >= clock.x + clock.width);
+    }
+    return { steering, pedal };
   }
+  function hintsHidden() {
+    return page.waitForFunction(() =>
+      [".steer-axis b", ".pedal-axis span"].every(s => getComputedStyle(document.querySelector(s)).opacity === "0"),
+      null, { timeout: 800 });
+  }
+  const initial = await instruments();
   const left = (dx = 0, dy = 0) => ({ id: 1, x: 144 + dx, y: 286 + dy });
   const right = (dy = 0, dx = 0) => ({ id: 2, x: 704 + dx, y: 281 + dy });
   await touch("touchStart", left(), right());
@@ -67,10 +94,12 @@ try {
   await expectInput(0, 0);
   await touch("touchMove", left(35), right(-35));
   await expectInput(0.4, 0.5);
-  await clearInstruments();
+  await hintsHidden();
+  assert.deepEqual(await instruments(), initial);
   await shot("turn");
   await touch("touchMove", left(-35), right(35));
   await expectInput(-0.4, -0.5);
+  assert.deepEqual(await instruments(), initial);
   await shot("brake");
   await touch("touchMove", left(-78), right());
   await expectInput(-1, 0);
@@ -88,17 +117,38 @@ try {
   await expectInput(0, 0);
   assert.equal(await page.locator(".axis.held").count(), 0);
   assert.equal(await page.evaluate(() => visualViewport.scale), 1);
+  await hintsHidden();
   await action("camera");
   await action("camera");
   await page.waitForSelector('#hud[data-camera="cockpit"]');
-  await clearInstruments();
+  await instruments();
   await shot("cockpit");
   await resize(568, 320);
-  await clearInstruments();
+  await instruments();
   await shot("small");
+  await action("pause");
+  await page.tap('#pause [data-action="gears"]');
+  await action("pause");
+  await page.waitForSelector(".paddles");
+  await hintsHidden();
+  await shot("manual");
+  for (const button of await page.locator(".paddles button").all()) {
+    const { width, height } = await button.boundingBox();
+    assert(width >= 44 && height >= 44);
+    assert(await button.evaluate(el => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return document.elementFromPoint(x + width / 2, y + height / 2) === el;
+    }));
+  }
+  await resize(480, 320);
+  await instruments();
+  await shot("narrow");
+  await action("pause");
+  await page.tap('#pause [data-action="gears"]');
+  await action("pause");
   await resize(874, 292);
   await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 62, right: 62, bottom: 21 } });
-  await clearInstruments();
+  await instruments();
   await shot("safe");
   await touch("touchStart", left(), right());
   await touch("touchMove", left(-70), right(-70));
@@ -110,6 +160,14 @@ try {
   assert.equal(await page.locator(".axis.held").count(), 0);
   await action("pause");
   await expectInput(0, 0);
+  await action("camera");
+  await page.waitForSelector('#hud[data-camera="chase"]');
+  await touch("touchStart", right(-60));
+  await touch("touchMove", right(-130));
+  await page.waitForFunction(() => +document.querySelector("#speed").textContent >= 100, null, { timeout: 10000 });
+  await instruments();
+  await shot("fast");
+  await touch("touchEnd");
   await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
   await resize(390, 844);
   await mode("buttons");

@@ -124,7 +124,7 @@ root.innerHTML = `
     <div class="touch">
       <button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake">Brake</button><button data-key="gas">Gas</button>
       <div class="axis steer-axis" aria-hidden="true"><b>Steer</b><i></i></div>
-      <div class="axis pedal-axis" aria-hidden="true"><b>Gas</b><i></i><b>Brake</b></div>
+      <div class="axis pedal-axis" aria-hidden="true"><i></i><span><b>Gas</b><b>Brake</b></span></div>
     </div>
   </section>
   <div id="connection" role="status" hidden></div>
@@ -1069,6 +1069,7 @@ function status(s) {
       options.previewAngle = 0;
     }
     $("#hud").hidden = !["grid", "racing"].includes(phase);
+    if (phase === "grid" && previousPhase !== "paused") $("#hud").removeAttribute("data-driven");
     $("#pause").hidden = phase !== "paused";
     set("#pause h2", s.online ? "Race menu" : "Paused");
     $('#hud [data-action="pause"]').setAttribute("aria-label", s.online ? "Race menu" : "Pause");

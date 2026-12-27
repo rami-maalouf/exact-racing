@@ -136,6 +136,7 @@ export function driverControls(root, icon, act) {
     cameraY = driving ? cameraY + (dy - cameraY) * blend : 0;
     options.pan = cameraX;
     options.tilt = cameraY;
+    options.centerDash = landscape.matches && touch.mode === "analog" && !state?.auto;
     options.behind = !!(driving && (keyRear || fingers.rear || phone?.rear || device.rear));
     if (!driving || state.auto) return [0, 0];
     const steer = touch.mode === "analog" ? analogSteering(fingers.x, state.cars[0].speed) : fingers.x;

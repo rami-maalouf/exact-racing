@@ -136,26 +136,9 @@
 @media (pointer: coarse) {
   /* the guides are transparent to both thumbs. the road keeps each pointer until it lifts. */
   #racing #hud[data-steering="analog"] .touch { display: contents; }
-  #hud[data-steering="analog"] .axis {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    bottom: var(--pedal-bottom);
-    height: min(var(--pedal-height), 74px);
-    width: min(40vw, 154px);
-    gap: 10px;
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    background: #091220a6;
-    border: 1px solid #ffffff57;
-    border-radius: 16px;
-    pointer-events: none;
-    --ink: #90edff;
-  }
-  .steer-axis { left: 3vw; flex-direction: column; }
-  .pedal-axis { right: 3vw; flex-direction: column; }
+  .axis { --ink: #90edff; pointer-events: none; }
+  .axis.held { --travel: var(--value); }
+  .pedal-axis.held { --ink: #85ffbd; }
   .pedal-axis b { color: #95ffca; width: 80px; }
   .pedal-axis b:last-child { color: #ff9b81; }
   .axis b::before, .steer-axis b::after {
@@ -179,13 +162,6 @@
     background: #ffffff61;
     position: relative;
   }
-  .pedal-axis:not(.held) i {
-    position: absolute;
-    left: calc(50% - 60px);
-    width: 44px;
-    transform: rotate(-90deg);
-  }
-  .pedal-axis:not(.held) b { margin-left: 36px; }
   .axis i::before, .axis i::after {
     content: "";
     position: absolute;
@@ -206,8 +182,36 @@
     box-shadow: 0 0 0 3px #111c2dc9;
     transform: translate(calc(-50% + var(--travel, 0) * var(--range, 0px)), -50%);
   }
+  #hud[data-steering="analog"] .pedal-axis.held.braking { --ink: #ff785a; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .pedal-axis span { display: contents; }
+  #hud[data-steering="analog"] .axis {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    bottom: var(--pedal-bottom);
+    height: min(var(--pedal-height), 74px);
+    width: min(40vw, 154px);
+    gap: 10px;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: #091220a6;
+    border: 1px solid #ffffff57;
+    border-radius: 16px;
+  }
+  .steer-axis { left: 3vw; flex-direction: column; }
+  .pedal-axis { right: 3vw; flex-direction: column; }
+  .pedal-axis:not(.held) i {
+    position: absolute;
+    left: calc(50% - 60px);
+    width: 44px;
+    transform: rotate(-90deg);
+  }
+  .pedal-axis:not(.held) b { margin-left: 36px; }
   #hud[data-steering="analog"] .axis.held {
-    --travel: var(--value);
     --half: calc(var(--range) + 14px);
     width: calc(2 * var(--half));
     height: 28px;
@@ -222,17 +226,9 @@
   .axis.held b { display: none; }
   .axis.held i { width: calc(2 * var(--range)); }
   #hud[data-steering="analog"] .pedal-axis.held {
-    --ink: #85ffbd;
     left: clamp(16px, var(--x) - var(--left), 100% - 16px);
     top: clamp(var(--half), var(--y), 100% - var(--half) - env(safe-area-inset-bottom));
     transform: translate(-50%, -50%) rotate(-90deg);
-  }
-  #hud[data-steering="analog"] .pedal-axis.held.braking { --ink: #ff785a; }
-}
-@media (pointer: coarse) and (orientation: landscape) {
-  #hud[data-camera="cockpit"][data-steering="analog"] .axis:not(.held) {
-    width: min(154px, 22% - 6px);
-    font-size: clamp(11px, 2.2vw, 13px);
   }
 }
 @media (max-width: 1360px) and (min-aspect-ratio: 24/25), (max-width: 780px) {
@@ -313,4 +309,99 @@
 /* the mirror of the cockpit reaches almost to the edge here. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
   #hud[data-camera="cockpit"] .buttons { right: 1vw; gap: 4px; }
+}
+
+/* keep the lower corners clear once the driver has found the controls. */
+@media (pointer: coarse) and (orientation: landscape) {
+  #racing #hud[data-steering="analog"]:has(.touch:not([hidden])) {
+    --map-width: clamp(46px, 9vw, 82px);
+    --base: max(10px, env(safe-area-inset-bottom));
+    --dash-height: clamp(62px, 18vh, 76px);
+
+    #minimap {
+      top: max(4vh, 18px, env(safe-area-inset-top));
+      bottom: auto;
+      left: 2vw;
+      width: var(--map-width);
+    }
+    #minimap .route { max-height: min(22vh, 90px); }
+    #turn { left: 0; top: max(100%, 88px); transform: none; }
+    :is(#position, #gap, #near, #order) { left: calc(2vw + var(--map-width) + 6px); }
+    #position { font-size: 13px; padding-right: 10px; }
+    #place { font-size: 16px; margin-right: 9px; padding: 8px 10px; }
+    #dash {
+      left: 50%;
+      right: auto;
+      bottom: var(--base);
+      transform: translateX(-50%);
+      width: 154px;
+      height: var(--dash-height);
+      padding: 7px 26px 14px 10px;
+      display: grid;
+      grid-template-rows: 5px 1fr;
+      background: #070f1deb;
+      border: 1px solid #ffffff45;
+      border-radius: 10px;
+    }
+    #dash .numbers { display: flex; gap: 5px; margin: 0; }
+    #speed { text-align: right; font-size: clamp(26px, 8vh, 34px); }
+    #gear { font-size: clamp(22px, 6.5vh, 28px); }
+    .numbers small { margin: 0 4px 5px 0; font-size: 10px; }
+    .revs { height: 100%; }
+    .pedals { display: none; }
+    .lamps { position: absolute; left: calc(100% + 6px); top: 0; flex-direction: column; height: auto; gap: 3px; }
+    .lamps i { margin: 0; }
+    #target { right: 50%; transform: translateX(50%); bottom: calc(100% + 4px); padding: 3px 7px; }
+    @media (min-width: 700px) {
+      #target { right: calc(100% + 8px); bottom: 0; transform: none; }
+    }
+    #direction {
+      inset: max(4vh, 18px, env(safe-area-inset-top)) calc(3vw + 106px) auto auto;
+      transform: none;
+      padding: 0 10px;
+      border-radius: 12px;
+      min-height: 44px;
+    }
+    .paddles { bottom: calc(var(--base) + var(--dash-height) + 6px); right: 50%; transform: translateX(50%); gap: 126px; }
+    .paddles button { width: 46px; height: 44px; }
+    .axis { display: contents; }
+    .axis i {
+      position: absolute;
+      width: calc(2 * var(--range));
+      bottom: calc(var(--base) + 8px);
+      left: calc(50% - 8px - var(--range));
+      --range: 54px;
+    }
+    .axis i::after { width: 10px; height: 10px; }
+    .pedal-axis i {
+      --range: calc(var(--dash-height) / 2 - 12px);
+      left: calc(50% + 63px - var(--range));
+      bottom: calc(var(--base) + var(--dash-height) / 2 - 2px);
+      transform: rotate(-90deg);
+    }
+    .steer-axis b, .pedal-axis span {
+      position: absolute;
+      bottom: var(--pedal-bottom);
+      background: #081321c9;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: opacity 150ms;
+    }
+    .steer-axis b { left: 4vw; }
+    .pedal-axis span { right: 4vw; display: grid; gap: 7px; }
+    &:is([data-driven], :has(#lights:empty)) :is(.steer-axis b, .pedal-axis span) { opacity: 0; }
+    @media (max-width: 700px) {
+      #position { font-size: 11px; padding-right: 6px; }
+      #place { font-size: 13px; margin-right: 6px; padding: 7px 6px; }
+      #direction { font-size: 12px; padding: 0 7px; }
+    }
+    @media (max-width: 540px) {
+      #direction { top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 50px); right: 3vw; }
+      #live { top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 100px); }
+      .steer-axis b, .pedal-axis span { padding: 10px; font-size: 11px; }
+    }
+  }
 }

@@ -175,9 +175,13 @@ export function touchControls(surface, { initial, road, update, notice, remember
     refresh();
   }
 
-  // place each guide once, beside the thumb and clear of the instruments.
-  // the neutral point stays at the original touch even when the guide has to move.
+  // in landscape the gauges stay on the dash. only portrait needs floating guides.
   function showAxis(p) {
+    p.axis.classList.add("held");
+    if (matchMedia("(orientation: landscape)").matches) {
+      surface.setAttribute("data-driven", "");
+      return;
+    }
     const horizontal = p.role === "steer";
     const instrument = surface.querySelector(horizontal ? "#minimap" : "#dash").getBoundingClientRect();
     let x = p.startX, y = p.startY;
@@ -194,7 +198,6 @@ export function touchControls(surface, { initial, road, update, notice, remember
     p.axis.style.setProperty("--x", x + "px");
     p.axis.style.setProperty("--y", y + "px");
     p.axis.style.setProperty("--range", p.range + "px");
-    p.axis.classList.add("held");
   }
 
   function down(e) {
