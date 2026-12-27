@@ -4,7 +4,7 @@ const remoteChoices = new Set([
   "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-laps", "more-laps", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
   "camera", "line", "audio", "aids", "gears", "live", "rewinds", "recover", "pause", "restart", "menu",
 ]);
-const remoteLobby = new Set(["quick", "host", "ready", "close", "leave", "previous", "next", "add", "remove"]);
+const remoteLobby = new Set(["quick", "host", "ready", "close", "leave", "previous", "next", "add", "remove", "fill", "clear-ai"]);
 
 function allowed(button) {
   const { action, room } = button.dataset;

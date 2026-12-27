@@ -49,8 +49,8 @@ export function summary(input) {
     !Array.isArray(sectors) || sectors.length !== 3 * (base.laps ?? 2) || !sectors.every(positive) ||
     Math.abs(sectors.reduce((total, t) => total + t, 0) - time) > 0.1 ||
     (assisted && recorded) ||
-    (!trial && !online && !integer(drivers, fewest, most)) ||
-    (online && (trial || !integer(input.drivers, 2, 4) || !integer(input.slot, 0, input.drivers - 1)))
+    (!trial && !integer(drivers, fewest, most)) ||
+    (online && (trial || !integer(input.slot, 0, drivers - 1)))
   ) throw Error("Invalid splits or classification");
   if (input.aids !== undefined) {
     if (!aids.some((aid) => aid.id === input.aids) || typeof input.manual !== "boolean") throw Error("Invalid setup");

@@ -244,6 +244,40 @@ test("a module numbers its roads in the order in which they come, after the coas
 });
 
 describe("network physics", () => {
+  test("twenty starting positions stay distinct from controls, prediction and replay slots", () => {
+    const track = circuit("spa");
+    const order = Array.from({ length: 20 }, (_, i) => 19 - i);
+    const start = () => grid(wasm, road(track.key), true, 20, "formula", [], order);
+    const room = start();
+    const frame = room.snapshot(180);
+    expect(ranking(frame).map(p => p.slot)).toEqual(order);
+    expect(room.state(19).place).toBe(1);
+    const view = session(wasm, { circuit: track.key, formula: true, roster: Array(20), slot: 19, order }, () => true);
+    view.receive(frame, 0);
+    room.control(19, 1, 0, 1, false);
+    const moving = room.snapshot(60);
+    expect(acknowledged(moving, 19)).toBe(1);
+    const fresh = start();
+    fresh.restore(moving);
+    expect(fresh.snapshot(6)).toEqual(room.snapshot(6));
+    view.receive(moving, 1000);
+    const finish = room.snapshot();
+    finish[0] = 228 * 60;
+    const last = 2 + 19 * width;
+    finish[last] = 2 * track.length - 1;
+    finish[last + 2] = 40;
+    finish.set([33, 83, 114, 146, 197], last + 29);
+    room.restore(finish);
+    view.receive(room.snapshot(6), 228100);
+    const result = view.capture.finish(view.render(228100, 0, 0), track);
+    const { run, frames } = unpack(pack(result.run, result.frames));
+    expect(run).toMatchObject({ drivers: 20, slot: 19, place: 1 });
+    expect(playback(run, frames).at(0).cars.map(c => c.slot)).toEqual([19, ...order.slice(1).reverse()]);
+    expect(() => pack({ ...run, drivers: 21 }, frames)).toThrow();
+    expect(() => grid(wasm, road("spa"), true, 21)).toThrow();
+    expect(() => grid(wasm, road("spa"), true, 2, "formula", [], [1, 1])).toThrow();
+  });
+
   test("mixed AI drivers use the same controls after a snapshot or a fresh connection", () => {
     const start = () => grid(wasm, road("spielberg"), true, 4, "formula", ["elite", "rookie"]);
     const room = start();

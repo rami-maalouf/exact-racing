@@ -2,6 +2,7 @@ import { readChassis, words as chassis } from "./chassis.js";
 import { vehicle, vehicleId } from "./models.js";
 import { lay, nameOf } from "./roads.js";
 import { levels } from "./levels.js";
+import { fewest, most } from "./lineup.js";
 
 // shared by the room and browser. only the room accepts controls over the
 // network. all clients receive the same compact, resumable physics snapshot.
@@ -33,12 +34,18 @@ export function acknowledged(frame, slot) {
 }
 
 // the road is the file of a circuit in deck/roads, unpacked.
-export function grid(module, road, formula, count, model = vehicleId({ formula }), ai = []) {
+export function grid(module, road, formula, count, model = vehicleId({ formula }), ai = [], order) {
   if ((model === "formula") !== formula) throw Error("Invalid class");
-  if (!Number.isInteger(count) || count < 2 || count > 4) throw Error("Invalid grid");
+  if (!Number.isInteger(count) || count < fewest || count > most) throw Error("Invalid grid");
   const circuit = nameOf(road);
   const sim = new WebAssembly.Instance(module).exports;
   const ptr = sim.grid(lay(sim, road), vehicle(model).index, count);
+  // starting positions change without moving a driver's controls, colour or replay to another slot.
+  if (order) {
+    if (order.length !== count || new Set(order).size !== count ||
+        order.some(slot => !Number.isInteger(slot) || slot < 0 || slot >= count)) throw Error("Invalid starting order");
+    order.forEach((slot, row) => sim.start_position(slot, row));
+  }
   // human slots come first. the room and every predictor keep the same drivers across restores.
   if (ai.length >= count) throw Error("Missing human driver");
   ai.forEach((id, index) => {

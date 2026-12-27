@@ -10,7 +10,7 @@
 
 [![The Formula car at the foot of Eau Rouge, with three rivals ahead on the way up to Raidillon](docs/eau-rouge.webp)](https://race.opencitystreets.com/?track=spa)
 
-There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race nineteen rivals in teams of two for two laps, drive alone against your own ghost, or open a private room for up to four drivers. The garage lets you choose how many cars race, from 2 to 20, and your place on the grid.
+There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race nineteen rivals in teams of two for two laps, drive alone against your own ghost, or open a private room for up to 20 drivers. The garage lets you choose how many cars race, from 2 to 20, and your place on the grid.
 
 The cars are not on rails. Each wheel has its own speed and grip, and the racing line gives advice but never steers. The same simulation runs in your browser and on the server that decides an online race.
 
@@ -139,7 +139,9 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 
 Open **Multiplayer** in the garage. **Quick race** finds other people with your circuit and car. **Create private room** opens **Race setup** and gives you an invite link and a seven-character code. Friends can use either, even if they picked a different track.
 
-The host can choose a circuit from the list or use the arrows to browse. Use **−** and **+** beside Rookie, Club, Pro or Elite to mix AI drivers on the grid. There are four places in total, including yours. Remove an AI driver to make room for a friend. You can also race against just the AI. Everyone sees changes immediately and must ready up again after an edit. With at least two cars on the grid, the lights start as soon as all human drivers are ready.
+Private rooms have **20 starting places**, including yours. Quick races have four. As host, choose a circuit from the list or browse with the arrows. Use **−** and **+** beside Rookie, Club, Pro or Elite to mix AI drivers. **Fill** adds that difficulty to every open seat. **Clear AI** removes all computer drivers. Leave a seat open for each friend you want to invite.
+
+Drag a driver to change their starting position, or use the up and down buttons. On a phone, drag the dotted grip beside the position number. Hold near the top or bottom of the list to scroll. Moving the host keeps them in charge. Everyone sees the new order and must ready up again after an edit. With at least two cars on the grid, the lights start as soon as all human drivers are ready.
 
 The host's garage car sets the model for the whole grid. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.
 

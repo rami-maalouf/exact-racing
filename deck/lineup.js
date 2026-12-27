@@ -1,4 +1,4 @@
-// who stands on the grid of a race against the simulation. a room of the multiplayer has a grid of its own.
+// a solo race and a private room use the same size grid.
 export const fewest = 2;
 export const most = 20;
 
@@ -14,8 +14,20 @@ export const teams = [
   { paint: 0xb98a4b, mark: "#e4b983" },
   { paint: 0x8c1f3a, mark: "#dd6484" },
   { paint: 0xf07a12, mark: "#ffa75c" },
+  // in multiplayer each driver gets their own livery.
+  { paint: 0x0ba89e, mark: "#57e4db" },
+  { paint: 0xe7eaef, mark: "#e7eaef" },
+  { paint: 0x93ba1f, mark: "#c8ee68" },
+  { paint: 0xb942c8, mark: "#ed8dff" },
+  { paint: 0x7c91a7, mark: "#bacbde" },
+  { paint: 0xec343d, mark: "#ff757a" },
+  { paint: 0x395aa1, mark: "#92bbff" },
+  { paint: 0x21b678, mark: "#8dffca" },
+  { paint: 0xc9582a, mark: "#ff9470" },
+  { paint: 0x604ab5, mark: "#a798ff" },
 ];
 const own = "#ff542a";
+export const colors = [own, ...teams.map(team => team.mark)];
 // the cars of a race stand in the order of their teams, and the driver comes first.
 export const teamOf = (car) => car >> 1;
 export const markOf = (car) => teams[teamOf(car) - 1]?.mark ?? own;

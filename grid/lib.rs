@@ -7,7 +7,7 @@ use std::cell::RefCell;
 include!("../logic/src/lib.rs");
 mod solo;
 
-const DRIVERS: usize = 4;
+const DRIVERS: usize = GRID;
 // the chassis comes last, so every earlier position stays where the room
 // and older recordings of this layout expect it.
 const CHASSIS: usize = 29 + SPLITS;
@@ -200,6 +200,15 @@ pub extern "C" fn grid(venue: usize, model: usize, count: usize) -> *const f32 {
         *race = Grid::new(venue, Model::ALL[model], count);
         race.wire.as_ptr()
     })
+}
+
+#[no_mangle]
+pub extern "C" fn start_position(slot: usize, row: usize) {
+    RACE.with_borrow_mut(|race| {
+        let track = race.cars[slot].circuit();
+        let side = if row % 2 == 0 { -2. } else { 2. };
+        race.cars[slot] = field::grid_car(track, race.model.spec(), row, side);
+    });
 }
 
 #[no_mangle]

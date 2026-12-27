@@ -49,7 +49,7 @@ export function driverInput() {
 // the controls still in flight, using a fresh copy of its entire field.
 export function session(wasm, room, send) {
   const { circuit, formula, roster, slot } = room;
-  const sim = grid(wasm, road(circuit), formula, roster.length, room.model, room.ai);
+  const sim = grid(wasm, road(circuit), formula, roster.length, room.model, room.ai, room.order);
   const capture = recorder();
   const pending = [];
   let frame, official, anchor, lastInput, lastSent = -Infinity;

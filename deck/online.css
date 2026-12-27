@@ -166,7 +166,7 @@
 .roster .prepared small { color: #87ecc1; }
 .roster .vacant { opacity: 0.56; }
 .roster .vacant strong { font-weight: 400; }
-#classification { margin: 12px 0; }
+#classification { margin: 12px 0; max-height: min(28dvh, 250px); overflow-y: auto; touch-action: pan-y; }
 #classification > div { padding: 6px 4px; font-size: 14px; }
 #racing:not(.in-race) :is(#classification, #order),
 #racing.in-race #pause :is([data-action="ghost"], [data-action="restart"], [data-action="recover"], [data-action="rewinds"], .keys),
@@ -293,7 +293,8 @@
   flex-direction: column;
   gap: 18px;
 }
-#multiplayer.private-room .roster { grid-area: 2 / 2; }
+#multiplayer:not(.private-room) .start-list { display: contents; }
+#multiplayer.private-room .start-list { grid-area: 2 / 2; --row: 44px; --rows: 5; }
 #multiplayer.private-room .invite { margin: 0 0 20px; }
 .private-room h3 {
   display: flex;
@@ -344,8 +345,67 @@
 #racing #multiplayer .stepper button { min-height: 40px; font-size: 22px; color: #8be8fa; }
 #multiplayer .stepper button::after { inset: -2px 0; }
 #racing #multiplayer .stepper button:disabled { opacity: 0.3; cursor: default; background: none; }
-#multiplayer.private-room .roster > div { padding-block: 14px; }
+#multiplayer.private-room .roster {
+  max-height: calc(var(--row) * var(--rows));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #64788b #142031;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#multiplayer.private-room .roster > div { height: var(--row); padding: 0 2px; gap: 6px; }
 #multiplayer.private-room .roster small { white-space: nowrap; }
+#multiplayer.private-room .roster .own { background: #ffffff09; }
+#multiplayer .editable > div:not(.vacant) { cursor: grab; }
+#multiplayer .editable b {
+  min-width: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  padding-left: 0;
+  border-left: 0;
+  height: 100%;
+  touch-action: none;
+}
+#multiplayer .editable > div:not(.vacant) b::before {
+  content: "";
+  width: 10px;
+  height: 16px;
+  margin-right: auto;
+  background: radial-gradient(circle, #9aabbe 1.4px, transparent 1.6px) center / 5px 5px;
+}
+#multiplayer.private-room .editable .lifted {
+  position: relative;
+  z-index: 1;
+  background: #263a51;
+  box-shadow: inset 3px 0 #8be8fa, 0 3px 10px #0006;
+  cursor: grabbing;
+}
+#multiplayer .roster span { display: flex; }
+#racing #multiplayer .roster button {
+  width: 36px;
+  min-height: calc(var(--row) - 2px);
+  color: #8be8fa;
+  font-size: 19px;
+}
+#multiplayer .roster button:focus-visible { outline-offset: -2px; }
+#racing #multiplayer :is([data-room="fill"], [data-room="clear-ai"]) {
+  color: #8be8fa;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+#multiplayer [data-room="fill"] { margin-left: auto; }
+#multiplayer [data-room="clear-ai"] { margin-block: -9px; }
+#racing #multiplayer :is(.roster button, [data-room="fill"]):disabled { opacity: 0.25; cursor: default; }
+@media (max-width: 360px) {
+  #multiplayer.private-room .roster > div { gap: 4px; }
+  #multiplayer .editable b { min-width: 33px; }
+  #racing #multiplayer .roster button { width: 32px; }
+}
 @media (max-width: 659px) {
   #racing #multiplayer.private-room { padding: 14px; }
   #multiplayer.private-room .lobby { display: flex; flex-direction: column; align-items: stretch; }
@@ -355,7 +415,8 @@
   .private-room .track-shape { min-height: 72px; }
   .private-room .difficulty { min-height: 46px; }
   .private-room h3 { padding-bottom: 6px; font-size: 12px; }
-  #multiplayer.private-room .roster > div { padding-block: 7px; }
+  #multiplayer.private-room .start-list { --row: 36px; --rows: 4; }
+  #multiplayer.private-room .roster > div { font-size: 13px; }
   #multiplayer.private-room .lobby p { margin: 12px 0; font-size: 14px; }
 }
 @media (min-width: 660px) and (max-height: 620px) {
@@ -367,7 +428,8 @@
   .private-room h3 { font-size: 11px; padding-bottom: 5px; }
   .private-room .difficulty { min-height: 44px; font-size: 14px; }
   #racing #multiplayer .stepper button { min-height: 36px; }
-  #multiplayer.private-room .roster > div { padding-block: 6px; font-size: 14px; }
+  #multiplayer.private-room .start-list { --row: 36px; --rows: 4; }
+  #multiplayer.private-room .roster > div { font-size: 14px; }
   #multiplayer.private-room .lobby p { margin: 8px 0; font-size: 13px; }
   #racing #multiplayer.private-room .primary { min-height: 44px; }
   .private-room .track-shape { min-height: 60px; }
@@ -408,9 +470,11 @@
     gap: 6px;
   }
   .private-room .opponents h3 { grid-column: 1 / -1; }
-  .private-room .difficulty { flex-direction: column; font-size: 14px; gap: 3px; }
+  .private-room .difficulty { display: grid; grid-template-columns: 1fr auto; font-size: 14px; gap: 0; }
+  #racing #multiplayer.private-room [data-room="fill"] { min-height: 26px; }
+  .private-room .difficulty .stepper { grid-column: 1 / -1; }
   .private-room .difficulty small { display: none; }
-  #multiplayer.private-room .roster > div { padding-block: 4px; }
+  #multiplayer.private-room .start-list { --rows: 3; }
   #multiplayer.private-room .race-options { margin-bottom: 8px; }
   #multiplayer.private-room .invite { margin-bottom: 8px; }
 }

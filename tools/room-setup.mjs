@@ -8,7 +8,7 @@ assert(["localhost", "127.0.0.1"].includes(base.hostname));
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 const errors = [];
 async function open(url, width, height) {
-  const page = await browser.newPage({ viewport: { width, height } });
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   page.setDefaultTimeout(45000);
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(url.href);
@@ -22,7 +22,8 @@ const shot = async (p, name) => {
   await p.screenshot({ path: join(process.env.SHOTS, name + ".png") });
 };
 const state = p => p.evaluate(async () => (await import("/deck/racing.js")).telemetry());
-const roster = (p, text) => p.waitForFunction(t => document.querySelector(".lobby .roster").textContent.includes(t), text);
+const roster = (p, text) => p.waitForFunction(t =>
+  [...document.querySelectorAll(".lobby .roster > div:not([hidden])")].some(row => row.textContent.includes(t)), text);
 const course = (p, key) => p.waitForFunction(k =>
   document.querySelector(".track-choice select").value === k && !document.querySelector('[data-room="ready"]').disabled, key);
 try {
@@ -53,6 +54,10 @@ try {
   await click(other, "leave");
   await other.context().close();
   const adjust = (level, action) => host.click('[data-level="' + level + '"] [data-room="' + action + '"]');
+  await adjust("club", "fill");
+  await roster(host, "AI 19 · Club");
+  await click(host, "clear-ai");
+  await host.waitForSelector('.roster [data-row="1"].vacant');
   await adjust("rookie", "add");
   await adjust("rookie", "add");
   await roster(host, "AI 2 · Rookie");
@@ -73,6 +78,19 @@ try {
   await course(guest, "spielberg");
   await adjust("elite", "add");
   await Promise.all([host, guest].map(p => roster(p, "AI 2 · Elite")));
+  const row = i => host.locator(".lobby .roster [data-row=\"" + i + "\"]");
+  await click(guest, "ready");
+  await host.waitForSelector(".roster .prepared");
+  await row(3).dragTo(row(0));
+  await guest.waitForSelector('.roster [data-row="0"] strong:text-is("AI 2 · Elite")');
+  await host.waitForSelector('.roster [data-row="1"].own');
+  assert.equal(await guest.locator(".roster .prepared").count(), 0);
+  assert(!await guest.isVisible('[data-room="up"]'));
+  await row(1).locator('[data-room="down"]').click();
+  await guest.waitForSelector('.roster [data-row="1"].own');
+  await host.waitForSelector('.roster [data-row="2"].own');
+  await adjust("club", "fill");
+  await Promise.all([host, guest].map(p => roster(p, "AI 18 · Club")));
   assert.equal(await host.locator('[data-room="add"]:enabled').count(), 0);
   assert.equal(await host.textContent(".invite strong"), code);
   await shot(host, "full");
@@ -87,29 +105,63 @@ try {
     await shot(host, "setup-" + width);
     assert.equal(layout.horizontal, 0);
     if (width >= 390) assert.equal(layout.vertical, 0);
+    if (width === 390) {
+      const client = await host.context().newCDPSession(host);
+      const grip = await row(2).locator("b").boundingBox();
+      const x = grip.x + grip.width / 2;
+      const y = grip.y + grip.height / 2;
+      const touch = (type, offset) => client.send("Input.dispatchTouchEvent", {
+        type, touchPoints: type === "touchEnd" ? [] : [{ x, y: y + offset }],
+      });
+      await touch("touchStart", 0);
+      await touch("touchMove", -grip.height);
+      await touch("touchEnd");
+      await guest.waitForSelector('.roster [data-row="2"].own');
+      await host.waitForSelector('.roster [data-row="1"].own');
+      await row(1).locator('[data-room="down"]').click();
+      await host.waitForSelector('.roster [data-row="2"].own');
+      await client.detach();
+    }
   }
   await host.setViewportSize({ width: 1360, height: 768 });
+  // a drag past the bottom edge scrolls through the field without changing the host.
+  const grip = await row(2).locator("b").boundingBox();
+  const list = await host.locator(".lobby .roster").boundingBox();
+  await host.mouse.move(grip.x + 8, grip.y + grip.height / 2);
+  await host.mouse.down();
+  await host.mouse.move(grip.x + 8, list.y + list.height + 10, { steps: 6 });
+  await host.waitForFunction(() => {
+    const list = document.querySelector(".lobby .roster");
+    return list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+  });
+  await host.mouse.up();
+  await host.waitForSelector('.roster [data-row="19"].own');
+  await shot(host, "last-row");
   await click(host, "ready");
-  await guest.waitForSelector(".roster .prepared");
+  await guest.waitForSelector('.roster [data-row="19"].prepared');
   await click(guest, "ready");
   await Promise.all([host, guest].map(async p => {
     await p.waitForSelector("#hud");
+    const start = await state(p);
+    assert.equal(start.cars.length, 20);
+    assert.equal(start.place, p === host ? 20 : 2);
     await p.keyboard.down("w");
   }));
   for (const p of [host, guest]) {
     await p.waitForFunction(async () => {
       const s = (await import("/deck/racing.js")).telemetry();
-      return s.cars.length === 4 && s.cars.slice(2).every(car => car.speed > 7);
+      return s.cars.length === 20 && s.cars.slice(2).every(car => car.speed > 1);
     });
     const s = await state(p);
     assert.equal(s.circuit, "spielberg");
     assert.equal(s.slot, p === host ? 0 : 1);
     assert.equal(s.online, true);
-    assert.match(await p.textContent("#order"), /Elite/);
+    assert.equal(await p.locator("#order > div:visible").count(), 5);
+    assert(await p.isVisible("#order .own"));
   }
   await shot(host, "racing");
   assert.deepEqual(errors, []);
-  console.log("Private lobby, mixed difficulties, ready reset, map changes and both clients on track passed");
+  console.log("Mixed grid, drag, buttons, scrolling, readiness, circuits and a shared twenty-car start passed");
 } catch (error) {
   console.error(errors);
   for (const [i, ctx] of browser.contexts().entries()) await shot(ctx.pages()[0], "failed-" + i).catch(() => {});
