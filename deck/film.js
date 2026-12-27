@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { fitLiners } from "./arch-liners.js";
 import { fitPanels } from "./panel-fit.js";
 import { wheel } from "./road-wheel.js";
 
@@ -32,10 +33,11 @@ const fixed = {
   "leak-less-52": [0, 2, 3, 5, 6, 8, 9, 11],
   sarge: [3, 7, 11, 15],
 };
-const radii = { "larry-rv": 0.47, fillmore: 0.37, "leak-less-52": 0.48, "doc-hudson": 0.32, dj: 0.47 };
+const radii = { "larry-rv": 0.428, fillmore: 0.37, "leak-less-52": 0.48, "doc-hudson": 0.32, dj: 0.47 };
 
 // front tyre radius and width where they differ from the rear.
 const steeringTyres = {
+  "larry-rv": [0.49, 0.35],
   "snot-rod": [0.378, 0.31],
   "tow-mater": [0.475, 0.32],
   dj: [0.43, 0.36],
@@ -96,7 +98,10 @@ function fitWheels(source, id) {
     }
   }
   // the rv was centred on its flag, half a metre beyond the mirror.
-  if (id === "larry-rv") for (const part of body.children) part.position.x -= 0.46;
+  if (id === "larry-rv") {
+    for (const part of body.children) part.position.x -= 0.46;
+    body.userData.axles = [-1.345, 2.14];
+  }
   if (id === "guido") {
     const base = new T.BoxGeometry(0.43, 0.15, 0.83).translate(0, 0.16, -0.29);
     body.add(new T.Mesh(base, new T.MeshStandardMaterial({ color: 0x196bb0, roughness: 0.4 })));
@@ -107,6 +112,7 @@ function fitWheels(source, id) {
   data.widths = [width, width];
   const rear = wheel(data.radius, width, finish, spokes);
   const [frontRadius, frontWidth] = steeringTyres[id] ?? [data.radius, width];
+  data.radii = [data.radius, frontRadius];
   data.widths[1] = frontWidth;
   const front = steeringTyres[id] ? wheel(frontRadius, frontWidth, finish, spokes) : rear;
   for (const name of ["RearR", "RearL", "FrontR", "FrontL"]) {
@@ -146,6 +152,7 @@ function rearLights(body, van) {
 export function prepareFilm(source, id) {
   fitWheels(source, id);
   const body = source.getObjectByName("Chassis");
+  fitLiners(body, id);
   if (id === "larry-rv" || id === "guido") rearLights(body, id === "larry-rv");
   fitPanels(body, id);
   const bounds = new T.Box3().setFromObject(body, true);

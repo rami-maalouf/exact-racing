@@ -350,6 +350,72 @@ test("wheel replacement keeps the bonnet and centres both sides of the truck ove
   }
 });
 
+// cast from the same directions as the rotating garage camera. a correct
+// texture or mesh can still be invisible behind an opaque body panel.
+async function garageViews(id) {
+  const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+  prepareFilm(scene, id);
+  const { body } = motor(scene);
+  body.updateMatrixWorld(true);
+  function first(x, y, z, dx, dz) {
+    const ray = new T.Raycaster(new T.Vector3(x, y, z), new T.Vector3(dx, 0, dz));
+    return ray.intersectObject(body)[0];
+  }
+  return {
+    front: (x, y) => first(x, y, 5, 0, -1).object,
+    side: (sign, y, z) => first(sign * 3, y, z, -sign, 0),
+  };
+}
+
+test("both windscreen decals sit in front of the prototype body", async () => {
+  const { front } = await garageViews("shu-todoroki");
+  for (const x of [-0.1, 0.1]) {
+    const decal = front(x, 0.77);
+    expect(decal.material.name).toBe("eye_brown");
+    expect(decal.material.map).toBeTruthy();
+  }
+});
+
+test("wheel wells block the track and the lift has two solid sides and no stationary hubcaps", async () => {
+  for (const [id, samples] of [
+    ["sarge", [[1.07, -1.15], [1.08, 1.3]]],
+    ["larry-rv", [[0.87, -1.345], [1.09, 2.14]]],
+    ["guido", [[0.083, -0.57], [0.083, 0.21]]],
+  ]) {
+    const { side } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      for (const [y, z] of samples) {
+        const hit = side(sign, y, z);
+        expect(hit.object.name).toBe("WheelWells");
+        expect(hit.point.x * sign).toBeGreaterThan(0);
+      }
+      if (id === "guido") {
+        for (const [y, z] of [[0.35, 0.18], [0.315, -0.53]]) {
+          expect(side(sign, y, z).point.x * sign).toBeGreaterThan(0.08);
+        }
+      }
+    }
+  }
+});
+
+test("the outer panes write depth and the new lamp lenses are clear of the body", async () => {
+  for (const [id, y, z, lamps] of [
+    ["doc-hudson", 1.2, 0.4, [[-0.662, 0.83], [0.67, 0.829]]],
+    ["fillmore", 1.58, 0.07, [[-0.735, 0.839], [0.498, 0.791], [-0.794, 1.132], [0.583, 1.079]]],
+    ["larry-rv", 2.2, -1.2, []],
+    ["leak-less-52", 1.32, -0.21, []],
+  ]) {
+    const { side, front } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      const pane = side(sign, y, z).object;
+      if (lamps.length) expect(pane.name).toBe("SideGlass");
+      expect(pane.material.depthWrite).toBe(true);
+      expect(pane.material.color.b).toBeGreaterThan(pane.material.color.r);
+    }
+    for (const [x, y] of lamps) expect(front(x, y).name).toBe("Fittings");
+  }
+});
+
 test("rounded body panels retain their decals, share buffers and fit the grid budget", async () => {
   for (const id of ["sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64"]) {
     const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");

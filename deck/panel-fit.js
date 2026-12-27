@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { coachGlass, coachLamps } from "./coach-lamps.js";
 
 // the older imports were extruded from a side elevation. their doors,
 // windows and even the roof can span a whole car in two triangles. split
@@ -104,17 +105,43 @@ export function fitPanels(body, id) {
     paint.userData.oxidized = true;
   }
   if (id === "sarge") fittings(body, utilityTrim);
+  if (id === "shu-todoroki") {
+    // the two textured quads sit behind the opaque outer windshield.
+    const driver = body.getObjectByName("Driver");
+    driver.children.find((m) => m.material.name === "eye_brown").position.z += 0.026;
+    for (const part of [...body.children]) {
+      if (part.material?.name === "Shu_wheel") part.removeFromParent();
+    }
+  }
+  if (id === "guido") {
+    // half the cab and engine cover were wound inside out.
+    body.getObjectByName("Paint").material.side = T.DoubleSide;
+    const glass = body.getObjectByName("Geom3D003").material;
+    glass.color.setHex(0x243b55);
+    glass.roughness = 0.18;
+    glass.metalness = 0.35;
+  }
   if (id === "larry-rv" || id === "leak-less-52") {
     for (const { material } of body.children) {
       if (material.name === "[Translucent_Glass_Gray]") {
+        material.transparent = false;
+        material.opacity = 1;
+        material.depthWrite = true;
         material.color.setHex(0x28384b);
         material.metalness = 0.34;
         material.roughness = 0.19;
       }
     }
   }
+  if (id === "doc-hudson" || id === "fillmore") {
+    const van = id === "fillmore";
+    coachGlass(body, van);
+    fittings(body, (add) => {
+      coachLamps(add, van);
+      if (!van) classicTrim(add);
+    });
+  }
   if (id === "doc-hudson") {
-    fittings(body, classicTrim);
     for (const { material } of body.children) {
       if (["<Linen>", "Trim"].includes(material.name)) {
         material.metalness = 0.84;
