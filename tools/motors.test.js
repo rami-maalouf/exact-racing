@@ -268,9 +268,19 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
       expect(lens.eye).toBeGreaterThan(shape.height);
       expect(dressed.lights).toBeTruthy();
       for (const wheel of dressed.wheels) {
-        const box = new T.Box3().setFromObject(wheel, true);
-        expect(Math.abs(box.min.y)).toBeLessThan(0.015);
-        expect(box.max.x - box.min.x).toBeGreaterThan(0.05);
+        // an off-centre tyre can sit perfectly on the road until it turns.
+        const { hub } = wheel.userData;
+        const tread = hub.children.filter((mesh) => mesh.material.name === "Rubber");
+        const box = new T.Box3();
+        for (let step = 0; step < 17; step++) {
+          hub.rotation.x = (step * 2 * Math.PI) / 17;
+          wheel.updateMatrixWorld(true);
+          box.makeEmpty();
+          for (const part of tread) box.expandByObject(part, true);
+          expect(Math.abs(box.min.y), car.id + " " + wheel.name).toBeLessThan(0.006);
+          expect(box.max.x - box.min.x).toBeGreaterThan(0.05);
+        }
+        hub.rotation.x = 0;
       }
       expect(ghostVehicle(dressed, false).root.children).toHaveLength(5);
     }
@@ -278,6 +288,38 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
   expect(bodies.size).toBe(19);
   expect(total).toBeLessThan(24_000_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
+});
+
+test("wheel replacement keeps the bonnet and centres both sides of the truck over the axles", async () => {
+  for (const id of ["dj", "tow-mater", "sally", "snot-rod"]) {
+    const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+    prepareFilm(scene, id);
+    const { body, wheels } = motor(scene);
+    body.updateMatrixWorld(true);
+    const ray = new T.Raycaster();
+    if (id === "dj") {
+      for (const x of [-0.3, 0.3]) {
+        ray.set(new T.Vector3(x, 2, 1.3), new T.Vector3(0, -1, 0));
+        const hit = ray.intersectObject(body.getObjectByName("Paint"))[0];
+        expect(hit?.point.y).toBeGreaterThan(0.8);
+      }
+    }
+    if (id === "tow-mater") {
+      const clearance = wheels.map(({ position: p }) => {
+        ray.set(new T.Vector3(Math.sign(p.x) * 0.85, p.y, p.z), new T.Vector3(0, 1, 0));
+        // cast past the axle housing to the underside of the arch.
+        ray.near = 0.75 * p.y;
+        return ray.intersectObject(body)[0].distance - p.y;
+      });
+      for (const i of [0, 2]) {
+        expect(clearance[i]).toBeGreaterThan(0);
+        expect(Math.abs(clearance[i] - clearance[i + 1])).toBeLessThan(0.01);
+      }
+    }
+    if (id === "sally" || id === "snot-rod") {
+      expect(body.children.some((part) => ["SALLY1", "[Color_009]", "Tires"].includes(part.material?.name))).toBe(false);
+    }
+  }
 });
 
 test("painted cars light only the lamps their own skin carries", async () => {
