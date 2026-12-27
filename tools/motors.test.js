@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
+import { PNG } from "pngjs";
 import * as T from "../deck/three.js";
 import { carLoader, motor } from "../deck/vector.js";
 import { placeCars } from "../deck/drive.js";
@@ -12,6 +13,12 @@ import { chaseArm, chaseLens } from "../deck/chase.js";
 
 await Promise.all(circuits.map(({ key }) => surveyed(key)));
 
+// bun has no browser bitmap decoder. read the embedded image headers so
+// the gltf loader keeps the maps instead of silently dropping each one.
+if (!globalThis.createImageBitmap && Bun.Image) {
+  globalThis.createImageBitmap = (blob) => new Bun.Image(blob).metadata();
+  afterAll(() => { delete globalThis.createImageBitmap; });
+}
 const loader = carLoader();
 const dye = {
   body: new T.MeshStandardMaterial(),
@@ -268,9 +275,19 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
       expect(lens.eye).toBeGreaterThan(shape.height);
       expect(dressed.lights).toBeTruthy();
       for (const wheel of dressed.wheels) {
-        const box = new T.Box3().setFromObject(wheel, true);
-        expect(Math.abs(box.min.y)).toBeLessThan(0.015);
-        expect(box.max.x - box.min.x).toBeGreaterThan(0.05);
+        // an off-centre tyre can sit perfectly on the road until it turns.
+        const { hub } = wheel.userData;
+        const tread = hub.children.filter((mesh) => mesh.material.name === "Rubber");
+        const box = new T.Box3();
+        for (let step = 0; step < 17; step++) {
+          hub.rotation.x = (step * 2 * Math.PI) / 17;
+          wheel.updateMatrixWorld(true);
+          box.makeEmpty();
+          for (const part of tread) box.expandByObject(part, true);
+          expect(Math.abs(box.min.y), car.id + " " + wheel.name).toBeLessThan(0.006);
+          expect(box.max.x - box.min.x).toBeGreaterThan(0.05);
+        }
+        hub.rotation.x = 0;
       }
       expect(ghostVehicle(dressed, false).root.children).toHaveLength(5);
     }
@@ -278,6 +295,254 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
   expect(bodies.size).toBe(19);
   expect(total).toBeLessThan(24_000_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
+});
+
+test("the truck windscreen keeps both decals with clear glass between them", async () => {
+  const { scene, parser } = await loader.parseAsync(await glb("tow-mater").arrayBuffer(), "");
+  prepareFilm(scene, "tow-mater");
+  const { body } = motor(scene);
+  const panel = body.getObjectsByProperty("isMesh", true).find((m) => m.material.name === "mater eyes");
+  expect(panel.material.transparent).toBe(true);
+  expect(panel.material.map).toBeTruthy();
+  const { materials, textures, images } = parser.json;
+  const eyes = materials.find((m) => m.name === "mater eyes");
+  const { index } = eyes.pbrMetallicRoughness.baseColorTexture;
+  const image = images[textures[index].source];
+  expect(image.mimeType).toBe("image/png");
+  const png = PNG.sync.read(Buffer.from(await parser.getDependency("bufferView", image.bufferView)));
+  const alpha = (u, v) => png.data[(Math.floor(png.height * v) * png.width + Math.floor(png.width * u)) * 4 + 3];
+  expect(alpha(0.25, 0.5)).toBe(255);
+  expect(alpha(0.75, 0.5)).toBe(255);
+  expect(alpha(0.5, 0.5)).toBe(0);
+  expect(alpha(0.01, 0.01)).toBe(0);
+});
+
+test("wheel replacement keeps the bonnet and centres both sides of the truck over the axles", async () => {
+  for (const id of ["dj", "tow-mater", "sally", "snot-rod"]) {
+    const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+    prepareFilm(scene, id);
+    const { body, wheels } = motor(scene);
+    body.updateMatrixWorld(true);
+    const ray = new T.Raycaster();
+    if (id === "dj") {
+      expect(body.children.length).toBeLessThan(15);
+      for (const x of [-0.3, 0.3]) {
+        ray.set(new T.Vector3(x, 2, 1.3), new T.Vector3(0, -1, 0));
+        const hit = ray.intersectObject(body.getObjectByName("Paint"))[0];
+        expect(hit?.point.y).toBeGreaterThan(0.8);
+      }
+    }
+    if (id === "tow-mater") {
+      const clearance = wheels.map(({ position: p }) => {
+        ray.set(new T.Vector3(Math.sign(p.x) * 0.85, p.y, p.z), new T.Vector3(0, 1, 0));
+        // cast past the axle housing to the underside of the arch.
+        ray.near = 0.75 * p.y;
+        return ray.intersectObject(body)[0].distance - p.y;
+      });
+      for (const i of [0, 2]) {
+        expect(clearance[i]).toBeGreaterThan(0);
+        expect(Math.abs(clearance[i] - clearance[i + 1])).toBeLessThan(0.01);
+      }
+    }
+    if (id === "sally" || id === "snot-rod") {
+      expect(body.children.some((part) => ["SALLY1", "[Color_009]", "Tires"].includes(part.material?.name))).toBe(false);
+    }
+  }
+});
+
+// cast from the same directions as the rotating garage camera. a correct
+// texture or mesh can still be invisible behind an opaque body panel.
+async function garageViews(id) {
+  const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+  prepareFilm(scene, id);
+  const { body } = motor(scene);
+  body.updateMatrixWorld(true);
+  function first(x, y, z, dx, dz) {
+    const ray = new T.Raycaster(new T.Vector3(x, y, z), new T.Vector3(dx, 0, dz));
+    return ray.intersectObject(body)[0];
+  }
+  return {
+    front: (x, y) => first(x, y, 5, 0, -1).object,
+    side: (sign, y, z) => first(sign * 3, y, z, -sign, 0),
+  };
+}
+
+test("both windscreen decals sit in front of the prototype body", async () => {
+  const { front } = await garageViews("shu-todoroki");
+  for (const x of [-0.1, 0.1]) {
+    const decal = front(x, 0.77);
+    expect(decal.material.name).toBe("eye_brown");
+    expect(decal.material.map).toBeTruthy();
+  }
+});
+
+test("wheel wells block the track and the lift has two solid sides and no stationary hubcaps", async () => {
+  for (const [id, samples] of [
+    ["sarge", [[1.07, -1.15], [1.08, 1.3]]],
+    ["larry-rv", [[0.87, -1.345], [1.09, 2.14]]],
+    ["guido", [[0.083, -0.57], [0.083, 0.21]]],
+  ]) {
+    const { side } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      for (const [y, z] of samples) {
+        const hit = side(sign, y, z);
+        expect(hit.object.name).toBe("WheelWells");
+        expect(hit.point.x * sign).toBeGreaterThan(0);
+      }
+      if (id === "guido") {
+        for (const [y, z] of [[0.35, 0.18], [0.315, -0.53]]) {
+          expect(side(sign, y, z).point.x * sign).toBeGreaterThan(0.08);
+        }
+      }
+    }
+  }
+});
+
+test("the outer panes write depth and the new lamp lenses are clear of the body", async () => {
+  for (const [id, y, z, lamps] of [
+    ["doc-hudson", 1.2, 0.4, [[-0.662, 0.83], [0.67, 0.829]]],
+    ["fillmore", 1.58, 0.07, [[-0.645, 0.815], [0.643, 0.814], [-0.717, 1.106], [0.715, 1.105]]],
+    ["larry-rv", 2.2, -1.2, []],
+    ["leak-less-52", 1.32, -0.21, []],
+  ]) {
+    const { side, front } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      const pane = side(sign, y, z).object;
+      if (lamps.length) expect(pane.name).toBe("SideGlass");
+      expect(pane.material.depthWrite).toBe(true);
+      expect(pane.material.color.b).toBeGreaterThan(pane.material.color.r);
+    }
+    for (const [x, y] of lamps) expect(front(x, y).name).toBe("Fittings");
+  }
+});
+
+test("the lift wear plates sit on the forks and the camper lights face outward", async () => {
+  const { scene } = await loader.parseAsync(await glb("guido").arrayBuffer(), "");
+  prepareFilm(scene, "guido");
+  const { body } = motor(scene);
+  body.updateMatrixWorld(true);
+  const camper = await garageViews("larry-rv");
+  for (const sign of [-1, 1]) {
+    const ray = new T.Raycaster(new T.Vector3(sign * 0.249, 1, 0.54), new T.Vector3(0, -1, 0));
+    const [plate, fork] = ray.intersectObject(body);
+    expect(plate.object.name).toBe("Fittings");
+    expect(fork.point.y).toBeGreaterThan(plate.point.y - 0.013);
+    expect(camper.front(-0.039 + sign * 0.636, 1.273).name).toBe("Fittings");
+  }
+});
+
+test("the race cars have paired lamp housings, raised shoulders and tapered cabins", async () => {
+  for (const [id, x, y] of [["leak-less-52", 0.75, 0.97], ["cruz-ramirez", 0.69, 0.908]]) {
+    const { front, side } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      expect(front(sign * x, y).name).toBe("Fittings");
+      const door = side(sign, 0.69, 0.13).point.x * sign;
+      const window = side(sign, 1.393, 0.13).point.x * sign;
+      expect(door - window).toBeGreaterThan(0.071);
+    }
+  }
+});
+
+test("the stock car enamel faces out along the rear glass and across the rest of the shell", async () => {
+  const { scene } = await loader.parseAsync(await glb("leak-less-52").arrayBuffer(), "");
+  prepareFilm(scene, "leak-less-52");
+  const { index, attributes: { position, normal } } = motor(scene).body.getObjectByName("Paint").geometry;
+  const triangle = new T.Triangle(), face = new T.Vector3(), smooth = new T.Vector3(), vertex = new T.Vector3();
+  let reversed = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    triangle.setFromAttributeAndIndices(position, ...corners).getNormal(face);
+    smooth.setScalar(0);
+    for (const j of corners) smooth.add(vertex.fromBufferAttribute(normal, j));
+    if (face.dot(smooth) < 0) reversed++;
+  }
+  expect(reversed).toBe(0);
+});
+
+test("the fastback has rear quarter glass and the van sits square over both wheel tracks", async () => {
+  const classic = await garageViews("doc-hudson");
+  for (const sign of [-1, 1]) {
+    expect(classic.side(sign, 1.2, -0.75).object.name).toBe("SideGlass");
+  }
+  const { scene } = await loader.parseAsync(await glb("fillmore").arrayBuffer(), "");
+  prepareFilm(scene, "fillmore");
+  const { body } = motor(scene);
+  const lights = new T.Box3().setFromObject(body.getObjectByName("Brakelight"), true);
+  expect(Math.abs(lights.getCenter(new T.Vector3()).x)).toBeLessThan(0.01);
+  expect(body.getObjectByName("Livery").geometry.attributes.color.count).toBeGreaterThan(0);
+  expect(body.children.length).toBeLessThan(14);
+});
+
+test("rolled fenders and inset cab windows clear the original side panels on both sides", async () => {
+  for (const [id, samples] of [
+    ["sarge", [[1.75, -0.1], [1.32, 1.4], [1.27, -0.9]]],
+    ["larry-rv", [[1.34, 2.14], [0.96, -1.34]]],
+  ]) {
+    const { side } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      for (const [y, z] of samples) expect(side(sign, y, z).object.name).toBe("Fittings");
+    }
+  }
+});
+
+test("decal filtering follows the painted panels without changing the other cars", async () => {
+  const light = circuitLight();
+  for (const id of ["leak-less-52", "cruz-ramirez", "fillmore", "sarge", "larry-rv", "guido", "shu-todoroki", "tow-mater"]) {
+    const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+    prepareFilm(scene, id);
+    const { body, paint } = motor(scene);
+    body.traverse(light.coat);
+    const decals = body.children.filter((part) => part.material?.defines?.LIVERY !== undefined);
+    expect(decals.length > 0).toBe(!["guido", "shu-todoroki", "tow-mater"].includes(id));
+    expect(paint.defines.ENAMEL !== undefined).toBe(id === "leak-less-52");
+    for (const { material } of decals) {
+      expect(material.map.minFilter).toBe(T.LinearMipmapLinearFilter);
+      expect(material.map.generateMipmaps).toBe(true);
+    }
+  }
+});
+
+test("rounded body panels retain their decals, share buffers and fit the grid budget", async () => {
+  for (const id of [
+    "sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64", "sarge", "larry-rv", "fillmore",
+  ]) {
+    const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
+    prepareFilm(scene, id);
+    const { body, wheels } = motor(scene);
+    const rival = motor(scene).body;
+    let triangles = 0;
+    body.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const { attributes, index } = mesh.geometry;
+      expect(attributes.position.array.every(Number.isFinite)).toBe(true);
+      expect(attributes.normal.array.every(Number.isFinite)).toBe(true);
+      expect(index.array.every((i) => i < attributes.position.count)).toBe(true);
+      if (mesh.material.map?.image.width > 4) expect(attributes.uv.count).toBe(attributes.position.count);
+      triangles += index.count / 3;
+    });
+    expect(triangles).toBeLessThan(32000);
+    if (id === "cruz-ramirez") {
+      const paint = body.getObjectByName("Paint");
+      paint.updateWorldMatrix(true, false);
+      const ray = new T.Raycaster();
+      for (const { position } of wheels) {
+        for (let i = -8; i <= 8; i++) {
+          const angle = i * Math.PI / 18;
+          ray.set(position, new T.Vector3(0, Math.cos(angle), Math.sin(angle)));
+          const gap = ray.intersectObject(paint, false)[0].distance - position.y;
+          expect(Math.abs(gap - 0.042)).toBeLessThan(0.006);
+        }
+      }
+    }
+    for (const name of ["Paint", "Brakelight", "Fittings"]) {
+      if (name === "Fittings" && id === "rpm-64") continue;
+      expect(body.getObjectByName(name).geometry).toBe(rival.getObjectByName(name).geometry);
+    }
+    if (id === "sally") {
+      const paint = body.getObjectByName("Paint").geometry;
+      expect(paint.boundingBox.max.x).toBeGreaterThan(0.82);
+    }
+  }
 });
 
 test("painted cars light only the lamps their own skin carries", async () => {

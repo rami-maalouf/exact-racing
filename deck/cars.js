@@ -112,8 +112,9 @@ function createCar(id, index, source, plate, lighting) {
     id !== "touring",
   );
   // the driver's own team has the colour of the car in the garage.
-  // film liveries are baked into the paint texture; white keeps them true.
-  const wear = (team) => rig.paint.color.setHex(licensed ? 0xffffff : teams[team - 1]?.paint ?? finishes[id]);
+  // white preserves the baked liveries. solid paint has its own finish.
+  const finish = rig.body.userData.finish ?? 0xffffff;
+  const wear = (team) => rig.paint.color.setHex(licensed ? finish : teams[team - 1]?.paint ?? finishes[id]);
   wear(0);
   const brakes = brakeLights(source, rig);
   const offset = formula ? -0.196 : 0;

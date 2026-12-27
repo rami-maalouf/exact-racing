@@ -4,7 +4,7 @@ Generalises mcqueen.py for the mixed sources in cars-characters/
 (Sketchfab glTF zips, 3D Warehouse glbs, one rigged blend). Run:
 
   blender --background --factory-startup --offline-mode --python \
-      tools/motors/cars.py -- <name> [<name> ...]
+      tools/motors/pixar.py -- <name> [<name> ...]
 
 Each entry below carries what a human learns from tools/motors/inspect_cars.py
 and tools/motors/render_cars.py: the nose/up fix (rotations to bring the
@@ -24,7 +24,7 @@ from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SRC = HERE / "cars" / "cars-characters"
+SRC = Path(os.environ.get("CARS_SOURCE", HERE / "cars" / "cars-characters"))
 sys.path.insert(0, str(HERE))
 
 from lenses import add_lenses
@@ -298,7 +298,7 @@ def build(name, cfg):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     path = SRC / cfg["src"]
     if cfg["kind"] == "blend":
-        bpy.ops.wm.open_mainfile(filepath=str(path))
+        bpy.ops.wm.open_mainfile(filepath=str(path), use_scripts=False)
         # its materials keep a second output for another renderer, which the
         # exporter writes as plain white. the principled one has the colour.
         for mat in bpy.data.materials:
@@ -310,6 +310,17 @@ def build(name, cfg):
                 mat.node_tree.nodes.remove(out)
             out = mat.node_tree.nodes.new("ShaderNodeOutputMaterial")
             mat.node_tree.links.new(shader.outputs[0], out.inputs["Surface"])
+            # blender 2.74 packed these images in legacy texture slots.
+            # the upgraded shader still has the uv coordinates but no map.
+            if mat.name == "mater eyes":
+                texture = mat.node_tree.nodes.new("ShaderNodeTexImage")
+                texture.image = bpy.data.images["mater eyes.tif"]
+                # keep the small decal sharp up to a 4k garage view.
+                texture.image.scale(300, 123)
+                texture.extension = "EXTEND"
+                mat.node_tree.links.new(texture.outputs["Color"], shader.inputs["Base Color"])
+                mat.node_tree.links.new(texture.outputs["Alpha"], shader.inputs["Alpha"])
+                mat.surface_render_method = "BLENDED"
     elif cfg["kind"] in ("glb", "gltf"):
         bpy.ops.import_scene.gltf(filepath=str(path))
         # 3d warehouse exports every surface as a mirror (ior 1000) and lifts
