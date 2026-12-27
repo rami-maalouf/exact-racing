@@ -4,6 +4,7 @@ import { coachGlass, coachLamps } from "./coach-lamps.js";
 import { camperTrim, liftTrim } from "./utility-trim.js";
 import { raceSection, raceTrim } from "./race-panels.js";
 import { fitClassic } from "./classic-fit.js";
+import { fitUtility, fieldTrim, coachTrim } from "./utility-fit.js";
 import { fitVan } from "./van-fit.js";
 
 // the older imports were extruded from a side elevation. their doors,
@@ -48,6 +49,25 @@ function refine(geometry, step) {
   return result;
 }
 
+// transform normals with the local slope so reflections continue over
+// the old triangle edges. the same bend applies to glass and brake masks.
+function bendPanel(geometry, bend, offset = 0) {
+  const p = new T.Vector3(), n = new T.Vector3(), matrix = new T.Matrix3();
+  const dx = new T.Vector3(), dy = new T.Vector3(), dz = new T.Vector3();
+  const { position, normal } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i) + offset, y = position.getY(i), z = position.getZ(i);
+    bend(p, x, y, z);
+    bend(dx, x + 0.001, y, z).sub(p);
+    bend(dy, x, y + 0.001, z).sub(p);
+    bend(dz, x, y, z + 0.001).sub(p);
+    matrix.set(dx.x, dy.x, dz.x, dx.y, dy.y, dz.y, dx.z, dy.z, dz.z).invert().transpose();
+    n.fromBufferAttribute(normal, i).applyNormalMatrix(matrix);
+    position.setXYZ(i, p.x - offset, p.y, p.z);
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+}
+
 // width of the original sheet, half length, belt line, roof, shoulder
 // width gain, and how far the corners of each bumper sweep back.
 const sections = {
@@ -83,10 +103,6 @@ function contour(body, id, [half, length, belt, roof, flare, sweep] = []) {
     );
     return p;
   }
-  // transform normals with the local slope so reflections continue over
-  // the old triangle edges. the same bend applies to glass and brake masks.
-  const p = new T.Vector3(), n = new T.Vector3(), matrix = new T.Matrix3();
-  const dx = new T.Vector3(), dy = new T.Vector3(), dz = new T.Vector3();
   for (const mesh of body.children) {
     if (!mesh.isMesh) continue;
     // only the badge and windscreen survive the classic's panel rebuild.
@@ -98,18 +114,7 @@ function contour(body, id, [half, length, belt, roof, flare, sweep] = []) {
     const fenders = sport && mesh.name === "Paint";
     const step = fenders ? 0.119 : sport ? 0.25 : 0.235;
     const geometry = refine(mesh.geometry, step);
-    const { position, normal } = geometry.attributes;
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-      bend(p, x, y, z);
-      bend(dx, x + 0.001, y, z).sub(p);
-      bend(dy, x, y + 0.001, z).sub(p);
-      bend(dz, x, y, z + 0.001).sub(p);
-      matrix.set(dx.x, dy.x, dz.x, dx.y, dy.y, dz.y, dx.z, dy.z, dz.z).invert().transpose();
-      n.fromBufferAttribute(normal, i).applyNormalMatrix(matrix);
-      position.setXYZ(i, p.x, p.y, p.z);
-      normal.setXYZ(i, n.x, n.y, n.z);
-    }
+    bendPanel(geometry, bend);
     if (fenders) relaxArch(geometry);
     geometry.computeBoundingBox();
     mesh.geometry = geometry;
@@ -124,11 +129,18 @@ export function fitPanels(body, id) {
     paint.clearcoat = 0;
     paint.userData.oxidized = true;
   }
-  if (id === "sarge") fittings(body, utilityTrim);
+  if (id === "sarge") fittings(body, (add) => {
+    utilityTrim(add);
+    fieldTrim(add);
+  });
   if (id === "larry-rv") {
     body.getObjectByName("Geom3D018").material.color.setHex(0x3a414a);
-    fittings(body, camperTrim);
+    fittings(body, (add) => {
+      camperTrim(add);
+      coachTrim(add);
+    });
   }
+  if (id === "sarge" || id === "larry-rv") fitUtility(body, id, refine, bendPanel);
   if (id === "shu-todoroki") {
     // the two textured quads sit behind the opaque outer windshield.
     const driver = body.getObjectByName("Driver");

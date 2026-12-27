@@ -457,8 +457,22 @@ test("the fastback has rear quarter glass and the van sits square over both whee
   expect(body.children.length).toBeLessThan(14);
 });
 
+test("rolled fenders and inset cab windows clear the original side panels on both sides", async () => {
+  for (const [id, samples] of [
+    ["sarge", [[1.75, -0.1], [1.32, 1.4], [1.27, -0.9]]],
+    ["larry-rv", [[1.34, 2.14], [0.96, -1.34]]],
+  ]) {
+    const { side } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      for (const [y, z] of samples) expect(side(sign, y, z).object.name).toBe("Fittings");
+    }
+  }
+});
+
 test("rounded body panels retain their decals, share buffers and fit the grid budget", async () => {
-  for (const id of ["sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64"]) {
+  for (const id of [
+    "sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64", "sarge", "larry-rv", "fillmore",
+  ]) {
     const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");
     prepareFilm(scene, id);
     const { body, wheels } = motor(scene);
@@ -469,6 +483,7 @@ test("rounded body panels retain their decals, share buffers and fit the grid bu
       const { attributes, index } = mesh.geometry;
       expect(attributes.position.array.every(Number.isFinite)).toBe(true);
       expect(attributes.normal.array.every(Number.isFinite)).toBe(true);
+      expect(index.array.every((i) => i < attributes.position.count)).toBe(true);
       if (mesh.material.map?.image.width > 4) expect(attributes.uv.count).toBe(attributes.position.count);
       triangles += index.count / 3;
     });
@@ -486,13 +501,13 @@ test("rounded body panels retain their decals, share buffers and fit the grid bu
         }
       }
     }
-    for (const name of ["Paint", "Brakelight"]) {
+    for (const name of ["Paint", "Brakelight", "Fittings"]) {
+      if (name === "Fittings" && id === "rpm-64") continue;
       expect(body.getObjectByName(name).geometry).toBe(rival.getObjectByName(name).geometry);
     }
     if (id === "sally") {
       const paint = body.getObjectByName("Paint").geometry;
       expect(paint.boundingBox.max.x).toBeGreaterThan(0.82);
-      expect(body.getObjectByName("Fittings").geometry).toBe(rival.getObjectByName("Fittings").geometry);
     }
   }
 });
