@@ -431,6 +431,18 @@ test("the lift wear plates sit on the forks and the camper lights face outward",
   }
 });
 
+test("the race cars have paired lamp housings, raised shoulders and tapered cabins", async () => {
+  for (const [id, x, y] of [["leak-less-52", 0.75, 0.885], ["cruz-ramirez", 0.69, 0.908]]) {
+    const { front, side } = await garageViews(id);
+    for (const sign of [-1, 1]) {
+      expect(front(sign * x, y).name).toBe("Fittings");
+      const door = side(sign, 0.69, 0.13).point.x * sign;
+      const window = side(sign, 1.393, 0.13).point.x * sign;
+      expect(door - window).toBeGreaterThan(0.071);
+    }
+  }
+});
+
 test("rounded body panels retain their decals, share buffers and fit the grid budget", async () => {
   for (const id of ["sally", "doc-hudson", "cruz-ramirez", "leak-less-52", "rpm-64"]) {
     const { scene } = await loader.parseAsync(await glb(id).arrayBuffer(), "");

@@ -2,6 +2,7 @@ import * as T from "./three.js";
 import { fitArch, relaxArch } from "./arch-fit.js";
 import { coachGlass, coachLamps } from "./coach-lamps.js";
 import { camperTrim, liftTrim } from "./utility-trim.js";
+import { raceSection, raceTrim } from "./race-panels.js";
 
 // the older imports were extruded from a side elevation. their doors,
 // windows and even the roof can span a whole car in two triangles. split
@@ -51,15 +52,19 @@ const sections = {
   sally: [0.634, 2.215, 1.07, 1.64, 0.202, 0.255],
   "doc-hudson": [0.74, 2.57, 1.04, 1.52, 0.09, 0.22],
   "rpm-64": [0.845, 2.55, 1.17, 1.70, 0.065, 0.19],
-  "leak-less-52": [0.99, 2.55, 1.19, 1.69, 0.03, 0.21],
-  "cruz-ramirez": [0.918, 2.245, 1.17, 1.68, 0.04, 0.135],
 };
 
-function contour(body, id, [half, length, belt, roof, flare, sweep]) {
+function contour(body, id, [half, length, belt, roof, flare, sweep] = []) {
   const { smoothstep } = T.MathUtils;
   const { axles } = body.userData;
   const coupe = id === "sally";
+  const stock = id === "leak-less-52", sport = id === "cruz-ramirez";
   function bend(p, x, y, z) {
+    if (stock || sport) {
+      p.set(x, y, z);
+      if (sport) fitArch(p, y, z, body.userData);
+      return raceSection(p, p.x, p.y, p.z, stock, axles);
+    }
     const side = Math.min(1.1, Math.abs(x) / half);
     const end = smoothstep(Math.abs(z), length * 0.66, length);
     const high = smoothstep(y, belt - 0.13, roof);
@@ -74,7 +79,6 @@ function contour(body, id, [half, length, belt, roof, flare, sweep]) {
       y - (coupe ? 0.11 * smoothstep(y, 0.4, 1.65) : high * 0.055) - 0.055 * side ** 4 * (crown + high) + shoulder,
       z - Math.sign(z) * end * sweep * side ** 4,
     );
-    if (id === "cruz-ramirez") fitArch(p, y, z, body.userData);
     return p;
   }
   // transform normals with the local slope so reflections continue over
@@ -83,8 +87,13 @@ function contour(body, id, [half, length, belt, roof, flare, sweep]) {
   const dx = new T.Vector3(), dy = new T.Vector3(), dz = new T.Vector3();
   for (const mesh of body.children) {
     if (!mesh.isMesh) continue;
-    const fenders = id === "cruz-ramirez" && mesh.name === "Paint";
-    const geometry = refine(mesh.geometry, fenders ? 0.115 : 0.235);
+    if (sport && ["Object_11", "Object_13", "Object_15", "Object_17", "Object_19"].includes(mesh.name)) {
+      mesh.position.y -= 0.062;
+      continue;
+    }
+    const fenders = sport && mesh.name === "Paint";
+    const step = fenders ? 0.119 : sport ? 0.25 : 0.235;
+    const geometry = refine(mesh.geometry, step);
     const { position, normal } = geometry.attributes;
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
@@ -101,10 +110,11 @@ function contour(body, id, [half, length, belt, roof, flare, sweep]) {
     geometry.computeBoundingBox();
     mesh.geometry = geometry;
   }
+  if (stock || sport) raceTrim(body, stock, fittings, bend);
 }
 
 export function fitPanels(body, id) {
-  if (sections[id]) contour(body, id, sections[id]);
+  if (sections[id] || id === "leak-less-52" || id === "cruz-ramirez") contour(body, id, sections[id]);
   if (id === "tow-mater") {
     const paint = body.getObjectByName("Paint").material;
     paint.clearcoat = 0;
@@ -206,6 +216,7 @@ function fittings(body, build) {
   const part = new T.Mesh(T.mergeGeometries(pieces), trim);
   part.name = "Fittings";
   body.add(part);
+  return part;
 }
 
 const oval = (w, h, d) => new T.SphereGeometry(1, 16, 8).scale(w, h, d);
