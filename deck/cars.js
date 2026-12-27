@@ -1,4 +1,6 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
+import { prepareFilm } from "./film.js";
 import { standing } from "./car-light.js";
 import { vehicleShadow } from "./shadows.js";
 import { carLoader, dress, motor, restful } from "./vector.js";
@@ -13,7 +15,7 @@ function badge() {
   const canvas = document.createElement("canvas");
   canvas.width = 384;
   canvas.height = 144;
-  const ctx = canvas.getContext("2d");
+  const ctx = brush(canvas);
   ctx.fillStyle = "#101217";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.font = "italic 900 102px Arial";
@@ -39,7 +41,8 @@ export function garage(lighting) {
     if (!pending.has(asset)) {
       const task = (async () => {
         const { scene } = await loader.loadAsync(new URL(asset + ".glb", import.meta.url).href);
-        await dress(scene, lamps[id]?.lens, turn);
+        if (film.has(id)) prepareFilm(scene, id);
+        else await dress(scene, lamps[id]?.lens, turn);
         sources.set(asset, scene);
       })();
       pending.set(asset, task);
@@ -52,6 +55,13 @@ export function garage(lighting) {
 }
 
 const finishes = { gt3: 0x343b48, touring: 0xabb6bb, m3: 0x116255, g63: 0xe4e8eb, vector: 0xd8240e, formula: 0xd8240e };
+// licensed fan models whose liveries are baked into the paint textures:
+// no EXACT plate, and white paint so the finish stays true to the film.
+export const film = new Set([
+  "mcqueen", "jackson-storm", "cruz-ramirez", "snot-rod", "dj",
+  "shu-todoroki", "bobby-swift", "tow-mater", "doc-hudson", "sally",
+  "sarge", "fillmore", "guido", "larry-rv", "leak-less-52", "rpm-64",
+]);
 // the lamps on the left of each car, in metres: the middle and the size of the glass in front, the middle and the
 // radius of the lenses in it, and the corners of the lines of light at the back, seen from behind.
 const lamps = {
@@ -86,18 +96,24 @@ const cambers = {
   g63: [0, 0],
   vector: [0.044, 0.035],
   formula: [0.056, 0.031],
+  "tow-mater": [0, 0],
+  sarge: [0, 0],
+  fillmore: [0, 0],
+  guido: [0, 0],
+  "larry-rv": [0, 0],
 };
 function createCar(id, index, source, plate, lighting) {
-  const formula = id === "formula";
+  const formula = id === "formula", licensed = film.has(id);
   const root = restful(new T.Group());
   const rig = motor(
     source,
-    formula ? null : plate.clone(),
+    formula || licensed ? null : plate.clone(),
     formula || id === "vector" ? colours(index) : null,
     id !== "touring",
   );
   // the driver's own team has the colour of the car in the garage.
-  const wear = (team) => rig.paint.color.setHex(teams[team - 1]?.paint ?? finishes[id]);
+  // film liveries are baked into the paint texture; white keeps them true.
+  const wear = (team) => rig.paint.color.setHex(licensed ? 0xffffff : teams[team - 1]?.paint ?? finishes[id]);
   wear(0);
   const brakes = brakeLights(source, rig);
   const offset = formula ? -0.196 : 0;
@@ -109,15 +125,19 @@ function createCar(id, index, source, plate, lighting) {
     halfTrack: Math.abs(rear.x),
     width: rig.body.userData.widths[0] / 2,
   };
-  const hull = new T.Vector3(contact.width - 0.1, 2 * rig.radius + 0.06, 2.15);
+  const hull = new T.Vector3(licensed ? spec.halfWidth - 0.1 : contact.width - 0.1, 2 * rig.radius + 0.06, spec.halfLength ?? 2.15);
   if (formula) hull.set(0.3, 0.6, 2);
   contact.hull = hull;
   const { uniforms, stand } = standing(rig.body.userData.axles, hull);
   // the cover of the spare wheel is black, too.
-  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { ...lamps[id], plain: id === "g63" }));
+  rig.body.traverse((mesh) => lighting.coat(mesh, uniforms, { ...lamps[id], plain: id === "g63" || licensed }));
   const rims = rig.wheels.map((wheel) => wheel.userData.hub.children.find((mesh) => mesh.material.name === "Rim"));
   const discs = rig.wheels.map((wheel, i) => {
     const heat = { value: 0 };
+    if (licensed) {
+      wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { plain: true }));
+      return heat;
+    }
     const pads = wheel.children.find((mesh) => mesh.material?.name === "Calliper");
     wheel.traverse((mesh) => lighting.coat(mesh, uniforms, { heat, rim: rims[i], first: rims[0], pads, plain: formula }));
     return heat;
@@ -127,7 +147,7 @@ function createCar(id, index, source, plate, lighting) {
   const spin = rig.wheels.map(() => 0);
   const springs = ride(spec, contact);
   const pipes = exhaust(id);
-  const camber = cambers[id];
+  const camber = cambers[id] ?? [0.022, 0.02];
   function update(car, dt, distance, road, track) {
     const relative = road ? car.h - road.h : 0;
     shadow.material.uniforms.roadCurve.value.set(Math.sin(relative), Math.cos(relative), road?.curve ?? 0);
@@ -147,13 +167,14 @@ function createCar(id, index, source, plate, lighting) {
       wheel.rotation.y = z > 0 ? -frontAngle(x, car.wheel ?? 0, spec.axle) : 0;
       // a wheel leans into the corner with the steering, and a little with the body.
       wheel.rotation.z = side * camber[z > 0 ? 0 : 1] - 0.13 * wheel.rotation.y - 0.25 * body.right;
-      wheel.position.y = rig.radius + tyre.hub;
+      const radius = wheel.userData.radius ?? rig.radius;
+      wheel.position.y = radius + tyre.hub;
       // each tread turns at its own speed, so a locked wheel stands still.
       const tread = car["spin" + tyre.name] ?? car.speed;
-      spin[i] = (spin[i] + (tread * dt) / rig.radius) % (2 * Math.PI);
+      spin[i] = (spin[i] + (tread * dt) / radius) % (2 * Math.PI);
       wheel.userData.hub.rotation.x = spin[i];
-      wheel.userData.stand(spin[i], rig.radius - tyre.squash, side * wheel.rotation.z, tread * glance);
-      wheel.userData.whirl((tread * glance) / rig.radius);
+      wheel.userData.stand(spin[i], radius - tyre.squash, side * wheel.rotation.z, tread * glance);
+      wheel.userData.whirl((tread * glance) / radius);
       discs[i].value = car["disc" + tyre.name] ?? 0;
     });
     rig.body.position.y = body.up;
@@ -163,7 +184,7 @@ function createCar(id, index, source, plate, lighting) {
     brakes(car.brake);
   }
   // the driver's view replaces the low-detail seat, windows and driver.
-  const interior = ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
+  const interior = licensed ? [rig.body] : ["Cockpit", "Glass", "Driver"].map((key) => rig.body.getObjectByName(key)).filter(Boolean);
   return { root, update, stand, wear, rig, offset, contact, interior };
 }
 

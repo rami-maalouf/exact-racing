@@ -148,7 +148,7 @@ function marshalPost(ctx, ground, s, boards, slot) {
 // texture across both sides of the circuit and leave the rest of the scene static.
 export function screens(ctx, ground, sites) {
   const { track, block, clear, sign, beam } = ctx;
-  const map = panel(512, 288, () => {});
+  const map = panel(512, 288);
   const screen = new T.MeshBasicMaterial({ map, side: T.DoubleSide });
   const c = map.image.getContext("2d");
   const bounds = new T.Box3();

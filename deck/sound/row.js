@@ -35,5 +35,10 @@ export const tyres = [0, 1, 2, 3].map((i) => index(tyre, car.length + i * tyre.l
 const rest = car.length + 4 * tyre.length;
 export const rivals = [0, 1, 2].map((i) => index(rival, rest + i * rival.length));
 export const size = rest + 3 * rival.length;
-export const models = ["gt3", "touring", "m3", "g63", "vector", "formula"];
+export const models = [
+  "gt3", "touring", "m3", "g63", "vector", "formula",
+  "mcqueen", "jackson-storm", "cruz-ramirez", "snot-rod", "dj", "shu-todoroki",
+  "bobby-swift", "tow-mater", "doc-hudson", "sally", "sarge", "fillmore",
+  "guido", "larry-rv", "leak-less-52", "rpm-64",
+];
 export const views = ["chase", "nose", "cockpit"];

@@ -11,10 +11,11 @@ pub fn steering(wheel: f32) -> f32 {
 }
 
 pub fn grid_car(course: &Circuit, spec: Spec, row: usize, side: f32) -> Car {
-    let s = if course.paths.is_some() {
-        course.start - 3. - 8. * row as f32
-    } else {
+    // on costa aurelia the first row stands on the line itself, and the rows are closer.
+    let s = if course.id == 0 {
         -5. * row as f32
+    } else {
+        course.start - 3. - 8. * row as f32
     };
     let mut car = Car::grid(s, side);
     car.venue = course.id;
@@ -59,11 +60,12 @@ pub fn advance(
     controls: &[Controls],
     spec: Spec,
     elapsed: f32,
+    laps: u32,
     splits: &mut [usize],
     mut cross: impl FnMut(usize, usize, f32),
 ) {
     let course = cars[0].circuit();
-    let finish = course.length() * LAPS as f32;
+    let finish = course.length() * laps as f32;
     let dt = 1. / HZ as f32 / 4.;
     draft(cars, spec, 1. / HZ as f32);
     for substep in 0..4 {
@@ -82,8 +84,13 @@ pub fn advance(
                     + dt * ((at - old) / (car.s - old).max(0.001)).clamp(0., 1.)
             };
             if let Some(index) = splits.get_mut(i) {
-                if *index < (LAPS * SECTORS) as usize {
-                    let end = course.split(*index);
+                if *index < (laps * SECTORS) as usize {
+                    // use exactly the same rounded distance for the final split and the flag.
+                    let end = if *index + 1 == (laps * SECTORS) as usize {
+                        finish
+                    } else {
+                        course.split(*index)
+                    };
                     if car.s >= end && car.s > old {
                         cross(i, *index, crossed(end));
                         *index += 1;

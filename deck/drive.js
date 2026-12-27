@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { forgetPicture } from "./brush.js";
 import { circuitLight } from "./car-light.js";
 import { buildCircuit } from "./circuit.js";
 import { bindShade, daylight, fillLight, moveSky } from "./light.js";
@@ -15,7 +16,7 @@ import { tyreTraces } from "./traces.js";
 import { circuit, position, surveyed } from "./track.js";
 import { bring } from "./files.js";
 import { most, teamOf } from "./lineup.js";
-import { framing, reach } from "./framing.js";
+import { framing, reach, room } from "./framing.js";
 import { warmup } from "./warmup.js";
 
 const clamp = T.MathUtils.clamp;
@@ -85,7 +86,7 @@ function racingLine(scene, camera) {
     mesh.count = 0;
     for (let i = 0; i < guide.length - 1; i++) {
       const [s, side, , effort] = guide[i];
-      if (s < player.s + 4 || s > track.length * 2) continue;
+      if (s < player.s + 4 || s > track.length * (state.laps ?? 2)) continue;
       const [nextS, nextOffset] = guide[i + 1];
       const p = position(track, s, side),
         next = position(track, nextS, nextOffset);
@@ -166,15 +167,6 @@ async function unpack(name) {
   return new ImageData(1, 1);
 }
 
-// the graphics chip has its own copy of a picture after the first draw. only the size stays here.
-function forgetPicture({ source }) {
-  const { data } = source,
-    { width, height } = data;
-  if (data.close) data.close();
-  else if (data.getContext) data.width = data.height = 0;
-  source.data = { width, height };
-}
-
 export function trackTextures() {
   // file textures stay as long as a circuit needs them. two uses with different repeat settings
   // need a texture object each, and share one picture.
@@ -250,7 +242,7 @@ function parking(track) {
   return { s, offset, angle };
 }
 
-export function createView(canvas, settings) {
+export function createView(canvas, garagePage) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: false,
@@ -295,13 +287,20 @@ export function createView(canvas, settings) {
     previewTime = 0;
 
   // to ask for the size in each picture would cost a layout each time.
-  let panelEdge = 0,
+  let free,
     stale = true;
   const measure = () => (stale = true);
   window.addEventListener("resize", measure);
   new ResizeObserver(measure).observe(canvas);
+  // a time trial has fewer choices than a race, and the car moves to the middle of the space that they leave.
+  let stand;
+  const choices = new ResizeObserver(() => {
+    free = undefined;
+    lost = true;
+  });
+  for (const part of ["h1", ".settings"]) choices.observe(garagePage.querySelector(part));
   function resize() {
-    panelEdge = 0;
+    free = stand = undefined;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     // with less than half of the samples along each side the picture itself gets smaller.
@@ -398,16 +397,18 @@ export function createView(canvas, settings) {
         });
   }
   // in the garage the camera goes slowly from side to side in front of the car.
-  function lookAtCar(eye, track, distance) {
+  function lookAtCar(eye, track, distance, preview) {
+    const centre = preview?.centre ?? 0.62;
+    distance *= preview?.scale ?? 1;
     const place = parking(track);
     const pos = position(track, place.s, place.offset);
-    const angle = pos.h + place.angle + look.swing * Math.sin(previewTime * 0.19);
+    const angle = pos.h + place.angle - (preview ? 0.24 : 0) + look.swing * Math.sin(previewTime * 0.19);
     eye.position.set(
       pos.x + Math.sin(angle) * distance,
-      pos.y + distance * slope(pos, angle)[0] + 1.02 + 0.17 * Math.sin(previewTime * 0.25),
+      pos.y + distance * slope(pos, angle)[0] + centre + (preview ? 0.115 * distance : 0.4) + 0.17 * Math.sin(previewTime * 0.25),
       pos.z - Math.cos(angle) * distance,
     );
-    eye.lookAt(pos.x, pos.y + 0.62, pos.z);
+    eye.lookAt(pos.x, pos.y + centre, pos.z);
     return { ...place, pos };
   }
   // tells what the garage can show, in the widest window and from all places of its camera.
@@ -556,15 +557,21 @@ export function createView(canvas, settings) {
       if (!options.previewAngle) previewTime += dt;
       const m = cars[0];
       m.wear(0);
-      if (!panelEdge || lastPhase !== "menu") panelEdge = settings.getBoundingClientRect().right;
-      const { distance, span, x, y } = framing(width, height, panelEdge);
-      const { pos, s, offset } = lookAtCar(camera, track, distance);
+      if (lastPhase !== "menu") free = stand = undefined;
+      free ??= room(garagePage);
+      const { distance, span, x, y } = framing(width, height, free);
+      stand = stand === undefined || !dt ? y : y + (stand - y) * Math.exp(-dt * 9);
+      const preview = m.rig.body.userData.preview;
+      // on short portrait screens leave a gap between the roof, title and buttons.
+      const space = Math.max(1, free.bottom - free.top - 16);
+      const fit = preview && width < height * 0.96 ? clamp(0.32 * width / space, 1, 1.5) : 1;
+      const { pos, s, offset } = lookAtCar(camera, track, distance * fit, preview);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
       m.stand(pos, s, offset);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
-      camera.setViewOffset(width, height, -x, -y, width, height);
+      camera.setViewOffset(width, height, -x, -stand, width, height);
       chase.reset();
     } else {
       if (state.phase === "grid" || back || state.rewinding) chase.reset();

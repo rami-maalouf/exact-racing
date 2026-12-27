@@ -2,6 +2,7 @@ import { guardrails } from "./armco.js";
 import { asphalt } from "./circuits/road.js";
 import { Patches } from "./patches.js";
 import * as T from "./three.js";
+import { brush, forgetPicture } from "./brush.js";
 import { coast, groundShade, loadCoast, trunks } from "./coast.js";
 import { board, light, sun } from "./light.js";
 import { wind } from "./wind.js";
@@ -16,7 +17,7 @@ function banner(label, background, text, ratio, wide = 1024) {
   const canvas = document.createElement("canvas");
   canvas.width = wide;
   canvas.height = Math.round(wide / ratio);
-  const c = canvas.getContext("2d");
+  const c = brush(canvas);
   c.fillStyle = background;
   c.fillRect(0, 0, canvas.width, canvas.height);
   c.fillStyle = text;
@@ -27,6 +28,7 @@ function banner(label, background, text, ratio, wide = 1024) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
+  map.onUpdate = forgetPicture;
   return board({ map });
 }
 
@@ -86,7 +88,7 @@ export async function buildCircuit(scene, track, texture, turn = async () => {})
   // one static projection shades the track, verges and infield at every distance.
   const shade = document.createElement("canvas");
   shade.width = shade.height = 2048;
-  const ink = shade.getContext("2d");
+  const ink = brush(shade);
   // red is the share of the sun. green and blue belong to the ground, so a
   // shadow only takes red, and two shadows in one place are not darker than one.
   ink.drawImage(groundShade(), 0, 0, 2048, 2048);
@@ -224,7 +226,7 @@ export function startLights() {
   const panel = document.createElement("canvas");
   panel.width = 500;
   panel.height = 100;
-  const c = panel.getContext("2d");
+  const c = brush(panel);
   const map = new T.CanvasTexture(panel);
   map.colorSpace = T.SRGBColorSpace;
   let last;

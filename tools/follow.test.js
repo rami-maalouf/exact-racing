@@ -15,31 +15,67 @@ const spa = await surveyed("spa"), axles = { front: 1.24, rear: 1.217, halfTrack
 
 // a car on rails with one camera on it. each is called with the place of the camera in
 // the frame of the car: metres to the right, up and ahead, then its lean to the left.
-function drive({ view, from, seconds, speed = 60, offset = 0, hz = 60, change, each }) {
+function drive({ view, from, seconds, speed = 60, offset = 0, hz = 60, track = spa, model = "gt3", change, each }) {
   const camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 3000), eye = follower(camera);
-  const springs = ride(vehicle("gt3"), axles), root = new T.Object3D(), body = new T.Object3D();
+  const springs = ride(vehicle(model), axles), root = new T.Object3D(), body = new T.Object3D();
   root.add(body);
   const c = { s: from, offset, speed, lateral: 0, yaw: 0, ax: 0, ay: 0, impact: 0, ride: springs };
-  const state = { cars: [c], model: "gt3", formula: false }, options = { camera: view, pan: 0, tilt: 0 };
+  const state = { cars: [c], model, formula: model === "formula" }, options = { camera: view, pan: 0, tilt: 0 };
   for (let i = 0; i <= Math.round(seconds * hz); i++) {
     const time = i / hz;
-    const road = roadContact(spa, c.s, c.offset);
+    const road = roadContact(track, c.s, c.offset);
     c.h = road.h;
     change?.(c, time);
-    springs.step(c, spa, 1 / hz, road);
+    springs.step(c, track, 1 / hz, road);
     const [pitch, bank] = slope(road, c.h);
     root.position.set(road.x, road.y, road.z);
     root.rotation.set(-Math.atan(pitch), Math.PI - c.h, -Math.atan(bank), "YXZ");
     body.position.y = springs.body.up;
     body.rotation.set(-springs.body.nose, 0, -springs.body.right);
     root.updateMatrixWorld(true);
-    eye.follow({ root, rig: { body } }, state, options, 1 / hz, time * 1000, spa, { width: 1280, height: 720 });
+    eye.follow({ root, rig: { body } }, state, options, 1 / hz, time * 1000, track, { width: 1280, height: 720 });
     const at = root.worldToLocal(camera.position.clone());
     const turn = new T.Euler().setFromQuaternion(root.quaternion.clone().invert().multiply(camera.quaternion), "YXZ");
-    each(time, [-at.x, at.y, at.z, turn.z], body);
+    each(time, [-at.x, at.y, at.z, turn.z], body, camera);
     c.s += speed / hz / (1 - offset * road.bend);
   }
 }
+
+test("short dips on the vegas straight keep both the rear wing and the horizon steady", async () => {
+  const track = await surveyed("vegas");
+  for (const hz of [30, 60, 144]) {
+    const wing = [], horizon = [];
+    drive({
+      view: "chase", track, model: "formula", from: 8, speed: 64, seconds: 3, hz,
+      each(time, place, body, camera) {
+        if (time < 1) return;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        wing.push(body.parent.localToWorld(new T.Vector3(0, 0.9, -2)).project(camera).y);
+        horizon.push(camera.getWorldDirection(new T.Vector3()).y);
+      },
+    });
+    const range = (samples) => Math.max(...samples) - Math.min(...samples);
+    expect(range(wing) * 540).toBeLessThan(12);
+    expect(range(horizon)).toBeLessThan(0.015);
+  }
+});
+
+test("the chase camera still follows the long climb to turn one in austin", async () => {
+  const track = await surveyed("austin");
+  let initial;
+  drive({
+    view: "chase", track, from: 415, speed: 50, seconds: 3,
+    each(time, place, body, camera) {
+      const grade = track.at(415 + 50 * time).grade;
+      const forward = camera.getWorldDirection(new T.Vector3());
+      // the angle below the road should stay nearly constant as the slope doubles.
+      const pitch = Math.asin(forward.y) - Math.asin(grade);
+      initial ??= pitch;
+      expect(Math.abs(pitch - initial)).toBeLessThan(0.01);
+    },
+  });
+});
 
 test("with reduced motion the camera does not move against the road, whatever the car does", () => {
   calm = true;

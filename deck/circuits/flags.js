@@ -167,7 +167,7 @@ export function flags(ctx) {
     const dt = Math.min(0.1, Math.max(0, wind.flutter.value - clock));
     clock = wind.flutter.value;
     advisories(track, state, news, sites);
-    const home = state.cars.some((car) => car.finish > 0 || car.s > 2 * track.length - 420);
+    const home = state.cars.some((car) => car.finish > 0 || car.s > (state.laps ?? 2) * track.length - 420);
     posts.forEach(({ s, marshal }, i) => {
       const word = s === undefined ? home && finish : news[i];
       if (word) marshal.x = word;

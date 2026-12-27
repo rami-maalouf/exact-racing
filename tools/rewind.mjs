@@ -46,6 +46,19 @@ async function open(name, options, before) {
   return { page, read, when, shot, click, trouble, back, errors };
 }
 
+// the note covers nothing else that the driver reads or touches.
+async function apart(page, width, height) {
+  const note = await page.locator("#rescue").boundingBox();
+  assert.ok(note, "the note left too early");
+  assert.ok(note.x >= 0 && note.x + note.width <= width, "the note leaves the screen of " + width);
+  const others = ["#minimap", "#dash", "#target", ".touch", ".buttons", "#position", "#order", "#near", "#gap", "#clock", "#split", "#direction"];
+  for (const other of others) {
+    const box = await page.locator("#hud " + other).boundingBox();
+    const free = !box || !box.width || !box.height || note.x + note.width <= box.x || box.x + box.width <= note.x || note.y + note.height <= box.y || box.y + box.height <= note.y;
+    assert.ok(free, `the note covers ${other} at ${width} by ${height}`);
+  }
+}
+
 async function keyboard(name) {
   const { page, read, when, shot, click, trouble, back, errors } = await open(name, { viewport: { width: 1440, height: 900 } }, (page) =>
     name === "webgl" && page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined })));
@@ -56,6 +69,7 @@ async function keyboard(name) {
   await page.keyboard.down("w");
   const crash = await trouble();
   await shot("note");
+  await apart(page, 1440, 900);
   assert.match(await page.innerText("#rescue"), /^(Off the track|Spun around|Crash)\s+R\s*Rewind\s+Shift R\s*Restart$/);
   await page.keyboard.press("r");
   const place = await back(crash);
@@ -113,7 +127,7 @@ async function controller() {
 
 async function touch() {
   const { page, shot, click, trouble, back, errors } = await open("touch", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await click("trial");
+  await click("race");
   await click("launch");
   await page.waitForSelector("#target");
   const input = await page.context().newCDPSession(page);
@@ -136,14 +150,7 @@ async function touch() {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(150);
     await shot(width + "x" + height);
-    const note = await page.locator("#rescue").boundingBox();
-    assert.ok(note, "the note left too early");
-    assert.ok(note.x >= 0 && note.x + note.width <= width, "the note leaves the screen of " + width);
-    for (const other of ["#minimap", "#dash", "#target", ".touch", ".buttons", "#position", ".timing", "#direction"]) {
-      const box = await page.locator(other).boundingBox();
-      const apart = !box || note.x + note.width <= box.x || box.x + box.width <= note.x || note.y + note.height <= box.y || box.y + box.height <= note.y;
-      assert.ok(apart, `the note covers ${other} at ${width} by ${height}`);
-    }
+    await apart(page, width, height);
   }
   return errors;
 }

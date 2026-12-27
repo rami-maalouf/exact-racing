@@ -6,7 +6,7 @@ On the Mac with the Exact drive, source `/Volumes/Exact/env.sh` instead. It sele
 
 ## Change a circuit
 
-[Track stations](../tools/courses.js) are worked out from the surveys, and scenery and physics share them. After changing Grand Prix geometry, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to write the [road files](../logic/roads) and the [cards](../deck/cards.js), which are all that the page knows about a circuit that nobody has chosen yet. The simulation and the picture read the road of the chosen circuit from the same file, so a visitor loads only the road that they drive. After a circuit has got another module or picture, run `bun tools/needs.mjs` while the game runs, so that the page asks for [all files of a chosen circuit](../deck/needs.js) at once. Costa Aurelia is built in. [Three.js](../deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. [One last pass](../deck/picture.js) adds up the frames, spreads bright light and turns linear light into display colours. The world is drawn with fewer samples when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
+[Track stations](../tools/courses.js) are worked out from the surveys, and scenery and physics share them. After changing the geometry of a circuit, run `uv run tools/apex.py` to renew the paths. After any geometry or path change, run `bun tools/track.mjs` to write the [road files](../logic/roads) and the [cards](../deck/cards.js), which are all that the page knows about a circuit that nobody has chosen yet. The simulation and the picture read the road of the chosen circuit from the same file, so a visitor loads only the road that they drive. After a circuit has got another module or picture, run `bun tools/needs.mjs` while the game runs, so that the page asks for [all files of a chosen circuit](../deck/needs.js) at once. Costa Aurelia is built in. [Three.js](../deck/drive.js) draws the circuit, vehicles, cameras and braking panels from the published Exact frame. [One last pass](../deck/picture.js) adds up the frames, spreads bright light and turns linear light into display colours. The world is drawn with fewer samples when frame intervals stay high. The native SDK hosts do not include this web presentation layer.
 
 ## Commands
 
@@ -36,10 +36,11 @@ On the Mac with the Exact drive, source `/Volumes/Exact/env.sh` instead. It sele
 | `bun run test:pad` | Two simulated gamepad races with partial trigger inputs and the guide hidden |
 | `bun run test:controls` | Simulate PlayStation, Xbox, gestures and motion permissions in the local game. Append the paired Worker URL to test that build |
 | `DUEL=1 bun run test:phone` | Pair two browser pages through the local racing Worker, exercise manual approval and QR, and race a guest on a simulated Xbox controller. Use `BROWSER=webkit` or `BROWSER=firefox` for the phone browser |
-| `bun run test:rivals` | After `bun run test`, measure the four levels of the [rivals](rivals.md) with all cars on all circuits, alone and in races |
+| `bun run test:rivals` | After `bun run test`, measure the four levels of the [rivals](rivals.md) with the six racing cars on all circuits, alone and in races |
 | `RIVALS=rookie PACED=1 bun tools/driver.mjs` | On the running game, drive whole races against one level of rivals, then go on to the level that the finish screen offers |
 | `bun run test:limit` | Four time trials at a 97% speed target on keyboard and simulated gamepad. No contact and each car's centre must stay on asphalt |
-| `bun run test:traffic` | After `bun run test`, run 3,072 two-lap races in the simulation with varied timing of steering and pedal inputs |
+| `bun run test:guide` | After `bun run test`, brake at the first panel of the guide and up to 24 m after it, in [every braking zone](handling.md#where-the-guide-brakes) with all cars |
+| `bun run test:traffic` | After `bun run test`, run 3,072 two-lap races of the six racing cars in the simulation with varied timing of steering and pedal inputs |
 | `bun run test:drive` | With the local game running, check touch, manual inputs, cameras, one demonstration race, four keyboard races and both gamepad races through the results and record screens |
 | `bun tools/telemetry.mjs` | Optional analysis of braking and acceleration from public OpenF1 qualifying data |
 | `uv run tools/corners.py` | After `bun run test`, replay public F1 25 telemetry through the Rust car. The [GT7 check](handling.md#replaying-player-telemetry) uses a separate dataset |
@@ -48,7 +49,13 @@ The browser checks use the SDK's Playwright Chromium installation by default. Se
 
 The [SDK baseline](../pins.json) covers the garage and save checks in [proof.mjs](../proof.mjs) on Linux and web in development and release builds. The proof includes the local Three.js bundle and the racing physics and verifies a rendered frame on web.
 
-The track, cars and HUD use WebGL 2. When a browser cannot start the Exact WebGPU world, [the local driver](../deck/solo.js) runs the same Rust game from [the grid module](../grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
+The track, cars and HUD use WebGL 2, and they cover the picture that Exact draws of its own world with WebGPU. So the game asks for a plain one, and [the page](../deck/unseen.js) lets the engine build a shader only when it draws with it. A new player would wait two seconds for all of them. When a browser cannot start the Exact WebGPU world, [the local driver](../deck/solo.js) runs the same Rust game from [the grid module](../grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
+
+## On a phone
+
+The page reaches under the camera and the round corners of a phone. The scene lies there, and each section keeps what a player reads or presses between the ends of the screen. The engine writes this rule into the page too, but only once it runs, and Safari then finds each finger 62 points beside the place that it touches, on iOS 26 and 27. So [the head of the page](../tools/preload.mjs) says it before anything is laid out. `bun tools/touch.mjs` checks it with the ends of an iPhone's screen.
+
+To see a build on an iPhone or an iPad, run `bun exact.mjs serve target/web-dist --port 8794` and open the address in the Safari of a simulator. An [Expo Simulator](https://docs.expo.dev/eas/simulators/introduction/) reaches the Mac when its session starts with `--egress local --egress-allow localhost:8794`. No simulator of iOS has WebGPU, so races run there from [the local driver](../deck/solo.js), and their speed says nothing about a real phone.
 
 ## Personal development sync
 

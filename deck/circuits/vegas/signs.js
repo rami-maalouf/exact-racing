@@ -1,4 +1,5 @@
 import * as T from "../../three.js";
+import { brush, forgetPicture } from "../../brush.js";
 import { light } from "../../light.js";
 import { local } from "../kit.js";
 
@@ -24,7 +25,7 @@ function atlas() {
   const image = document.createElement("canvas");
   image.width = 4 * cell;
   image.height = 4 * tall;
-  const c = image.getContext("2d");
+  const c = brush(image);
   arts.forEach(([name, low, high, ink, line], i) => {
     const x = (i % 4) * cell,
       y = Math.floor(i / 4) * tall;
@@ -149,6 +150,7 @@ function atlas() {
   const map = new T.CanvasTexture(image);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
+  map.onUpdate = forgetPicture;
   return map;
 }
 

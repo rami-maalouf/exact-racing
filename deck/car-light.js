@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 import { light } from "./light.js";
 import { grit } from "./surface.js";
 import { front, span } from "./whirl.js";
@@ -257,9 +258,11 @@ const skin = `
     normal = normalize(normal + vec3(bow * vec2(over, 1. - over), 0.) * seen);
     diffuseColor.rgb = (diffuseColor.rgb + .012) * (1. + seen * (1.4 * over - .7));
   } else {
-    open = smoothstep(.12, .75, vColor.g);
-    diffuseColor.rgb = .8 * pow(diffuseColor.rgb, vec3(1.2));
-    metalnessFactor *= 1. - smoothstep(.4, .5, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
+    #ifdef USE_COLOR
+      open = smoothstep(.12, .75, vColor.g);
+      diffuseColor.rgb = .8 * pow(diffuseColor.rgb, vec3(1.2));
+      metalnessFactor *= 1. - smoothstep(.4, .5, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
+    #endif
   }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .115, .1), .85 * dust);
   metalnessFactor *= 1. - dust;
@@ -396,7 +399,7 @@ function lettering() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 64;
-  const ctx = canvas.getContext("2d");
+  const ctx = brush(canvas);
   ctx.fillStyle = "#fff";
   ctx.font = "italic 900 50px Arial";
   ctx.letterSpacing = "14px";
@@ -436,7 +439,7 @@ export function circuitLight() {
   function coat({ material, geometry }, place, { heat, rim, first, pads, plain, lens = [[0, 0, 0], [0.001, 0.001, 0.001]], balls = [], lines = [[0, 0, 0, 0.001]] } = {}) {
     if (!material?.isMeshStandardMaterial || installed.has(material)) return;
     installed.add(material);
-    const { name } = material, { x: face, y: lip } = rim?.geometry.boundingBox.max ?? {};
+    const { name } = material, { x: face, y: lip } = rim?.geometry.boundingBox?.max ?? {};
     const carbon = name === "Wing" || name === "Blade", paint = name === "Paint" || carbon;
     const [linesA, linesB] = pieces(lines);
     const cabin = lens[0][0] && (name === "Cockpit" || name === "Driver");
@@ -489,8 +492,9 @@ export function circuitLight() {
       material.clearcoatRoughness = 0.02;
     }
     if (name === "Paint") {
-      material.metalness = 0.6;
-      material.roughness = 0.4;
+      const filmPaint = !geometry.attributes.color;
+      material.metalness = filmPaint ? 0.14 : 0.6;
+      material.roughness = filmPaint ? 0.34 : 0.4;
     }
     material.needsUpdate = true;
   }

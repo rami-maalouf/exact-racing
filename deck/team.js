@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 
 const cache = new Map();
 const numbers = ["07", "21", "36", "12", "05", "09", "14", "17", "24", "28", "33", "39", "42", "46", "51", "58", "63", "72", "85", "96"];
@@ -9,7 +10,7 @@ let bands;
 function markings(size, draw) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = brush(canvas);
   draw(ctx, size);
   const map = new T.CanvasTexture(canvas);
   map.flipY = false;

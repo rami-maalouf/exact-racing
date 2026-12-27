@@ -14,7 +14,7 @@
 }
 #history::backdrop {
   background: #060c17a8;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(9px);
 }
 #history .log {
   width: 100%;
@@ -224,6 +224,11 @@
 #racing .run-actions svg {
   width: 18px;
 }
+/* without results there is little to say, and the window is as small as that. */
+#history:not(.reviewing) .log:has(.log-empty:not([hidden])) {
+  height: auto;
+  min-height: min(420px, 91dvh);
+}
 .log-empty {
   align-self: center;
   margin: auto;
@@ -284,8 +289,8 @@
 .review-head {
   position: absolute;
   top: max(3vh, 12px, env(safe-area-inset-top));
-  left: 3vw;
-  right: 3vw;
+  left: max(3vw, env(safe-area-inset-left));
+  right: max(3vw, env(safe-area-inset-right));
   gap: 9px;
 }
 .review-title {
@@ -499,7 +504,8 @@
 @media (max-height: 560px) and (orientation: landscape) {
   #history .log {
     height: 100dvh;
-    padding: 10px 4vw;
+    padding: 10px max(4vw, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(4vw, env(safe-area-inset-left));
   }
   #history {
     width: 100%;

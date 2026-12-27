@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { patient } from "./patient.mjs";
 import { started } from "./started.mjs";
 
-const url = process.argv[2] ?? "http://127.0.0.1:8794/";
+// the contact and the wall are measured on costa aurelia, and the garage opens at spa.
+const url = new URL("?track=aurelia", process.argv[2] ?? "http://127.0.0.1:8794/").href;
 const browser = await chromium.launch({ channel: "chromium", headless: true });
 
 async function drive(car) {
@@ -40,9 +41,11 @@ async function drive(car) {
     assert.equal(grid.assisted, false);
   };
   try {
-    // the contact is aimed at one car of a small grid.
-    await page.addInitScript(() => localStorage.setItem("exact-racing:setup", '{"drivers":4}'));
     const go = await patient(page);
+    // the driver starts last of four. the third rival is the one ahead in the same lane.
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("exact-racing:setup")) localStorage.setItem("exact-racing:setup", '{"drivers":4}');
+    });
     await page.goto(url);
     await page.waitForSelector("#garage", { timeout: 35000 });
     await started(page);
@@ -57,11 +60,11 @@ async function drive(car) {
       () => {
         const state = JSON.parse(document.querySelector("[data-testid=race-state]").textContent);
         const [driver, , , rival] = state.cars;
-        // the pack squeezes a gt before it draws level, so aim at the corner
-        // of the car ahead as soon as there is an angle to it.
+        // a rival holds its line while a faster car passes in a clear lane. so the gt waits until it is beside the other
+        // car and turns into its side. who turns in earlier drives past behind it.
         const alongside = state.formula
           ? rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5
-          : rival.s - driver.s < 7.2 && rival.offset < driver.offset - 1.2;
+          : rival.s - driver.s < 3 && rival.offset < driver.offset - 1.2;
         if (state.phase !== "racing" || !alongside) return false;
         // the race stands until the key is down.
         window.hold();
@@ -192,7 +195,8 @@ async function drive(car) {
         await page.keyboard.down("w");
         const approach = await wait(5.95);
         assert.equal(await page.isVisible("#target"), visible);
-        assert.ok(approach.guide.some((p) => p[3] > 0.7));
+        // after a standing start the first bend asks this car for less than half of its brake.
+        assert.ok(approach.guide.some((p) => p[3] > 0.3));
         await shot(visible ? "braking" : "no-guide");
         const impact = await page.waitForFunction(
           () => {

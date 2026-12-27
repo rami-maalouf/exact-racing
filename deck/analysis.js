@@ -39,7 +39,7 @@ export function trace(drive, lap, track) {
   const step = track.length / n;
   const origin = lap * track.length;
   // the first lap counts from the green light, like its official time.
-  const began = lap ? drive.timeAt(track.length) : 0;
+  const began = lap ? drive.timeAt(origin) : 0;
   const read = run.detail ? { ...always, ...detailed } : always;
   const columns = { time: new Float32Array(n + 1) };
   for (const key of Object.keys(read)) columns[key] = new Float32Array(n + 1);
@@ -146,7 +146,7 @@ export function compare(a, b, list) {
     const you = measure(a, corner);
     const other = b && measure(b, corner);
     // a first lap leaves the grid from rest, which no corner can win back.
-    const standing = !!b && i === 0 && a.lap !== b.lap;
+    const standing = !!b && i === 0 && (a.lap === 0) !== (b.lap === 0);
     return { corner, you, other, standing, lost: other ? you.time - other.time : 0 };
   });
 }

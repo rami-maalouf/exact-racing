@@ -87,6 +87,7 @@ export function grid(module, road, formula, count, model = vehicleId({ formula }
       phase: finish > 0 ? "finished" : tick < 0 ? "grid" : "racing",
       countdown: Math.max(0, Math.ceil(-tick / hz)),
       time: finish > 0 ? finish : Math.max(0, tick / hz),
+      laps: 2,
       lap: sectors.length >= 3 ? 2 : 1,
       place: 1 + ranking(data).findIndex(row => row.slot === slot),
       last: sectors.length >= 3 ? data[base(slot) + 31] : 0,

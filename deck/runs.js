@@ -37,7 +37,7 @@ function transaction(db, write, perform) {
 // runs from before the four tyre model have no number.
 export const handling = (run) => run.physics ?? 1;
 export const sameEvent = (a, b) =>
-  handling(a) === handling(b) && a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
+  (a.laps ?? 2) === (b.laps ?? 2) && handling(a) === handling(b) && a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
 
 // the last on a grid of twenty has a longer way to the finish than the first, so each place on the grid has its own best
 // time. before there was a choice, every race began on place 4.
@@ -51,7 +51,8 @@ export function recordKey(circuit, event) {
   const version = handling(event) === 1 ? "" : ":v" + handling(event);
   const start = startOf(event);
   const place = start && start !== usualStart ? ":p" + start : "";
-  return "exact-racing:" + layout + ":" + id + ":" + Number(event.trial) + version + place;
+  const distance = event.laps && event.laps !== 2 ? ":laps" + event.laps : "";
+  return "exact-racing:" + layout + ":" + id + ":" + Number(event.trial) + version + place + distance;
 }
 
 export function savedTime(circuit, options) {

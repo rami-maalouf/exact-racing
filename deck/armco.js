@@ -1,13 +1,20 @@
 import * as T from "./three.js";
+import { brush, forgetPicture } from "./brush.js";
 import { light } from "./light.js";
 import { tubes } from "./tubes.js";
 
+// a painter makes the picture once, and the page forgets it when the graphics chip has it. without a painter somebody
+// paints it again and again.
 export function panel(width, height, paint) {
   const image = document.createElement("canvas");
   image.width = width;
   image.height = height;
-  paint(image.getContext("2d"));
-  const map = new T.CanvasTexture(image);
+  const ink = brush(image),
+    map = new T.CanvasTexture(image);
+  if (paint) {
+    paint(ink);
+    map.onUpdate = forgetPicture;
+  }
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = 4;

@@ -58,6 +58,7 @@ impl Grid {
             &self.input,
             spec,
             self.tick as f32 / field::HZ as f32,
+            field::LAPS,
             &mut self.split,
             |driver, sector, time| self.stamps[driver][sector] = time,
         );
@@ -229,7 +230,7 @@ pub extern "C" fn restore() {
 #[no_mangle]
 pub extern "C" fn guide(driver: usize) -> *const f32 {
     RACE.with_borrow_mut(|race| {
-        for (i, p) in advice::forecast(race.cars[driver], race.model).enumerate() {
+        for (i, p) in advice::forecast(race.cars[driver], race.model, field::LAPS).enumerate() {
             race.guide[i * 4..i * 4 + 4].copy_from_slice(&[
                 p.s.round(),
                 p.offset,

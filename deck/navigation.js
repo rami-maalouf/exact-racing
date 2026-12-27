@@ -1,14 +1,14 @@
 // only gameplay choices travel to a second screen. never expose an account,
 // saved races, private invite links, text fields or the pairing panel.
 const remoteChoices = new Set([
-  "formula", "gt", "models", "pick-gt3", "pick-touring", "pick-m3", "pick-g63", "cancel-car", "race", "trial", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
+  "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-laps", "more-laps", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
   "camera", "line", "audio", "aids", "gears", "live", "rewinds", "recover", "pause", "restart", "menu",
 ]);
 const remoteLobby = new Set(["quick", "host", "ready", "close", "leave"]);
 
 function allowed(button) {
   const { action, room } = button.dataset;
-  return remoteChoices.has(action) || action?.startsWith("venue-") || remoteLobby.has(room);
+  return remoteChoices.has(action) || action?.startsWith("venue-") || action?.startsWith("pick-") || remoteLobby.has(room);
 }
 
 const visible = el => !el.disabled && el.getClientRects().length > 0;
@@ -38,6 +38,9 @@ function move(current, buttons, direction) {
   const next = ahead.find(column) || ahead[0] || rows.at(direction === "up" ? -1 : 0);
   const distance = entry => Math.abs(entry.x - from.x);
   const nearest = next.entries.sort((a, b) => distance(a) - distance(b))[0].button;
+  // land on start when entering the launch row. left and right reach the lap controls.
+  const launch = nearest.closest(".launch-row");
+  if (launch) return launch.querySelector(".primary");
   // come into a switch at the choice that is on, so that one press of select never changes it.
   const group = nearest.closest(".switch");
   if (!group || group.contains(current)) return nearest;

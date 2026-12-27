@@ -13,7 +13,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
   const decode = new TextDecoder();
   const input = driverInput();
   let grid = { cars: most, place: most };
-  let venue, modelIndex, trial, playing, automatic;
+  let venue, modelIndex, laps, trial, playing, automatic;
   let paused, reverse, recovery, rewind, elapsed, frame;
 
   function publish(ticks = 0, steer = 0, pedal = 0) {
@@ -27,7 +27,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     elapsed = 0;
     paused = reverse = recovery = rewind = false;
     playing = active;
-    sim.solo_grid(venue, modelIndex, grid.cars, grid.place, levelIndex(setup.rivals), trial, playing);
+    sim.solo_grid(venue, modelIndex, grid.cars, grid.place, levelIndex(setup.rivals), trial, playing, laps);
     publish();
   }
 
@@ -35,6 +35,7 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     venue = lay(sim, road);
     modelIndex = vehicle(vehicleId(options)).index;
     trial = options.trial;
+    laps = options.laps ?? 2;
     grid = options.grid ?? grid;
     automatic = demo;
     reset(true);

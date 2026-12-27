@@ -64,6 +64,15 @@ body {
   width: 100%;
   height: 100%;
 }
+/* the scene fills the whole screen of a phone. what the player reads and presses stays between its camera and its round
+   corners. */
+#racing section {
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  border: solid transparent;
+  border-width: 0 var(--right) 0 var(--left);
+  background-origin: border-box;
+}
 #asphalt {
   z-index: -1;
   opacity: 0;
@@ -143,18 +152,6 @@ body {
 #garage,
 #garage .setup {
   cursor: grab;
-}
-/* the browser prepares the blur behind a menu when it first draws one, and the picture stops for up to 80 ms. this small
-corner does that in the garage, so that the first pause does not stop a race. */
-#garage::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
-  pointer-events: none;
-  backdrop-filter: blur(9px);
 }
 #garage:active,
 #garage:active .setup {
@@ -277,8 +274,26 @@ corner does that in the garage, so that the first pause does not stop a race. */
   font-size: inherit;
   color: #c3c9d0;
 }
-.settings .primary {
+.settings .launch-row {
   margin-top: 8px;
+}
+.launch-row {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 6px;
+}
+#garage .launch-row .primary {
+  padding: 0 clamp(9px, 1vw, 18px);
+  font-size: clamp(14px, 1.35vw, 19px);
+}
+#laps {
+  grid-template-columns: 28% 1fr 28%;
+}
+#laps button {
+  height: 100%;
+}
+#laps button::after {
+  inset: 0 -3px;
 }
 .lineup {
   display: grid;
@@ -361,12 +376,10 @@ corner does that in the garage, so that the first pause does not stop a race. */
   width: 100%;
 }
 #garage .primary small {
-  margin-left: auto;
-  font-size: 14px;
-  font-weight: 600;
+  display: none;
 }
 #garage .primary svg {
-  margin-left: 14px;
+  margin-left: 4px;
 }
 #racing .primary:hover {
   background: #ff744c;
@@ -475,7 +488,6 @@ corner does that in the garage, so that the first pause does not stop a race. */
   width: clamp(94px, 12vw, 225px);
   bottom: 6vh;
   left: 4vw;
-  filter: drop-shadow(0 2px 4px #1119);
 }
 #dash {
   right: 4vw;
@@ -518,15 +530,19 @@ corner does that in the garage, so that the first pause does not stop a race. */
   height: 7px;
   position: relative;
 }
-.revs {
-  mask: repeating-linear-gradient(90deg, black 0 4%, transparent 4% 5%);
-}
 .revs i,
 .pedals i {
   display: block;
   transform-origin: left;
   height: 100%;
   background: var(--accent);
+}
+/* the engine speed in twenty pieces. a mask would cut them too, but a new browser stops the picture to prepare one. */
+.revs {
+  background: repeating-linear-gradient(90deg, #ffffff4a 0 4%, transparent 4% 5%);
+}
+.revs i {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 4%, transparent 4% 5%);
 }
 .pedals {
   display: grid;
@@ -549,14 +565,15 @@ corner does that in the garage, so that the first pause does not stop a race. */
   padding: 0 6px;
   font: 700 11px/18px Archivo, sans-serif;
   letter-spacing: 0.05em;
+  color: #15130a00;
+  background: #ffc24700;
+  text-shadow: none;
+  transition: 0.18s;
+}
+/* the colours fade and not the lamp as a whole. for that a new browser would stop the picture at the first one. */
+.lamps .on {
   color: #15130a;
   background: #ffc247;
-  text-shadow: none;
-  opacity: 0;
-  transition: opacity 0.18s;
-}
-.lamps .on {
-  opacity: 1;
   transition: none;
 }
 #live {
@@ -608,10 +625,6 @@ corner does that in the garage, so that the first pause does not stop a race. */
     width: 157px;
     height: 88px;
   }
-}
-/* the ninth choice closes the grid. */
-.tuning > :last-child {
-  grid-column: 1 / -1;
 }
 .tweaks b {
   color: #ff8969;
@@ -713,6 +726,14 @@ corner does that in the garage, so that the first pause does not stop a race. */
   touch-action: pan-y;
   backdrop-filter: blur(9px);
 }
+/* a browser that has never drawn this blur stops the picture for a tenth of a second to prepare it, for a small corner as
+   well as for the whole page, and each with a shader of its own. so all of the page lies under it while the first circuit
+   loads, too faint for the eye, and the first pause of a race finds it ready. every dialog has the same blur, because
+   another strength would be another shader. */
+#racing #frost {
+  opacity: 0.004;
+  pointer-events: none;
+}
 .sheet {
   background: #0b1019f7;
   padding: clamp(24px, 4vh, 48px);
@@ -731,13 +752,19 @@ corner does that in the garage, so that the first pause does not stop a race. */
   gap: 16px;
   margin: 24px 0 32px;
 }
-.sheet .other,
-.tuning {
+.sheet .other {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* the last row fills its width, however many choices there are. */
+.tuning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 #racing .tuning button {
+  flex: 1 1 calc(50% - 8px);
   font-size: 14px;
   background: #ffffff0c;
   padding: 8px 13px;
@@ -844,7 +871,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
   .details {
     margin-top: 3px;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 5px;
   }
   #racing {
@@ -943,7 +970,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
   .details {
     margin-top: 4px;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 5px;
   }
   #racing .watch {
@@ -996,9 +1023,6 @@ corner does that in the garage, so that the first pause does not stop a race. */
   .sheet {
     padding: 20px;
   }
-  .tuning {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   #garage header {
@@ -1007,17 +1031,30 @@ corner does that in the garage, so that the first pause does not stop a race. */
   .wordmark {
     font-size: 16px;
   }
+  /* the choices have the height of the screen to themselves, above the bar at the bottom of a phone. the name of the
+     circuit stands over the car. */
+  #garage {
+    background:
+      linear-gradient(180deg, #080e17b0, #080e1759 30%, transparent 46%),
+      linear-gradient(90deg, #090e15fa 0%, #090e15de 21%, #090d1466 41%, transparent 68%),
+      linear-gradient(0deg, #05090fed, transparent 25%);
+  }
   .setup {
-    top: 55%;
-    transform: translateY(-47%);
+    top: calc(3vh + 42px);
+    bottom: max(3vh, env(safe-area-inset-bottom));
+    display: grid;
+    align-items: center;
+    transform: none;
   }
   #racing {
     --setup: 245px;
   }
   #garage h1 {
-    font-size: 41px;
+    position: absolute;
+    left: calc(100% + 3.4vw);
+    top: 0;
     line-height: 1.1;
-    margin: 0 0 12px;
+    margin: 0;
   }
   #garage h1 br {
     display: none;
@@ -1029,6 +1066,13 @@ corner does that in the garage, so that the first pause does not stop a race. */
   #racing .settings button {
     min-height: 30px;
     font-size: 14px;
+  }
+  /* the title gives its room to the two rows at the bottom, so that a finger meets only one of them. */
+  .settings {
+    gap: 4px;
+  }
+  #racing .secondary button {
+    min-height: 34px;
   }
   .stepper b {
     font-size: 13px;
@@ -1044,7 +1088,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
     font-size: 12px;
     margin-top: 1px;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 2px;
   }
   #minimap {
@@ -1060,19 +1104,90 @@ corner does that in the garage, so that the first pause does not stop a race. */
     font-size: 24px;
   }
   .sheet {
-    width: min(96vw, 650px);
+    width: min(96%, 740px);
     padding: 14px 24px;
   }
   #racing h2 {
     font-size: 32px;
     margin: 6px 0 12px;
   }
-  .tuning {
-    grid-template-columns: repeat(3, 1fr);
-    margin-bottom: 12px;
+  /* the choices take three rows, and the three ways out of the pause share one, so that nothing hides below the edge. */
+  #pause .sheet {
+    width: min(96vw, 720px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
   }
-  .tuning > :last-child {
-    grid-column: auto;
+  #pause .sheet > * {
+    flex: 0 0 100%;
+  }
+  #racing #pause .sheet > .primary {
+    flex: 1 1 0;
+    width: auto;
+    min-height: 46px;
+  }
+  #racing #pause .sheet > .other {
+    flex: 1 1 0;
+    margin: 0;
+  }
+  /* a browser with several tabs leaves only 290 pixels. so the circuit stands beside the title. */
+  #pause .sheet > :is(h2, .eyebrow) {
+    flex: 1 1 0;
+  }
+  #racing #pause h2 {
+    order: -2;
+    margin: 0 0 8px;
+  }
+  #pause .eyebrow {
+    order: -1;
+    justify-content: flex-end;
+  }
+  #racing #pause .ghost-info {
+    margin: 6px 0 8px;
+  }
+  /* the result stands on the left, and what to do next on the right. */
+  #finish .sheet {
+    width: min(96vw, 740px);
+    columns: 2;
+    column-gap: 32px;
+  }
+  #finish .sheet > :is(.eyebrow, h2, .lap-table, .field, p, button, .other) {
+    break-inside: avoid;
+  }
+  #finish .margin:not([hidden]) {
+    display: block;
+    margin: 2px 0 0;
+  }
+  #racing #finish p {
+    break-before: column;
+    margin-top: 0;
+  }
+  #finish table {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  #finish :is(td, th) {
+    padding: 6px 0;
+  }
+  #finish .field {
+    margin-top: 12px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  #finish .field > div {
+    padding: 5px 7px;
+  }
+  #finish .field span {
+    font-size: 12px;
+  }
+  #racing .tuning button {
+    flex-basis: calc(25% - 8px);
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .tuning {
+    margin-bottom: 4px;
   }
   .sheet .keys {
     display: none;
@@ -1139,10 +1254,12 @@ corner does that in the garage, so that the first pause does not stop a race. */
   .settings {
     gap: 4px;
   }
+  /* the car needs the room more than a second line about the grid. */
+  .rows,
   .details {
-    margin-top: 2px;
+    display: none;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 2px;
   }
   .wordmark {
@@ -1306,10 +1423,10 @@ corner does that in the garage, so that the first pause does not stop a race. */
 /* a small window has one row to swipe. it runs to the edge of the screen, and the chosen circuit moves to its middle. */
 @media (max-height: 560px), (max-aspect-ratio: 24/25) {
   .venues {
-    right: 0;
+    right: calc(-1 * var(--right));
     bottom: max(5vh, env(safe-area-inset-bottom));
     display: flex;
-    padding: 3px var(--gutter) 3px 3px;
+    padding: 3px calc(var(--gutter) + var(--right)) 3px 3px;
     border-right: none;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -1349,13 +1466,19 @@ corner does that in the garage, so that the first pause does not stop a race. */
     display: none;
   }
 }
-@media (max-height: 340px) and (orientation: landscape) {
+/* with several tabs open a browser leaves even less. */
+@media (max-height: 310px) and (orientation: landscape) {
+  #racing #garage .wordmark {
+    visibility: hidden;
+  }
   .setup {
-    top: 56%;
+    top: 3vh;
   }
   #garage h1 {
-    margin-bottom: 5px;
+    top: 42px;
   }
+}
+@media (max-height: 340px) and (orientation: landscape) {
   .settings {
     gap: 3px;
   }
@@ -1379,7 +1502,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
   .details {
     margin-top: 0;
   }
-  .settings .primary {
+  .settings .launch-row {
     margin-top: 3px;
   }
 }
@@ -1395,6 +1518,32 @@ corner does that in the garage, so that the first pause does not stop a race. */
 }
 #garage h1 {
   white-space: nowrap;
+}
+/* a title of one line leaves the room of its second line above it. so the choices and the start stay where they are when
+the driver goes from one circuit to the next. */
+#racing {
+  --title: clamp(82px, min(9vw, 15vh), 208px);
+}
+@media (max-height: 940px) {
+  #racing {
+    --title: clamp(70px, min(9vw, 11.4vh), 104px);
+  }
+}
+@media (max-height: 720px) {
+  #racing {
+    --title: clamp(54px, 13vh, 86px);
+  }
+}
+@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
+  #garage h1 {
+    font-size: var(--title);
+  }
+  #garage .setup:not(:has(h1 br)) {
+    padding-top: calc(0.99 * var(--title));
+  }
+  #racing[data-venue="spa"] .setup {
+    padding-top: calc(0.385 * var(--title));
+  }
 }
 #racing[data-venue="spa"] h1 span {
   font-size: 0.49em;
@@ -1431,7 +1580,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
 }
 @media (max-height: 560px) and (orientation: landscape) {
   #garage h1 {
-    font-size: min(4.55vw, 9.9vh);
+    font-size: min(6.2vw, 13.4vh);
   }
   #racing[data-venue="spa"] h1 span {
     font-size: 0.84em;
@@ -1441,7 +1590,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
     content: "-";
   }
   #racing[data-venue="spa"] h1 {
-    font-size: min(4vw, 9vh);
+    font-size: min(5.4vw, 12.2vh);
   }
   #turn {
     font-size: 9px;
@@ -1571,6 +1720,84 @@ corner does that in the garage, so that the first pause does not stop a race. */
 #gap small:empty {
   display: none;
 }
+/* the car ahead and the car behind, each with the colour of its team. the line of the ghost stands above them. */
+#near {
+  position: absolute;
+  top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 53px);
+  left: 3vw;
+  display: grid;
+  gap: 2px;
+  transform: skewX(-7deg);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#gap:not([hidden]) + #near {
+  margin-top: 38px;
+}
+#near > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 124px;
+  padding: 5px 12px 5px 10px;
+  background: #090e17d9;
+  border-left: 4px solid var(--team);
+}
+#near span {
+  font-weight: 500;
+}
+.timing #split b {
+  margin-left: 0.9em;
+  letter-spacing: 0.04em;
+}
+.timing #split b:empty {
+  display: none;
+}
+/* the order at the finish: the winner, the driver and the cars next to the driver. */
+#finish .field {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#finish .field > div {
+  flex: 1 1 0;
+  display: grid;
+  gap: 3px;
+  padding: 7px 9px;
+  background: #ffffff0c;
+  border-left: 4px solid var(--team);
+  white-space: nowrap;
+}
+#finish .field .own {
+  background: #ffffff26;
+}
+#finish .field span {
+  font-size: 13px;
+  color: #d8dde3;
+}
+#racing .venues button > span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+/* the names of one row stand on one line, with a time below them or without. */
+@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
+  #racing .venues button {
+    justify-content: start;
+    padding-top: 8px;
+  }
+}
+.venues small {
+  font-size: 0.9em;
+  font-weight: 500;
+  color: #b9c6d5;
+  font-variant-numeric: tabular-nums;
+}
+.venues small:empty {
+  display: none;
+}
 [data-gap="Ahead"] {
   color: #83ffbd;
 }
@@ -1688,6 +1915,17 @@ corner does that in the garage, so that the first pause does not stop a race. */
     font-size: 14px;
     gap: 7px;
   }
+  #near {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 44px);
+    font-size: 12px;
+  }
+  #gap:not([hidden]) + #near {
+    margin-top: 32px;
+  }
+  #near > div {
+    padding: 3px 9px 3px 8px;
+    min-width: 104px;
+  }
 }
 @media (max-aspect-ratio: 24/25) {
   #gap {
@@ -1700,6 +1938,18 @@ corner does that in the garage, so that the first pause does not stop a race. */
   #gap small {
     font-size: 10px;
   }
+  #near,
+  #gap:not([hidden]) + #near {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 84px);
+    margin-top: 0;
+  }
+  #rescue {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 140px);
+  }
+  #near > div {
+    min-width: 98px;
+    gap: 8px;
+  }
   #finish :is(.against, .margin):not([hidden]) {
     display: block;
     margin: 6px 0 0;
@@ -1709,7 +1959,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
 /* keep the mirrors clear and fit the instruments between the touch controls. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 620px) {
   #hud[data-camera="cockpit"]:has(.touch:not([hidden])) {
-    --button-width: clamp(44px, 11vw, 120px);
+    --button-width: clamp(44px, (100vw - var(--left) - var(--right)) * 0.11, 120px);
     --edge: calc(3vw + 2 * var(--button-width) + 21px);
   }
   #racing #hud[data-camera="cockpit"] .touch [data-key] {
@@ -1749,7 +1999,7 @@ corner does that in the garage, so that the first pause does not stop a race. */
     font-size: clamp(12px, 2.1vw, 14px);
   }
 }
-@media (pointer: coarse) and (orientation: landscape) and (max-width: 800px) {
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 930px) and (max-height: 620px) {
   #hud[data-camera="cockpit"] #dash .numbers {
     display: grid;
     grid-template-columns: 1fr auto;

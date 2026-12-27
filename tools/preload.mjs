@@ -23,7 +23,12 @@ const engine = ["gpu-glue", "gpu", "timer-glue", "documents-glue", "input-glue"]
 
 const place = (path) => "./" + relative(root, path);
 const styles = ["history", "garage", "online", "controls", "telemetry", "stills", "racing"];
+// the page of a phone reaches under its camera. the engine says so too, but only once it runs, and safari then finds a finger
+// 62 points beside the place that it touches. so the page says it before anything is laid out.
+const cover =
+  'document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1, viewport-fit=cover"';
 const head = [
+  { script: { text: cover } },
   ...styles.map((name) => ({ link: { rel: "stylesheet", href: `./deck/${name}.css` } })),
   ...["archivo", "anton"].map((name) => ({
     link: { rel: "preload", as: "font", type: "font/woff2", href: `./deck/${name}.woff2`, crossorigin: "anonymous" },

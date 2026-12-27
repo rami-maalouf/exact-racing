@@ -10,6 +10,8 @@ fn grand_prix(key: &str, formula: bool, trial: bool) -> Options {
         automatic: true,
         trial,
         grid: "4".into(),
+        // the distances of these tests were measured behind them.
+        rivals: "pro".into(),
         ..Default::default()
     }
 }
@@ -106,20 +108,23 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
     use crate::models::Model;
     let mut worst = 0.0_f32;
     for (track, alone, behind) in [
-        (&SPA, 325., 280.),
+        // behind the rivals the leak less 52 reaches the car in front at 220 m.
+        (&SPA, 325., 210.),
         (&SPIELBERG, 380., 280.),
-        (&SILVERSTONE, 330., 230.),
-        // behind the rivals the m3 reaches the car in front at 445 m.
-        (&SUZUKA, 560., 430.),
+        // behind the rivals the 6.1 m rv reaches the car in front at 183 m.
+        (&SILVERSTONE, 330., 170.),
+        // behind the rivals the 6.1 m rv reaches the car in front at 361 m.
+        (&SUZUKA, 560., 350.),
         // this straight bends 1.5 m away from a car that goes straight on, so the one behind the rivals stops early.
-        (&INTERLAGOS, 280., 140.),
+        (&INTERLAGOS, 280., 100.),
         // the road bends a little beside the way out of the pits. the field moves to the right for turn one before
         // that, and it leaves room for a driver who comes from behind with full throttle.
         (&AUSTIN, 440., 440.),
         // the road bends to the right soon after the stripe.
         (&MONTREAL, 30., 30.),
         (&MONZA, 440., 280.),
-        (&MIAMI, 330., 300.),
+        // behind the rivals the 6.1 m rv reaches the car in front at 214 m.
+        (&MIAMI, 330., 200.),
     ] {
         for model in Model::ALL {
             for trial in [false, true] {
@@ -142,7 +147,8 @@ fn a_straight_launch_stays_in_lane_on_a_crowned_grid() {
                         },
                     );
                     let c = race.cars[0];
-                    assert_eq!((c.steer, c.wheel, c.impact), (0., 0., 0.));
+                    let who = format!("{} at {}, {:.0} m, trial {trial}", model.id(), track.key, c.s);
+                    assert_eq!((c.steer, c.wheel, c.impact), (0., 0., 0.), "{who}");
                     drift = drift.max((c.offset - lane).abs());
                     if c.s >= braking {
                         break;
@@ -305,9 +311,9 @@ fn cars_on_the_two_roads_of_a_crossing_never_meet() {
             let mut pair = [start, car(other, 0.)];
             while alone[0].s < own + 40. {
                 let solo = alone[0].controller(line, spec, 1., &alone, 0);
-                field::advance(&mut alone, &[solo], spec, 0., &mut [], |_, _, _| {});
+                field::advance(&mut alone, &[solo], spec, 0., field::LAPS, &mut [], |_, _, _| {});
                 let same = pair[0].controller(line, spec, 1., &pair, 0);
-                field::advance(&mut pair, &[same, Controls::default()], spec, 0., &mut [], |_, _, _| {});
+                field::advance(&mut pair, &[same, Controls::default()], spec, 0., field::LAPS, &mut [], |_, _, _| {});
                 let state = |c: Car| [c.s, c.offset, c.relative, c.speed, c.lateral, c.yaw, c.chassis.tow];
                 assert_eq!(state(alone[0]), state(pair[0]));
             }

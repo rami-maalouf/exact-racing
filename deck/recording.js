@@ -2,7 +2,7 @@ import { maxRunBytes } from "./archive.js";
 import { aids, aidIndex, wheels } from "./chassis.js";
 
 // frames use simulation seconds, position in the field and a fixed set of
-// channels per car. s is measured from the timing line and spans both laps.
+// channels per car. s is measured from the timing line and spans the whole race.
 const channels = [
   "s",
   "offset",
@@ -162,16 +162,20 @@ export function recorder() {
       own = driver.rows();
       // the engine times the crossing within a tick. the published pose can
       // be a fraction of a tick beyond the finish when the clock freezes.
-      own[own.length - width + 2] = 2 * track.length;
+      own[own.length - width + 2] = (state.laps ?? 2) * track.length;
       others = rivals?.rows() ?? new Float32Array();
       // a very long drive still has to fit in an account. its poses matter more
       // than the tyre channels, so the replay and ghost survive.
       const over = () => own.byteLength + others.byteLength > maxRunBytes - 2048;
       if (over() && extra.length) {
         own = narrower(own, width, extra.length);
+        width -= extra.length;
         extra = [];
       }
       while (over() && others.length > 2 * rivalsWidth(cars.length)) others = thinner(others, rivalsWidth(cars.length));
+      while (over() && own.length > 2 * width) {
+        own = thinner(own, width);
+      }
       frames = new Float32Array(own.length + others.length);
       frames.set(own);
       frames.set(others, own.length);
@@ -188,6 +192,7 @@ export function recorder() {
       time,
       place,
       sectors,
+      ...(state.laps !== undefined ? { laps: state.laps } : {}),
       assisted,
       hits: cars[0].hits,
       peak: Math.round(peak * 3.6),

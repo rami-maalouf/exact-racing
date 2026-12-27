@@ -12,7 +12,6 @@ uv run tools/vegas/survey.py, then uv run tools/vegas/tarmac.py"""
 
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -22,7 +21,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates, median_filter
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from tarmac import ALONG, D, driven, save  # noqa: E402
+from tarmac import ALONG, D, driven, save, stations  # noqa: E402
 
 SURVEY = Path(os.environ.get("VEGAS", ROOT / "artifacts/vegas"))
 FRAME = json.loads((Path(__file__).parent / "frame.json").read_text())
@@ -50,9 +49,7 @@ def tone(points, year):
 
 
 if __name__ == "__main__":
-    code = """import { circuit } from "./tools/courses.js"; import { driven } from "./deck/circuits/road.js"; import { lines } from "./deck/survey/apex/vegas.js";
-      const track = { ...circuit("vegas"), lines: Object.values(lines).filter(Array.isArray) }; await Bun.write(Bun.stdout, JSON.stringify(track.points.map((p, i) => ({ ...p, line: driven(track, i) }))))"""
-    points = json.loads(subprocess.check_output(["bun", "-e", code], cwd=ROOT))
+    points = stations("vegas")
     # two flights rarely show the same shadow, and a shadow is always the darker one.
     street = np.clip(np.maximum(tone(points, 2022), tone(points, 2024)), 0.6, 1.5) ** 0.5
     street = gaussian_filter(street / np.median(street), 2, mode="wrap")

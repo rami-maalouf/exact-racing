@@ -53,14 +53,20 @@ try {
     }
     return route.continue();
   });
-  await page.goto(new URL("?track=spa", base).href);
+  await page.goto(base);
   await page.waitForSelector("#racing.drawn");
   await started(page);
   assert.deepEqual(
     requests.filter((name) =>
-      ["bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb"].includes(name),
+      [
+        "bmw-m3.glb", "amg-g63.glb", "porsche-911-gt3.glb", "formula.glb", "vector-gt.glb",
+        "lightning-mcqueen.glb", "jackson-storm.glb", "cruz-ramirez.glb", "snot-rod.glb",
+        "dj.glb", "shu-todoroki.glb", "bobby-swift.glb", "tow-mater.glb", "doc-hudson.glb",
+        "sally.glb", "sarge.glb", "fillmore.glb", "guido.glb", "larry-rv.glb",
+        "leak-less-52.glb", "rpm-64.glb",
+      ].includes(name),
     ),
-    ["porsche-911-gt3.glb"],
+    ["formula.glb"],
   );
   // inspect the actual world render before the dashboard pass. the solid
   // exterior must not sit in front of the driver's windscreen.
@@ -80,7 +86,13 @@ try {
         const blocked = [];
         for (const x of [-0.28, 0, 0.28]) {
           ray.setFromCamera(new T.Vector2(x, 0), camera);
-          const hits = ray.intersectObject(car, true).filter((h) => h.object.visible && h.distance < 3);
+          const hits = ray
+            .intersectObject(car, true)
+            .filter((h) => {
+              // a hidden parent (Glass, Driver) takes its children with it.
+              for (let o = h.object; o && o !== car; o = o.parent) if (!o.visible) return false;
+              return h.distance < 3;
+            });
           if (hits.length) blocked.push(hits[0].object.name);
         }
         window.windshield = blocked;
@@ -88,7 +100,12 @@ try {
       return before.call(this, renderer, scene, camera, ...rest);
     };
   });
+  assert.equal(await page.getAttribute("#racing", "data-venue"), "spa");
+  assert.equal(await page.textContent("#laps b"), "2 laps");
+  await click("more-laps");
+  assert.equal(await page.textContent("#laps b"), "3 laps");
   await click("gt");
+  await selected("gt3");
   assert.ok(!(await picker.isVisible()));
   await click("models");
   await picker.waitFor();
@@ -104,7 +121,12 @@ try {
   await click("models");
   await page.keyboard.press("Escape");
   await picker.waitFor({ state: "hidden" });
-  for (const model of ["m3", "touring", "g63", "gt3", "formula"]) {
+  for (const model of [
+    "m3", "touring", "g63", "gt3", "mcqueen",
+    "jackson-storm", "cruz-ramirez", "snot-rod", "dj", "shu-todoroki",
+    "bobby-swift", "tow-mater", "doc-hudson", "sally", "sarge", "fillmore",
+    "guido", "larry-rv", "leak-less-52", "rpm-64", "formula",
+  ]) {
     if (model === "formula") await click(model);
     else if (model !== "m3") {
       await click("models");
@@ -118,6 +140,7 @@ try {
     const state = await page.evaluate(() =>
       JSON.parse(document.querySelector("[data-testid=race-state]").textContent),
     );
+    assert.equal(state.laps, 3);
     assert.equal(state.model, model);
     assert.equal(state.formula, model === "formula");
     assert.ok(state.trial && !state.auto && !state.assisted);

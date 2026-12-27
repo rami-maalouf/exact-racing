@@ -7,8 +7,13 @@ export function outline({ outline, box: [west, north, wide, deep], gate: [x, z, 
   const a = scale * 32 * Math.cos(h),
     b = scale * 32 * Math.sin(h);
   const start = `<path d="M${x - a} ${z - b}l${2 * a} ${2 * b}" stroke="#ff542a" stroke-width="${scale * 19}"/>`;
+  const line = (width, more = "") =>
+    `<path d="${outline}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${scale * width}" fill="none" stroke="currentColor"${more}/>`;
+  // the shadow of the map in a race. a filter of the page would be worked out again in each picture, and the first one stops
+  // a new browser for a tenth of a second.
+  const shade = (width) => line(width, ` color="#111" opacity=".2" transform="translate(0 ${scale * 6})"`);
   return `<svg class="route" viewBox="${box}" aria-hidden="true">
-    <path d="${outline}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${scale * (miniature ? 41 : 16)}" fill="none" stroke="currentColor"/>
+    ${miniature ? line(41) : shade(40) + shade(28) + line(16)}
     ${miniature ? "" : start}
   </svg>`;
 }
@@ -30,7 +35,7 @@ const labels = {
 export const selector = circuits
   .map(
     (track) =>
-      `<button type="button" data-action="venue-${track.key}" aria-label="${track.name}">${outline(track, true)}${labels[track.key][0]}</button>`,
+      `<button type="button" data-action="venue-${track.key}" aria-label="${track.name}">${outline(track, true)}<span>${labels[track.key][0]}<small></small></span></button>`,
   )
   .join("");
 

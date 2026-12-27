@@ -4,7 +4,10 @@ import { needs } from "../deck/needs.js";
 import { circuits } from "../deck/track.js";
 
 const { fetch, document } = globalThis;
-afterEach(() => Object.assign(globalThis, { fetch, document }));
+afterEach(() => {
+  ahead();
+  Object.assign(globalThis, { fetch, document });
+});
 
 test("each circuit has a list, and all of its files are there", async () => {
   expect(Object.keys(needs)).toEqual(circuits.map(({ key }) => key));

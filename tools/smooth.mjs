@@ -3,6 +3,9 @@
 // prepared, when a picture that stands still is drawn again and again, when a circuit leaves something behind on the
 // graphics chip, or when the scene does not come back after the chip has lost it. a busy machine stops the picture too, so a freeze only counts when four visits in a row have it.
 // usage: bun tools/smooth.mjs [url]
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { basename, join } from "node:path";
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { seed } from "./seed.mjs";
 
@@ -44,10 +47,24 @@ function watch(nonce) {
   });
 }
 
+// the browser needs shaders of its own, for a blur of the page or a stroke on a canvas, and the engine has some as well.
+// macos keeps all of them for the next browser. then a stop that every new player meets hides from this check for days, so
+// each visit begins with an empty cache. text and plain boxes are in the cache of every browser that somebody uses.
+const caches = process.platform === "darwin" && execFileSync("getconf", ["DARWIN_USER_CACHE_DIR"], { encoding: "utf8" }).trim();
+async function used(browser) {
+  const page = await browser.newPage();
+  await page.setContent("<h1>Title</h1><p>Text with a <a href='#'>link</a></p><input value='Name'><button>Send</button>");
+  await page.screenshot();
+  await page.close();
+}
+
 async function visit() {
-  const browser = await chromium.launch({ channel: "chromium", headless: true });
+  const cache = caches && mkdtempSync(join(caches, "racing-smooth-"));
+  const env = { ...process.env, ...(cache && { DIRHELPER_USER_DIR_SUFFIX: basename(cache) }) };
+  const browser = await chromium.launch({ channel: "chromium", headless: true, env });
   const rows = [];
   try {
+    await used(browser);
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(20000);
     const report = (text) => rows.some(({ trouble }) => trouble === text) || rows.push({ name: "error", trouble: text });
@@ -166,6 +183,7 @@ async function visit() {
     rows.push({ name: "lost context", shaders: 0, longest: 0, ...(!back && { trouble: "the scene did not come back" }) });
   } finally {
     await browser.close();
+    if (cache) rmSync(cache, { recursive: true, force: true });
   }
   return rows;
 }

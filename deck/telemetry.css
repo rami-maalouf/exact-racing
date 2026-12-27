@@ -20,7 +20,7 @@
 }
 #telemetry::backdrop {
   background: #060c17c4;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(9px);
 }
 .scope {
   height: 100%;
@@ -556,7 +556,8 @@
     border: 0;
   }
   .scope {
-    padding: 8px 20px 4px;
+    padding: 8px max(20px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
     gap: 5px;
   }
   .scope nav {

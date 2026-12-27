@@ -7,13 +7,13 @@ import { handling, sameEvent } from "./runs.js";
 import { aids } from "./chassis.js";
 import { level } from "./levels.js";
 import { physics } from "./grid.js";
-import { lapTable, lapTime, time } from "./timing.js";
+import { lapAt, lapTable, lapTimes, time } from "./timing.js";
 
 const car = (run) => modelInfo(vehicleId(run)).label;
 const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
 const rivals = (run) => (run.rivals ? level(run.rivals).label : "");
 const session = (run) =>
-  [mode(run), rivals(run), run.trial || run.legacy ? "" : "P" + run.place].filter(Boolean).join(" · ");
+  [mode(run), (run.laps ?? 2) + (run.laps === 1 ? " lap" : " laps"), rivals(run), run.trial || run.legacy ? "" : "P" + run.place].filter(Boolean).join(" · ");
 const date = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   month: "short",
@@ -29,14 +29,20 @@ const setup = (run) =>
 const when = (run) => (run.legacy ? "Earlier record · time only" : date.format(run.date));
 
 function download(runs) {
-  const lines = [
-    "Date (UTC),Circuit,Car,Mode,Rivals,Place,Assisted,Contacts,Peak km/h,Handling,Aids,Gears,Time (s),Lap 1,Lap 2,L1 S1,L1 S2,L1 S3,L2 S1,L2 S2,L2 S3",
-  ];
+  const count = runs.reduce((n, run) => Math.max(n, run.laps ?? 2), 1);
+  const laps = Array.from({ length: count }, (_, i) => i + 1);
+  const lines = [[
+    "Date (UTC),Circuit,Car,Mode,Rivals,Place,Assisted,Contacts,Peak km/h,Handling,Aids,Gears,Time (s)",
+    ...laps.map((i) => "Lap " + i),
+    ...laps.flatMap((i) => [1, 2, 3].map((j) => "L" + i + " S" + j)),
+  ].join(",")];
   for (const run of runs) {
-    const sec = run.sectors;
-    const splits = sec
-      ? [lapTime(sec, 0), lapTime(sec, 3), ...sec].map((n) => n.toFixed(3))
-      : Array(8).fill("");
+    const sec = run.sectors ?? [];
+    const times = lapTimes(sec);
+    const splits = [
+      ...laps.map((i) => times[i - 1]?.toFixed(3) ?? ""),
+      ...Array.from({ length: count * 3 }, (_, i) => sec[i]?.toFixed(3) ?? ""),
+    ];
     lines.push(
       [
         run.legacy ? "" : new Date(run.date).toISOString(),
@@ -134,7 +140,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
             : handling(run) < physics
               ? `Driven ${handling(run) === 1 ? "before the four tyre model" : "with the quicker steering of earlier versions"}. Its times are not compared with new ones.`
               : "";
-    const lap = !run.legacy && Math.min(lapTime(run.sectors, 0), lapTime(run.sectors, 3));
+    const lap = !run.legacy && Math.min(...lapTimes(run.sectors));
     $(".run-detail").innerHTML = `
       <div class="run-info">
         <div class="eyebrow">${car(run)} <span>/</span> ${session(run)}${run.place && !run.trial ? " / " + (run.drivers ?? 4) : ""}</div>
@@ -189,7 +195,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
       $(".log-empty").innerHTML = runs.length
         ? '<h3>No matching results</h3><button data-log="reset">Clear filters</button>'
         : `<div class="empty-mark">${icon("history")}</div><h3>Your first finish goes here</h3>
-           <p>Finish a race or time trial to save both laps and all six sectors. Drive without a rewind or recovery to unlock the replay and race your ghost.</p>`;
+           <p>Finish a race or time trial to save every lap and sector. Drive without a rewind or recovery to unlock the replay and race your ghost.</p>`;
       return;
     }
     const best = new Map();
@@ -369,7 +375,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     const { time: elapsed, camera, paused, cut } = review;
     review.cut = false;
     const { cars, place } = drive.at(elapsed);
-    const lap = elapsed < lapTime(run.sectors, 0) ? 1 : 2;
+    const lap = lapAt(run.sectors, elapsed);
     if (review.shown !== elapsed) {
       review.shown = elapsed;
       const c = cars[0];
@@ -377,12 +383,12 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
       scrub.style.setProperty("--played", (100 * elapsed) / run.time + "%");
       $(".playback-clock").textContent = time(elapsed) + "  /  " + time(run.time);
       $(".readout span").textContent =
-        (run.trial ? "Solo" : "P" + place + " / " + cars.length) + "   ·   Lap " + lap + " / 2";
+        (run.trial ? "Solo" : "P" + place + " / " + cars.length) + "   ·   Lap " + lap + " / " + (run.laps ?? 2);
       $(".readout b").textContent =
         Math.round(3.6 * Math.hypot(c.speed, c.lateral)) + " km/h   ·   " + (c.gear || "R");
     }
     return {
-      state: { phase: "racing", time: elapsed, lap, formula: run.formula, model: vehicleId(run), paused, cars, cut, replay: true },
+      state: { phase: "racing", time: elapsed, lap, laps: run.laps ?? 2, formula: run.formula, model: vehicleId(run), paused, cars, cut, replay: true },
       options: { line: "off", camera },
       track: circuit(run.circuit),
       dt: dt * speed,

@@ -2,6 +2,7 @@
 // for the whole field. each piece begins on the exact edge where the last one ended, also
 // when the car turns round.
 import * as T from "./three.js";
+import { brush } from "./brush.js";
 
 const capacity = 4096;
 
@@ -22,7 +23,7 @@ export function ring(scene) {
   const image = document.createElement("canvas");
   image.width = 128;
   image.height = 32;
-  const c = image.getContext("2d");
+  const c = brush(image);
   for (let x = 0; x < 128; x++) {
     const edge = Math.min(1, x / 14, (127 - x) / 14);
     c.fillStyle = "rgba(255,255,255," + edge * (0.87 + 0.11 * Math.sin(x * 3.7)) + ")";
