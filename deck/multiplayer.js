@@ -64,6 +64,7 @@ export function multiplayer(root, identity, icon, callbacks) {
           <input id="race-code" placeholder="Room code" maxlength="7" required spellcheck="false" autocapitalize="characters" autocomplete="off">
           <button class="primary" type="submit">Join</button>
         </div>
+        <button type="button" class="outline" data-room="renew" hidden></button>
       </form>
     </div>
     <div class="lobby" hidden>
@@ -121,6 +122,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   }
 
   function choose(message = "") {
+    action("renew").hidden = true;
     dialog.classList.remove("private-room");
     $(".eyebrow").textContent = track.name + " / " + vehicle(model).label;
     $("h2").textContent = "Multiplayer";
@@ -244,6 +246,14 @@ export function multiplayer(root, identity, icon, callbacks) {
     room = info;
     route("#join-" + info.code);
     if (room.phase === "lobby") {
+      // a suspended tab can return after the last seat was released.
+      if (race) {
+        race = order = null;
+        root.classList.remove("in-race");
+        input.release();
+        callbacks.garage();
+        dialog.showModal();
+      }
       if (first) {
         notice("");
         dialog.scrollTop = 0;
@@ -284,9 +294,20 @@ export function multiplayer(root, identity, icon, callbacks) {
     }
   }
 
-  function lost(code) {
+  function lost(code, path) {
     clearTimeout(pending);
-    if (code === 4000) return fail("This room expired. Create a new one to race again.");
+    const invite = room?.code || path;
+    if (valid.test(invite)) $("#race-code").value = invite;
+    if ((code === 4000 || code === 4004) && valid.test(invite)) {
+      fail("Couldn’t join this room. Check the code or renew it to start a fresh private race.");
+      const renew = action("renew");
+      renew.textContent = "Renew room " + invite;
+      renew.dataset.code = invite;
+      renew.hidden = false;
+      renew.focus();
+      dialog.scrollTop = dialog.scrollHeight;
+      return;
+    }
     if (code === 4001) return accountChanged();
     if (race && !reconnectBy) reconnectBy = performance.now() + 12500;
     if (race && performance.now() < reconnectBy) {
@@ -295,7 +316,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       retry = setTimeout(() => connect(room.code), 900);
       return;
     }
-    fail(race ? "Lost connection to the race. You can start a new one."
+    fail(race ? "Lost connection. Press Join to try returning to the race."
       : room ? "Disconnected from the room. Join again to retry."
       : "Couldn't join. Check the code and your connection. The room may be full or already racing.");
   }
@@ -313,9 +334,9 @@ export function multiplayer(root, identity, icon, callbacks) {
       if (ws !== socket) return;
       ws.close();
       socket = null;
-      lost();
+      lost(undefined, path);
     }, race ? 3500 : 10000);
-    ws.onclose = event => { if (ws === socket) lost(event.code); };
+    ws.onclose = event => { if (ws === socket) lost(event.code, path); };
     // an invite may load a different car and circuit. hold the first snapshot behind
     // the room announcement so a returning driver also gets the right chassis.
     let prepared, course;
@@ -380,6 +401,10 @@ export function multiplayer(root, identity, icon, callbacks) {
     event.preventDefault();
     leave();
   });
+  $("#race-code").oninput = () => {
+    action("renew").hidden = true;
+    notice("");
+  };
   $("form").onsubmit = event => {
     event.preventDefault();
     const code = $("#race-code").value.trim().toUpperCase();
@@ -401,6 +426,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       choose();
     }
     if (id === "host" || id === "quick") join(id + "/" + track.key + "/" + model);
+    if (id === "renew") join("renew/" + button.dataset.code + "/" + track.key + "/" + model);
     if (id === "ready") ready();
     if (id === "copy") {
       try {

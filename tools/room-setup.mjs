@@ -26,13 +26,32 @@ const roster = (p, text) => p.waitForFunction(t => document.querySelector(".lobb
 const course = (p, key) => p.waitForFunction(k =>
   document.querySelector(".track-choice select").value === k && !document.querySelector('[data-room="ready"]').disabled, key);
 try {
-  const host = await open(base, 1360, 768);
-  await host.click('[data-action="online"]');
-  await click(host, "host");
+  const invite = crypto.randomUUID().slice(0, 7).toUpperCase().replace(/[01]/g, "Z");
+  const host = await open(new URL("/#join-" + invite, base), 1360, 768);
+  await host.waitForSelector('[data-room="renew"]');
+  assert.equal(await host.inputValue("#race-code"), invite);
+  await shot(host, "expired");
+  await host.fill("#race-code", "XX");
+  assert(!await host.isVisible('[data-room="renew"]'));
+  await host.fill("#race-code", invite.toLowerCase());
+  await host.press("#race-code", "Enter");
+  await host.waitForSelector('[data-room="renew"]');
+  await host.setViewportSize({ width: 390, height: 844 });
+  await shot(host, "renew-phone");
+  await click(host, "renew");
+  await host.setViewportSize({ width: 1360, height: 768 });
   await host.waitForSelector(".private-room .invite strong");
   await host.waitForSelector('[data-room="ready"]:enabled');
   await shot(host, "empty");
   const code = await host.textContent(".invite strong");
+  assert.equal(code, invite);
+  const other = await open(base, 844, 390);
+  await other.click('[data-action="online"]');
+  await click(other, "host");
+  await other.waitForSelector(".private-room .invite strong");
+  assert.notEqual(await other.textContent(".invite strong"), code);
+  await click(other, "leave");
+  await other.context().close();
   const adjust = (level, action) => host.click('[data-level="' + level + '"] [data-room="' + action + '"]');
   await adjust("rookie", "add");
   await adjust("rookie", "add");

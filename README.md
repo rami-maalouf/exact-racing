@@ -143,7 +143,11 @@ The host can choose a circuit from the list or use the arrows to browse. Use **â
 
 The host's garage car sets the model for the whole grid. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.
 
-Escape opens settings and brakes your car while the others continue racing. A brief connection loss holds your seat for 15 seconds. Leaving the race retires the car. After the first finish the remaining drivers have 90 seconds to complete their laps, with a 20-minute limit for the race. At the results screen the remaining drivers can choose **Ready for rematch**. Online races are saved separately from solo records. Use **Race history** in the garage to watch a finished multiplayer race from your own car.
+Escape opens settings and brakes your car while the others continue racing. After a disconnect, use the same browser or account and the original code to reclaim your seat within two minutes in a private race or 15 seconds in a quick race. Leaving the race retires the car.
+
+An occupied private room stays open. When everyone leaves, the room keeps its setup for ten minutes. If the code has expired, open the invite or enter the code and press **Join**, then **Renew room**. Anyone with the code can start a fresh private room this way. Friends can use the same link.
+
+After the first finish the remaining drivers have 90 seconds to complete their laps, with a 20-minute limit for the race. At the results screen the remaining drivers can choose **Ready for rematch**. Online races are saved separately from solo records. Use **Race history** in the garage to watch a finished multiplayer race from your own car.
 
 Guests get a random name that stays in this browser. Open the driver icon to use your Play the 6ix / Open City Streets account, reserve a username or back up your races. After signing in you can add this device's guest races from **Driver profile**. Each account has its own local copy and private backup. Sign in on another device to see results and load recordings on demand.
 
