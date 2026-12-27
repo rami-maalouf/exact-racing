@@ -70,7 +70,9 @@ pub fn steer_toward(
     // road cars need more wheel travel. allow quick hands at a hairpin,
     // then take more time over the smaller angles used on a straight.
     let travel = 1.23 * (0.235 + 0.27 * fast * fast.sqrt() + 0.20 * (lock - 0.43));
-    let turn_rate = 1. / travel;
+    // ease the high-speed slowdown between 80 and 160 km/h.
+    let high_speed = ((speed.abs() * 3.6 - 80.) / 80.).clamp(0., 1.);
+    let turn_rate = (1. + 0.08 * high_speed) / travel;
     let returning = error * *position < 0.;
     let reversing = demand * *position < 0.;
     let (rate, acceleration) = if reversing {

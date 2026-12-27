@@ -7,9 +7,9 @@ import { levels } from "./levels.js";
 // network. all clients receive the same compact, resumable physics snapshot.
 export const courses = ["aurelia", "spa", "spielberg", "vegas", "monaco", "silverstone", "suzuka", "interlagos", "austin", "montreal", "monza", "miami"];
 export const hz = 60;
-// keep records and predictions separate when handling changes. version 4
-// builds steering speed more gradually and slows reversals at centre.
-export const physics = 4;
+// keep records and predictions separate when handling changes. version 5
+// speeds up steering above 80 km/h while keeping the gradual start.
+export const physics = 5;
 const detail = 35;
 export const width = detail + chassis.length;
 const base = (slot) => 2 + width * slot;

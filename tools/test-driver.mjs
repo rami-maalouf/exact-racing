@@ -33,7 +33,7 @@ export function testDriver(track, { car, pace, pad, paced }) {
   const early = pad ? 0.1 : film ? 0.5 : street ? 0.25 : 0.4;
   const keys = formula ? 0.48 : flow ? 0.6 : 0.64;
   const preview = pad ? (formula ? 0.33 : 0.6) : keys;
-  const margin = flow || film ? 0.95 : formula || car === "g63" ? 0.75 : 0.9;
+  const margin = flow || film ? 0.95 : car === "g63" ? 0.7 : formula ? 0.75 : 0.9;
   const lead = pad || street ? 0 : film ? 0.05 : 0.07;
   const lookAhead = walled ? preview * 1.1 : preview + lead;
   const clamp = (x) => Math.max(-1, Math.min(1, x));

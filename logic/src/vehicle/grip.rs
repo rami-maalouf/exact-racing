@@ -182,10 +182,10 @@ fn the_wheel_moves_smoothly_and_slower_at_speed() {
 fn keyboard_turns_build_progressively_and_a_reversal_crosses_centre() {
     for model in Model::ALL {
         let spec = model.spec();
-        for (kmh, half, near) in [
-            (60., 0.22..0.27, 0.36..0.42),
-            (150., 0.28..0.33, 0.45..0.53),
-            (250., 0.37..0.43, 0.61..0.69),
+        for (kmh, half, near, formula_at_200ms) in [
+            (60., 0.22..0.27, 0.36..0.42, 0.40..0.42),
+            (150., 0.28..0.32, 0.44..0.50, 0.31..0.32),
+            (250., 0.35..0.40, 0.58..0.65, 0.21..0.22),
         ] {
             if kmh > spec.max * 3.6 {
                 continue;
@@ -214,6 +214,7 @@ fn keyboard_turns_build_progressively_and_a_reversal_crosses_centre() {
             assert!(press[0] > 0. && press[0] < 0.005 && press[5] < 0.11);
             assert!(press.windows(2).all(|pair| pair[1] >= pair[0]));
             if model == Model::Formula {
+                assert!(formula_at_200ms.contains(&press[11]), "{kmh} km/h: {}", press[11]);
                 assert!(jerk < if kmh < 200. { 80. } else { 100. });
             }
             hold(&mut car, spec, turn(-1.), 0.21, |_| {});
