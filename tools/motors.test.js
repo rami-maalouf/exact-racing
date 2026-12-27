@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { PNG } from "pngjs";
 import * as T from "../deck/three.js";
 import { carLoader, motor } from "../deck/vector.js";
 import { placeCars } from "../deck/drive.js";
@@ -294,6 +295,26 @@ test("the road cars fit their contact geometry, sharing compressed shells where 
   expect(bodies.size).toBe(19);
   expect(total).toBeLessThan(24_000_000);
   expect(ghosts.get("gt3")).toBeGreaterThan(ghosts.get("touring"));
+});
+
+test("the truck windscreen keeps both decals with clear glass between them", async () => {
+  const { scene, parser } = await loader.parseAsync(await glb("tow-mater").arrayBuffer(), "");
+  prepareFilm(scene, "tow-mater");
+  const { body } = motor(scene);
+  const panel = body.getObjectsByProperty("isMesh", true).find((m) => m.material.name === "mater eyes");
+  expect(panel.material.transparent).toBe(true);
+  expect(panel.material.map).toBeTruthy();
+  const { materials, textures, images } = parser.json;
+  const eyes = materials.find((m) => m.name === "mater eyes");
+  const { index } = eyes.pbrMetallicRoughness.baseColorTexture;
+  const image = images[textures[index].source];
+  expect(image.mimeType).toBe("image/png");
+  const png = PNG.sync.read(Buffer.from(await parser.getDependency("bufferView", image.bufferView)));
+  const alpha = (u, v) => png.data[(Math.floor(png.height * v) * png.width + Math.floor(png.width * u)) * 4 + 3];
+  expect(alpha(0.25, 0.5)).toBe(255);
+  expect(alpha(0.75, 0.5)).toBe(255);
+  expect(alpha(0.5, 0.5)).toBe(0);
+  expect(alpha(0.01, 0.01)).toBe(0);
 });
 
 test("wheel replacement keeps the bonnet and centres both sides of the truck over the axles", async () => {
