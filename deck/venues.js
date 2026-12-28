@@ -32,29 +32,18 @@ const labels = {
   monza: ["Monza", "Monza"],
   miami: ["Miami", "Miami"],
 };
-export const selector = circuits
-  .map(
-    (track) =>
-      `<button type="button" data-action="venue-${track.key}" aria-label="${track.name}">${outline(track, true)}<span>${labels[track.key][0]}<small></small></span></button>`,
-  )
-  .join("");
-
-// a small window shows a part of the row. the chosen circuit goes to its middle.
-function middle(list, behavior = "instant") {
-  const chosen = list.querySelector('[aria-pressed="true"]');
-  if (!chosen || list.scrollWidth <= list.clientWidth) return;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) behavior = "instant";
-  list.scrollTo({ left: chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2, behavior });
-}
-
-// up to twelve circuits stand in one line of the shelf, and in two lines where it is narrow.
-export function shelf(list) {
-  const half = Math.ceil(circuits.length / 2);
-  list.style.setProperty("--columns", circuits.length > 12 ? half : circuits.length);
-  list.style.setProperty("--half", half);
-  new ResizeObserver(() => middle(list)).observe(list);
-  document.fonts.ready.then(() => middle(list));
-}
+export const selector = circuits.map(track => {
+  const { key, name, length, corners } = track;
+  const photo = new URL(`./roads/${key}.webp`, import.meta.url);
+  const distance = (length / 1000).toFixed(3) + " km";
+  return `<button type="button" data-action="venue-${key}" aria-label="${name}">
+    <i aria-hidden="true" style="background-image:url('${photo}')"></i>
+    <span><strong>${labels[key][0]}</strong>
+      <span>${distance}${corners.length ? " · " + corners.length + " turns" : ""}</span>
+    </span>
+    ${outline(track, true)}<small></small>
+  </button>`;
+}).join("");
 
 export function showCircuit(root, track, dots) {
   const $ = (s) => root.querySelector(s);
@@ -72,7 +61,7 @@ export function showCircuit(root, track, dots) {
     const button = $('[data-action="venue-' + t.key + '"]');
     button.setAttribute("aria-pressed", String(track === t));
   }
-  middle($(".venues"), "smooth");
+  $(".current-outline").innerHTML = outline(track, true);
   const map = outline(track);
   $("#minimap").innerHTML = map + '<small id="turn"></small>';
   const scale = Math.max(box[2], box[3]) / 640;

@@ -1,12 +1,12 @@
 import "./unseen.js";
 import { wordmark } from "./brand.js";
 import { vehicle, vehicleId, selectedCar } from "./models.js";
-import { carChoices, carPicker } from "./garage.js";
+import { carChoices, carPicker, pickerKeys, dismissOnBackdrop } from "./garage.js";
 import { between } from "./between.js";
 import { circuits, circuit, surveyed } from "./track.js";
 import { ahead } from "./files.js";
 import { framing, reach, room } from "./framing.js";
-import { selector, shelf, showCircuit, location as trackLocation } from "./venues.js";
+import { selector, showCircuit, location as trackLocation } from "./venues.js";
 import { powerUnit } from "./sound.js";
 import { recorder, playback } from "./recording.js";
 import { raceBook, bestRun, recordKey, sameEvent, savedTime } from "./runs.js";
@@ -18,7 +18,7 @@ import { loaded, parts, road, text } from "./roads.js";
 import { physics as handling } from "./grid.js";
 import { aids, aidIndex, readFrame } from "./chassis.js";
 import { driverSetup, exposures, maxLaps } from "./setup.js";
-import { fewest, most, constructorAt, teamOf, markOf as defaultMark, placeOn, standing } from "./lineup.js";
+import { fewest, most, constructorAt, teamOf, markOf as defaultMark, placeOn } from "./lineup.js";
 import { neighbours, order } from "./near.js";
 import { gridCheck } from "./agree.js";
 import { level, levels, nextLevel } from "./levels.js";
@@ -42,9 +42,10 @@ const glyphs = {
   sound: '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>',
   mute: '<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>',
   arrow: '<path d="M2 12h19m-7-7 7 7-7 7"/>',
+  chevron: '<path d="m9 5 7 7-7 7"/>',
+  configure: '<path d="M2 6h4m5 0h11M2 18h11m5 0h4"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/>',
   watch: '<path d="M6 3l14 9-14 9z"/>',
   history: '<path d="M3 5v6h6M3 11a9 9 0 1 1 2.5 7.5M12 6v6l4 2.5"/>',
-  ghost: '<path d="M4 21V10a8 8 0 1 1 16 0v11l-4-2.5-4 2.5-4-2.5zM9 9v4m6-4v4"/>',
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   traces: '<path d="M3 4v16h18"/><path d="m6 15 4-7 4 4 6-8"/>',
@@ -59,10 +60,15 @@ let track = circuit(new URL(location.href).searchParams.get("track") ?? "spa");
 const controls =
   "<span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake / reverse</span><span><kbd>C</kbd> Camera</span><span><kbd>Q</kbd> Look back</span><span><kbd>Esc</kbd> Pause</span>";
 // two buttons around a number. a held button goes on by itself.
-const stepper = (id, less, more) =>
-  `<div class="stepper" id="${id}"><button data-action="${less}" data-held>−</button><span><b></b><small></small></span><button data-action="${more}" data-held>+</button></div>`;
-const action = (id, label, note = "") =>
-  `<button data-action="${id}" class="primary"><span>${label}</span>${note && ` <small>${note}</small>`}${icon("arrow")}</button>`;
+const stepper = (id, label, less, more) =>
+  `<div id="${id}" class="adjustment">
+    <span>${label}<small></small></span>
+    <div class="stepper">
+      <button data-action="${less}" data-held>−</button><b aria-live="polite"></b><button data-action="${more}" data-held>+</button>
+    </div>
+  </div>`;
+const action = (id, label) =>
+  `<button data-action="${id}" class="primary"><span>${label}</span>${icon("arrow")}</button>`;
 root.innerHTML = `
   <div id="still"></div>
   <canvas id="asphalt"></canvas>
@@ -75,34 +81,75 @@ root.innerHTML = `
         <button data-action="history" aria-label="Race history">${icon("history")} <span><span>Race </span>history</span><b></b></button>
         <button class="audio round" data-action="audio" aria-label="Toggle sound"></button>
       </div></header>
-    <nav class="venues" aria-label="Circuit">${selector}</nav>
     <div class="setup">
       <div class="eyebrow"></div>
       <h1 aria-live="polite"></h1>
+      <nav class="circuit-nav" aria-label="Circuit">
+        <button data-action="tracks" aria-haspopup="dialog" aria-controls="track-picker">
+          <span class="current-outline"></span>Change track
+        </button>
+        <button data-action="previous-track" aria-label="Previous track">${icon("chevron")}</button>
+        <button data-action="next-track" aria-label="Next track">${icon("chevron")}</button>
+      </nav>
       <div class="settings">
         ${carChoices}
-        <div class="switch sessions" role="group" aria-label="Session"><button data-action="race">Race</button><button data-action="trial">Time trial</button><button data-action="online">Multiplayer</button></div>
-        <div class="lineup" role="group" aria-label="Grid">
-          ${stepper("cars", "fewer-cars", "more-cars")}
-          ${stepper("start", "start-ahead", "start-behind")}
-          <div class="rows" aria-hidden="true"></div>
+        <div class="switch sessions" role="group" aria-label="Session">
+          <button data-action="race">Race</button>
+          <button data-action="trial">Time trial</button>
+          <button data-action="online">Multiplayer</button>
         </div>
-        <div class="details" role="status"><span></span><small></small></div>
-        <div class="switch levels" role="group" aria-label="Rivals">${levels.map(({ id, label }) => `<button data-action="rivals-${id}">${label}</button>`).join("")}</div>
+        <button data-action="configure" aria-haspopup="dialog" aria-controls="race-setup">
+          ${icon("configure")}<span><b></b><small></small></span>${icon("chevron")}
+        </button>
+        <div class="details" role="status"></div>
         <div class="launch-row">
-          ${stepper("laps", "fewer-laps", "more-laps")}
-          ${action("launch", "Start race", "2 laps")}
-        </div>
-        <div class="secondary">
-          <button data-action="watch" class="watch">${icon("watch")}Watch a run</button>
-          <button data-action="ghost">${icon("ghost")}Ghost <b></b></button>
-        </div>
-        <div class="secondary tweaks">
-          <button data-action="aids">Aids <b></b></button>
+          ${action("launch", "Start race")}
+          <button data-action="watch" class="watch" aria-label="Watch a run" title="Watch a run">${icon("watch")}Watch</button>
         </div>
       </div>
     </div>
     <footer><div class="keys">${controls}</div><div id="record"></div></footer>
+    <dialog id="track-picker" aria-labelledby="tracks-heading">
+      <header><h2 id="tracks-heading">Choose track</h2>
+        <button data-action="close-tracks" aria-label="Close track selection">${icon("close")}</button>
+      </header>
+      <div class="venues">${selector}</div>
+    </dialog>
+    <dialog id="race-setup" aria-labelledby="setup-heading">
+      <header><h2 id="setup-heading"></h2>
+        <button data-action="close-setup" aria-label="Close setup">${icon("close")}</button>
+      </header>
+      <div class="adjustments">
+        <div class="session-values">
+          ${stepper("laps", "Distance", "fewer-laps", "more-laps")}
+          <div class="lineup">
+            ${stepper("cars", "Grid size", "fewer-cars", "more-cars")}
+            ${stepper("start", "Start position", "start-ahead", "start-behind")}
+          </div>
+        </div>
+        <div class="preferences">
+          <div class="preference rival-level">
+            <strong>Rival difficulty</strong>
+            <div class="switch levels" role="group" aria-label="Rival difficulty" aria-describedby="level-hint">
+              ${levels.map(({ id, label }) => `<button data-action="rivals-${id}">${label}</button>`).join("")}
+            </div>
+            <small id="level-hint"></small>
+          </div>
+          <div class="preference">
+            <strong>Driving assists</strong>
+            <div class="switch assists" role="group" aria-label="Driving assists" aria-describedby="assist-hint">
+              ${aids.map(({ id, label }) => `<button data-action="assist-${id}">${label}</button>`).join("")}
+            </div>
+            <small id="assist-hint"></small>
+          </div>
+        </div>
+        <button data-action="ghost">
+          <span>Ghost car<small>Compare with your best run</small></span>
+          <b></b><i aria-hidden="true"></i>
+        </button>
+      </div>
+      <button data-action="done" class="primary">Done</button>
+    </dialog>
   </section>
   <section id="hud" hidden>
     <div id="position"><div id="place"></div><div id="lap"></div></div>
@@ -462,20 +509,32 @@ function finishOrder(s, alone) {
     }),
   );
 }
-// the grid of the next race: how many cars, where the driver stands, and the teams in their colours.
+// show the choices that affect the next start, including a challenge's pinned grid.
 function lineUp() {
-  hide("#garage .lineup", options.trial);
-  const { cars, place } = options.grid;
-  const laps = options.laps;
+  const { trial, laps, grid: { cars, place }, setup } = options;
+  const rivals = level(setup.rivals);
+  const aid = aids[aidIndex(setup.aids)];
   const distance = laps + (laps === 1 ? " lap" : " laps");
+  const title = trial ? "Time trial setup" : "Race setup";
+  const summary = trial
+    ? [distance, aid.id === "off" ? "Assists off" : aid.label + " assists", options.ghost ? "Ghost on" : "Ghost off"]
+    : [distance, cars + " cars", "P" + place, rivals.label];
+  set('[data-action="configure"] b', title);
+  set('[data-action="configure"] small', summary.join(" · "));
+  keep('[data-action="configure"]').setAttribute("aria-label", [title, ...summary].join(", "));
+  set("#setup-heading", title);
+  hide("#garage .lineup", trial);
+  hide("#race-setup .rival-level", trial);
+  for (const { id } of levels) keep('[data-action="rivals-' + id + '"]').setAttribute("aria-pressed", id === rivals.id);
+  for (const { id } of aids) keep('[data-action="assist-' + id + '"]').setAttribute("aria-pressed", id === aid.id);
+  set("#level-hint", rivals.hint);
+  set("#assist-hint", aid.hint);
   set("#laps b", distance);
   set("#laps small", (track.length * laps / 1000).toFixed(2) + " km");
-  set("#garage .primary small", distance);
   const where = place === 1 ? "first" : place === cars ? "last" : "P" + place;
-  const teams = Math.ceil(cars / 2);
   set("#cars b", cars + " cars");
-  set("#cars small", teams + (teams === 1 ? " team" : " teams"));
-  set("#start b", "Start P" + place);
+  set("#cars small", cars === 2 ? "1 rival" : cars - 1 + " rivals");
+  set("#start b", "P" + place);
   set("#start small", place === 1 ? "Pole position" : place === cars ? "Last" : cars - place + " behind you");
   for (const [id, off, label] of [
     ["fewer-laps", laps === 1, "Fewer laps. Now " + laps],
@@ -490,16 +549,6 @@ function lineUp() {
     button.setAttribute("aria-disabled", off);
     button.setAttribute("aria-label", label);
   }
-  const rows = keep("#garage .rows");
-  const gridKey = [cars, place, options.model, constructorAt(0).name].join(",");
-  if (rows.dataset.of === gridKey) return;
-  rows.dataset.of = gridKey;
-  rows.replaceChildren(...standing(cars, place).map((car) => {
-    const pip = document.createElement("i");
-    pip.style.background = markOf(car);
-    pip.classList.toggle("own", car === 0);
-    return pip;
-  }));
 }
 function choices() {
   picker.refresh();
@@ -513,18 +562,16 @@ function choices() {
   })) {
     $('[data-action="' + id + '"]').setAttribute("aria-pressed", active);
   }
-  const { rivals } = options.setup;
-  for (const { id } of levels) $('[data-action="rivals-' + id + '"]').setAttribute("aria-pressed", id === rivals);
-  hide("#garage .levels", options.trial);
-  const others = options.grid.cars - 1;
-  set(".details span", failed || (options.trial ? "" : others + (others === 1 ? " rival" : " rivals")));
-  set(".details small", failed || options.trial ? "" : level(rivals).hint);
-  set(".primary span", wish === "launch" ? "Preparing circuit" : options.trial ? "Start time trial" : "Start race");
+  set(".details", failed);
+  const launch = wish === "launch" ? "Preparing circuit" : options.trial ? "Start time trial" : "Start race";
+  set(".launch-row .primary span", launch);
+  keep(".launch-row .primary").setAttribute("aria-label", launch + " " + keep("#laps b").textContent);
   for (const id of Object.keys(needs)) $('#garage [data-action="' + id + '"]').setAttribute("aria-busy", wish === id);
   const best = record();
   set("#record", best ? "Personal best   " + time(best) : "");
   set('#garage [data-action="history"] b', book.runs.length || "");
   for (const node of root.querySelectorAll('[data-action="ghost"]')) {
+    node.setAttribute("aria-label", options.ghost ? "Ghost car on" : "Ghost car off");
     node.setAttribute("aria-pressed", options.ghost);
     node.querySelector("b").textContent = options.ghost ? "On" : "Off";
     node.title = pinned
@@ -533,11 +580,10 @@ function choices() {
   }
   const shared = !!state?.online;
   const aid = aids[aidIndex(options.setup.aids)];
-  for (const node of root.querySelectorAll('[data-action="aids"]')) {
-    node.querySelector("b").textContent = aid.label;
-    node.title = aid.hint;
-    node.hidden = shared;
-  }
+  const assist = keep('#pause [data-action="aids"]');
+  set('#pause [data-action="aids"] b', aid.label);
+  assist.title = aid.hint;
+  assist.hidden = shared;
   for (const id of ["ghost", "recover", "rewinds"]) $('#pause [data-action="' + id + '"]').hidden = shared;
   $(".rewind-key").hidden = !options.setup.rewind;
   set(".restart-key kbd", options.setup.rewind ? "Shift R" : "R");
@@ -688,8 +734,34 @@ function act(id) {
     if (!["camera", "audio", "line", "live", "blur", "telemetry"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
+  if (id === "tracks") {
+    const dialog = $("#track-picker");
+    dialog.showModal();
+    const chosen = dialog.querySelector('[aria-pressed="true"]');
+    chosen.focus({ preventScroll: true });
+    chosen.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  if (id === "close-tracks") return $("#track-picker").close();
+  if (id === "configure") {
+    $("#race-setup").showModal();
+    $(".adjustments").scrollTop = 0;
+    return;
+  }
+  if (id === "done" || id === "close-setup") return $("#race-setup").close();
+  if (id === "previous-track" || id === "next-track") {
+    const direction = id === "next-track" ? 1 : -1;
+    const index = (circuits.indexOf(track) + direction + circuits.length) % circuits.length;
+    id = "venue-" + circuits[index].key;
+  }
   if (id.startsWith("venue-") && state.phase === "menu") {
+    $("#track-picker").close();
     selectTrack(circuit(id.slice(6)));
+    choices();
+    return;
+  }
+  if (id.startsWith("assist-") && state.phase === "menu") {
+    options.setup.chooseAids(id.slice(7));
     choices();
     return;
   }
@@ -964,6 +1036,7 @@ window.addEventListener(
     }
     if (e.code === "KeyH" && (playing || state.phase === "menu")) {
       act("ghost");
+      if (!playing) inputs.notify(options.ghost ? "Ghost car on" : "Ghost car off");
       return;
     }
     if (state.phase === "menu" && ["KeyA", "KeyD"].includes(e.code)) {
@@ -972,10 +1045,7 @@ window.addEventListener(
     }
     if (state.phase === "menu" && ["ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
-      const index =
-        (circuits.indexOf(track) + (e.code === "ArrowRight" ? 1 : -1) + circuits.length) % circuits.length;
-      act("venue-" + circuits[index].key);
-      if (e.target.closest?.(".venues")) $('.venues [aria-pressed="true"]').focus();
+      act(e.code === "ArrowRight" ? "next-track" : "previous-track");
       return;
     }
     if (e.code === "Enter" && e.target.tagName !== "BUTTON" && (!playing || state.paused)) {
@@ -1020,7 +1090,8 @@ const dots = Array.from({ length: most }, () => {
   return dot;
 });
 showCircuit(root, track, dots);
-shelf($(".venues"));
+pickerKeys($("#track-picker"), [$(".venues")]);
+for (const dialog of garage.querySelectorAll("dialog")) dismissOnBackdrop(dialog);
 function status(s) {
   if (s.phase !== "menu" && s.circuit && s.circuit !== track.key) {
     track = circuit(s.circuit);

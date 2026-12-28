@@ -157,9 +157,43 @@ try {
   }
   await page.evaluate(() => window.restoreTeamCheck());
   assert.equal(requests.filter(name => name === "formula.glb").length, 1);
+  const summary = page.locator('#garage [data-action="configure"] small');
+  assert.equal(await summary.textContent(), "2 laps · 20 cars · P20 · Club");
+  assert.equal(await page.isVisible("#garage .levels"), false);
+  await click("tracks");
+  assert.equal(await page.locator(".venues button:visible").count(), 12);
+  assert.equal(await page.locator(":focus").getAttribute("data-action"), "venue-spa");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.locator(":focus").getAttribute("data-action"), "venue-spielberg");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getAttribute("#racing", "data-venue"), "spa");
+  await click("configure");
+  await click("fewer-cars");
+  await click("start-ahead");
+  await click("rivals-pro");
+  await click("assist-sport");
+  await click("ghost");
+  await click("done");
+  assert.equal(await summary.textContent(), "2 laps · 19 cars · P18 · Pro");
+  await click("trial");
+  assert.equal(await summary.textContent(), "2 laps · Sport assists · Ghost off");
+  await click("configure");
+  assert.equal(await page.isVisible("#garage .levels"), false);
+  assert.equal(await page.isVisible("#garage .lineup"), false);
+  await click("assist-standard");
+  await click("ghost");
+  await page.keyboard.press("Escape");
+  await click("race");
+  assert.equal(await summary.textContent(), "2 laps · 19 cars · P18 · Pro");
+  await click("configure");
+  await click("start-behind");
+  await click("more-cars");
+  await click("rivals-club");
   assert.equal(await page.textContent("#laps b"), "2 laps");
   await click("more-laps");
   assert.equal(await page.textContent("#laps b"), "3 laps");
+  await click("done");
+  assert.equal(await summary.textContent(), "3 laps · 20 cars · P20 · Club");
   await click("gt");
   await selected("gt3");
   assert.ok(!(await picker.isVisible()));
@@ -243,6 +277,15 @@ try {
     await click("pick-g63", "#road-cars");
     await selected("g63");
     await shot("garage-" + width);
+    await click("tracks");
+    const tiles = page.locator(".venues button");
+    assert.ok(await tiles.evaluateAll(items => items.every(item =>
+      item.scrollHeight <= item.clientHeight + 1 && item.scrollWidth <= item.clientWidth + 1
+    )), "clipped track at " + width);
+    await click("close-tracks");
+    await click("configure");
+    assert.ok(await page.locator("#race-setup .adjustments").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await click("done");
     // choosing from the bottom of the list and reopening should bring that car back into view.
     await click("models");
     await click("pick-rpm-64", "#road-cars");
@@ -280,6 +323,7 @@ try {
   await old.goto(new URL("?track=aurelia&car=gt3", base).href);
   await old.waitForSelector("#racing.drawn");
   await started(old);
+  await old.locator('#garage [data-action="tracks"]').click();
   await old.locator('#garage [data-action="venue-monaco"]').click();
   await old.waitForFunction(() => document.querySelector(".details").textContent.startsWith("Couldn’t load Monaco"));
   await old.waitForEvent("load");

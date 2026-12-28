@@ -1,6 +1,8 @@
 // only gameplay choices travel to a second screen. never expose an account,
 // saved races, private invite links, text fields or the pairing panel.
 const remoteChoices = new Set([
+  "tracks", "previous-track", "next-track", "close-tracks", "configure", "close-setup", "done",
+  "assist-standard", "assist-sport", "assist-off", "show-formula", "show-road",
   "formula", "gt", "models", "cancel-car", "race", "trial", "fewer-laps", "more-laps", "fewer-cars", "more-cars", "start-ahead", "start-behind", "rivals-rookie", "rivals-club", "rivals-pro", "rivals-elite", "next-rivals", "online", "launch", "watch", "ghost",
   "camera", "line", "audio", "aids", "live", "rewinds", "recover", "pause", "restart", "menu",
 ]);
@@ -38,7 +40,7 @@ function move(current, buttons, direction) {
   const next = ahead.find(column) || ahead[0] || rows.at(direction === "up" ? -1 : 0);
   const distance = entry => Math.abs(entry.x - from.x);
   const nearest = next.entries.sort((a, b) => distance(a) - distance(b))[0].button;
-  // land on start when entering the launch row. left and right reach the lap controls.
+  // land on start when entering the launch row. left and right reach watch.
   const launch = nearest.closest(".launch-row");
   if (launch) return launch.querySelector(".primary");
   // come into a switch at the choice that is on, so that one press of select never changes it.
@@ -86,7 +88,7 @@ export function navigation(root) {
       mark(null);
       return;
     }
-    if (selected && !selected.disabled && selected.isConnected && !selected.closest("[hidden]")) return selected;
+    if (selected && selected.isConnected && visible(selected)) return selected;
     const buttons = choices(remote);
     const primary = buttons.find(b => b.matches('[data-room="ready"], [data-room="quick"], .primary, [data-log="toggle"]'));
     mark(primary || buttons.find(b => b.getAttribute("aria-pressed") === "true") || buttons[0]);

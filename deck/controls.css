@@ -246,7 +246,7 @@
   #racing #garage .garage-tools { gap: 5px; }
 }
 @media (max-width: 570px) and (min-aspect-ratio: 24/25) {
-  #racing #garage header { left: 2vw; right: 2vw; }
+  #racing #garage > header { left: 2vw; right: 2vw; }
   #racing #garage .wordmark { display: none; }
 }
 @media (max-width: 519px) {
@@ -292,15 +292,12 @@
   #controllers [data-page="touch"] .pad-guide { margin-top: 8px; }
   #controllers [data-page="touch"] > p { margin: 10px 0; font-size: 13px; }
 }
-/* the round buttons are as large as a fingertip, and the two rows at the bottom of the garage do not overlap. */
+/* the round buttons are as large as a fingertip. */
 @media (pointer: coarse) and (min-width: 380px) {
   #racing #hud .round { width: 44px; height: 44px; min-height: 44px; }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-width: 970px) {
   #racing #garage .garage-tools [data-action] { width: 44px; height: 44px; min-height: 44px; }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  #garage .tweaks { margin-top: -4px; }
 }
 /* the mirror of the cockpit reaches almost to the edge here. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {

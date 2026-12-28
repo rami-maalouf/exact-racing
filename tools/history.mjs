@@ -63,9 +63,11 @@ try {
   assert.equal(await page.textContent("#record"), "", "a formula time must never count for a gt3");
   await click("formula");
   await page.waitForFunction(() => document.querySelector("#record").textContent.includes("1:59.000"));
+  await click("configure");
   await click("start-ahead");
   await page.waitForFunction(() => document.querySelector("#record").textContent === "");
   await click("start-behind");
+  await click("done");
   await page.waitForFunction(() => document.querySelector("#record").textContent.includes("1:59.000"));
   await click("gt");
   await page.waitForFunction(() => document.querySelector("#record").textContent === "");
@@ -154,7 +156,9 @@ try {
   await page.reload();
   await garage();
   assert.equal(await page.getAttribute("#garage [data-action=ghost]", "aria-pressed"), "false");
+  await click("configure");
   await click("ghost");
+  await click("done");
   await click("formula");
   await click("trial");
   await click("launch");
@@ -173,7 +177,7 @@ try {
     await page.setViewportSize({ width, height });
     // the compact landscape header trades the wordmark for space around the circuit buttons.
     const logo = await page.locator(".wordmark").boundingBox();
-    const venues = await page.locator(".venues").boundingBox();
+    const venues = await page.locator(".circuit-nav").boundingBox();
     const toolbar = await page.locator(".garage-tools").boundingBox();
     assert.ok(venues && toolbar, "circuit and history controls must be visible");
     if (logoVisible) {

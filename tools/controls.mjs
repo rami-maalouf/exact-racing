@@ -52,24 +52,37 @@ async function gamepad(name, id) {
     await tap(1);
     await page.waitForSelector("#garage");
     await wait(page, () => !document.querySelector("dialog[open]"));
-    // up from the start goes to the rivals, then to the grid and then to the sessions. in a switch it finds the choice
-    // that is on.
+    // setup opens on done. up visits each setting at its current choice.
     const at = () => page.locator("[data-pad-focus]").getAttribute("data-action");
+    await tap(12);
+    assert.equal(await at(), "configure");
+    await tap(0);
+    await tap(12);
+    assert.equal(await at(), "ghost");
+    await tap(12);
+    assert.equal(await at(), "assist-standard");
     await tap(12);
     assert.equal(await at(), "rivals-club");
     await tap(14);
     await tap(0);
     assert.equal(await page.locator('.levels [aria-pressed="true"]').getAttribute("data-action"), "rivals-rookie");
     await tap(12);
+    assert.equal(await at(), "start-ahead");
+    await tap(12);
     assert.equal(await at(), "fewer-cars");
     await tap(0);
     assert.equal(await page.locator("#cars b").textContent(), "19 cars");
+    await tap(1);
+    await tap(12);
+    assert.equal(await at(), "configure");
     await tap(12);
     assert.equal(await at(), "race");
     await tap(15);
     assert.equal(await at(), "trial");
     await tap(0);
     assert.equal(await page.locator("[data-action=trial]").getAttribute("aria-pressed"), "true");
+    await tap(13);
+    assert.equal(await at(), "configure");
     await tap(13);
     await tap(0);
     await page.waitForSelector("#hud");

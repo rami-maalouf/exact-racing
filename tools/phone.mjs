@@ -116,6 +116,8 @@ async function duel() {
     await command(direction);
     await phone.waitForFunction(text => document.querySelector("#selection").textContent === text, label);
   };
+  await command("up");
+  await phone.waitForFunction(() => document.querySelector("#selection").textContent.startsWith("Time trial setup"));
   await choose("up", "Time trial");
   await choose("right", "Multiplayer");
   await choose("select", "Join public race");
@@ -242,8 +244,8 @@ try {
   await phone.waitForSelector("#menu");
   await localPad(0, 0);
   await wait(() => document.querySelector("#pad-name").textContent === "PlayStation connected");
-  // up goes to the rivals, to the grid and then to the sessions. in a switch it finds the choice that is on.
-  for (const [button, label] of [[12, "Club"], [12, "More cars"], [12, "Race"], [15, "Time trial"]]) {
+  // up goes to setup, then the current session.
+  for (const [button, label] of [[12, "Race setup"], [12, "Race"], [15, "Time trial"]]) {
     await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = true, button);
     await phone.waitForFunction(text => document.querySelector("#selection").textContent.startsWith(text), label);
     await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = false, button);
@@ -251,6 +253,8 @@ try {
   }
   await command("select");
   await wait(() => document.querySelector('[data-action="trial"]').getAttribute("aria-pressed") === "true");
+  await command("down");
+  await phone.waitForFunction(() => document.querySelector("#selection").textContent.startsWith("Time trial setup"));
   await command("down");
   await phone.waitForFunction(() => document.querySelector("#selection").textContent === "Start time trial 2 laps");
   await command("select");

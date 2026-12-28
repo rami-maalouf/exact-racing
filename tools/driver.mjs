@@ -96,8 +96,10 @@ async function race(context, car, reference) {
     if (webglOnly) assert.equal(await page.locator("[data-gpu-refusal]").count(), 1);
     await click(choice);
     await click(trial ? "trial" : "race");
+    await click("configure");
     assert.equal(await page.isVisible("#garage .levels"), !trial);
     if (!trial) await click("rivals-" + rivals.id);
+    await click("done");
     assert.equal(await page.textContent("#record"), reference ? "Personal best   " + reference.time : "");
     await click("launch");
     await phase("grid");
@@ -326,9 +328,11 @@ async function race(context, car, reference) {
     await page.keyboard.press("Escape");
     for (const other of circuits) {
       if (other === track) continue;
+      await click("tracks");
       await click("venue-" + other.key);
       assert.equal(await page.textContent("#record"), "");
     }
+    await click("tracks");
     await click("venue-" + track.key);
     assert.ok((await page.textContent("#record")).includes(best));
     await click(choice === "gt" ? "formula" : "gt");

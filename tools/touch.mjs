@@ -105,7 +105,7 @@ try {
       return [el.getAttribute("aria-pressed"), style.color, style.backgroundColor];
     });
   const selected = await selection("formula");
-  assert.equal(await button("gt").textContent(), "911 GT3");
+  assert.equal(await button("gt").locator("small").textContent(), "911 GT3");
   assert.equal(selected[0], "true");
   for (const id of ["formula", "trial", "gt", "race", "formula"]) {
     await button(id).tap();
@@ -113,10 +113,12 @@ try {
     assert.deepEqual(await selection(id), selected);
     if (id === "trial") await shot("trial");
   }
+  await button("configure").tap();
   await doubleTap(button("more-laps"));
   assert.equal(await page.textContent("#laps b"), "4 laps");
   await doubleTap(button("fewer-laps"));
   assert.equal(await page.textContent("#laps b"), "2 laps");
+  await button("done").tap();
   await button("launch").tap();
   await page.waitForSelector("#hud");
   await shot("grid");
@@ -224,7 +226,6 @@ try {
       (buttons, { left, right, bottom }) =>
         buttons
           .filter((button) => {
-            if (button.closest(".venues")) return false;
             const box = button.getBoundingClientRect();
             return box.left < left || box.right > innerWidth - right || box.bottom > innerHeight - bottom || box.top < 0;
           })
@@ -244,20 +245,28 @@ try {
   await clear("#garage");
   await shot("garage-side");
   await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
-  // upright, the car stands between the name of the circuit and the choices, for a race and for the shorter list of a trial.
+  // the roof and tyres must clear both sets of controls, even on a short screen with a tall car.
   for (const [width, height] of [
     [402, 714],
     [390, 844],
+    [320, 568],
+    [515, 561],
   ]) {
     await page.setViewportSize({ width, height });
+    if (width === 320) {
+      await button("models").tap();
+      await button("show-road", "#road-cars").tap();
+      await button("pick-g63", "#road-cars").tap();
+      await page.waitForSelector("#road-cars", { state: "hidden" });
+    }
     for (const id of ["race", "trial"]) {
       await button(id).tap();
       await page.waitForTimeout(900);
       const { high, low } = await chassis();
-      const name = await page.locator("#garage h1").boundingBox();
+      const nav = await page.locator("#garage .circuit-nav").boundingBox();
       const choices = await page.locator("#garage .settings").boundingBox();
-      const where = `${id} at ${width} by ${height}: ${[name.y + name.height, high, low, choices.y].map(Math.round)}`;
-      assert(high > name.y + name.height - 4 && low < choices.y + 4, "the page covers the car, " + where);
+      const where = `${id} at ${width} by ${height}: ${[nav.y + nav.height, high, low, choices.y].map(Math.round)}`;
+      assert(high > nav.y + nav.height - 4 && low < choices.y + 4, "the page covers the car, " + where);
       await shot(`car-${id}-${height}`);
     }
   }

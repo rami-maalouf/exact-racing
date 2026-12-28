@@ -129,6 +129,9 @@ for (const course of circuits) {
   const file = road(course, await racingLines(course));
   await keep(place("logic", key), file);
   await Bun.write(place("deck", key), gzipSync(file, { level: 9 }));
+  // the garage and the circuit guide share the same in-game photographs.
+  const preview = Bun.file(new URL(`../docs/circuits/${key}.webp`, import.meta.url));
+  await Bun.write(new URL(`../deck/roads/${key}.webp`, import.meta.url), preview);
   console.log(key, length.toFixed(2) + " m", points.length + " stations");
 }
 await keep(new URL("../deck/cards.js", import.meta.url), cards);

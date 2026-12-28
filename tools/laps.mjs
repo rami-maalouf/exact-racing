@@ -24,11 +24,15 @@ try {
   await started(page);
 
   // choices survive a reload and reach the running simulation.
-  await page.click('#garage [data-action="aids"]');
+  await page.click('#garage [data-action="configure"]');
+  await page.click('#garage [data-action="assist-sport"]');
+  await page.click('#garage [data-action="done"]');
   await page.reload();
   await page.waitForSelector("#garage", { timeout: 35000 });
   await started(page);
-  assert.equal(await page.textContent('#garage [data-action="aids"] b'), "Sport");
+  await page.click('#garage [data-action="configure"]');
+  assert.equal(await page.textContent('#garage .assists [aria-pressed="true"]'), "Sport");
+  await page.click('#garage [data-action="done"]');
   assert.equal(await page.locator('[data-action="gears"]').count(), 0);
   await page.click('#garage [data-action="trial"]');
   await page.click('#garage [data-action="launch"]');

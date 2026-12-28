@@ -1,10 +1,11 @@
 // how far the still picture reaches from the car to each side, in the same measure as the span. no window shows more.
 export const reach = { left: 1.3, right: 0.6, up: 0.8, down: 1.1 };
 
-// what the page leaves free for the car: the space beside the choices, or between the name of the circuit and the choices.
+// what the page leaves free for the car: the space beside the choices, or between the track controls and the choices.
 export function room(garage) {
   const { right, top } = garage.querySelector(".settings").getBoundingClientRect();
-  return { left: right, top: garage.querySelector("h1").getBoundingClientRect().bottom, bottom: top };
+  const track = garage.querySelector(".circuit-nav") ?? garage.querySelector("h1");
+  return { left: right, top: track.getBoundingClientRect().bottom, bottom: top };
 }
 
 // how the garage looks at the car. the still picture behind it is laid out with the same numbers.

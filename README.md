@@ -53,9 +53,9 @@ Choose **Formula** for open-wheel racing or **Road** for the sports cars, SUV an
 
 All Road cars have the same acceleration, braking, grip and 318 km/h speed limit. They keep their individual size and sound. Formula has its own performance.
 
-Use the track maps or the left and right arrow keys to change circuit. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
+Select [Change track](docs/choose-track.jpg) to see all twelve circuits, their outlines and lap lengths. Use the arrows beside it or the left and right arrow keys to browse without opening the list. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
 
-**Race** puts you at the back of a grid of twenty. You choose how many cars race, where you start, and how well your rivals drive. The cars drive in teams of two. They always have the same car as you.
+**Race** puts you at the back of a grid of twenty. Open [Race setup](docs/race-setup.jpg) to change the number of laps, grid size, starting position and rival difficulty. Select **Done** to return to the garage. The cars drive in teams of two. They always have the same car as you.
 
 | Rivals | How they drive | Time behind the reference driver |
 | --- | --- | ---: |
@@ -68,7 +68,7 @@ No level gives the rivals more power, more grip or a push when they fall behind.
 
 **Time trial** gives you the circuit to yourself. Both sessions begin with a standing start and time three sectors in each lap.
 
-The garage opens at **Spa-Francorchamps** with **Formula** and **two laps** selected. Use the **−** and **+** beside Start to choose 1 to 10 laps. The garage remembers the distance for solo races and time trials. Personal bests and ghosts match that distance. Multiplayer stays at two laps.
+The garage opens at **Spa-Francorchamps** with **Formula** and **two laps** selected. Choose 1 to 10 laps under **Distance** in **Race setup** or **Time trial setup**. The garage remembers the distance for solo races and time trials. Personal bests and ghosts match that distance. Multiplayer stays at two laps.
 
 ## Drive the first corner
 
@@ -94,15 +94,15 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Cycle through chase, nose and cockpit views | C |
 | Rear view | Hold Q |
 | Full line, corners, off | G |
-| Show or hide your ghost | H, or the Ghost button in the garage or pause menu |
+| Show or hide your ghost | H, **Ghost car** in setup or **Ghost** in the pause menu |
 | Show or hide live tyres | T |
 | Open telemetry on the finish screen | T, or the Telemetry button |
 
-**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. All cars shift automatically. The browser remembers your aids and rival settings. Online races use Standard aids for every driver. See [how the car works](docs/handling.md#the-current-car).
+**Driving assists** in setup has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. All cars shift automatically. The browser remembers your aids and rival settings. Online races use Standard aids for every driver. See [how the car works](docs/handling.md#the-current-car).
 
 **Rewind** helps after a mistake. When you crash, spin or run off the track, a short note shows the key. Press R, tap the note, or press Circle or B on a controller. The whole race goes back to the last calm place on the road, with the clock, your tyres and your rivals. Press again to go back further, up to about 20 seconds. The note leaves when you drive on normally. Set **Rewind** to Off in the pause menu to hide the note. R then restarts the race. An online race has no rewind.
 
-**Watch a run** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. To set a personal best, drive from the start without using **Recover car**. You can rewind as often as you like. Records are separate for each circuit, car, session, lap count and starting position. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
+**Watch** starts the demonstration driver. Press a driving key or tap **Take control** to drive from that point. To set a personal best, drive from the start without using **Recover car**. You can rewind as often as you like. Records are separate for each circuit, car, session, lap count and starting position. A change to the car model starts new records. Runs from an earlier car stay in Race history with their replays, marked **Earlier car**. Green sector times on the finish screen identify the quicker lap through each section.
 
 Chase view sits low behind the car. The car turns first and the camera follows with a level horizon. The lens widens with speed, and a little less from the driver's seat. With reduced motion the lens stays fixed. **Motion blur** in the pause menu can be off, low or full. It starts low on a computer and off on a phone or with reduced motion. Press **C** twice to enter the [Formula cockpit](docs/formula-cockpit.jpg) or the road car's cabin. The shift lights follow engine speed, and the mirrors show the cars behind you. Hold **Q** for a full rear view. On touch screens use the camera button at the top right.
 

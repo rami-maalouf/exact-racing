@@ -295,13 +295,13 @@ export function createView(canvas, garagePage) {
   const measure = () => (stale = true);
   window.addEventListener("resize", measure);
   new ResizeObserver(measure).observe(canvas);
-  // a time trial has fewer choices than a race, and the car moves to the middle of the space that they leave.
+  // keep the preview centred when the controls or the personal best change the available space.
   let stand;
   const choices = new ResizeObserver(() => {
     free = undefined;
     lost = true;
   });
-  for (const part of ["h1", ".settings"]) choices.observe(garagePage.querySelector(part));
+  for (const part of garagePage.querySelectorAll("h1, .setup, .circuit-nav, .settings")) choices.observe(part);
   function resize() {
     free = stand = undefined;
     width = canvas.clientWidth;
@@ -567,16 +567,19 @@ export function createView(canvas, garagePage) {
       const { distance, span, x, y } = framing(width, height, free);
       stand = stand === undefined || !dt ? y : y + (stand - y) * Math.exp(-dt * 9);
       const preview = m.rig.body.userData.preview;
-      // on short portrait screens leave a gap between the roof, title and buttons.
+      // widen the lens for tall cars in portrait. moving the camera back can put it behind the pit wall.
+      const portrait = width < height * 0.96;
       const space = Math.max(1, free.bottom - free.top - 16);
-      const fit = preview && width < height * 0.96 ? clamp(0.32 * width / space, 1, 1.5) : 1;
-      const { pos, s, offset } = lookAtCar(camera, track, distance * fit, preview);
+      const clearance = id === "g63" ? 0.42 : preview ? 0.37 : 0.28;
+      const fit = portrait ? clamp(clearance * width / space, 1, 2) : 1;
+      const { pos, s, offset } = lookAtCar(camera, track, distance, preview);
       pose(m.root, pos, pos.h);
       m.root.rotateY(options.previewAngle ?? 0);
       m.stand(pos, s, offset);
       m.update({ speed: 0, steer: 0, throttle: 0, brake: 0 }, dt, 0);
-      camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span / camera.aspect));
-      camera.setViewOffset(width, height, -x, -stand, width, height);
+      camera.fov = T.MathUtils.radToDeg(2 * Math.atan(span * fit / camera.aspect));
+      const roof = portrait && id === "g63" ? 0.035 * width / fit : 0;
+      camera.setViewOffset(width, height, -x, -stand - roof, width, height);
       chase.reset();
     } else {
       if (state.phase === "grid" || back || state.rewinding) chase.reset();

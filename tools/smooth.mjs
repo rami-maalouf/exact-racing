@@ -137,6 +137,7 @@ async function visit() {
     await click("menu", "pause");
     await step("another car", async () => (await click("formula", "garage"), await settled()), 0, false);
     await race("formula ");
+    await click("tracks", "garage");
     await step("another circuit", async () => (await click("venue-spa", "garage"), await drawn(), await settled()), 0, false);
     await race("spa ");
 
@@ -148,6 +149,7 @@ async function visit() {
     const held = () => page.evaluate(() => `${window.memory.geometries} shapes, ${window.memory.textures} pictures`);
     const first = await held();
     for (const key of ["aurelia", "spa"]) {
+      await click("tracks", "garage");
       await click("venue-" + key, "garage");
       await drawn();
       await settled();

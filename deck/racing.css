@@ -40,7 +40,7 @@ body {
   --control: #0b1534b8;
   --control-edge: #b8cdff52;
   --gutter: clamp(32px, 6vw, 140px);
-  --setup: clamp(296px, 26vw, 430px);
+  --setup: clamp(316px, 27vw, 430px);
   position: fixed;
   inset: 0;
   isolation: isolate;
@@ -168,11 +168,11 @@ body {
   cursor: grabbing;
 }
 #garage .setup > *,
-#garage header,
+#garage > header,
 #garage footer {
   cursor: default;
 }
-#garage header,
+#garage > header,
 #garage footer {
   position: absolute;
   left: var(--gutter);
@@ -218,8 +218,8 @@ body {
 .setup {
   position: absolute;
   left: var(--gutter);
-  top: 51%;
-  transform: translateY(-48%);
+  top: 50%;
+  transform: translateY(-50%);
   width: var(--setup);
 }
 .eyebrow {
@@ -236,7 +236,7 @@ body {
 }
 .settings {
   display: grid;
-  gap: 10px;
+  gap: clamp(8px, 1.25vh, 14px);
 }
 .switch {
   display: grid;
@@ -255,51 +255,6 @@ body {
   background: var(--paper);
   color: #080e24;
   font-weight: 750;
-}
-.details:has(span:empty) {
-  display: none;
-}
-.levels {
-  grid-template-columns: repeat(4, 1fr);
-}
-.details {
-  font-weight: 500;
-  font-size: 14px;
-  white-space: pre;
-  color: #edeeee;
-  margin-top: 6px;
-  display: flex;
-  justify-content: space-between;
-}
-.details small {
-  font-size: inherit;
-  color: #c0cce7;
-}
-.settings .launch-row {
-  margin-top: 8px;
-}
-.launch-row {
-  display: grid;
-  grid-template-columns: 42% 1fr;
-  gap: 6px;
-}
-#garage .launch-row .primary {
-  padding: 0 clamp(9px, 1vw, 18px);
-  font-size: clamp(14px, 1.35vw, 19px);
-}
-#laps {
-  grid-template-columns: 28% 1fr 28%;
-}
-#laps button {
-  height: 100%;
-}
-#laps button::after {
-  inset: 0 -3px;
-}
-.lineup {
-  display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
-  gap: 6px;
 }
 .stepper {
   display: grid;
@@ -345,26 +300,6 @@ body {
   line-height: 1.3;
   color: #c0cce7;
 }
-/* the grid from above, with its front on the left. the two cars of a row stand a little apart, as on the road. */
-.rows {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-columns: repeat(auto-fill, 5%);
-  height: 12px;
-  align-items: start;
-}
-.rows i {
-  height: 5px;
-  margin-right: 4px;
-  border-radius: 1px;
-}
-.rows i:nth-child(even) {
-  align-self: end;
-}
-.rows .own {
-  outline: 2px solid var(--accent);
-}
 #racing .primary {
   justify-content: space-between;
   background: var(--accent);
@@ -375,28 +310,12 @@ body {
   font-weight: 800;
   width: 100%;
 }
-#garage .primary small {
-  display: none;
-}
-#garage .primary svg {
-  margin-left: 4px;
-}
 #racing .primary:hover {
   background: #e0ff77;
 }
 #racing .primary svg {
   width: 26px;
   height: 26px;
-}
-#racing .watch {
-  justify-self: start;
-  font-size: 15px;
-  padding: 0 10px 0 0;
-  gap: 0.6em;
-}
-#racing .watch svg {
-  width: 16px;
-  height: 16px;
 }
 .keys {
   display: flex;
@@ -595,14 +514,6 @@ body {
     width: 157px;
     height: 88px;
   }
-}
-.tweaks b {
-  color: var(--accent);
-}
-#racing .tweaks button {
-  font-size: 14px;
-  padding: 0 4px 0 0;
-  gap: 6px;
 }
 .pedals i {
   background: #ff755e;
@@ -838,17 +749,8 @@ body {
   #garage footer {
     bottom: 3.2vh;
   }
-  #garage header {
+  #garage > header {
     top: 2.8vh;
-  }
-  .details {
-    margin-top: 3px;
-  }
-  .settings .launch-row {
-    margin-top: 5px;
-  }
-  #racing {
-    --setup: 282px;
   }
 }
 @media (max-width: 920px) {
@@ -860,9 +762,6 @@ body {
   }
   .keys {
     gap: 12px;
-  }
-  .details {
-    font-size: 13px;
   }
   #position {
     font-size: 14px;
@@ -901,18 +800,8 @@ body {
   #racing {
     --gutter: 6vw;
   }
-  #garage {
-    background: linear-gradient(
-      0deg,
-      #080e24 0%,
-      #080e24de 29%,
-      transparent 56%,
-      #080e243b 66%,
-      #080e24be 100%
-    );
-  }
   .setup {
-    inset: 12% var(--gutter) max(2.5%, env(safe-area-inset-bottom));
+    inset: auto var(--gutter) max(5%, env(safe-area-inset-bottom));
     width: auto;
     transform: none;
     display: flex;
@@ -932,22 +821,13 @@ body {
   .eyebrow {
     font-size: 11px;
   }
-  #garage header {
+  #garage > header {
     top: max(3%, env(safe-area-inset-top));
   }
   .settings {
     width: 100%;
     margin-top: auto;
-    gap: 6px;
-  }
-  .details {
-    margin-top: 4px;
-  }
-  .settings .launch-row {
-    margin-top: 5px;
-  }
-  #racing .watch {
-    justify-self: center;
+    gap: 10px;
   }
   #garage footer,
   #position {
@@ -998,14 +878,13 @@ body {
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
-  #garage header {
+  #garage > header {
     top: 3vh;
   }
   .wordmark {
     font-size: 16px;
   }
-  /* the choices have the height of the screen to themselves, above the bar at the bottom of a phone. the name of the
-     circuit stands over the car. */
+  /* the circuit name stands over the car so the controls fit to its left. */
   #garage {
     background:
       linear-gradient(180deg, #080e24b0, #080e2459 30%, transparent 46%),
@@ -1015,12 +894,13 @@ body {
   .setup {
     top: calc(3vh + 42px);
     bottom: max(3vh, env(safe-area-inset-bottom));
-    display: grid;
-    align-items: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     transform: none;
   }
   #racing {
-    --setup: 245px;
+    --setup: clamp(246px, 33vw, 340px);
   }
   #garage h1 {
     position: absolute;
@@ -1036,33 +916,8 @@ body {
   #garage footer {
     display: none;
   }
-  #racing .settings button {
-    min-height: 30px;
-    font-size: 14px;
-  }
-  /* the title gives its room to the two rows at the bottom, so that a finger meets only one of them. */
-  .settings {
-    gap: 4px;
-  }
-  #racing .secondary button {
-    min-height: 34px;
-  }
-  .stepper b {
-    font-size: 13px;
-  }
-  .stepper small,
-  .rows {
-    display: none;
-  }
   #racing .primary {
     min-height: 42px;
-  }
-  .details {
-    font-size: 12px;
-    margin-top: 1px;
-  }
-  .settings .launch-row {
-    margin-top: 2px;
   }
   #minimap {
     width: 60px;
@@ -1211,7 +1066,6 @@ body {
 }
 @media (max-height: 650px) and (max-aspect-ratio: 24/25) {
   .setup {
-    top: 11.5%;
     bottom: 1.5%;
   }
   #garage h1 {
@@ -1226,14 +1080,6 @@ body {
   }
   .settings {
     gap: 4px;
-  }
-  /* the car needs the room more than a second line about the grid. */
-  .rows,
-  .details {
-    display: none;
-  }
-  .settings .launch-row {
-    margin-top: 2px;
   }
   .wordmark {
     font-size: 17px;
@@ -1310,119 +1156,10 @@ body {
   border-color: #ff755e;
 }
 
-/* the circuits. a wide window has a shelf below the car that shows all of them at once. */
-.venues {
-  position: absolute;
-  left: calc(var(--gutter) + var(--setup) + 3.4vw);
-  right: var(--gutter);
-  bottom: calc(5vh + 54px);
-  display: grid;
-  grid-template-columns: repeat(var(--columns), 1fr);
-  gap: 2px;
-  padding: 4px;
-  background: #080e24e8;
-  border: 1px solid #fff3;
-}
-#racing .venues button {
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-  min-height: 82px;
-  padding: 6px 2px;
-  font-size: clamp(11px, 0.83vw, 15px);
-  font-weight: 650;
-  white-space: nowrap;
-  color: #e9ebef;
-}
-#racing .venues button svg {
-  width: 40px;
-  height: 34px;
-}
-#racing .venues button[aria-pressed="true"] {
-  background: #29478c91;
-  box-shadow: inset 0 -3px var(--accent);
-  color: #fff;
-}
-#racing .venues button[aria-pressed="true"] svg {
-  color: var(--accent);
-}
-#racing .venues button:focus-visible {
-  outline-offset: -3px;
-}
-@media (max-width: 2040px) {
-  .venues {
-    grid-template-columns: repeat(var(--half), 1fr);
-  }
-  #racing .venues button {
-    min-height: 58px;
-    gap: 4px;
-    padding: 5px 2px;
-  }
-  #racing .venues button svg {
-    height: 25px;
-  }
-}
-@media (max-height: 720px) {
-  .venues {
-    bottom: calc(3.2vh + 46px);
-  }
-}
-/* a small window has one row to swipe. it runs to the edge of the screen, and the chosen circuit moves to its middle. */
-@media (max-height: 560px), (max-aspect-ratio: 24/25) {
-  .venues {
-    right: calc(-1 * var(--right));
-    bottom: max(5vh, env(safe-area-inset-bottom));
-    display: flex;
-    padding: 3px calc(var(--gutter) + var(--right)) 3px 3px;
-    border-right: none;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    touch-action: pan-x;
-    scrollbar-width: none;
-  }
-  #racing .venues button {
-    flex: none;
-    flex-direction: row;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 13px;
-    font-size: 13px;
-  }
-  #racing .venues button svg {
-    width: 24px;
-    height: 24px;
-  }
-}
 @media (max-width: 367px) {
   #garage .eyebrow {
     font-size: 10px;
     letter-spacing: min(0.13em, 0.32vw);
-  }
-}
-@media (max-aspect-ratio: 24/25) {
-  .venues {
-    left: 0;
-    top: calc(max(3%, env(safe-area-inset-top)) + 40px + 1.35vh);
-    bottom: auto;
-    padding: 3px var(--gutter);
-    border-left: none;
-  }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  .details:has(+ .levels:not([hidden])) {
-    display: none;
-  }
-}
-/* with several tabs open a browser leaves even less. */
-@media (max-height: 310px) and (orientation: landscape) {
-  #racing #garage .wordmark {
-    visibility: hidden;
-  }
-  .setup {
-    top: 3vh;
-  }
-  #garage h1 {
-    top: 42px;
   }
 }
 @media (max-height: 340px) and (orientation: landscape) {
@@ -1437,27 +1174,9 @@ body {
     margin-top: 0;
   }
 }
-/* a grid, the levels and the title stand one above the other here, and the title gives way first. */
 @media (max-height: 940px) and (min-height: 721px) and (min-aspect-ratio: 24/25) {
   #garage h1 {
-    font-size: clamp(70px, min(9vw, 11.4vh), 104px);
     margin: 0.12em 0 0.24em;
-  }
-  .settings {
-    gap: 7px;
-  }
-  .details {
-    margin-top: 0;
-  }
-  .settings .launch-row {
-    margin-top: 3px;
-  }
-}
-@media (min-width: 600px) and (max-aspect-ratio: 24/25) {
-  #racing .venues button {
-    min-height: 52px;
-    padding: 0 18px;
-    font-size: 15px;
   }
 }
 #garage .eyebrow {
@@ -1469,16 +1188,16 @@ body {
 /* a title of one line leaves the room of its second line above it. so the choices and the start stay where they are when
 the driver goes from one circuit to the next. */
 #racing {
-  --title: clamp(82px, min(9vw, 15vh), 208px);
+  --title: clamp(72px, min(9vw, 12vh), 184px);
 }
 @media (max-height: 940px) {
   #racing {
-    --title: clamp(70px, min(9vw, 11.4vh), 104px);
+    --title: clamp(64px, min(9vw, 11.4vh), 104px);
   }
 }
 @media (max-height: 720px) {
   #racing {
-    --title: clamp(54px, 13vh, 86px);
+    --title: clamp(48px, min(9vw, 10vh), 75px);
   }
 }
 @media (min-height: 561px) and (min-aspect-ratio: 24/25) {
@@ -1551,7 +1270,7 @@ the driver goes from one circuit to the next. */
 }
 @media (max-aspect-ratio: 24/25) {
   #garage .setup {
-    top: calc(max(3vh, env(safe-area-inset-top)) + 98px + 2vh);
+    top: calc(max(3vh, env(safe-area-inset-top)) + 46px + 4vh);
   }
   #garage h1 {
     margin-top: 0.2em;
@@ -1579,11 +1298,6 @@ the driver goes from one circuit to the next. */
     text-shadow: 0 2px 9px #070c21aa;
   }
 }
-@media (min-width: 600px) and (max-aspect-ratio: 24/25) {
-  #garage .setup {
-    top: calc(max(3vh, env(safe-area-inset-top)) + 116px + 2vh);
-  }
-}
 @media (max-width: 367px) and (orientation: portrait) {
   #hud:has(#takeover:not([hidden])) #dash,
   #hud:has(#takeover:not([hidden])) #minimap {
@@ -1593,9 +1307,6 @@ the driver goes from one circuit to the next. */
 
 .garage-tools {
   flex: none;
-}
-.garage-tools,
-.secondary {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1617,26 +1328,11 @@ the driver goes from one circuit to the next. */
   border-radius: 12px;
   background: #ffffff20;
 }
-.secondary {
-  justify-content: space-between;
-}
-/* both rows are as tall as a finger already. */
-.tweaks {
-  margin-top: -10px;
-}
-#racing .secondary [data-action="ghost"] {
-  gap: 6px;
-  padding: 0 4px;
-  font-size: 14px;
-}
-#racing [data-action="ghost"][aria-pressed="true"] :is(b, svg) {
+#pause [data-action="ghost"][aria-pressed="true"] :is(b, svg) {
   color: #77ecfc;
 }
-#racing [data-action="ghost"][aria-pressed="false"] b {
+#pause [data-action="ghost"][aria-pressed="false"] b {
   color: #b8bec7;
-}
-#racing .secondary [data-action="ghost"] svg {
-  width: 17px;
 }
 #ghost-dot {
   fill: #7cf3ff;
@@ -1723,27 +1419,6 @@ the driver goes from one circuit to the next. */
 #finish .field span {
   font-size: 13px;
   color: #d8dde3;
-}
-#racing .venues button > span {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-}
-/* the names of one row stand on one line, with a time below them or without. */
-@media (min-height: 561px) and (min-aspect-ratio: 24/25) {
-  #racing .venues button {
-    justify-content: start;
-    padding-top: 8px;
-  }
-}
-.venues small {
-  font-size: 0.9em;
-  font-weight: 500;
-  color: #b9c6d5;
-  font-variant-numeric: tabular-nums;
-}
-.venues small:empty {
-  display: none;
 }
 [data-gap="Ahead"] {
   color: #83ffbd;
@@ -1840,15 +1515,7 @@ the driver goes from one circuit to the next. */
 }
 @media (max-width: 590px) and (min-aspect-ratio: 24/25) {
   #racing {
-    --setup: 42vw;
-  }
-  #garage .details {
-    font-size: 11px;
-  }
-  #racing .secondary button[data-action] {
-    font-size: 12px;
-    gap: 4px;
-    padding: 0;
+    --setup: max(226px, 42vw);
   }
 }
 @media (max-width: 920px) {

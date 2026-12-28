@@ -42,9 +42,12 @@ export function driverSetup(storage = globalThis.localStorage) {
       setup.rivals = rivals;
       save();
     },
-    cycleAids() {
-      setup.aids = aids[(aidIndex(setup.aids) + 1) % aids.length].id;
+    chooseAids(id) {
+      setup.aids = id;
       save();
+    },
+    cycleAids() {
+      setup.chooseAids(aids[(aidIndex(setup.aids) + 1) % aids.length].id);
     },
     toggleLive() {
       setup.live = !setup.live;

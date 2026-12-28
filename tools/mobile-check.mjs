@@ -33,7 +33,13 @@ try {
   await action("show-road", "#road-cars").tap();
   await action("pick-gt3", "#road-cars").tap();
   await page.waitForSelector("#road-cars", { state: "hidden" });
+  await action("tracks").tap();
   await action("venue-aurelia").tap();
+  await action("configure").tap();
+  await action("more-laps").tap();
+  assert.equal(await page.textContent("#laps b"), "3 laps");
+  await action("fewer-laps").tap();
+  await action("done").tap();
   await action("trial").tap();
   await action("launch").tap();
   await page.waitForSelector("#hud");

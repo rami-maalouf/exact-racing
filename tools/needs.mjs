@@ -28,6 +28,7 @@ async function choose(key, needs) {
   await page.goto(new URL(`?track=${key === "aurelia" ? "vegas" : "aurelia"}&car=gt3`, base).href);
   await page.waitForSelector("#racing.drawn", { timeout: 60000 });
   await settled();
+  await page.click('#garage [data-action="tracks"]');
   asked = [];
   await page.locator(`#garage [data-action="venue-${key}"]`).click();
   await page.waitForSelector("#racing:not(.drawn)");

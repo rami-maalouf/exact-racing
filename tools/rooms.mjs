@@ -40,7 +40,10 @@ async function open(phone) {
   }, phone ? 60 : 0);
   await p.goto(phone ? new URL("?track=spa&car=gt3", base).href : base.href);
   await p.waitForSelector("#garage");
-  if (!phone) await action(p, "venue-spielberg");
+  if (!phone) {
+    await action(p, "tracks");
+    await action(p, "venue-spielberg");
+  }
   await action(p, "online");
   await p.waitForSelector("#multiplayer[open]");
   await shot(p, phone ? "landscape-chooser" : "chooser");

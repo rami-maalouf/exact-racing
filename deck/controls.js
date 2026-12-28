@@ -148,7 +148,7 @@ export function driverControls(root, icon, act) {
   window.addEventListener("keydown", () => { hand = ""; });
 
   return {
-    sample, release,
+    sample, release, notify,
     // the controller that drives now, so that a note names its button and not a key.
     get hand() { return hand; },
     // after the picture of this state, so the hands feel the wheels that the eye sees.

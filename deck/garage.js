@@ -98,29 +98,7 @@ export function carPicker(root, options, prepare, changed) {
     dialog.showModal();
     showClass(isFormula).focus({ preventScroll: true });
   }
-  // the grid reflows with the viewport. measure its actual column count for arrow navigation.
-  dialog.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-    const tab = tabs.indexOf(event.target);
-    if (tab >= 0 && event.key !== "ArrowUp") {
-      event.preventDefault();
-      if (event.key === "ArrowDown") lists.find(list => !list.hidden).firstElementChild.focus();
-      else {
-        tabs[1 - tab].focus();
-        tabs[1 - tab].click();
-      }
-      return;
-    }
-    const tile = event.target.closest(".car-list button");
-    if (!tile) return;
-    const grid = tile.parentElement;
-    const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
-    event.preventDefault();
-    const i = [...grid.children].indexOf(tile);
-    if (i + step < 0) tabs[lists.indexOf(grid)].focus();
-    else grid.children[i + step]?.focus();
-  });
+  pickerKeys(dialog, lists, tabs);
   function status(message) {
     notice.hidden = !message;
     notice.textContent = message;
@@ -132,11 +110,7 @@ export function carPicker(root, options, prepare, changed) {
     status("");
   }
   dialog.addEventListener("close", cancel);
-  dialog.addEventListener("click", (e) => {
-    if (e.target !== dialog) return;
-    const { left, right, top, bottom } = dialog.getBoundingClientRect();
-    if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) dialog.close();
-  });
+  dismissOnBackdrop(dialog);
   async function choose(id, team) {
     const token = (pending = {});
     status("Loading " + vehicle(id).label + "…");
@@ -186,4 +160,38 @@ export function carPicker(root, options, prepare, changed) {
       return !!pending;
     },
   };
+}
+
+export function pickerKeys(dialog, lists, tabs = []) {
+  // the grid reflows with the viewport. measure its actual column count for arrow navigation.
+  dialog.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const tab = tabs.indexOf(event.target);
+    if (tab >= 0 && event.key !== "ArrowUp") {
+      event.preventDefault();
+      if (event.key === "ArrowDown") lists.find(list => !list.hidden).firstElementChild.focus();
+      else {
+        tabs[1 - tab].focus();
+        tabs[1 - tab].click();
+      }
+      return;
+    }
+    const tile = event.target.closest("button");
+    if (!tile || !lists.includes(tile.parentElement)) return;
+    const grid = tile.parentElement;
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
+    event.preventDefault();
+    const i = [...grid.children].indexOf(tile);
+    if (i + step < 0) tabs[lists.indexOf(grid)]?.focus();
+    else grid.children[i + step]?.focus();
+  });
+}
+
+export function dismissOnBackdrop(dialog) {
+  dialog.addEventListener("click", (e) => {
+    if (e.target !== dialog) return;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) dialog.close();
+  });
 }

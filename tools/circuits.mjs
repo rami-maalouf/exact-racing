@@ -101,7 +101,7 @@ async function shot(name) {
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, name + ".jpg"), quality: 92 });
 }
 async function select(t) {
-  await page.waitForSelector('#garage [data-action="venue-' + t.key + '"][aria-pressed=true]');
+  await page.waitForSelector('#garage [data-action="venue-' + t.key + '"][aria-pressed=true]', { state: "attached" });
   assert.equal(await page.locator("#garage h1").getAttribute("aria-label"), t.name);
   assert.ok((await page.textContent("#garage .eyebrow")).includes((t.length / 1000).toFixed(3)));
   if (t.corners.length) assert.equal(new URL(page.url()).searchParams.get("track"), t.key);
@@ -286,6 +286,7 @@ async function checkLightsOut(t, formula) {
 
 async function finish(t, formula) {
   const id = t.key + (formula ? "-formula" : "-gt");
+  await click("tracks");
   await click("venue-" + t.key);
   await click(formula ? "formula" : "gt");
   await click(formula ? "race" : "trial");
@@ -383,6 +384,7 @@ try {
   for (const t of chosen) {
     checkWarnings(t);
     await settled();
+    await click("tracks");
     asked.clear();
     await click("venue-" + t.key);
     await select(t);
@@ -392,6 +394,7 @@ try {
   }
   if (process.env.FULL === "1" || process.env.FULL === "cockpit")
     for (const t of chosen) for (const formula of [true, false]) await finish(t, formula);
+  await click("tracks");
   await click("venue-aurelia");
   await select(original);
   await click("launch");
