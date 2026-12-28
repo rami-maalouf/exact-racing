@@ -191,11 +191,13 @@ impl Circuit {
     }
     // what the drivers of a level plan for this car.
     pub(crate) fn plan_of(&'static self, model: Model, level: Level) -> &'static Line {
+        let model = model.pace();
         let plan = &self.plans[model as usize][level.plan()];
         plan.get_or_init(|| Draft::of(self, model, level.nerve()).finish())
     }
     // the pilots study the road while the driver is still in the garage, a part of it in each tick. so a race starts at once.
     pub(crate) fn study(&'static self, model: Model, level: Level) {
+        let model = model.pace();
         let missing = |l: &Level| self.plans[model as usize][l.plan()].get().is_none();
         let Some(next) = [Level::Pro, level].into_iter().find(missing) else {
             return;

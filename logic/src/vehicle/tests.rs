@@ -962,15 +962,14 @@ fn uneven_grip_during_braking_does_not_turn_a_straight_stop_into_a_spin() {
 }
 
 #[test]
-fn production_cars_meet_their_straight_line_targets() {
-    let mut failures = 0;
-    for (model, expected, stop) in [
-        (Model::Gt3, 3.4, 29.0..34.5),
-        (Model::Touring, 3.4, 29.0..35.0),
-        (Model::M3, 3.9, 31.0..37.5),
-        (Model::G63, 4.5, 38.0..45.0),
-    ] {
+fn road_class_has_one_acceleration_curve_and_braking_distance() {
+    let mut reference = Vec::new();
+    for model in Model::ALL {
+        if model.pace() != Model::Gt3 {
+            continue;
+        }
         let spec = model.spec();
+        assert_eq!(spec.max, 318. / 3.6);
         let mut car = Car::grid(0., 0.);
         let mut launch = 0.;
         let mut double = 0.;
@@ -984,6 +983,11 @@ fn production_cars_meet_their_straight_line_targets() {
             if car.gear != before {
                 assert_eq!(car.gear, before + 1);
                 shifts += 1;
+            }
+            if model == Model::Gt3 {
+                reference.push((car.speed, car.gear));
+            } else {
+                assert_eq!((car.speed, car.gear), reference[i - 1], "{model:?} tick {i}");
             }
             if launch == 0. && car.speed >= 100. / 3.6 {
                 launch = i as f32 * DT;
@@ -1001,24 +1005,13 @@ fn production_cars_meet_their_straight_line_targets() {
             car.speed * 3.6,
             car.gear
         );
-        let upper = match model {
-            Model::Gt3 | Model::Touring => {
-                (double - 10.8).abs() < 0.5 && (intermediate - 7.).abs() < 0.3
-            }
-            Model::M3 => (double - 12.5).abs() < 0.5,
-            _ => double > launch && double < 22.,
-        };
-        if !(stop.contains(&distance)
-            && (expected - launch).abs() <= 0.24
-            && upper
-            && car.speed <= spec.max
-            && car.speed > spec.max - 1.5
-            && shifts >= 4)
-        {
-            failures += 1;
-        }
+        assert!((29.0..34.5).contains(&distance));
+        assert!((3.4 - launch).abs() <= 0.24);
+        assert!((double - 10.8).abs() < 0.5 && (intermediate - 7.).abs() < 0.3);
+        assert!(car.speed <= spec.max && car.speed > spec.max - 1.5);
+        assert!(shifts >= 4);
+        assert!((0.9..1.0).contains(&(car.rpm / spec.redline)));
     }
-    assert_eq!(failures, 0);
 }
 
 #[test]

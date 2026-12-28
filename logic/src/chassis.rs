@@ -166,7 +166,7 @@ impl Spec {
 
     // temperatures where the tread gives all of its grip.
     pub(crate) fn window(self) -> [f32; 2] {
-        if self.redline > 10000. {
+        if self.engine_redline() > 10000. {
             [82., 112.]
         } else if self.downforce > 0.0003 {
             [72., 106.]
@@ -190,7 +190,7 @@ impl Spec {
 
     // steel discs fade once they are very hot. carbon holds on much longer.
     fn disc_grip(self, heat: f32) -> f32 {
-        let start = if self.redline > 10000. { 950. } else { 640. };
+        let start = if self.engine_redline() > 10000. { 950. } else { 640. };
         1. - 0.16 * ((heat - start) / 260.).clamp(0., 1.)
     }
 
@@ -204,7 +204,7 @@ impl Spec {
     // share of the car's mass added by the engine turning in this gear.
     pub(crate) fn rotating(self, top: f32) -> f32 {
         let inertia = self.road_car.map_or(0.016, |car| car.rotating);
-        let ratio = self.redline * (std::f32::consts::TAU / 60.) / top;
+        let ratio = self.engine_redline() * (std::f32::consts::TAU / 60.) / top;
         inertia * ratio * ratio / self.mass
     }
 

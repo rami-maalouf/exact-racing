@@ -45,19 +45,15 @@ Select a picture to open that circuit. All of them run in their racing direction
   </tr>
 </table>
 
-The nine Grand Prix circuits use height surveys, air pictures and measured road edges. The [circuit notes](docs/circuits.md) name the source of each one, its accuracy and what we had to estimate. Costa Aurelia is a circuit of our own.
+The eleven Grand Prix circuits use height surveys, air pictures and measured road edges. The [circuit notes](docs/circuits.md) name the source of each one, its accuracy and what we had to estimate. Costa Aurelia is a circuit of our own.
 
 ## Pick a car
 
-| Car | What it is like |
-| --- | --- |
-| **Porsche 911 GT3** | It drives the rear wheels and has a large wing |
-| **Porsche 911 GT3 Touring** | The GT3 without the large wing |
-| **BMW M3 Competition** | A sedan that drives the rear wheels |
-| **Mercedes-AMG G 63** | Tall and heavy. Brake earlier than in the other cars |
-| **Formula** | The default car, an open-wheel racer of our own |
+Choose **Formula** for open-wheel racing or **Road** for the sports cars, SUV and guest cars. Select [Change car](docs/choose-car.jpg) to see the teams and cars in each class. Select a picture to drive that car. Switching classes brings back the last car you chose in each one.
 
-In the [garage](docs/garage.jpg), use the row of track maps or the left and right arrow keys to change the circuit. The [arrow beside the name of the car](docs/road-cars.jpg) opens the other road cars. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
+All Road cars have the same acceleration, braking, grip and 318 km/h speed limit. They keep their individual size and sound. Formula has its own performance.
+
+Use the track maps or the left and right arrow keys to change circuit. Drag the car or press **A** and **D** to [look at it](docs/vehicles.md) from every side.
 
 **Race** puts you at the back of a grid of twenty. You choose how many cars race, where you start, and how well your rivals drive. The cars drive in teams of two. They always have the same car as you.
 
@@ -78,7 +74,7 @@ The garage opens at **Spa-Francorchamps** with **Formula** and **two laps** sele
 
 ![Formula arriving too fast for the first corner, with red markers falling away to yellow](docs/first-corner.jpg)
 
-**You steer and operate both pedals.** Hold your starting lane while the cars beside you accelerate. When there is space, move left for the first right turn and use the distance boards to judge your braking point. You can start steering right while you slow down. Ease off the brakes to tighten the turn, then build throttle as you unwind the wheel. Allow more braking distance in the road cars, especially the G 63. If you enter too fast, the front tyres can run out of grip and carry you wide.
+**You steer and operate both pedals.** Hold your starting lane while the cars beside you accelerate. When there is space, move left for the first right turn and use the distance boards to judge your braking point. You can start steering right while you slow down. Ease off the brakes to tighten the turn, then build throttle as you unwind the wheel. Allow more braking distance in the Road class. If you enter too fast, the front tyres can run out of grip and carry you wide.
 
 Each panel pivots around its own trailing edge. A steep red panel calls for heavy braking. Ease off through yellow. Flat green means the guide sees no immediate need to brake. The first panel that is no longer green marks the place for the whole brake. The dash shows the target speed just ahead on the planned path. If you run wide or arrive sideways, you may need to slow down further. Press G twice to hide both the markers and the target. The controls stay the same.
 
@@ -226,7 +222,7 @@ With Standard aids all cars have braking, traction and stability assistance. The
 
 The [collision solver](logic/src/contact.rs) clips two oriented vehicle outlines, then applies normal and friction impulses at the contact points. Hit a rival squarely from behind and you can push them forward. [Clip a rear corner](docs/contact.jpg) and the offset force can rotate both cars. The same vehicles keep racing after contact, and the opponents can reverse to rejoin. On Costa Aurelia, kerbs begin 7.5 m from track centre, the painted shoulder starts at 8.8 m, gravel starts at 9.4 m and the steel barrier sits at 11.9 m. Each Grand Prix circuit has separate left and right [barrier and runoff profiles](deck/gp.js) that change along the lap.
 
-An [offline solver](tools/apex.py) computes a dry line for each model across the entire lap of each circuit. The [planner](logic/src/line.rs) works backwards from bends to reserve braking distance, then forwards to account for acceleration. The road car plans reserve braking and turning grip together. The lateral reserve increases with load transfer, so the G 63 brakes earlier than the Porsche. The road car profiles of the rivals hold back 7.5% of available braking force. The [guide](logic/src/advice.rs) does not hold it back: it goes backwards from the same speed in the bend with the whole pedal, so [it brakes later than the rivals of most cars](docs/handling.md#where-the-guide-brakes). It combines this speed profile with the driver's actual speed and pedal input. The display hides markers obscured by cars. It does not re-plan an overtake. The reference is a deterministic estimate for a clear lap, without a learned model or a guarantee of a global optimum.
+An [offline solver](tools/apex.py) computes a dry line for each model across the entire lap of each circuit. The [planner](logic/src/line.rs) works backwards from bends to reserve braking distance, then forwards to account for acceleration. All Road cars follow the GT3 plan, which reserves braking and turning grip together. The road car profiles of the rivals hold back 7.5% of available braking force. The [guide](logic/src/advice.rs) does not hold it back: it goes backwards from the same speed in the bend with the whole pedal, so [it brakes later than the rivals of most cars](docs/handling.md#where-the-guide-brakes). It combines this speed profile with the driver's actual speed and pedal input. The display hides markers obscured by cars. It does not re-plan an overtake. The reference is a deterministic estimate for a clear lap, without a learned model or a guarantee of a global optimum.
 
 ### Checks and limits
 

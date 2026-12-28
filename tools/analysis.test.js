@@ -144,6 +144,7 @@ test("times from the earlier car are never the ones to beat", () => {
     { ...now, physics: 2, id: "quick wheel", time: 290, recorded: true },
     { ...now, physics: 3, id: "gentle", time: 295, recorded: true },
     { ...now, physics: 4, id: "gradual", time: 298, recorded: true },
+    { ...now, physics: 5, id: "stock", time: 299, recorded: true },
     { ...now, id: "new", time: 300, recorded: true },
   ];
   expect(runs.filter((run) => sameEvent(run, now)).length).toBe(1);

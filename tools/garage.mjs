@@ -34,13 +34,9 @@ async function selected(id) {
       choice.getAttribute("aria-busy") !== "true"
     );
   }, id);
-  assert.equal(
-    await page
-      .locator('#garage [aria-label="Car"] [aria-pressed="true"]')
-      .innerText()
-      .then((s) => s.toLowerCase()),
-    vehicle(id).short.toLowerCase(),
-  );
+  const active = page.locator('#garage .vehicle-choice [aria-pressed="true"]');
+  assert.equal(await active.getAttribute("data-action"), id === "formula" ? "formula" : "gt");
+  if (id !== "formula") assert.equal(await active.locator("small").textContent(), vehicle(id).short);
 }
 
 try {
@@ -127,10 +123,36 @@ try {
     };
     window.restoreTeamCheck = () => { T.Scene.prototype.onBeforeRender = before; };
   });
+  const tiles = picker.locator(".car-list:visible button");
+  async function checkGrid(count) {
+    assert.equal(await tiles.count(), count);
+    const images = await tiles.evaluateAll(buttons => buttons.map(button => {
+      const preview = button.querySelector(".photo");
+      const box = button.getBoundingClientRect();
+      const photo = preview.getBoundingClientRect(), label = button.querySelector("span").getBoundingClientRect();
+      if (photo.height < 25 || photo.bottom > label.top + 1 || label.bottom > box.bottom + 1 ||
+          button.scrollWidth > button.clientWidth) throw Error("clipped tile " + button.innerText);
+      return getComputedStyle(preview).backgroundImage.slice(5, -2);
+    }));
+    await page.evaluate(urls => Promise.all(urls.map(src => {
+      const image = new Image();
+      image.src = src;
+      return image.decode();
+    })), [...new Set(images)]);
+  }
+  await click("models");
+  await checkGrid(constructors.length);
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.locator(":focus").getAttribute("data-action"), "team-1");
+  await click("show-road", "#road-cars");
+  await checkGrid(roadCars.length);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator('#garage [data-action="formula"]').getAttribute("aria-pressed"), "true");
   for (const team of [...constructors.slice(1), constructors[0]]) {
     await click("models");
     await click("team-" + team.row, "#road-cars");
     await selected("formula");
+    assert.equal(await page.textContent('#garage [data-action="formula"] small'), team.name);
     await page.waitForFunction(name => window.shownTeam === name, team.name);
   }
   await page.evaluate(() => window.restoreTeamCheck());
@@ -152,6 +174,10 @@ try {
   await click("pick-m3", "#road-cars");
   await selected("m3");
   assert.equal(requests.filter((s) => s === "bmw-m3.glb").length, 2);
+  await click("formula");
+  await selected("formula");
+  await click("gt");
+  await selected("m3");
   await click("models");
   await page.keyboard.press("Escape");
   await picker.waitFor({ state: "hidden" });
@@ -206,6 +232,10 @@ try {
     await page.setViewportSize({ width, height });
     await click("models");
     await picker.waitFor();
+    await click("show-formula", "#road-cars");
+    await checkGrid(constructors.length);
+    await click("show-road", "#road-cars");
+    await checkGrid(roadCars.length);
     await shot("picker-" + width);
     const box = await picker.boundingBox();
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1);
@@ -213,6 +243,16 @@ try {
     await click("pick-g63", "#road-cars");
     await selected("g63");
     await shot("garage-" + width);
+    // choosing from the bottom of the list and reopening should bring that car back into view.
+    await click("models");
+    await click("pick-rpm-64", "#road-cars");
+    await selected("rpm-64");
+    await click("models");
+    assert.ok(await picker.locator('#road-list [aria-pressed="true"]').evaluate(tile => {
+      const item = tile.getBoundingClientRect(), list = tile.parentElement.getBoundingClientRect();
+      return item.top >= list.top - 1 && item.bottom <= list.bottom + 1;
+    }));
+    await click("cancel-car", "#road-cars");
   }
   assert.deepEqual(errors, []);
 

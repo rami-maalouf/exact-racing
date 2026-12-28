@@ -8,6 +8,11 @@ use exact_game::{Data, math};
 const UPSHIFT: f32 = 0.97;
 
 impl Spec {
+    // engine inertia and heat depend on the race engine, not the dial on the dash.
+    pub(crate) fn engine_redline(self) -> f32 {
+        self.road_car.map_or(self.redline, |engine| engine.rpm)
+    }
+
     // grip available on a proposed path. weight the two contact patches
     // by lateral transfer, so running the loaded outer tyre over the kerb
     // costs more than clipping it with the light inside tyre.
@@ -275,7 +280,8 @@ impl Car {
         let creep = (turning.abs() / self.speed.abs().max(5.)).clamp(1., 1.03);
         self.drive_request =
             (limiter * creep * pull).min(self.drive_request + spec.launch * dt / rise);
-        self.rpm += (rpm - self.rpm) * dt * 22.;
+        let indicated = rpm * (spec.redline / spec.engine_redline());
+        self.rpm += (indicated - self.rpm) * dt * 22.;
     }
 
     fn motion(&self) -> Motion {

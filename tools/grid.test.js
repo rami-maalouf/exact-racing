@@ -61,6 +61,22 @@ function driveTrial(track, car, pad, fixedTicks) {
 }
 
 describe("unassisted road car trials", () => {
+  test("all road cars match through launch, turn-in and braking while formula stays faster", () => {
+    const game = soloGame(wasm);
+    function drive(model) {
+      game.launch(road("spielberg"), { model, trial: true });
+      game.advance(3, [0, 1]);
+      return Array.from({ length: 540 }, (_, tick) => {
+        game.advance(1 / 60, tick < 445 ? [0, 1] : [0.25, -0.8]);
+        const { speed, offset, gear, yaw, brake, steer } = JSON.parse(game.frame).cars[0];
+        return { speed, offset, gear, yaw, brake, steer };
+      });
+    }
+    const reference = drive("gt3");
+    for (const { id } of roadCars) expect(drive(id)).toEqual(reference);
+    expect(drive("formula")[300].speed).toBeGreaterThan(reference[300].speed);
+  });
+
   test("a firmer pedal slows the touring more while turning at spielberg", () => {
     const game = soloGame(wasm);
     const speed = (car) => Math.hypot(car.speed, car.lateral) * 3.6;

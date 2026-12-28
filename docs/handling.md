@@ -28,6 +28,8 @@ The [step test](../logic/src/vehicle/grip.rs) starts a coasting car on uniform r
 
 Two real drives informed the timing. The [Piastri pole lap in Spain](https://github.com/danielsaed/F1-steering-angle-model#f1-steering-angle-model) has a 10 Hz estimate from onboard video. One quick input around 13.3 s reaches roughly half of a 43° turn in 0.2 s and 90% in 0.4 s. The [nuScenes CAN bus recordings](https://github.com/nutonomy/nuscenes-devkit/blob/master/python-sdk/nuscenes/can_bus/README.md#steer-angle-feedback) supply road-car steering angles. In scene 0011, about 3.7 s into the steering channel, a 115° input takes roughly 0.41 s and 0.88 s to reach those fractions. Both examples start near centre, within 8% of the local peak. Drivers choose their own turn-in and can take much longer. These are examples of how steering develops, with no prescribed time for a full-lock key press.
 
+Physics version 6 gives the [Road class](#road-cars) one performance profile. The game keeps older recordings in history and separates personal bests by physics version.
+
 Physics version 5 preserves the steering response through 80 km/h. Above that speed the steering rate increases relative to version 4, reaching an 8% increase at 160 km/h and beyond. The 160 ms buildup and the available lock at each speed stay the same. Saved position traces still play and existing records remain visible. A driver repeating the same keys can now follow a different path. Compare timed runs on matching builds. Use the same build of the grid on the server and in each browser for prediction.
 
 
@@ -39,10 +41,7 @@ The [vehicle tests](../logic/src/vehicle/grip.rs) brake each car from 160 km/h w
 | --- | ---: | ---: |
 | Formula | 47.7 m | 51.1 m |
 | Vector GT | 65.2 m | 78.4 m |
-| 911 GT3 | 74.8 m | 91.5 m |
-| 911 GT3 Touring | 78.1 m | 95.8 m |
-| M3 Competition | 80.4 m | 96.5 m |
-| G 63 | 102.1 m | 129.4 m |
+| Road | 74.8 m | 91.5 m |
 
 Traction control holds the rear tyres just below peak slip at launch. With aids off, a flat throttle in the GT3 takes them to almost ten times peak slip and the car leaves the line more slowly.
 
@@ -67,16 +66,9 @@ The sections from [Original Formula and Vector GT tests](#original-formula-and-v
 
 ## Road cars
 
-The two Porsches use the seven-speed PDK gearbox. The BMW uses the rear-drive Competition specification and eight gears. The nine-speed G 63 sends 40% of drive to the front axle. [Porsche's technical sheet](https://newsroom.porsche.com/dam/jcr%3A15fa49de-7fc3-4770-a09d-1b8bf451ddbd/PAG-992-911GT3-PDK-EN.pdf) gives the gearing and dimensions. [The Touring](https://newsroom.porsche.com/en/2021/products/porsche-911-gt3-touring-package-premiere-24794.html) has the same powertrain option. Removing its wing reduces high-speed load and changes the line and braking estimate.
+All selectable Road cars use the [911 GT3 setup](../logic/src/models.rs), including the seven-speed gearbox, tyres, aerodynamics and 318 km/h speed limit. The guide and rivals use the same GT3 racing line. The dimensions of the body still determine clearance in traffic. The tachometer and sound follow the selected model’s rev range, so different engine notes can accompany the same wheel speed.
 
-These are simulated results on level, dry asphalt. Run the [vehicle tests](../logic/src/vehicle/tests.rs) with output enabled to repeat them. The linked acceleration figures set targets for a standing launch. Rolling resistance, rotating inertia, grip, shift times and the brake model are estimates. The stopping distances are game measurements.
-
-| Car | Published 0-100 km/h | Simulated 0-100 km/h | Simulated 0-200 km/h | Simulated 100-0 km/h |
-| --- | ---: | ---: | ---: | ---: |
-| [Porsche 911 GT3](https://newsroom.porsche.com/dam/jcr%3Ac6103be6-b5dd-47bf-a63c-60b90049721c/Ficha%2520911%2520GT3%2520992%2520-%2520cambio%2520PDK.pdf#page=4) | 3.4 s | 3.42 s | 10.36 s | 30.97 m |
-| 911 GT3 Touring | 3.4 s | 3.46 s | 10.38 s | 32.07 m |
-| [BMW M3 Competition](https://www.press.bmwgroup.com/ireland/article/attachment/T0317552EN/461150#page=2) | 3.9 s | 4.13 s | 12.47 s | 32.60 m |
-| [Mercedes-AMG G 63](https://media.mercedes-benz.com/en/article/037b6d2e-9ce5-4029-aa98-9f7698bd6de1) | 4.5 s | 4.57 s | 17.40 s | 41.64 m |
+The [vehicle test](../logic/src/vehicle/tests.rs) compares speed and gear against the GT3 at every step of a 95-second run on flat asphalt. It also checks acceleration and stopping distance. Open City Streets continues to use the individual vehicle specifications.
 
 A steering tap starts gently and can be unwound quickly. At full throttle the [tyre solver](../logic/src/chassis.rs) splits drive between the axle contacts, limiting torque at launch when one tyre unloads. As wheel speeds diverge in a turn, the more heavily loaded tyre can take more torque. No steering command is generated from track position. To check, leave the steering centred after starting a G 63 time trial at Spielberg. The car should run up the straight and continue straight through the braking zone unless you intervene.
 
@@ -96,12 +88,9 @@ A test looks at every braking zone of all circuits. The driver keeps the throttl
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Formula | 88 | 99% | 96% | 93% | 66% | 32% |
 | Vector GT | 93 | 100% | 100% | 98% | 87% | 56% |
-| 911 GT3 | 71 | 100% | 100% | 97% | 77% | 40% |
-| 911 GT3 Touring | 68 | 100% | 100% | 98% | 75% | 44% |
-| M3 Competition | 67 | 100% | 100% | 100% | 85% | 55% |
-| G 63 | 56 | 100% | 100% | 98% | 94% | 63% |
+| Road | 71 | 100% | 100% | 97% | 77% | 40% |
 
-Eight metres are about 0.1 s at 290 km/h. The quickest place for the brake lies there, 8 to 12 m behind the first panel. In the road cars it wins about a tenth of a second in each zone, and it leaves no room for an error. The film cars give the same picture: at the panel at least 98% of the zones hold for each of them.
+Eight metres are about 0.1 s at 290 km/h. The quickest place for the brake lies there, 8 to 12 m behind the first panel. In the road cars it wins about a tenth of a second in each zone, and it leaves no room for an error.
 
 Run `bun run test:guide` to repeat this for all cars. `bun run test` checks that the whole brake at the panel holds in at least 99% of the zones.
 
@@ -263,7 +252,7 @@ Positive speed differences mean our car stayed faster. Turn error measures the d
 
 Ricardo Queiroz's [GT7 Telemetry, Porsche 962 C at Trial Mountain](https://huggingface.co/datasets/rpqueiroz/gt7-trial-mountain-962c) documents 15 laps at 60 Hz. The author's contribution is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The prototype has different performance from Vector GT, so this is a stability check only. I used the mean of the two reported front angles as a steering request in radians and the difference between throttle and brake as pedal input.
 
-The test selects six seconds from a brake application above 120 km/h, requiring a turn, a return to power, consecutive frames and paved surfaces. Across 72 non-overlapping sequences, the largest simulated sideslip was 4.19°. Steering requests exceeded the speed-dependent lock for a median 43.9% of each sequence. The same controls also run on each road car. The replay skips entries above that car's top speed and leaves the recorded timing intact. The table reports the largest sideslip across the eligible runs and the median percentage of each run where the driver requested more steering than the rack could deliver at speed.
+The test selects six seconds from a brake application above 120 km/h, requiring a turn, a return to power, consecutive frames and paved surfaces. Across 72 non-overlapping sequences, the largest simulated sideslip was 4.19°. Steering requests exceeded the speed-dependent lock for a median 43.9% of each sequence. The following figures document the separate Road setups before physics version 6. The replay skips entries above that car's top speed and leaves the recorded timing intact. The table reports the largest sideslip across the eligible runs and the median percentage of each run where the driver requested more steering than the rack could deliver at speed.
 
 | Car | Six-second runs | Peak sideslip | Steering at the limit |
 | --- | ---: | ---: | ---: |

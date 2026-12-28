@@ -1,17 +1,38 @@
 #garage .vehicle-choice {
-  grid-template-columns: 34% 1fr 44px;
+  grid-template-columns: 1fr 1fr 1.16fr;
+  column-gap: 2px;
 }
-#garage [data-action="models"] {
-  border-left: 1px solid #ffffff42;
+#racing .vehicle-choice button {
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.05;
 }
-#garage [data-action="gt"][aria-pressed="true"] + button {
-  color: #10151b;
-  background: var(--paper);
-  border-color: #0002;
+#garage .vehicle-choice small {
+  font-size: clamp(10px, 1.3vh, 12px);
+  font-weight: 600;
+  opacity: 0.78;
+}
+#garage .vehicle-choice [data-action="models"] {
+  background: #29478c99;
+  color: var(--paper);
+  flex-direction: row;
+  gap: 0.42em;
+  font-size: clamp(14px, 1.1vw, 16px);
+  font-weight: 700;
 }
 #garage .vehicle-choice [data-action="models"]:hover {
-  color: #10151b;
-  background: var(--accent);
+  background: #3454a1;
+}
+#garage .vehicle-choice svg {
+  width: 1em;
+  height: 1em;
+  color: var(--accent);
+}
+@media (max-width: 1100px) and (orientation: landscape), (max-width: 348px) {
+  #garage .vehicle-choice [data-action="models"] {
+    gap: 4px;
+    font-size: 12px;
+  }
 }
 #garage .vehicle-choice[aria-busy="true"] {
   cursor: progress;
@@ -20,105 +41,223 @@
   opacity: 0.65;
   cursor: progress;
 }
+
 #road-cars {
-  width: min(410px, 94vw);
-  max-height: min(680px, 92dvh);
+  --space: clamp(12px, 2.2vw, 24px);
+  --cols: 4;
+  width: min(964px, 95vw);
+  max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 14px);
+  margin-top: max(4dvh, env(safe-area-inset-top));
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px));
+  padding: 0 var(--space) var(--space);
+  border: 1px solid var(--control-edge);
+  background: linear-gradient(140deg, #14234a, #080e24 62%);
   color: var(--paper);
-  background: var(--panel);
-  padding: 12px 18px 16px;
-  border: 1px solid #ffffff36;
   overflow: hidden;
   touch-action: pan-y;
+}
+#road-cars::backdrop {
+  background: #020617b8;
+  backdrop-filter: blur(7px);
 }
 #road-cars[open] {
   display: flex;
   flex-direction: column;
 }
-#road-cars .car-list {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  margin: 6px 0 0;
-  padding: 0 2px 2px 0;
-  scrollbar-width: thin;
-  scrollbar-color: #ffffff44 transparent;
-}
-#road-cars h3 {
-  margin: 14px 0 6px;
-  font: 600 11px/1.2 Archivo, sans-serif;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #ffffff8a;
-}
-#road-cars h3:first-child {
-  margin-top: 4px;
-}
-#road-cars::backdrop {
-  background: #05090f99;
-}
-#road-cars header,
-#racing #road-cars button[aria-pressed] {
+#road-cars header {
   display: flex;
-  justify-content: space-between;
+  gap: 12px;
   align-items: center;
+  padding: 15px 0;
 }
-#road-cars h2 {
-  margin: 0;
-  font:
-    400 clamp(22px, 4.2vh, 33px)/1.15 Anton,
-    sans-serif;
-  text-transform: uppercase;
+#racing #cars-heading {
+  font-size: clamp(28px, 4.6vh, 44px);
+  line-height: 1.2;
+  margin: 0 auto 0 4px;
 }
 #road-cars header button {
   width: 44px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--control-edge);
 }
-#racing #road-cars button[aria-pressed] {
-  width: 100%;
-  border-top: 1px solid #ffffff25;
-  padding: clamp(6px, 1.7vh, 14px) 13px;
-  text-align: left;
-  gap: 8px;
-  font-size: clamp(14px, 4.4vw, 17px);
+#road-cars .pace {
+  font-size: 14px;
+  color: var(--accent);
 }
-#road-cars button[aria-pressed="true"] {
-  color: #10151b;
-  background: var(--paper);
-  box-shadow: inset 4px 0 var(--accent);
+#road-cars .classes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 14px;
 }
-#road-cars .team-name {
+#road-cars .classes button {
+  font-size: 17px;
+  font-weight: 750;
+  background: #060e22aa;
+  color: #becae8;
+  border-bottom: 3px solid #354875;
+}
+#road-cars .classes small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+#road-cars .classes button:hover {
+  color: white;
+}
+#road-cars .classes [aria-pressed="true"] {
+  background: #263e78;
+  color: white;
+  border-color: var(--accent);
+}
+#road-cars .car-list {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  scroll-padding: 4px;
+  gap: clamp(7px, 1.1vw, 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #7185b8 transparent;
+}
+#road-cars .car-list button {
+  --paint: #7396ff;
+  position: relative;
+  display: flex;
+  touch-action: pan-y;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0;
+  padding: 6% 0 0;
+  background:
+    linear-gradient(116deg, transparent 47%, #ffffff09 47% 52%, transparent 52% 54%, #ffffff09 54% 63%, transparent 63%),
+    linear-gradient(164deg, color-mix(in srgb, var(--paint) 28%, #25375e), #243459 65%, #112046);
+  box-shadow: inset 0 0 0 1px #bcd5ff30;
+}
+#road-cars .car-list button::before {
+  content: "";
+  position: absolute;
+  inset: 42% 6% 31%;
+  background: radial-gradient(ellipse, #02081de0, transparent 70%);
+  transform: rotate(7deg);
+}
+#road-cars .photo {
+  width: 92%;
+  aspect-ratio: 9/4;
+  align-self: center;
+  display: block;
+  background-repeat: no-repeat;
+  position: relative;
+  filter: drop-shadow(1px 5px 3px #02061780);
+  transition: transform 160ms ease;
+}
+#road-cars .photo.formula {
+  background-image: url("./garage-formula.webp");
+}
+#road-cars .photo.road {
+  background-image: url("./garage-road.webp");
+}
+#road-cars .photo.guests {
+  background-image: url("./garage-guests.webp");
+}
+#road-cars .car-list span {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 7px;
+  font-size: clamp(13px, 1.48vw, 16px);
+  text-wrap: balance;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: left;
+  padding: 6px 6%;
+  min-height: 42px;
+  background: #070d22a6;
+  margin-top: 6%;
 }
-#road-cars .team-name i {
-  width: 24px;
-  height: 24px;
-  background: url("./formula-marks.webp") 0 calc(-24px * var(--row)) / 384px 288px no-repeat;
+#road-cars .car-list small {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #becae8;
+}
+#road-cars [data-badge] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: url("./formula-marks.webp") 0 calc(-20px * var(--row)) / 320px 240px no-repeat;
   filter: brightness(0) invert(1);
 }
-#road-cars :where([aria-pressed="true"]) .team-name i {
-  filter: brightness(0);
-}
-#road-cars .team-name :is([data-badge=Ferrari], [data-badge="Red Bull"], [data-badge=Haas]) {
+#road-cars :is([data-badge=Ferrari], [data-badge="Red Bull"], [data-badge=Haas]) {
   filter: none;
 }
-#road-cars small {
-  display: block;
-  font-size: 12px;
-  opacity: 0.76;
-  margin-top: 4px;
+#road-cars .car-list [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m2 8 4 4 8-8' fill='none' stroke='%23080e24' stroke-width='2.5'/%3E%3C/svg%3E") top 1px right 1px / 13px 13px no-repeat,
+    linear-gradient(45deg, transparent 48%, var(--accent) 49%) top right / 30px 30px no-repeat;
 }
-#road-cars b {
-  text-align: right;
+#road-cars .car-list [aria-pressed="true"] span {
+  color: var(--accent);
+}
+#road-cars .car-list button:focus-visible,
+#road-cars .classes button:focus-visible {
+  outline-offset: -4px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #road-cars .car-list button:hover .photo {
+    transform: translateY(-2px) scale(1.055);
+  }
 }
 #road-cars p {
+  margin: 12px 0 0;
   font-size: 14px;
-  margin: 8px 0 0;
+  line-height: 1.35;
 }
-@media (max-height: 410px) {
+@media (min-width: 940px) {
   #road-cars {
-    padding: 2px 10px 8px;
+    margin-top: max(4dvh, (100dvh - 696px) / 2);
+    max-height: min(92dvh, 696px);
   }
-  #road-cars small {
-    margin-top: 1px;
-  }
+  #road-list { --cols: 5; }
+  #road-cars #road-list button { padding-top: 3%; }
+  #road-cars #road-list span { font-size: 13.5px; min-height: 40px; margin-top: 3%; padding: 4px 5%; }
+}
+@media (min-width: 940px) and (max-height: 745px) {
+  #road-cars { --space: 16px; }
+  #road-cars header { padding: 8px 0; }
+  #road-cars .classes { margin-bottom: 10px; }
+  #road-cars .car-list { gap: 8px; }
+  #road-cars #road-list span { min-height: 38px; padding-block: 3px; }
+  #road-cars #road-list .photo { width: 88%; }
+}
+@media (max-width: 850px) {
+  #road-cars { --cols: 3; }
+}
+@media (max-width: 610px) {
+  #road-cars { --cols: 2; }
+  #road-cars header { padding: 9px 0; gap: 7px; }
+  #racing #cars-heading { font-size: clamp(22px, 6.7vw, 26px); white-space: nowrap; }
+  #road-cars .pace { max-width: 9em; font-size: clamp(10px, 3.1vw, 12px); text-align: right; }
+  #road-cars .pace b { display: none; }
+  #road-cars .classes { margin-bottom: 10px; }
+  #road-cars .classes button { font-size: 15px; }
+  #road-cars .car-list span { padding: 4px 6%; min-height: 40px; }
+}
+@media (max-width: 915px) {
+  #road-cars .car-list small { display: none; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #road-cars { --cols: 4; --space: 10px; }
+  #road-cars header { padding: 3px 0; }
+  #road-cars .classes { margin-bottom: 8px; }
+  #road-cars .classes button { min-height: 36px; }
+  #road-cars .car-list span { min-height: 34px; font-size: 12px; }
+}
+@media (max-height: 510px) and (max-width: 660px) and (orientation: landscape) {
+  #road-cars { --cols: 3; }
 }

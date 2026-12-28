@@ -123,30 +123,46 @@ impl Model {
         }
     }
 
-    pub fn spec(self) -> Spec {
+    // one racing line and speed profile per class. old vector runs keep their own.
+    pub fn pace(self) -> Self {
         match self {
-            Self::Vector => Spec::GT,
-            Self::Formula => Spec::FORMULA,
-            Self::Gt3 => Spec::road(road_data::GT3),
-            Self::Touring => Spec::road(road_data::TOURING),
-            Self::M3 => Spec::road(road_data::M3),
-            Self::G63 => Spec::road(road_data::G63),
-            Self::Mcqueen => Spec::road(road_data::MCQUEEN),
-            Self::JacksonStorm => Spec::road(road_data::JACKSON_STORM),
-            Self::CruzRamirez => Spec::road(road_data::CRUZ_RAMIREZ),
-            Self::SnotRod => Spec::road(road_data::SNOT_ROD),
-            Self::Dj => Spec::road(road_data::DJ),
-            Self::ShuTodoroki => Spec::road(road_data::SHU_TODOROKI),
-            Self::BobbySwift => Spec::road(road_data::BOBBY_SWIFT),
-            Self::TowMater => Spec::road(road_data::TOW_MATER),
-            Self::DocHudson => Spec::road(road_data::DOC_HUDSON),
-            Self::Sally => Spec::road(road_data::SALLY),
-            Self::Sarge => Spec::road(road_data::SARGE),
-            Self::Fillmore => Spec::road(road_data::FILLMORE),
-            Self::Guido => Spec::road(road_data::GUIDO),
-            Self::LarryRv => Spec::road(road_data::LARRY_RV),
-            Self::LeakLess52 => Spec::road(road_data::LEAK_LESS_52),
-            Self::Rpm64 => Spec::road(road_data::RPM_64),
+            Self::Vector | Self::Formula => self,
+            _ => Self::Gt3,
+        }
+    }
+
+    pub fn spec(self) -> Spec {
+        let body = match self {
+            Self::Vector => return Spec::GT,
+            Self::Formula => return Spec::FORMULA,
+            Self::Gt3 => road_data::GT3,
+            Self::Touring => road_data::TOURING,
+            Self::M3 => road_data::M3,
+            Self::G63 => road_data::G63,
+            Self::Mcqueen => road_data::MCQUEEN,
+            Self::JacksonStorm => road_data::JACKSON_STORM,
+            Self::CruzRamirez => road_data::CRUZ_RAMIREZ,
+            Self::SnotRod => road_data::SNOT_ROD,
+            Self::Dj => road_data::DJ,
+            Self::ShuTodoroki => road_data::SHU_TODOROKI,
+            Self::BobbySwift => road_data::BOBBY_SWIFT,
+            Self::TowMater => road_data::TOW_MATER,
+            Self::DocHudson => road_data::DOC_HUDSON,
+            Self::Sally => road_data::SALLY,
+            Self::Sarge => road_data::SARGE,
+            Self::Fillmore => road_data::FILLMORE,
+            Self::Guido => road_data::GUIDO,
+            Self::LarryRv => road_data::LARRY_RV,
+            Self::LeakLess52 => road_data::LEAK_LESS_52,
+            Self::Rpm64 => road_data::RPM_64,
+        };
+        // race on the same chassis, with the chosen body's collision envelope
+        // and indicated revs. the city game keeps the stock specifications.
+        Spec {
+            half_width: body.half_width,
+            half_length: body.half_length,
+            redline: body.rpm,
+            ..Spec::road(road_data::GT3)
         }
     }
 }

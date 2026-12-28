@@ -6,17 +6,19 @@ Drag across the car in the garage to rotate it. The **A** and **D** keys turn it
 
 ![The 911 GT3 at La Source in chase view](gt3-spa.jpg)
 
-Use the [arrow next to the car name](road-cars.jpg) to switch between [911 GT3](https://race.opencitystreets.com/?track=spa&car=gt3), [911 GT3 Touring](https://race.opencitystreets.com/?track=spa&car=touring), [M3 Competition](https://race.opencitystreets.com/?track=spielberg&car=m3) and [G 63](https://race.opencitystreets.com/?track=spielberg&car=g63). Both games use the same original exterior geometry. The models approximate real cars from measurements and photographs. The dashboard is shared. The two Porsches share a shell, but the Touring hides the wing in the garage, on track, in the shadow and in the ghost.
+Select [Change car](choose-car.jpg) and **Road** to choose among [911 GT3](https://race.opencitystreets.com/?track=spa&car=gt3), [911 GT3 Touring](https://race.opencitystreets.com/?track=spa&car=touring), [M3 Competition](https://race.opencitystreets.com/?track=spielberg&car=m3) and [G 63](https://race.opencitystreets.com/?track=spielberg&car=g63). Both games use the same original exterior geometry. The models approximate real cars from measurements and photographs. The dashboard is shared. The two Porsches share a shell, but the Touring hides the wing in the garage, on track, in the shadow and in the ghost.
 
-The [selection](../deck/models.js) determines the chassis, track width, wheelbase, drive layout, gearbox and [performance](handling.md#road-cars). The [Formula car](garage.jpg) remains available. A saved [Vector GT](vector-gt.jpg) result still uses its original chassis and model. Both of those designs are fictional.
+The [model](../deck/models.js) determines body dimensions, appearance and engine sound. Every Road car uses the [same performance](handling.md#road-cars), including guest cars. The [Formula car](garage.jpg) remains available. A saved [Vector GT](vector-gt.jpg) result still uses its original chassis and model. Both of those designs are fictional.
 
 ## Formula decals
 
-Choose a team from the garage's car menu. The [paint and decals](../deck/team.js) use one local [sheet](../deck/formula-marks.webp) for all 11 teams. The [credits](../deck/credits.txt) list the original logo sources. The chassis and paint layouts are unofficial.
+Select **Change car** and **Formula**, then choose a team. The [paint and decals](../deck/team.js) use one local [sheet](../deck/formula-marks.webp) for all 11 teams. The [credits](../deck/credits.txt) list the original logo sources. The chassis and paint layouts are unofficial.
 
 The first 11 rows follow [the constructor list](../deck/lineup.js). Each row is 128 pixels high. From left to right, the tiles hold the team badge (128 px), rear wing (512), sidepod (512), engine cover (512) and front wing endplate (384). The last row holds two 512 px tyre marks followed by eleven 88 px nose sponsors. Wide panels have their proportions set for the curved surfaces in [the model](../tools/motors/formula.py). Check both sides of the rendered car when replacing artwork. The garage reads the square badge from the same row.
 
 ## What a player loads
+
+The picker displays small WebP images of the actual models. After changing the paint or geometry, run `bun tools/motors/thumbnails.mjs` to rebuild the three sheets. The offline mobile build excludes the guests and their images.
 
 The [loader](../deck/cars.js) fetches a model when selected. The three new files total 1,977,436 bytes before HTTP compression. Starting a Porsche trial needs one of them. All drivers on the grid share a single decoded model. The table counts every triangle in each GLB, including hidden parts.
 

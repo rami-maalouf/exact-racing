@@ -31,6 +31,7 @@ for (const name of ["app.contract", "app.json", "app.test.contract", "app.ts"])
   await stage("mobile/" + name, name);
 await stage("mobile/icon.png", "assets/icon.png");
 const skip = new Set(roadCars.filter(car => !car.city).map(car => car.asset + ".glb"));
+skip.add("garage-guests.webp");
 const files = new Set(["index.html"]);
 for (const name of new Bun.Glob("**/*").scanSync({ cwd: join(root, "deck"), onlyFiles: true })) {
   if (skip.has(name) || name === ".DS_Store") continue;

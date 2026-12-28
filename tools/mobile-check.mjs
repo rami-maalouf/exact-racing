@@ -30,6 +30,7 @@ try {
   await page.locator("#controllers [data-close]").tap();
   await action("models").tap();
   assert.equal(await page.locator('#road-cars [data-action^="pick-"]').count(), 4);
+  await action("show-road", "#road-cars").tap();
   await action("pick-gt3", "#road-cars").tap();
   await page.waitForSelector("#road-cars", { state: "hidden" });
   await action("venue-aurelia").tap();

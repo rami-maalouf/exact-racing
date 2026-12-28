@@ -30,7 +30,7 @@ use vehicle::{Car, Controls};
 
 const COUNTDOWN: u32 = 3 * ExactRacing::HZ;
 // recordings and personal bests from a different car model do not compare.
-const PHYSICS: u32 = 5;
+const PHYSICS: u32 = 6;
 use field::{LAPS, SECTORS};
 
 #[derive(Default, Args)]

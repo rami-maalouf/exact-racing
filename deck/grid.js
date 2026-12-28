@@ -8,9 +8,9 @@ import { fewest, most } from "./lineup.js";
 // network. all clients receive the same compact, resumable physics snapshot.
 export const courses = ["aurelia", "spa", "spielberg", "vegas", "monaco", "silverstone", "suzuka", "interlagos", "austin", "montreal", "monza", "miami"];
 export const hz = 60;
-// keep records and predictions separate when handling changes. version 5
-// speeds up steering above 80 km/h while keeping the gradual start.
-export const physics = 5;
+// keep records and predictions separate when handling changes. version 6
+// gives every road car the same pace.
+export const physics = 6;
 const detail = 35;
 export const width = detail + chassis.length;
 const base = (slot) => 2 + width * slot;

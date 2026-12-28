@@ -197,7 +197,15 @@ impl Car {
                 && !others.iter().enumerate().any(|(j, c)| {
                     j != id && j != i && c.finish == 0. && separation(c.s - self.s, lap).abs() < 15.
                 });
-            let room = gap.abs() - 2. * spec.half_width;
+            // when both cars cross the grid diagonally, their offsets can
+            // look a lane apart even with the nose tucked behind a bumper.
+            let (sin, cos) = math::sin_cos(other.relative);
+            let across = if spec.production() {
+                gap.abs().min((gap * cos + distance * sin).abs())
+            } else {
+                gap.abs()
+            };
+            let room = across - 2. * spec.half_width;
             let racing = v > 8.
                 && (0.05..1.1).contains(&room)
                 && (arriving || distance.abs() < 2. * spec.half_length)
@@ -219,7 +227,6 @@ impl Car {
                 let near = ((notice - distance.abs()) / (notice - overlap)).min(1.);
                 // hold the arc once level. a car still behind must yield.
                 holding = holding.max(near * (1. - distance / spec.half_length).clamp(0., 1.));
-                let (sin, cos) = math::sin_cos(other.relative);
                 let clearance = 2. * spec.half_width + if racing { 0.32 } else { 1.6 };
                 let travel = 0.2 * (sin * other.speed + cos * other.lateral).clamp(-6., 6.);
                 let edge = other.offset + side.signum() * clearance + travel;
