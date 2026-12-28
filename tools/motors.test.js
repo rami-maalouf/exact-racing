@@ -182,6 +182,18 @@ test("a lapping driver gets full detail beside a player in another grid slot", a
   }
 });
 
+test("only the local car disappears in the close rear views, even from a later grid slot", () => {
+  const fleet = [0, 1].map(() => ({ root: new T.Group(), offset: 0, wear() {}, update() {} }));
+  const state = { online: true, cars: [{ slot: 1, s: 15, h: 0, offset: 0 }, { slot: 0, s: 9, h: 0, offset: 0 }] };
+  for (const camera of ["nose", "cockpit", "chase"]) {
+    for (const behind of [true, false]) {
+      placeCars(fleet, state, 0, circuits[0], { camera, behind });
+      expect(fleet[0].root.visible).toBe(true);
+      expect(fleet[1].root.visible).toBe(!behind || camera === "chase");
+    }
+  }
+});
+
 test("both sets of front wishbones and rods enter the painted Formula nose", async () => {
   const { scene } = await loader.parseAsync(await glb("formula").arrayBuffer(), "");
   const { axles, track, radius } = scene.getObjectByName("Chassis").userData;

@@ -15,12 +15,12 @@ const spa = await surveyed("spa"), axles = { front: 1.24, rear: 1.217, halfTrack
 
 // a car on rails with one camera on it. each is called with the place of the camera in
 // the frame of the car: metres to the right, up and ahead, then its lean to the left.
-function drive({ view, from, seconds, speed = 60, offset = 0, hz = 60, track = spa, model = "gt3", change, each }) {
+function drive({ view, behind = false, from, seconds, speed = 60, offset = 0, hz = 60, track = spa, model = "gt3", change, each }) {
   const camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 3000), eye = follower(camera);
   const springs = ride(vehicle(model), axles), root = new T.Object3D(), body = new T.Object3D();
   root.add(body);
   const c = { s: from, offset, speed, lateral: 0, yaw: 0, ax: 0, ay: 0, impact: 0, ride: springs };
-  const state = { cars: [c], model, formula: model === "formula" }, options = { camera: view, pan: 0, tilt: 0 };
+  const state = { cars: [c], model, formula: model === "formula" }, options = { camera: view, behind, pan: 0, tilt: 0 };
   for (let i = 0; i <= Math.round(seconds * hz); i++) {
     const time = i / hz;
     const road = roadContact(track, c.s, c.offset);
@@ -135,6 +135,44 @@ test("the nose camera is bolted to the body, which dives and leans under it", ()
     },
   });
   expect(most).toBeGreaterThan(0.03);
+});
+
+test("looking back from the nose or seat keeps nearby traffic in frame through braking", () => {
+  for (const view of ["nose", "cockpit"]) {
+    for (const model of ["formula", "g63"]) {
+      let lens;
+      drive({
+        view, model, behind: true, from: 1700, seconds: 0.8,
+        change: (c, time) => Object.assign(c, { speed: 65 - 15 * time, ax: -15, ay: 8 }),
+        each(time, place, body, camera) {
+          lens ??= camera.fov;
+          expect(camera.fov).toBe(lens);
+          camera.updateProjectionMatrix();
+          camera.updateMatrixWorld();
+          // the outer edges of both adjacent lanes and the road straight back.
+          for (const point of [[-5, 0, -5], [5, 2, -5], [0, 0, -14]]) {
+            const p = body.parent.localToWorld(new T.Vector3(...point)).project(camera);
+            expect(Math.abs(p.x)).toBeLessThan(0.95);
+            expect(Math.abs(p.y)).toBeLessThan(0.65);
+            expect(Math.abs(p.z)).toBeLessThan(1);
+          }
+        },
+      });
+    }
+  }
+});
+
+test("reverse chase shows a following car over the roof and keeps the front bumper in frame", () => {
+  drive({
+    view: "chase", model: "g63", behind: true, from: 1700, speed: 0, seconds: 0,
+    each(time, place, body, camera) {
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      const screenY = (y, z) => body.parent.localToWorld(new T.Vector3(0, y, z)).project(camera).y;
+      expect(screenY(1.97, -6) - screenY(1.97, 0)).toBeGreaterThan(0.15);
+      expect(screenY(0.2, 2.35)).toBeGreaterThan(-0.95);
+    },
+  });
 });
 
 test("a camera moves the same at 30 and at 144 pictures per second", () => {

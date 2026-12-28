@@ -29,7 +29,7 @@ function pose(root, p, h) {
 
 // race progress can differ by a lap when two cars are side by side.
 // the local driver is always first in the state, even from a later grid slot.
-export function placeCars(fleet, state, dt, track) {
+export function placeCars(fleet, state, dt, track, options) {
   const player = fleet[state.cars[0].slot ?? 0];
   for (const [i, car] of state.cars.entries()) {
     const model = fleet[car.slot ?? i];
@@ -48,6 +48,9 @@ export function placeCars(fleet, state, dt, track) {
       track,
     );
   }
+  // the rear camera needs the same clear view as the mirrors. keep
+  // updating the driver's pose and suspension even while the car is hidden.
+  if (options?.behind && options.camera !== "chase") player.root.visible = false;
   return player;
 }
 
@@ -535,7 +538,7 @@ export function createView(canvas, garagePage) {
     // a race that runs back is a film and not a cut: the eye goes with it.
     const back = (state.time < lastTime && !state.rewinding) || state.cut;
     // stay behind the car until the driver's seat is ready.
-    const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
+    const seated = options.camera !== "cockpit" || options.behind || stage.seats.has(state.formula);
     // a new livery must not accumulate frames of the previous paint on the same chassis.
     const badge = menu && id === "formula" ? constructorAt(0).row : null;
     const shot = [track.key, id, badge, menu || options.camera, options.behind, seated].join();
@@ -578,7 +581,7 @@ export function createView(canvas, garagePage) {
     } else {
       if (state.phase === "grid" || back || state.rewinding) chase.reset();
       camera.clearViewOffset();
-      player = placeCars(cars, state, dt, track);
+      player = placeCars(cars, state, dt, track, options);
       cockpit = chase.follow(player, state, seated ? options : { ...options, camera: "chase" }, dt, now, track, { width, height });
       if (ghost && !ghosts.has(id)) {
         const model = ghostVehicle(player.rig, state.formula, renderer.capabilities.reversedDepthBuffer);

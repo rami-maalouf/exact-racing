@@ -48,7 +48,7 @@ export function follower(camera, renderer) {
     body.getWorldQuaternion(camera.quaternion);
     // a car looks along +z and a camera along -z.
     camera.rotateY((behind ? 0 : Math.PI) - pan * 1.65);
-    camera.rotateX(Math.atan((0.55 - tall) / 24) - (behind ? 0 : tilt * 0.29));
+    camera.rotateX(behind ? -Math.atan(tall / 14) : Math.atan((0.55 - tall) / 24) - tilt * 0.29);
   }
 
   function follow(player, state, options, dt, now, track, { width, height }) {
@@ -75,14 +75,27 @@ export function follower(camera, renderer) {
       chase.reset();
       const tall = formula ? 0.88 : ["g63", "larry-rv", "tow-mater", "fillmore", "sarge"].includes(state.model) ? 1.61 : state.model === "m3" ? 1.19 : 1.1;
       const rise = shape ? shape.height * 0.88 : tall;
+      if (lookBack) {
+        // look back from the cabin, level with the road even under braking.
+        // keep the lens fixed at speed so a closing car stays easy to judge.
+        bolt(player.root, options, clamp(rise, 1.1, 2.4), 0);
+        camera.fov = clamp(T.MathUtils.radToDeg(2 * Math.atan(1.1 / camera.aspect)), 58, 98);
+        return;
+      }
       const reach = shape ? shape.length * 0.46 : formula ? 0.6 : 1.05;
-      bolt(still ? player.root : player.rig.body, options, rise, (lookBack ? -1 : 1) * reach);
+      bolt(still ? player.root : player.rig.body, options, rise, reach);
       camera.fov = 69 + Math.min(14, speed * 0.18) + Math.max(0, 1.1 - camera.aspect) * 24;
       return;
     }
     const { x, y, z } = player.root.position;
     // use the actual silhouette so the roof never hides the road.
     const lens = chaseLens(vehicleId(state), speed, camera.aspect, calm, shape);
+    if (lookBack) {
+      // look over the driver's roof at a car tucked into the slipstream.
+      lens.eye += 0.8;
+      lens.reach += 0.8;
+      lens.pitch -= 0.09;
+    }
     const pan = chase.follow(c.h, time, camera.aspect, calm);
     const h = (lookBack ? c.h + Math.PI : pan) + (options.pan || 0) * 1.65;
     camera.userData.head = lens.eye;
