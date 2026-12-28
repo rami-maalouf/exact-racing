@@ -549,6 +549,29 @@
     font-size: 12px;
   }
 }
+@media (max-width: 430px) {
+  .scope header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scope-title {
+    padding-right: 100px;
+  }
+  .scope header [data-scope="export"],
+  .scope header [data-scope="close"] {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .scope header [data-scope="export"] {
+    margin-right: 50px;
+  }
+  .verdict {
+    grid-area: 3 / 1 / 4 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+}
 @media (max-height: 560px) and (min-width: 761px) {
   #telemetry {
     width: 100%;

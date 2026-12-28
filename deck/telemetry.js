@@ -266,9 +266,14 @@ export function telemetryScreen(root, book, icon) {
       const { x, z } = track.at(i * a.step);
       box = [Math.min(box[0], x), Math.min(box[1], z), Math.max(box[2], x), Math.max(box[3], z)];
     }
-    const size = Math.max(box[2] - box[0], box[3] - box[1]);
-    const pad = zoomed ? Math.max(12, size * 0.08) : size * 0.07;
-    svg.setAttribute("viewBox", [box[0] - pad, box[1] - pad, box[2] - box[0] + 2 * pad, box[3] - box[1] + 2 * pad].join(" "));
+    const width = box[2] - box[0], height = box[3] - box[1];
+    const pixelsX = svg.clientWidth || 300, pixelsY = svg.clientHeight || 300;
+    // leave room for the turn labels outside the road, even on a small map.
+    const margin = 26;
+    const pad = zoomed
+      ? Math.max(12, Math.max(width, height) * 0.08)
+      : margin * Math.max(width / (pixelsX - 2 * margin), height / (pixelsY - 2 * margin));
+    svg.setAttribute("viewBox", [box[0] - pad, box[1] - pad, width + 2 * pad, height + 2 * pad].join(" "));
     const edge = (side) => (i) => side * track.at(i * a.step).half;
     const half = (side) => path(first, last, edge(side), !zoomed);
     const stroke = (d, ink, wide, extra = "") =>
@@ -285,7 +290,7 @@ export function telemetryScreen(root, book, icon) {
         parts.push(stroke(path(piece.from, piece.to, () => 0), ink, 5));
       }
     } else parts.push(stroke(path(0, a.n, () => 0, true), "#c3ccd8", 5));
-    const scale = Math.max((box[2] - box[0] + 2 * pad) / (svg.clientWidth || 300), (box[3] - box[1] + 2 * pad) / (svg.clientHeight || 300));
+    const scale = Math.max((width + 2 * pad) / pixelsX, (height + 2 * pad) / pixelsY);
     const label = (s) => {
       const p = track.at(s);
       return position(track, s, (p.bend > 0 ? -1 : 1) * (p.half + 15 * scale));
@@ -594,5 +599,11 @@ export function telemetryScreen(root, book, icon) {
     await load();
   }
 
-  return { open, get visible() { return dialog.open; } };
+  function close() {
+    // a rematch can start while the previous recording is still loading.
+    session++;
+    dialog.close();
+  }
+
+  return { open, close, get visible() { return dialog.open; } };
 }

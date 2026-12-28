@@ -684,7 +684,7 @@ function act(id) {
       online.pause();
       return;
     }
-    if (!["camera", "audio", "line", "live", "blur"].includes(id)) return;
+    if (!["camera", "audio", "line", "live", "blur", "telemetry"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
   if (id.startsWith("venue-") && state.phase === "menu") {
@@ -1175,6 +1175,7 @@ async function boot() {
     },
     prepare,
     start(room) {
+      scope.close();
       release();
       selectTrack(circuit(room.circuit));
       options.model = vehicleId(room);
@@ -1182,6 +1183,7 @@ async function boot() {
       pinned = attempt = finishedRun = previousPhase = undefined;
     },
     garage() {
+      scope.close();
       release();
       raw = previousPhase = undefined;
       syncState();

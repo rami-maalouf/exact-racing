@@ -205,6 +205,16 @@ try {
   assert.deepEqual(await classification(a), await classification(b));
   await shot(a, "results");
   await shot(b, "mobile-results");
+  await click(a, "finish", "telemetry");
+  await b.tap('#finish [data-action="telemetry"]');
+  for (const p of pages) {
+    await p.waitForSelector("#telemetry[open] .board:not(.waiting)");
+    const times = await p.locator("#finish tbody td:last-child span").allTextContents();
+    assert.deepEqual(await p.locator('#telemetry [data-pick="lap"] option').allTextContents(),
+      times.map((time, i) => `Lap ${i + 1} · ${time}`));
+    await shot(p, p === a ? "telemetry" : "mobile-telemetry");
+    await p.click('[data-scope="close"]');
+  }
   if (member) {
     await a.waitForFunction(() => document.querySelector(".save-state").textContent === "Saved to your account");
     const fresh = await open(new URL("/", base));
@@ -228,8 +238,11 @@ try {
   assert((await log(b)).run.recorded, "a reconnect lost the original replay");
   await click(a, "finish", "restart");
   await b.waitForSelector("#classification .prepared");
+  await a.keyboard.press("t");
+  await a.waitForSelector("#telemetry[open]");
   await click(b, "finish", "restart");
   await a.waitForSelector("#hud");
+  assert.equal(await a.isVisible("#telemetry"), false, "a rematch must close the previous race's telemetry");
   if (voice) await a.waitForSelector('#hud .voice-control[data-voice="open"]');
   await a.keyboard.down("w");
   await a.waitForFunction(() => +document.querySelector("#speed").textContent > 35);
@@ -254,7 +267,7 @@ try {
     await shot(p, p === a ? "replay" : "mobile-replay");
   }
   assert.deepEqual(errors, []);
-  console.log("Invite, race, classification, rematch, reload, history and both replays passed");
+  console.log("Invite, race, classification, telemetry, rematch, reload, history and both replays passed");
 } catch (error) {
   console.log("Page errors", errors);
   for (const [i, context] of browser.contexts().entries()) {

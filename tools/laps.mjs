@@ -148,6 +148,14 @@ try {
       await view(id);
       await page.waitForTimeout(120);
       await shot(width + "-" + id);
+      const clipped = await page.locator("#telemetry .line-map").evaluate((map) => {
+        const bounds = map.getBoundingClientRect();
+        return [...map.querySelectorAll("text")].filter((label) => {
+          const box = label.getBoundingClientRect();
+          return box.left < bounds.left || box.right > bounds.right || box.top < bounds.top || box.bottom > bounds.bottom;
+        }).map((label) => label.textContent);
+      });
+      assert.deepEqual(clipped, [], "turn labels outside the map at " + width);
       for (const node of ["[data-scope=close]", "[data-scope=play]", ".pick.mine select", ".pick.theirs select", ".verdict"]) {
         const box = await page.locator("#telemetry " + node).boundingBox();
         assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1 && box.y >= 0 && box.y + box.height <= height + 1, node + " outside " + width);
