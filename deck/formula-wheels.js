@@ -59,7 +59,7 @@ function face(c, marks, name) {
     for (const [at, colour] of stops) chrome.addColorStop(at, colour);
     band(c, 135, 39, chrome);
   } else if (name === "Red Bull") {
-    band(c, 175, 11, "#223ddb");
+    band(c, 175, 10, "#192cdd");
   } else if (name === "Williams") {
     for (let side = 0; side < 2; side++) {
       const angle = side * pi;

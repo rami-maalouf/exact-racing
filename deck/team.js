@@ -1,6 +1,6 @@
 import * as T from "./three.js";
 import { brush } from "./brush.js";
-import { profile, fittingsFor } from "./livery.js";
+import { profile, fittingsFor, haloColour } from "./livery.js";
 import { wheelSet } from "./formula-wheels.js";
 
 const cache = new Map();
@@ -111,10 +111,12 @@ const paints = new Map();
 export function paintMap(team) {
   if (paints.has(team)) return paints.get(team);
   const canvas = document.createElement("canvas");
-  canvas.width = 1536;
-  canvas.height = 768;
+  // preserve the small diamonds and the fine lettering at garage distances.
+  const scale = team.name === "Red Bull" ? 3 : ["Alpine", "Aston Martin"].includes(team.name) ? 2.5 : 1.5;
+  canvas.width = 1024 * scale;
+  canvas.height = 512 * scale;
   const c = brush(canvas);
-  c.scale(1.5, 1.5);
+  c.scale(scale, scale);
   c.translate(16, 20);
   profile(c, marks, team, false);
   c.translate(0, 256);
@@ -144,8 +146,10 @@ export function formulaKit(rig, index) {
     ink.map = body.map;
     for (const wheel of rig.wheels) wheel.userData.setSide(side);
     const tint = new T.Color(team.helmets[index % 2]);
+    const pillar = new T.Color(haloColour(team));
     for (let i = 0; i < position.count; i++) {
       const y = position.getY(i), z = position.getZ(i);
+      if (z > 0.62 && y > 0.62) color.setXYZ(i, pillar.r, pillar.g, pillar.b);
       if (y < 0.62 || z < -0.07 || z > 0.31 || Math.abs(position.getX(i)) > 0.15) continue;
       const light = original.getX(i);
       if (light <= original.getY(i) || light < 0.15) continue;

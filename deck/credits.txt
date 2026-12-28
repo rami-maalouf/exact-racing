@@ -20,7 +20,10 @@ is implied. Some marks use a single ink or a keyline for contrast.
 The proportions follow the standard 2026 team profiles and race photos.
 One shared chassis represents all eleven cars. Event artwork varies.
 
-The eleven team badges come from Formula 1's 2026 team directory.
+The garage uses badges from Formula 1's team directory and the
+team artwork for Alpine and Aston Martin. The side profiles also
+provide the small Powered by and ProForce+ lettering, Gasly's 10,
+IndraMind, Modo Casino and the BWT globe.
 https://www.formula1.com/en/teams
 https://media.formula1.com/image/upload/v1740000001/common/f1/2026/{id}/2026{id}logo.png
 https://media.formula1.com/image/upload/v1740000001/common/f1/2026/{id}/2026{id}car{right,left}.png
@@ -60,7 +63,7 @@ PETRONAS wordmark
 BWT
   https://www.bwt.com/en/
 MSC
-  https://cdn.worldvectorlogo.com/logos/msc-cruises-1.svg
+  https://alpinef1-assets.dropt.app/MSC_7ad607c874.png
 Revolut
   https://www.revolut.com/
 bp
@@ -75,8 +78,6 @@ Cash App
   https://www.visacashapprb.com/_next/static/media/cash-app.a0187d18.svg
 TWG
   https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/rVgZnBclx9dp89ToLdOSa/d6f34d0b35395c690579a722206c7b6f/TWG_AI_PARTER_UPDATE.png
-Telcel
-  https://www.telcel.com/content/dam/htmls/img/icons/logo-telcel.svg
 Pirelli
   https://www.pirelli.com/tyres/en-gb/car/catalogue/product/p-zero
 P Zero
@@ -126,7 +127,7 @@ Solera
 Signify
   https://images.ctfassets.net/1fvlg6xqnm65/6b5xBXlA72EuBjYztJ3h1K/cceee2f24e27ffdfdb4c087434b2773b/SIGNIFY_LOGO_MONO_W.png
 DP World
-  https://images.ctfassets.net/gy95mqeyjg28/3SqbFGNOHeMr2GQpoDOyJS/2368fbdc4b32bbb85c5b4e502870cc86/DPWorld-Blk-320x180.png
+  https://dpw-p-001.sitecorecontenthub.cloud/api/public/content/original-1985bde1c6224b59885946d2350167da?v=9bc03c7b
 Red Bull wordmark and single bull
   https://www.visacashapprb.com/_next/static/media/red-bull.aaa14f5d.svg
 Ford
@@ -146,9 +147,9 @@ MAADEN
 BOSS
   https://assets.astonmartinf1.com/public/cms/4lRpIKTkt17MtATMOrlRLt/ff45a9078a22dc6b4d9a04d726682f06/Boss-Mono-White.svg
 Valvoline
-  https://assets.astonmartinf1.com/public/cms/1Cl4QlVcDJeUGz3SdfcCSQ/a15aebb7e141e0fac3a6dc72024ebea7/Valvoline-Mono-White.svg
+  https://www.valvolineglobal.com/493765/globalassets/vcom/us_valvoline_logo_horizontal_pms_nav.svg
 Kraken
-  https://assets-cms.kraken.com/images/51n36hrp/facade/366edcca7010f528066023891f570c69543d0733-80x16.svg
+  https://cdn.sanity.io/images/fnx611yr/productionv2/40120b92af948b5f2b9f56690fd18cc62a316653-59x47.svg
 Celsius
   https://assets.astonmartinf1.com/public/cms/6smkwHzSxSjWYISjVnBWT7/d7a568f4e1195b6b5acd14c38db5c48d/Celsius-Mono-White__1_.svg
 Jackpot City
@@ -185,6 +186,78 @@ Betway
   https://cdn.sanity.io/images/fnx611yr/productionv2/044a68a3e24dd0929cbf7d82bbb9e57241a94195-59x47.svg
 Jim Beam
   https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/3oBk8yJoMYf90Rqok6BXzv/c1bfaa6457b30803bf3b0e0d881f7205/JIM_BEAN.png
+Aston Martin wings
+  https://assets.astonmartinf1.com/public/cms/29S4paAKB9c3x7bCuLWApv/ecd8fe87c0f069d3f33ad1e5a66d7760/2025_AMF1_Team__logo_wide_white_RGB_BG.svg
+CoreWeave
+  https://www.coreweave.com/
+Carlyle
+  https://a.storyblok.com/f/250901/300x37/583f815f1d/carlyle.svg
+Siemens
+  https://a.storyblok.com/f/250901/300x46/94c8dc9afe/siemens.svg
+1Password
+  https://a.storyblok.com/f/250901/300x57/fe8402b912/1password.svg
+Clear
+  https://a.storyblok.com/f/250901/300x91/24562ad591/clear.svg
+Hexagon
+  https://a.storyblok.com/f/250901/300x84/a3f754990d/hexagon.svg
+Hard Rock
+  https://a.storyblok.com/f/250901/256x150/b22a6fbbd0/hard-rock.svg
+Heineken
+  https://a.storyblok.com/f/250901/186x150/1fdc9fc333/heineken.svg
+Wilkinson
+  https://cdn.sanity.io/images/fnx611yr/productionv2/3e4968e3bd7d37c77f8ce13a75bd660e77181bc6-59x47.svg
+Claude
+  https://cdn.sanity.io/images/fnx611yr/productionv2/1aa4e001b5dd66caabb1d45f3cd9a32a9f77dc56-59x47.svg
+Stephens
+  https://cdn.sanity.io/images/fnx611yr/productionv2/da3b33047b414b1a178808f7cfd05cdba9da4633-59x47.svg
+Brillio
+  https://cdn.sanity.io/images/fnx611yr/productionv2/6709ea65ca60c836374918cd97930c7d5a874b5f-59x47.svg
+VELO
+  https://www.velo.com/gb/en/
+PUMA
+  https://images.ctfassets.net/gy95mqeyjg28/4iagzwrADmBKYxkU20hZlC/b6dfa8819fc5bf55d9ccda9c922c2fd3/PUMA-Blk-320x180.png
+OMR
+  https://omrautomotive.com/wp-content/uploads/2024/07/Omr-automotive.png
+ZCG
+  https://www.zcg.com/
+Mobil
+  https://www.visacashapprb.com/_next/static/media/mobil1.de62060c.svg
+Delphi
+  https://alpinef1-assets.dropt.app/Delphi_d10e4bed67.png
+H. Moser & Cie.
+  https://alpinef1-assets.dropt.app/Moser_bb4780708d.png
+Avature
+  https://alpinef1-assets.dropt.app/Partners_F1_Website_1920x1080_Avature_07864416e0.jpg
+Trak Racer
+  https://alpinef1-assets.dropt.app/Trak_Racer_4ab6e554d3.png
+Businessolver
+  https://alpinef1-assets.dropt.app/Businessolver_d907a85556.png
+Castore
+  https://alpinef1-assets.dropt.app/Castore_9466ec5d87.png
+Mission
+  https://alpinef1-assets.dropt.app/Mission_af61ec5db1.png
+JAAQ
+  https://alpinef1-assets.dropt.app/JAAQ_0b5c071b81.png
+Octave
+  https://www.visacashapprb.com/_next/static/media/octave.f2cb191a.svg
+Claro
+  https://upload.wikimedia.org/wikipedia/commons/c/cc/Claro_logo_%282017%29.svg
+Fix Network
+  https://cdn.haasf1team.com/s3fs-public/2026-01/fix-network_logo_1.jpg?VersionId=JVPnyjwT0BLaPkBz1XZsxh5EM1YSUQ2n
+Orion180
+  https://cdn.haasf1team.com/s3fs-public/2024-10/website_logos_orion180_black_hoz.jpg?VersionId=W.1t42SpEI2HODtycMPNU3m8Tt.1GROV
+Yugo
+  https://a.storyblok.com/f/295109465257688/64x64/7eedb0f282/logo_white.png
+General Motors
+  https://upload.wikimedia.org/wikipedia/commons/6/65/General_Motors_2021_gloss.svg
+Pepperstone
+  https://assets.astonmartinf1.com/public/cms/3kljfwciH33zxsOsiDF8Gw/7207a5b79d1b9c6a9d83b8733d0d8980/Pepperstone-Mono-White.svg
+ServiceNow
+  https://assets.astonmartinf1.com/public/cms/3Sq9yvcNds7d2qGbOoLoXC/f636671ce5c623510120ca7a9ba60328/ServiceNow-Mono-White.svg
+Mobil Pegasus
+  https://cdn.worldvectorlogo.com/logos/mobil-pegasus.svg
+Alpine A
+  https://www.alpinecars.fr/
 
 MIT License
 

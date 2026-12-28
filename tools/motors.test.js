@@ -127,6 +127,30 @@ for (const [name, wheelbase, budget] of [
   });
 }
 
+test("formula sponsor panels stay on their own side and clear of the nose and halo strips", async () => {
+  const { scene } = await loader.parseAsync(await glb("formula").arrayBuffer(), "");
+  const paint = scene.getObjectByName("Paint");
+  paint.updateWorldMatrix(true, false);
+  for (const side of [-1, 1]) {
+    const project = (origin, direction) => {
+      const [hit] = new T.Raycaster(origin, direction).intersectObject(paint);
+      const { x, y } = hit.uv;
+      return [Math.round(1024 * x - 16), Math.round(512 * y - 20 - (side > 0 ? 256 : 0))];
+    };
+    const profile = (u, v) => project(
+      new T.Vector3(2 * side, (214 - v) / 191.5, (u - 462.5) / 191.5),
+      new T.Vector3(-side, 0, 0),
+    );
+    // intake, engine cover, wings, lower edge of the sidepod and nose flank.
+    for (const [u, v] of [[410, 32], [267, 112], [639, 116], [394, 160], [663, 105]]) {
+      expect(profile(u, v)).toEqual([u, v]);
+    }
+    expect(profile(515, 48)).toEqual([725, -6]);
+    const nose = project(new T.Vector3(side * 0.05, 2, 2.35), new T.Vector3(0, -1, 0));
+    expect(nose).toEqual([913, 55 + 5 * side]);
+  }
+});
+
 test("a lapping driver gets full detail beside a player in another grid slot", async () => {
   const { scene } = await loader.parseAsync(await glb("formula").arrayBuffer(), "");
   const fleet = [0, 1].map(() => {

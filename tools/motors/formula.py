@@ -255,10 +255,10 @@ def wings(parts):
         rise = (0.126 * (1 - 0.39 * (x / 0.94) ** 2)
                 + 0.107 * (1 - abs(x) * 0.4) * (0.48 * t + 0.52 * t * t))
         thickness = 0.002 + 0.00614 * sin(t * pi) ** 0.57
-        return (x, y + rise + thickness + 0.003, z - 0.344 - 0.118 * t)
+        return (x, y + rise + thickness + 0.005, z - 0.344 - 0.118 * t)
 
     for side in (-1, 1):
-        xs = samples(0.485 * side - 0.176, 0.485 * side + 0.176, 10)
+        xs = samples(0.49 * side - 0.296, 0.49 * side + 0.296, 18)
         decal(parts, [[badge(x, t) for x in xs] for t in samples(0.04, 0.97, 5)], Y, 4)
 
     # carbon flap and the identification markings follow the same camber.
@@ -380,7 +380,7 @@ def hull(parts):
 def radiators(parts):
     paint, trim, metal = parts["Paint"], parts["Trim"], parts["Metal"]
     profile = [
-        (0.934, 0.079),
+        (0.934, 0.052),
         (1, 0.438),
         (0.985, 0.85),
         (0.912, 0.985),
@@ -405,8 +405,8 @@ def radiators(parts):
             (-1.147, 0.134, 0.514, 0.247, 0.405),
             (-0.919, 0.164, 0.714, 0.233, 0.443),
             (-0.642, 0.192, 0.842, 0.236, 0.517),
-            (-0.128, 0.244, 0.917, 0.231, 0.609),
-            (0.283, 0.26, 0.918, 0.27, 0.653),
+            (-0.128, 0.244, 0.917, 0.223, 0.609),
+            (0.283, 0.26, 0.918, 0.256, 0.653),
             (0.577, 0.247, 0.898, 0.359, 0.665),
             (0.71, 0.28, 0.849, 0.374, 0.662),
             (0.769, 0.318, 0.822, 0.448, 0.643),
@@ -423,15 +423,6 @@ def radiators(parts):
         paint.grid([row[:9] for row in shell], X + Y)
         trim.grid([row[8:] + row[:1] for row in shell], -Y, 0x242730)
         paint.polygon(shell[0], -Z)
-        # close the gap to the floor at the base of the cooling channel.
-        trim.grid(
-            [
-                [point(z, 0.4, 0.09), point(z, 0.35, 0), (mix(l, r, 0.275), 0.11, z)]
-                for z, l, r, *_ in sections[1:-6]
-            ],
-            X,
-            DARK,
-        )
         # a rolled flange leads into a recessed black duct.
         brow = [(0.57 + (x - 0.57) * 0.88, 0.558 + (y - 0.558) * 0.765, z + 0.021) for x, y, z in shell[-1]]
         paint.grid([shell[-1], brow], wrap=True)
@@ -489,15 +480,26 @@ def radiators(parts):
             sides=12,
         )
         metal.box((0.702, 0.773, 0.49), (0.194, 0.056, 0.012), 0x657887)
+    # close the gap to the floor at the base of the cooling channel.
+    sill = len(paint.points)
+    with parts.pair():
+        paint.grid(
+            [
+                [point(z, 0.4, 0.09), point(z, 0.35, 0), (mix(l, r, 0.275), 0.11, z)]
+                for z, l, r, *_ in sections[1:-6]
+            ],
+            X,
+        )
     for side in (-1, 1):
         decal(
-            parts, [[(0.935 * side, y, z) for z in [0.581, 0.965]] for y in [0.21, 0.317]],
+            parts, [[(0.935 * side, y, z) for z in [0.581, 0.965]] for y in [0.171, 0.367]],
             X * side, 7, side > 0,
         )
+    return sill
 
 
 def driver(parts):
-    cabin, blade, trim = parts["Cockpit"], parts["Blade"], parts["Trim"]
+    cabin, blade = parts["Cockpit"], parts["Blade"]
     # armoured padding, harness, grips, steering display and gloved hands.
     cabin.ellipsoid((0, 0.631, 0.068), (0.285, 0.086, 0.444), BLACK)
     cabin.ellipsoid((0, 0.69, -0.131), (0.229, 0.125, 0.172), 0x303440)
@@ -593,7 +595,7 @@ def driver(parts):
     around = lambda keys, up: through(
         [(x, y + up, z) for z, x, y in keys] + [(-x, y + up, z) for z, x, y in reversed(keys[:-1])], 4
     )
-    trim.tube(around(rail, 0), (0.021, 0.027), CARBON, 10)
+    parts["Paint"].tube(around(rail, 0), (0.021, 0.027), WHITE, 10)
     blade.tube(around(rail[2:], 0.019), 0.004, DARK, 6)
     # swap the near pillar with the helmet and wheel in the driver's view.
     cabin.loft(
@@ -616,14 +618,15 @@ def single_seater(parts, spec):
     endplates = len(paint.points)
     nose, inlet = hull(parts)
     pods = len(paint.points)
-    radiators(parts)
+    sill = radiators(parts)
+    halo = len(paint.points)
     driver(parts)
 
     def project(face, index):
         # use the side of the face, so opposite lettering meets at the centreline.
         # blender's vertical axis is z and the car points down its y axis.
         x, depth, _ = face.center
-        _, y, z = paint.points[index]
+        across, y, z = paint.points[index]
         u, v = 462.5 + 191.5 * z, 214 - 191.5 * y
         if index < endplates:
             if face.normal.x * x < 0.2:
@@ -631,13 +634,25 @@ def single_seater(parts, spec):
         elif index < nose:
             if depth > -0.69:
                 v = 194 + v / 5
-            elif depth < -1.88:
-                u, v = 807, 112
+            else:
+                # follow the same longitudinal seams even where the nose slopes down.
+                span, low, high = spline(MONOCOQUE, -depth)
+                width, bottom, top = spline(MONOCOQUE, z)
+                if face.center.z > (low + high) / 2 and abs(x) < 0.7 * span:
+                    v = 55 + 15 * across / width
+                elif depth < -1.76:
+                    # the nose sides taper to a point directly behind the endplates.
+                    u, v = u + 20, 28 - 44 * (y - bottom) / (top - bottom)
+        elif index >= halo:
+            # the halo gets its own strip above the nose on the paint sheet.
+            u, v = u + 210, 22 - 191.5 * (y - 0.72)
+        elif index >= sill:
+            v = max(171, v - 3)
         elif index >= pods and face.normal.z > 0.69:
             # unlettered shoulder colour over the cooling louvres.
             v = 194 + v / 5
         elif inlet <= index < pods:
-            u = 450
+            u = max(u, 440)
         return ((16 + u) / 1024, 1 - (20 + v + (256 if x > 0 else 0)) / 512)
 
     paint.projection = project
