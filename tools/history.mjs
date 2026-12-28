@@ -80,8 +80,14 @@ try {
   const filter = (field, value) => page.locator(`#history select[aria-label="${field}"]`).selectOption(value);
   await filter("Circuit", "spielberg");
   assert.equal(await count(), 1);
-  assert.equal(await page.locator("[data-log=review]").count(), 0);
-  assert.match(await page.textContent(".run-note"), /Times only/);
+  assert.match(await page.textContent(".run-total"), /Assisted run/);
+  assert.equal(await page.locator("[data-log=challenge]").count(), 0);
+  assert.ok(await page.isVisible("[data-log=telemetry]"));
+  await log("review");
+  await page.waitForSelector("#replay");
+  await page.fill("#replay input", "100");
+  await page.waitForFunction(() => document.querySelector(".readout").textContent.includes("Lap 2"));
+  await key("Escape");
   await filter("Session", "Race");
   await page.waitForSelector(".log-empty");
   await log("reset");

@@ -48,7 +48,6 @@ export function summary(input) {
     !integer(hits, 0, 10000000) || !integer(peak, 0, 2000) ||
     !Array.isArray(sectors) || sectors.length !== 3 * (base.laps ?? 2) || !sectors.every(positive) ||
     Math.abs(sectors.reduce((total, t) => total + t, 0) - time) > 0.1 ||
-    (assisted && recorded) ||
     (!trial && !integer(drivers, fewest, most)) ||
     (online && (trial || !integer(input.slot, 0, drivers - 1)))
   ) throw Error("Invalid splits or classification");

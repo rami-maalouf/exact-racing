@@ -6,7 +6,7 @@ The telemetry screen answers one question: where did the time go, and why? It pu
 
 ## Open it
 
-Finish a race or a time trial and press **T**, or choose **Telemetry**. You can also open it for any recorded run in **Race history**. After a rewind, telemetry shows only the drive you kept. Using **Recover car** or taking over a demo leaves no recording to analyse.
+Finish a race or a time trial and press **T**, or choose **Telemetry**. You can also open it for any recorded run in **Race history**. After a rewind, telemetry shows only the drive you kept. If you use **Recover car** or take over a demo, the recording still starts at the grid and includes the assisted part of the drive.
 
 ## Choose what to compare
 

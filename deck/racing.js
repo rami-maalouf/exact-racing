@@ -312,8 +312,8 @@ function challenge(drive) {
   selectTrack(circuit(drive.run.circuit));
   act("launch");
 }
-function startAttempt(s) {
-  const session = { capture: recorder(), drive: pinned };
+function startAttempt(s, capture = recorder()) {
+  const session = { capture, drive: pinned };
   attempt = session;
   if (s.auto) return;
   // the sectors of the best run on this circuit, or of the chosen ghost.
@@ -1055,8 +1055,11 @@ function status(s) {
     // a race that begins again with another car or another field needs its own ghost, best time and recording.
     const line = (r) => [r.model, r.cars.length, r.place, r.laps].join(),
       fresh = s.phase === "grid" && (previous?.phase !== "grid" || line(previous) !== line(s));
-    if (!attempt || fresh || (previous?.auto && !s.auto)) {
+    if (!attempt || fresh) {
       startAttempt(s);
+    } else if (previous?.auto && !s.auto) {
+      // taking control loads the driver's ghost but continues the same recording.
+      startAttempt(s, attempt.capture);
     }
     attempt.capture.sample(s);
   }

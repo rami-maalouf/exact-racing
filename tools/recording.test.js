@@ -203,15 +203,40 @@ describe("recording", () => {
     expect(recordKey("spa", run)).not.toBe(recordKey("spa", quick));
   });
 
-  test("an interrupted recording or recovery keeps only results", () => {
-    for (const start of [frame(0, 0, { auto: true }), frame(1, 2)]) {
-      expect(record([start, frame(20, 200)]).run.recorded).toBe(false);
-    }
-    const assisted = record([frame(0, 0), frame(20, 200, { assisted: true })]);
-    expect(assisted.run.recorded).toBe(false);
-    expect(assisted.run.sectors).toHaveLength(6);
-    expect(() => playback(assisted.run, null)).toThrow();
-    expect(() => playback(assisted.run, new Float32Array([0, 1, 2]))).toThrow();
+  test("a recovery and rewind save the final drive without setting a best or a ghost", () => {
+    const assisted = { assisted: true };
+    const result = record([
+      frame(0, 0), frame(3, 30), frame(5, 50, assisted), frame(10, 120, assisted),
+      frame(8, 80, { ...assisted, rewinding: true }), frame(5, 50, assisted),
+      frame(10, 90, assisted), frame(21, 200, assisted),
+    ]);
+    const { run, frames } = unpack(pack(result.run, result.frames));
+    expect(run).toMatchObject({ assisted: true, recorded: true });
+    expect(bestRun([run], run, false)).toBeUndefined();
+    expect(bestRun([run], run)).toBeUndefined();
+    const drive = playback(run, frames);
+    expect(drive.at(3).cars[0].s).toBe(30);
+    expect(drive.at(10).cars[0].s).toBe(90);
+    expect(drive.at(run.time).cars[0].s).toBe(200);
+  });
+
+  test("a demo takeover includes the grid and the part driven automatically", () => {
+    const { run, frames } = record([
+      frame(0, -5, { auto: true }), frame(5, 60, { auto: true, assisted: true }),
+      frame(8, 78, { assisted: true }), frame(21, 200, { assisted: true }),
+    ]);
+    const drive = playback(run, frames);
+    expect(drive.at(0).cars[0].s).toBe(-5);
+    expect(drive.at(5).cars[0].s).toBe(60);
+    expect(drive.at(8).cars[0].s).toBe(78);
+  });
+
+  test("an interrupted recording without a start keeps only the result", () => {
+    const { run, frames } = record([frame(1, 2), frame(21, 200)]);
+    expect(run.recorded).toBe(false);
+    expect(run.sectors).toHaveLength(6);
+    expect(() => playback(run, frames)).toThrow();
+    expect(() => playback(run, new Float32Array([0, 1, 2]))).toThrow();
   });
 
   test("the quickest recorded matching session wins even after a slower finish", () => {

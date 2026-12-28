@@ -584,7 +584,7 @@ export function telemetryScreen(root, book, icon) {
     fill();
     mine.value = quickest(run);
     others();
-    const best = choices.find((other) => sameEvent(run, other) && official(other, quickest(other)) < official(run, quickest(run)));
+    const best = choices.find((other) => !other.assisted && sameEvent(run, other) && official(other, quickest(other)) < official(run, quickest(run)));
     theirs.value = best ? best.id : "reference";
     // never show the last run's lines under this run's name.
     $(".board").classList.add("waiting");

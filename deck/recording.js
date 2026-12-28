@@ -98,8 +98,6 @@ export function recorder() {
   const summaries = [{ time: -Infinity, peak: 0, level: Infinity, manual: true }];
   let driver,
     rivals,
-    // a recovery or a takeover ends the recording, but not the result.
-    broken = false,
     last = -Infinity,
     lastRivals = -Infinity,
     previous = -Infinity,
@@ -109,8 +107,10 @@ export function recorder() {
     driving,
     gear;
   function sample(state) {
-    const { time, phase, cars, assisted, paused, online } = state;
-    if (paused || state.auto || state.rewinding) return;
+    const { time, phase, cars, paused, online } = state;
+    // keep the demo from the grid in case the driver takes over. assistance
+    // decides which times count, independently of what can be replayed.
+    if (paused || state.rewinding) return;
     if (time === 0) start = state.place;
     // the first frame after a rewind replaces the abandoned drive for the entire field.
     // the clock can jump back even when no frame of the rewind was shown.
@@ -129,10 +129,9 @@ export function recorder() {
     if (peak !== prior.peak || level !== prior.level || manual !== prior.manual) {
       summaries.push({ time, peak, level, manual });
     }
-    // discard partial drives, including takeovers and recovery teleports.
-    if (assisted || (!driver && time !== 0)) broken = true;
-    if (broken) return;
     if (!driver) {
+      // a late connection has no recording of the start.
+      if (time !== 0) return;
       format = { online, detail: cars[0].angleFL === undefined ? 0 : latest };
       const { extra, width } = layout(format, online ? cars.length : 1);
       // hot tyres keep cooling while the car waits. that alone is not news.
@@ -167,7 +166,7 @@ export function recorder() {
   function finish(state, track) {
     const { circuit, formula, trial, time, place, sectors, assisted, cars, physics, online } = state;
     const { peak, level, manual } = summaries.at(-1);
-    const recorded = !!driver && !broken;
+    const recorded = !!driver;
     let own, others, frames, width, extra;
     if (recorded) {
       ({ width, extra } = layout(format, online ? cars.length : 1));

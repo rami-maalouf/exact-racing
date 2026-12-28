@@ -129,9 +129,10 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     );
     const change = previous && !run.assisted ? Number((run.time - previous.time).toFixed(3)) : undefined;
     const playable = run.recorded && run.length === track.length;
+    const raceable = !run.online && !run.assisted;
     const note = run.legacy
       ? "The earlier version saved only your total time. No splits or replay were recorded."
-      : run.assisted
+      : run.assisted && !playable
         ? "Assisted run. Times only."
         : !playable
           ? "Only times are available for this run."
@@ -149,6 +150,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
         ${outline(track)}
       </div>
       <div class="run-total"><strong>${time(run.time)}</strong>
+        ${run.assisted && playable ? "<small>Assisted run</small>" : ""}
         ${change === undefined ? "" : `<small class="${change < 0 ? "fast" : ""}">${Math.abs(change).toFixed(3)} s ${change < 0 ? "faster" : change > 0 ? "slower" : "difference"}<br>vs previous</small>`}
       </div>
       ${
@@ -165,8 +167,8 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
       ${
         playable
           ? `<div class="run-actions">
-        ${run.online ? "" : `<button data-log="challenge" class="primary">Race this ghost ${icon("arrow")}</button>`}
-        <button data-log="review" class="${run.online ? "primary" : ""}">${icon("watch")} Replay</button>
+        ${raceable ? `<button data-log="challenge" class="primary">Race this ghost ${icon("arrow")}</button>` : ""}
+        <button data-log="review" class="${raceable ? "" : "primary"}">${icon("watch")} Replay</button>
         <button data-log="telemetry">${icon("traces")} Telemetry</button>
       </div>`
           : ""
