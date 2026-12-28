@@ -15,7 +15,7 @@ On the Mac with the Exact drive, source `/Volumes/Exact/env.sh` instead. It sele
 | `bun run dev` | Build the local Three.js bundle and start Exact's web development loop |
 | `bun run release` | Build the game and shared multiplayer physics with production settings |
 | `bun run test:accounts` | Check guest saves, email sign-in, reserved usernames, replay transfer and revocation on the paired local Workers |
-| `bun run test:rooms` | Check quick matching, joining by code, touch, delayed packets, reconnect and retirement on the paired local Workers |
+| `bun run test:rooms` | Check public matching across cars and circuits, joining by code, touch, delayed packets, reconnect and retirement on the paired local Workers |
 | `bun run test:webgl` | Disable WebGPU, drive both car classes and verify that results, ghosts and replays still work with WebGL 2 |
 | `bun tools/verify-site.mjs` | Compare the staged Workers with the production build and check guest identity and login routing. Append `https://race.opencitystreets.com/` to verify the public release. |
 | `MEMBER=1 bun run test:multiplayer` | Drive a full private race with a signed-in driver and a guest, then verify the rematch and replays. Omit `MEMBER=1` to race two guests |

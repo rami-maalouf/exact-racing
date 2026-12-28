@@ -118,7 +118,7 @@ async function duel() {
   };
   await choose("up", "Time trial");
   await choose("right", "Multiplayer");
-  await choose("select", "Quick race");
+  await choose("select", "Join public race");
   await choose("down", "Create private room");
   await choose("select", "Ready to race");
   const room = await game.textContent("#multiplayer .invite strong");

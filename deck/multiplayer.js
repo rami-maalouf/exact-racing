@@ -154,12 +154,12 @@ export function multiplayer(root, identity, icon, callbacks) {
   dialog.innerHTML = `
     <div class="pit-head">
       <div><div class="eyebrow"></div><h2 id="room-title">Multiplayer</h2></div>
-      <button class="round" data-room="close" autofocus aria-label="Leave multiplayer">${icon("close")}</button>
+      <button class="round" data-room="close" aria-label="Leave multiplayer">${icon("close")}</button>
     </div>
     <div class="join">
       <div class="license"><div>${icon("driver")}<strong></strong></div><span></span></div>
       <p></p>
-      <button class="primary" data-room="quick"><span>Quick race</span>${icon("arrow")}</button>
+      <button class="primary" data-room="quick" autofocus><span></span>${icon("arrow")}</button>
       <button class="outline" data-room="host">Create private room</button>
       <form>
         <label for="race-code">Have a room code?</label>
@@ -197,7 +197,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       </div>
       <div class="invite pit-row"><strong></strong><button data-room="copy">Copy invite</button></div>
       <div class="start-list"><h3 hidden>Starting grid <span></span></h3><div class="roster"></div></div>
-      <p></p>
+      <p role="status"></p>
       <button class="primary" data-room="ready"><span>Ready</span>${icon("arrow")}</button>
       <button data-room="leave">Leave room</button>
     </div>
@@ -236,11 +236,11 @@ export function multiplayer(root, identity, icon, callbacks) {
     $(".license strong").textContent = identity?.player?.name || identity?.guest || "Local driver";
     $(".license span").textContent = identity?.player ? "#" + identity.player.number : "This device";
     $(".join p").textContent = identity
-      ? "Find a two-lap race or create a private room to choose a circuit, invite friends and add AI drivers."
+      ? "Join the next open race. The first driver sets the car and circuit for everyone."
       : local ? "Open the racing site to play with friends. You can race as a guest."
       : "Multiplayer is offline. Reconnect or return to the garage to play on this device.";
     $(".join form").hidden = action("host").hidden = !identity;
-    $('[data-room="quick"] span').textContent = identity ? "Quick race" : local ? "Open online game" : "Reconnect";
+    $('[data-room="quick"] span').textContent = identity ? "Join public race" : local ? "Open online game" : "Reconnect";
     available(true);
     notice(message);
     if (!dialog.open) dialog.showModal();
@@ -285,8 +285,12 @@ export function multiplayer(root, identity, icon, callbacks) {
     $(".join").hidden = true;
     $(".lobby").hidden = false;
     $(".eyebrow").textContent = (setup ? "Private room / 2 laps" : circuit(room.circuit).name) + " / " + vehicle(vehicleId(room)).label;
-    $("h2").textContent = room.quick ? "Quick race" : setup ? "Race setup" : "Private room";
+    $("h2").textContent = room.quick ? "Public race" : setup ? "Race setup" : "Private room";
     if (setup) drawSetup();
+    if (first) {
+      // keep the optional invite below the ready button in public races.
+      $(".lobby").insertBefore($(".invite"), room.quick ? null : $(".start-list"));
+    }
     $(".invite strong").textContent = room.code;
     lobby(room);
     syncOrder(room, first);
@@ -294,10 +298,14 @@ export function multiplayer(root, identity, icon, callbacks) {
     const loading = preparing || room.loading;
     action("ready").disabled = !!loading;
     $('[data-room="ready"] span').textContent = loading ? "Loading circuit…" : ready ? "Cancel ready" : "Ready to race";
-    $(".lobby p").textContent = room.roster.length < 2
-      ? room.quick ? "Searching for drivers. You can also share your invite." : "Invite a friend or add an AI driver to race."
-      : setup && room.slot !== 0 ? "The host sets the circuit and AI drivers. Everyone must be ready to start."
-      : setup && room.capacity ? "Drag to reorder. All drivers must be ready." : "The lights start when everyone is ready.";
+    let hint = "The lights start when everyone is ready.";
+    if (room.quick && room.roster.length < 2) {
+      hint = ready ? "You’re ready. Waiting for another driver to join and ready up."
+        : "Waiting for another driver. You can ready up now.";
+    } else if (room.roster.length < 2) hint = "Invite a friend or add an AI driver to race.";
+    else if (setup && room.slot !== 0) hint = "The host sets the circuit and AI drivers. Everyone must be ready to start.";
+    else if (setup && room.capacity) hint = "Drag to reorder. All drivers must be ready.";
+    $(".lobby p").textContent = hint;
   }
 
   function drawResults() {
@@ -407,6 +415,10 @@ export function multiplayer(root, identity, icon, callbacks) {
 
   function lost(code, path) {
     clearTimeout(pending);
+    if (room?.quick && (code === 4000 || code === 4004)) {
+      return fail("This public race has closed. Join another public race to try again.");
+    }
+    if (!room && path.startsWith("quick/")) return fail("Couldn’t join a public race. Check your connection and try again.");
     const invite = room?.code || path;
     if (valid.test(invite)) $("#race-code").value = invite;
     if ((code === 4000 || code === 4004) && valid.test(invite)) {

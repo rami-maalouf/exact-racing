@@ -38,15 +38,20 @@ async function open(phone) {
       }
     };
   }, phone ? 60 : 0);
-  await p.goto(base.href);
+  await p.goto(phone ? new URL("?track=spa&car=gt3", base).href : base.href);
   await p.waitForSelector("#garage");
-  await action(p, "venue-spielberg");
+  if (!phone) await action(p, "venue-spielberg");
   await action(p, "online");
+  await p.waitForSelector("#multiplayer[open]");
+  await shot(p, phone ? "landscape-chooser" : "chooser");
   return p;
 }
 
 try {
   const [a, b] = await Promise.all([open(false), open(true)]);
+  assert.equal(await a.textContent('[data-room="quick"]'), "Join public race");
+  assert.equal(await a.textContent('[data-room="host"]'), "Create private room");
+  assert.match(await b.textContent("#multiplayer .eyebrow"), /Spa-Francorchamps .*Porsche 911 GT3/i);
   await a.fill("#race-code", "01");
   await a.press("#race-code", "Enter");
   await a.waitForSelector("#multiplayer .pit-feedback:not(:empty)");
@@ -57,13 +62,18 @@ try {
   await shot(a, "bad-code");
   await click(a, "quick");
   await a.waitForSelector(".lobby");
+  assert.equal(await a.textContent("#room-title"), "Public race");
+  assert.match(await a.textContent(".lobby p"), /Waiting for another driver/);
+  await shot(a, "waiting");
   await click(a, "copy");
   await a.waitForFunction(() => document.querySelector("#multiplayer .pit-feedback").textContent.includes("copied"));
   assert.equal(await a.evaluate(() => navigator.clipboard.readText()), a.url().replace("?track=spielberg", ""));
+  await click(a, "ready");
+  await a.waitForSelector(".lobby .prepared");
   await click(b, "quick");
   await b.waitForSelector(".lobby");
   assert.equal(await a.textContent(".invite strong"), await b.textContent(".invite strong"));
-  await click(a, "ready");
+  assert.equal(await b.textContent("#multiplayer .eyebrow"), await a.textContent("#multiplayer .eyebrow"));
   await b.waitForSelector(".lobby .prepared");
   await shot(b, "landscape-lobby");
   await click(b, "ready");
@@ -80,6 +90,7 @@ try {
   await b.waitForFunction(() => +document.querySelector("#speed").textContent > 42);
   const before = await read(b);
   assert.equal(before.circuit, "spielberg");
+  assert.equal(before.model, "formula");
   assert.equal(before.slot, 1);
   assert(before.cars.every(c => c.speed > 8));
   assert(!await b.isVisible("#target"));

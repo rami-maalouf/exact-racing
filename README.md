@@ -4,13 +4,13 @@
   <strong><a href="https://race.opencitystreets.com/">Race&nbsp;now</a></strong> ·
   <a href="#pick-a-circuit">Pick&nbsp;a&nbsp;circuit</a> ·
   <a href="#controls">Controls</a> ·
-  <a href="#race-your-friends">Race&nbsp;your&nbsp;friends</a> ·
+  <a href="#multiplayer">Multiplayer</a> ·
   <a href="#run-the-game-locally">Run&nbsp;it&nbsp;locally</a>
 </p>
 
 [![The Formula car at the foot of Eau Rouge, with three rivals ahead on the way up to Raidillon](docs/eau-rouge.webp)](https://race.opencitystreets.com/?track=spa)
 
-There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race nineteen rivals in teams of two for two laps, drive alone against your own ghost, or open a private room for up to 20 drivers. The garage lets you choose how many cars race, from 2 to 20, and your place on the grid.
+There is nothing to install, and you need no account. Open [the game](https://race.opencitystreets.com/) on a computer or a phone, choose a circuit and a car, and press **Enter**. You race nineteen rivals in teams of two for two laps, drive alone against your own ghost, join a public race, or open a private room for up to 20 drivers. The garage lets you choose how many cars race, from 2 to 20, and your place on the grid.
 
 The cars are not on rails. Each wheel has its own speed and grip, and the racing line gives advice but never steers. The same simulation runs in your browser and on the server that decides an online race.
 
@@ -137,17 +137,19 @@ In landscape Analog mode, the corner hints fade on your first touch or just afte
 
 **Use your phone as a controller.** On the race screen open **Controls > Phone** and scan the QR code. Alternatively, open [the controller](https://race.opencitystreets.com/controller/) on your phone, enter the six digits and confirm that the numbers match on both screens. Keep the game in front and the controller open. Use the phone to choose a session and drive with touch or tilt. Tap **Map** to follow the field. Pairing works for guests. Disconnect from either screen and request a new code to switch phones.
 
-## Race your friends
+## Multiplayer
 
-Open **Multiplayer** in the garage. **Quick race** finds other people with your circuit and car. **Create private room** opens **Race setup** and gives you an invite link and a seven-character code. Friends can use either, even if they picked a different track.
+Open **Multiplayer** in the garage and choose **Join public race**. You get a seat in the next open four-car race. If you’re first, your car and circuit set the two-lap race for everyone. You can press **Ready to race** while you wait. The race starts once at least two drivers are in the room and everyone is ready.
 
-Private rooms have **20 starting places**, including yours. Quick races have four. As host, choose a circuit from the list or browse with the arrows. Use **−** and **+** beside Rookie, Club, Pro or Elite to mix AI drivers. **Fill** adds that difficulty to every open seat. **Clear AI** removes all computer drivers. Leave a seat open for each friend you want to invite.
+For an invite-only race, choose **Create private room**. Share the invite link or seven-character code with friends. Anyone with the link or code can join, even if they picked a different track. Public matchmaking skips private rooms.
+
+Private rooms have **20 starting places**, including yours. As host, choose a circuit from the list or browse with the arrows. Use **−** and **+** beside Rookie, Club, Pro or Elite to mix AI drivers. **Fill** adds that difficulty to every open seat. **Clear AI** removes all computer drivers. Leave a seat open for each friend you want to invite.
 
 Drag a driver to change their starting position, or use the up and down buttons. On a phone, drag the dotted grip beside the position number. Hold near the top or bottom of the list to scroll. Moving the host keeps them in charge. Everyone sees the new order and must ready up again after an edit. With at least two cars on the grid, the lights start as soon as all human drivers are ready.
 
 The host's garage car sets the model for the whole grid. The room runs the same [physics](logic/src/field.rs) as the local game, including two-sided collisions. Your browser predicts movement while controls travel to the room. The server times the sector crossings and determines the result. The guide never operates the controls.
 
-Escape opens settings and brakes your car while the others continue racing. After a disconnect, use the same browser or account and the original code to reclaim your seat within two minutes in a private race or 15 seconds in a quick race. Leaving the race retires the car.
+Escape opens settings and brakes your car while the others continue racing. After a disconnect, use the same browser or account and the original code to reclaim your seat within two minutes in a private race or 15 seconds in a public race. Leaving the race retires the car.
 
 An occupied private room stays open. When everyone leaves, the room keeps its setup for ten minutes. If the code has expired, open the invite or enter the code and press **Join**, then **Renew room**. Anyone with the code can start a fresh private room this way. Friends can use the same link.
 
