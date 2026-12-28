@@ -8,7 +8,7 @@ import { brakeLights } from "./lamps.js";
 import { vehicle } from "./models.js";
 import { exhaust } from "./exhaust.js";
 import { ride } from "./ride.js";
-import { colours, formulaKit } from "./team.js";
+import { colours, formulaKit, prepareMarks } from "./team.js";
 import { teams, constructorAt, teamOf } from "./lineup.js";
 
 function badge() {
@@ -40,7 +40,10 @@ export function garage(lighting) {
     const { asset } = vehicle(id);
     if (!pending.has(asset)) {
       const task = (async () => {
-        const { scene } = await loader.loadAsync(new URL(asset + ".glb", import.meta.url).href);
+        const [{ scene }] = await Promise.all([
+          loader.loadAsync(new URL(asset + ".glb", import.meta.url).href),
+          id === "formula" && prepareMarks(),
+        ]);
         if (film.has(id)) prepareFilm(scene, id);
         else await dress(scene, lamps[id]?.lens, turn);
         sources.set(asset, scene);

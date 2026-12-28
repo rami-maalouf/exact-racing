@@ -15,7 +15,7 @@ import { life } from "./alive.js";
 import { tyreTraces } from "./traces.js";
 import { circuit, position, surveyed } from "./track.js";
 import { bring } from "./files.js";
-import { most, teamOf } from "./lineup.js";
+import { constructorAt, most, teamOf } from "./lineup.js";
 import { framing, reach, room } from "./framing.js";
 import { warmup } from "./warmup.js";
 
@@ -536,7 +536,9 @@ export function createView(canvas, garagePage) {
     const back = (state.time < lastTime && !state.rewinding) || state.cut;
     // stay behind the car until the driver's seat is ready.
     const seated = options.camera !== "cockpit" || stage.seats.has(state.formula);
-    const shot = [track.key, id, menu || options.camera, options.behind, seated].join();
+    // a new livery must not accumulate frames of the previous paint on the same chassis.
+    const badge = menu && id === "formula" ? constructorAt(0).row : null;
+    const shot = [track.key, id, badge, menu || options.camera, options.behind, seated].join();
     const still = !dt || state.paused || state.phase === "finished";
     const seen = [shot, state.time, options.previewAngle, options.line, !!ghost && ghosts.get(id)?.ready].join();
     if (!still || back || lost || seen !== sight) changed = now;

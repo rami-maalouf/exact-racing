@@ -31,7 +31,8 @@ export function carPicker(root, options, prepare, changed) {
     <div class="car-list">
       <h3>Formula teams · 2026</h3>
       ${constructors.map((team, i) => `<button data-action="team-${i}">
-        <span>${team.name}</span><b>${team.numbers.join(" / ")}</b>
+        <span class="team-name"><i aria-hidden="true" data-badge="${team.name}" style="--row:${team.row}"></i>${team.name}</span>
+        <b>${team.numbers.join(" / ")}</b>
       </button>`).join("")}
       <h3>Road cars</h3>
       ${stock.map(row).join("")}

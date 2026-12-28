@@ -1,6 +1,7 @@
 // exercise the production garage, network error recovery, camera modes and real grid.
 import { chromium } from "../.exact/checkout/node_modules/playwright-core/index.mjs";
 import { roadCars, vehicle } from "../deck/models.js";
+import { constructors } from "../deck/lineup.js";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { started } from "./started.mjs";
@@ -101,6 +102,28 @@ try {
     };
   });
   assert.equal(await page.getAttribute("#racing", "data-venue"), "spa");
+  // check the material submitted to webgl, including changes when the chassis stays the same.
+  await page.evaluate(async () => {
+    const T = await import("/deck/three.js");
+    const { colours } = await import("/deck/team.js");
+    const { constructors } = await import("/deck/lineup.js");
+    const sheets = new Map(constructors.map(team => [colours(0, team).body.map, team.name]));
+    const before = T.Scene.prototype.onBeforeRender;
+    T.Scene.prototype.onBeforeRender = function (...args) {
+      const ink = this.getObjectByName("Ink");
+      if (ink) window.shownTeam = sheets.get(ink.material.map);
+      return before.apply(this, args);
+    };
+    window.restoreTeamCheck = () => { T.Scene.prototype.onBeforeRender = before; };
+  });
+  for (const team of [...constructors.slice(1), constructors[0]]) {
+    await click("models");
+    await click("team-" + team.row, "#road-cars");
+    await selected("formula");
+    await page.waitForFunction(name => window.shownTeam === name, team.name);
+  }
+  await page.evaluate(() => window.restoreTeamCheck());
+  assert.equal(requests.filter(name => name === "formula.glb").length, 1);
   assert.equal(await page.textContent("#laps b"), "2 laps");
   await click("more-laps");
   assert.equal(await page.textContent("#laps b"), "3 laps");

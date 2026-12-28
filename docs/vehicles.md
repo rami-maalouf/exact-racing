@@ -10,6 +10,12 @@ Use the [arrow next to the car name](road-cars.jpg) to switch between [911 GT3](
 
 The [selection](../deck/models.js) determines the chassis, track width, wheelbase, drive layout, gearbox and [performance](handling.md#road-cars). The [Formula car](garage.jpg) remains available. A saved [Vector GT](vector-gt.jpg) result still uses its original chassis and model. Both of those designs are fictional.
 
+## Formula decals
+
+Choose a team from the garage's car menu. The [paint and decals](../deck/team.js) use one local [sheet](../deck/formula-marks.webp) for all 11 teams. The [credits](../deck/credits.txt) list the original logo sources. The chassis and paint layouts are unofficial.
+
+The first 11 rows follow [the constructor list](../deck/lineup.js). Each row is 128 pixels high. From left to right, the tiles hold the team badge (128 px), rear wing (512), sidepod (512), engine cover (512) and front wing endplate (384). The last row holds two 512 px tyre marks followed by eleven 88 px nose sponsors. Wide panels have their proportions set for the curved surfaces in [the model](../tools/motors/formula.py). Check both sides of the rendered car when replacing artwork. The garage reads the square badge from the same row.
+
 ## What a player loads
 
 The [loader](../deck/cars.js) fetches a model when selected. The three new files total 1,977,436 bytes before HTTP compression. Starting a Porsche trial needs one of them. All drivers on the grid share a single decoded model. The table counts every triangle in each GLB, including hidden parts.
@@ -19,7 +25,7 @@ The [loader](../deck/cars.js) fetches a model when selected. The three new files
 | Porsche 911 GT3 and Touring | 715,724 | 52,888 | 2.457 m |
 | BMW M3 Competition | 684,292 | 48,702 | 2.857 m |
 | Mercedes-AMG G 63 | 577,420 | 36,554 | 2.890 m |
-| Formula | 506,340 | 34,693 | 3.420 m |
+| Formula | 514,264 | 35,069 | 3.420 m |
 | Vector GT | 720,560 | 52,100 | 2.720 m |
 
 These figures exclude JavaScript, tracks, city data and audio. The [meshoptimizer decoder](../deck/meshopt-license.txt) comes with the local Three.js bundle. The [garage check](../tools/garage.mjs) tests lazy loading, retries and the camera views in a running build.

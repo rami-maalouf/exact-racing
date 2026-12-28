@@ -348,7 +348,8 @@ def hull(parts):
     decal(
         parts, [[nose(x, z, 0.004) for x in samples(-0.47, 0.47, 6)] for z in samples(1.47, 1.064, 7)], Y, 5
     )
-    decal(parts, [[nose(x, z) for x in samples(-0.523, 0.523, 6)] for z in samples(2.355, 2.269, 4)], Y, 4)
+    # give the nose tip its own badge. the endplates are much wider for their height.
+    decal(parts, [[nose(x, z) for x in samples(-0.523, 0.523, 6)] for z in samples(2.38, 2.214, 4)], Y, 6)
 
     # barrel-shaped cooling spine, roll intake, shark fin and tv pod.
     engine = refine(
@@ -373,9 +374,10 @@ def hull(parts):
             x = width * (1 - frac ** (2 / 0.94)) ** 0.47
             return (sign * (x + 0.004), mix(y0, y1, (frac + 1) / 2), z)
 
+        # turn the badge with the slope of the engine cover.
         decal(
             parts,
-            [[skin(z, a) for z in samples(-0.477, -1.398, 24)] for a in [0.375, 0.531, 0.687, 0.765]],
+            [[skin(z - (a - 0.62) * 0.14, a) for z in samples(-0.477, -1.398, 24)] for a in samples(0.36, 0.88, 4)],
             sign * X,
             7,
             sign < 0,
@@ -532,7 +534,8 @@ def radiators(parts):
     for sign in (-1, 1):
         rows = [
             [point(z, u, v, 0.004, sign) for z in samples(0.54, -0.569, 32)]
-            for u, v in [(0.982, 0.59), (1.0, 0.738), (0.983, 0.889)]
+            # leave clearance above the thin metal strip at the undercut.
+            for u, v in [(0.985, 0.596), (1.0, 0.75), (0.979, 0.904)]
         ]
         decal(parts, rows, X * sign, 1, sign < 0)
 

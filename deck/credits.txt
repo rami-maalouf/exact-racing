@@ -7,9 +7,83 @@ interpretations. No certification or endorsement is implied.
 
 Formula and Vector GT
 
-Original bodywork, wheels, lettering, shaders and animation rig for Exact
+Original chassis, wheels, shaders, numbers and animation rig for Exact
 Racing and Open City Streets. The editable geometry is built in Blender
 from tools/motors in the Exact Racing repository.
+
+Formula artwork
+
+The paint schemes and placements are our interpretations. Team, sponsor
+and tyre marks in formula-marks.webp belong to their respective owners
+and are excluded from the MIT license below. No affiliation or endorsement
+is implied. Some marks use a single ink for contrast.
+
+The eleven team badges come from Formula 1's 2026 team directory.
+https://www.formula1.com/en/teams
+https://media.formula1.com/image/upload/v1740000001/common/f1/2026/{id}/2026{id}logo.png
+In sheet order the ids are ferrari, mclaren, mercedes, redbullracing,
+williams, astonmartin, alpine, audi, haasf1team, racingbulls and cadillac.
+
+Additional marks and sources
+
+HP
+  https://upload.wikimedia.org/wikipedia/commons/a/ad/HP_logo_2012.svg
+Shell
+  https://upload.wikimedia.org/wikipedia/en/e/e8/Shell_logo.svg
+Mastercard
+  https://upload.wikimedia.org/wikipedia/commons/a/a4/Mastercard_2019_logo.svg
+Google
+  https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg
+PETRONAS
+  https://images.ctfassets.net/1fvlg6xqnm65/pA4cma2WAAEuEOuDHAGEJ/d0d04553f435a9be9798abafd44c49ed/petronas_footer_logo.png
+INEOS
+  https://images.ctfassets.net/1fvlg6xqnm65/663FCePRDuRpey2IYG8997/229fe947e6467d99538f70e6d5aaeab4/ineos.png
+ORACLE
+  https://a.storyblok.com/f/250901/300x39/97ecacafec/oracle.svg
+Mobil 1
+  https://a.storyblok.com/f/250901/300x64/e39a08454e/mobil-1.svg
+Atlassian
+  https://atlassian.design/assets/eef1679c475b/logos/atlassian_logo.zip
+Barclays
+  https://cdn.sanity.io/images/fnx611yr/productionv2/7603eeac640915e712cf6f2d0d58fce9db8bbc49-142x24.svg
+aramco
+  https://assets.astonmartinf1.com/public/cms/2awRZjceiTKxaWrmhmgjLp/fc95800f2c220004df2596f35cafc42d/Aramco-Mono-White.svg
+Honda
+  https://assets.astonmartinf1.com/public/cms/5A90V4dnB43L7AaFoNbh3U/1151e679bc55d4896e7f987456309101/Honda_2026-Mono-White__1_.svg
+McLaren wordmark
+  https://www.mclaren.com/images/mclaren-logo.svg
+PETRONAS wordmark
+  https://www.petronas.com/themes/custom/petronas/images/petronas-logo-white.svg
+BWT
+  https://www.bwt.com/en/
+MSC
+  https://cdn.worldvectorlogo.com/logos/msc-cruises-1.svg
+Revolut
+  https://www.revolut.com/
+bp
+  https://upload.wikimedia.org/wikipedia/en/d/d2/BP_Helios_logo.svg
+TOYOTA
+  https://delivery.tcom.assetscs.toyota.com/adobe/assets/urn:aaid:aem:caee6520-2e75-4408-b632-247c747a3e53/as/VIS_toyota_logo_horiz_black_RGB_2023.svg
+GR
+  https://upload.wikimedia.org/wikipedia/commons/e/e6/Toyota_Gazoo_Racing_emblem.svg
+VISA
+  https://www.visacashapprb.com/_next/static/media/visa.d9ba188f.svg
+Cash App
+  https://www.visacashapprb.com/_next/static/media/cash-app.a0187d18.svg
+TWG
+  https://www.twgmotorsports.com/wp-content/uploads/2025/02/twg-footer.png
+Telcel
+  https://www.telcel.com/content/dam/htmls/img/icons/logo-telcel.svg
+Pirelli
+  https://www.pirelli.com/tyres/en-gb/car/catalogue/product/p-zero
+P Zero
+  https://cdn.worldvectorlogo.com/logos/p-zero.svg
+Ferrari wordmark
+  https://upload.wikimedia.org/wikipedia/commons/9/9b/Ferrari_wordmark.svg
+Cadillac wordmark
+  https://upload.wikimedia.org/wikipedia/commons/f/fc/Cadillac_Wordmark.svg
+AMG
+  https://upload.wikimedia.org/wikipedia/commons/c/c9/AMG_logo.svg
 
 MIT License
 

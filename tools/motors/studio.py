@@ -51,6 +51,8 @@ def finishes(spec, traffic, graphics):
             mesh.hide_set(True)
             continue
         key = name if name == "Ink" else ("Left" if mesh.parent.location.x > 0 else "Right")
+        if spec.name == "formula":
+            key = "Formula" + key
         if key not in labels:
             labels[key] = decal(slot.material, graphics / (key + ".png"))
         # linked left and right wheels take mirrored marks on the same mesh.

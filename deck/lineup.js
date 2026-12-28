@@ -56,8 +56,8 @@ export const constructors = [
   ["Haas", "TOYOTA", "GR", "#fafafa", "#262731", "#ef1632", 31, 87, "#fb3137", "#fff33a"],
   ["Racing Bulls", "VISA", "Cash App", "#f7faff", "#2440bd", "#ffcb15", 30, 41, "#ff5997", "#58e6ff"],
   ["Cadillac", "TWG", "Telcel", "#eeeeec", "#151518", "#999a9c", 11, 77, "#ffdc27", "#45beff"],
-].map(([name, partner, nose, base, panel, stripe, a, b, first, second]) =>
-  ({ name, partner, nose, base, panel, stripe, numbers: [a, b], helmets: [first, second] }));
+].map(([name, partner, nose, base, panel, stripe, a, b, first, second], row) =>
+  ({ name, row, partner, nose, base, panel, stripe, numbers: [a, b], helmets: [first, second] }));
 
 let selected = constructors.find(c => c.name === new URLSearchParams(globalThis.location?.search).get("team")) ?? constructors[0];
 export function selectTeam(team) {

@@ -84,6 +84,23 @@
   background: var(--cream);
   box-shadow: inset 4px 0 var(--accent);
 }
+#road-cars .team-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#road-cars .team-name i {
+  width: 24px;
+  height: 24px;
+  background: url("./formula-marks.webp") 0 calc(-24px * var(--row)) / 384px 288px no-repeat;
+  filter: brightness(0) invert(1);
+}
+#road-cars :where([aria-pressed="true"]) .team-name i {
+  filter: brightness(0);
+}
+#road-cars .team-name :is([data-badge=Ferrari], [data-badge="Red Bull"], [data-badge=Haas]) {
+  filter: none;
+}
 #road-cars small {
   display: block;
   font-size: 12px;

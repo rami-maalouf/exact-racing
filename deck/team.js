@@ -7,6 +7,15 @@ const numbers = ["07", "21", "36", "12", "05", "09", "14", "17", "24", "28", "33
 const ivory = "#fffdf8";
 const carbon = "#10141d";
 
+// the garage and all twenty cars share one local sheet. don't cache failed downloads.
+let marks;
+export async function prepareMarks(url = new URL("./formula-marks.webp", import.meta.url)) {
+  if (marks) return;
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  marks = image;
+}
 
 function markings(size, draw) {
   const canvas = document.createElement("canvas");
@@ -26,6 +35,18 @@ function markings(size, draw) {
   });
 }
 
+// bend the two straight wordmarks around the sidewall, keeping the radial strokes upright.
+function tyreMark(c, side) {
+  const width = side ? 288 : 116;
+  const radius = 202;
+  for (let i = 0; i < width; i++) {
+    c.save();
+    c.rotate((i + 0.5 - width / 2) / radius);
+    c.drawImage(marks, 512 * (side + i / width), 11 * 128, 512 / width, 128, -0.85, -214, 1.7, 24);
+    c.restore();
+  }
+}
+
 function sidewall(mirror, formula) {
   return markings(512, (c) => {
     c.translate(256, 256);
@@ -34,12 +55,15 @@ function sidewall(mirror, formula) {
     c.textAlign = "center";
     c.font = "italic 900 30px Arial";
     for (let side = 0; side < 2; side++) {
-      const word = formula ? (side ? "P   Z E R O" : "P I R E L L I") : side ? "S P R I N T" : "V E C T O R";
-      for (let j = 0; j < word.length; j++) {
-        c.save();
-        c.rotate((j - (word.length - 1) / 2) * 0.093);
-        c.fillText(word[j], 0, -197);
-        c.restore();
+      if (formula) tyreMark(c, side);
+      else {
+        const word = side ? "S P R I N T" : "V E C T O R";
+        for (let j = 0; j < word.length; j++) {
+          c.save();
+          c.rotate((j - (word.length - 1) / 2) * 0.093);
+          c.fillText(word[j], 0, -197);
+          c.restore();
+        }
       }
       for (const w of [188, 215]) {
         c.lineWidth = w === 188 ? 2 : 5;
@@ -66,23 +90,31 @@ export function colours(index, team) {
       c.textAlign = "center";
       c.scale(width / c.measureText(word).width, height / 44);
       c.fillStyle = fill;
-      if (team && ![2, 3, 6].includes(slot)) {
-        c.lineJoin = "round";
-        c.lineWidth = 5;
-        c.strokeStyle = carbon;
-        c.strokeText(word, 0, 21);
-      }
       c.fillText(word, 0, 21);
       c.restore();
     };
-    text(team?.name.toUpperCase() ?? "E X A C T", 0, 435, 46);
-    text(team?.partner ?? "EXACT", 1, 304, team ? 41 : 51);
-    for (const slot of [2, 3, 6]) {
+    // the glb uses eight horizontal strips. only the two racing numbers change per seat.
+    for (const slot of team ? [2, 3] : [2, 3, 6]) {
       c.fillStyle = slot === 6 ? ivory : carbon;
       c.fillRect(6, slot * 64 + 2, 500, 60);
       text(team ? String(team.numbers[index % 2]) : numbers[index], slot, 382, 46, slot === 6 ? carbon : ivory);
     }
-    text(team?.nose ?? "VECTOR", 4, 456, 44);
+    if (team) {
+      c.imageSmoothingQuality = "high";
+      const place = (slot, left, width, height = 64) =>
+        c.drawImage(marks, left, team.row * 128, width, 128, 0, slot * 64 + (64 - height) / 2, w, height);
+      place(0, 128, 512); // rear wing
+      place(1, 640, 512); // sidepods
+      place(4, 1664, 384); // front wing endplates
+      place(5, 0, 128, 39); // narrow upper nose
+      // the last row packs the smaller nose sponsors beside the tyre marks.
+      c.drawImage(marks, 1024 + team.row * 88, 11 * 128, 88, 128, 0, 6 * 64, w, 64);
+      place(7, 1152, 512); // engine cover
+      return;
+    }
+    text("E X A C T", 0, 435, 46);
+    text("EXACT", 1, 304, 51);
+    text("VECTOR", 4, 456, 44);
     for (let i = 0; i < 3; i++) {
       const x = 74 + i * 111;
       c.fillStyle = i === 2 ? ivory : carbon;
@@ -93,8 +125,9 @@ export function colours(index, team) {
       c.lineTo(x + 65, 326);
       c.fill();
     }
-    text(team?.name.toUpperCase() ?? "MOTORSPORT", 7, 422, 39);
+    text("MOTORSPORT", 7, 422, 39);
   });
+  if (formula) body.map.userData.livery = true;
   const set = { body, side: tyres.get(formula) };
   cache.set(key, set);
   return set;
@@ -112,7 +145,7 @@ function paintMap(team) {
   c.fillRect(0, 0, 1024, 256);
   const profiles = {
     Ferrari: [0, 224, 300, 159, 470, 171, 545, 256],
-    McLaren: [0, 70, 280, 165, 530, 90, 735, 0],
+    McLaren: [0, 70, 280, 132, 530, 90, 735, 0],
     Mercedes: [0, 155, 350, 89, 510, 94, 1024, 0],
     "Red Bull": [0, 42, 245, 169, 355, 197, 470, 256],
     Alpine: [0, 192, 300, 96, 510, 53, 1024, 125],
