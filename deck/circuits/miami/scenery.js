@@ -26,9 +26,9 @@ const signs = {
   text: "MIAMI",
   start: 148,
   banner: ["#0f8f98", "#fdfcf8"],
-  palette: (label) => [
+  palette: (label, grandPrix) => [
     label("MIAMI", "#0a8f96", "#fdfcf8", 10),
-    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    grandPrix(),
     label("F   L   O   R   I   D   A", "#e2571e", "#fffdf6", 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
     label("G A R D E N S", "#1c3f94", "#fefffa", 9),

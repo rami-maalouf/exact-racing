@@ -1,7 +1,9 @@
 {
-  "name": "Exact Racing",
-  "app": { "id": "com.exact.racing", "name": "Exact Racing" },
+  "name": "Open Grand Prix",
+  "app": { "id": "com.exact.racing", "name": "Open Grand Prix" },
   "version": "0.1.0",
+  "background_color": "#080e24",
+  "theme_color": "#080e24",
   "icons": [{ "src": "assets/icon.png", "sizes": "1024x1024", "type": "image/png" }],
   "userInterfaceStyle": "dark",
   "deploy": { "store": { "ios": "0" } },

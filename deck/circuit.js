@@ -1,4 +1,5 @@
-import { guardrails } from "./armco.js";
+import { paintWordmark } from "./brand.js";
+import { guardrails, panel } from "./armco.js";
 import { asphalt } from "./circuits/road.js";
 import { Patches } from "./patches.js";
 import * as T from "./three.js";
@@ -257,8 +258,7 @@ export function startLights() {
 // the lights, the names of the event and two stands. what is built around them is in aurelia/roadside.js.
 function paddock(track, { face, block, shadow, white, red, black }) {
   const ink = "#141e28",
-    chalk = "#fff8e7",
-    flame = "#f13f24";
+    chalk = "#fff8e7";
   function sign(p, side, ahead, y, width, height, turn, material) {
     const [x, z] = offset(p, side, ahead);
     face(width, height, material, x, y, z, turn - p.h);
@@ -269,7 +269,7 @@ function paddock(track, { face, block, shadow, white, red, black }) {
   block(start, 0, -0.35, 5.72, 4.5, 0.9, 0.33, black);
   sign(start, 0, -0.54, 5.72, 4.48, 0.89, 0, lights.material);
   const circuitName = banner("COSTA   AURELIA", ink, chalk, 9);
-  const marque = banner("EXACT   /   RACING", flame, chalk, 9);
+  const marque = board({ map: panel(1024, 114, paintWordmark) });
   const sponsor = banner("V E L A    SPORT", chalk, ink, 8);
   const names = [marque, circuitName, sponsor];
   // on the pits, and along the barrier of the straight.

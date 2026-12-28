@@ -6,7 +6,7 @@
 }
 #garage [data-action="gt"][aria-pressed="true"] + button {
   color: #10151b;
-  background: var(--cream);
+  background: var(--paper);
   border-color: #0002;
 }
 #garage .vehicle-choice [data-action="models"]:hover {
@@ -23,8 +23,8 @@
 #road-cars {
   width: min(410px, 94vw);
   max-height: min(680px, 92dvh);
-  color: var(--cream);
-  background: #0e131bf7;
+  color: var(--paper);
+  background: var(--panel);
   padding: 12px 18px 16px;
   border: 1px solid #ffffff36;
   overflow: hidden;
@@ -81,7 +81,7 @@
 }
 #road-cars button[aria-pressed="true"] {
   color: #10151b;
-  background: var(--cream);
+  background: var(--paper);
   box-shadow: inset 4px 0 var(--accent);
 }
 #road-cars .team-name {

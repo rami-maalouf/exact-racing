@@ -1,11 +1,13 @@
+import { lime } from "./brand.js";
+
 // stacked channels on one distance axis. each has its own scale, and the same
 // two inks: your lap, and the lap it is compared with.
 export const inks = {
-  a: "#ff542a",
-  b: "#3987e5",
+  a: lime,
+  b: "#69abff",
   gained: "#0ca30c",
   lost: "#d55181",
-  surface: "#0c121c",
+  surface: "#0e1732",
   text: "#edf2f7",
   muted: "#a3b0c2",
   grid: "#ffffff1c",

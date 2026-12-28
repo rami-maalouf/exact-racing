@@ -16,7 +16,7 @@ const arts = [
   ["OASIS", "#00241c", "#0f7f4c", "#e9ffd6", "DINNER BY THE LAKE"],
   ["SILVER DUNE", "#26262c", "#8d94a6", "#ffffff", "ROOMS  &  SUITES"],
   ["NIGHT RACE", "#4a0006", "#d3121f", "#ffffff", "LAS VEGAS"],
-  ["EXACT RACING", "#05070c", "#1e2b44", "#f4f6ff", "6201 METRES"],
+  ["OPEN GRAND PRIX", "#080e24", "#263e92", "#ceff35", "6201 METRES"],
   ["VELA SPORT", "#00203a", "#0a8bd0", "#ffffff", "FASTER AT NIGHT"],
   ["LAS VEGAS", "#2a0030", "#a30f86", "#ffe27a", "NEVADA"],
 ];

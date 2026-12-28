@@ -158,7 +158,7 @@ export function accountPanel(root, icon, identity, book, guest, refresh) {
         task(button, async () => {
           const a = document.createElement("a");
           a.href = URL.createObjectURL(await backup(book));
-          a.download = "exact-racing.races";
+          a.download = "open-grand-prix.races";
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 10000);
           return "Backup file ready";

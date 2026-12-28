@@ -99,9 +99,9 @@ export async function build(ctx, [land, forest, levels, bodies, blocks]) {
   ctx.signs = {
     text: "MONTREAL",
     start: 8,
-    palette: (label) => [
+    palette: (label, grandPrix) => [
       label("MONTREAL", "#1b2534", "#f9f8f6", 10),
-      label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+      grandPrix(),
       label("Q   U   E   B   E   C", "#1c4a94", "#fefffa", 9),
       label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
       label("Bonne route", "#f3f2ed", "#17191d", 8.5),

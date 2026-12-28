@@ -8,7 +8,8 @@ __pycache__/
 /.shells/
 /app.contract.d.ts
 /mobile/app.contract.d.ts
-/assets/
+/assets/*
+!/assets/icon.svg
 /.baked-assets.json
 
 /node_modules/

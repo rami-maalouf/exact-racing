@@ -1,4 +1,4 @@
-# The rivals in Exact Racing
+# The rivals in Open Grand Prix
 
 Before a race you choose Rookie, Club, Pro or Elite rivals. Club is chosen on your first visit, and the garage keeps your choice for the next one. The choice changes the drivers. It does not change their cars. A rival has the same engine, tyres, brakes and weight as you, and can only steer, accelerate and brake. No level speeds the rivals up when they fall behind, and none slows them down when they lead.
 

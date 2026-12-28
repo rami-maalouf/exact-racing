@@ -1,4 +1,5 @@
 import "./unseen.js";
+import { wordmark } from "./brand.js";
 import { vehicle, vehicleId, selectedCar } from "./models.js";
 import { carChoices, carPicker } from "./garage.js";
 import { between } from "./between.js";
@@ -67,7 +68,7 @@ root.innerHTML = `
   <canvas id="asphalt"></canvas>
   <section id="loading" role="status" hidden></section>
   <section id="garage" aria-label="Garage. Drag the car or press A and D to rotate it.">
-    <header><div class="wordmark"><i></i>EXACT <b>RACING</b></div>
+    <header><div class="wordmark">${wordmark}</div>
       <div class="garage-tools">
         <button data-action="controls" aria-label="Controls (K)" title="Controls (K)">${icon("controls")}<span>Controls</span></button>
         <button data-action="account">${icon("driver")}<span>Sign in</span></button>

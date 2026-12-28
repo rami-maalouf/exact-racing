@@ -13,7 +13,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: #101517;
+  background: #080e24;
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: manipulation;
@@ -32,8 +32,13 @@ body {
   display: none !important;
 }
 #racing {
-  --accent: #ff542a;
-  --cream: #faf8f1;
+  --accent: #ceff35;
+  --paper: #f5f8ff;
+  --panel: #0e1732;
+  --tool: #0b1330e8;
+  --tool-hover: #263966;
+  --control: #0b1534b8;
+  --control-edge: #b8cdff52;
   --gutter: clamp(32px, 6vw, 140px);
   --setup: clamp(296px, 26vw, 430px);
   position: fixed;
@@ -44,7 +49,7 @@ body {
     600 16px/1.2 Archivo,
     Arial,
     sans-serif;
-  color: var(--cream);
+  color: var(--paper);
   user-select: none;
   touch-action: none;
   -webkit-user-select: none;
@@ -144,15 +149,15 @@ body {
 #loading {
   display: grid !important;
   place-items: center;
-  background: #101517;
+  background: #080e24;
   font-size: 14px;
   text-transform: uppercase;
   letter-spacing: 0.18em;
 }
 #garage {
   background:
-    linear-gradient(90deg, #090e15fa 0%, #090e15de 21%, #090d1466 41%, transparent 68%),
-    linear-gradient(0deg, #05090fed, transparent 25%, transparent 84%, #070d132b);
+    linear-gradient(90deg, #070d21fc 0%, #0a1331e3 20%, #101e4259 41%, transparent 66%),
+    linear-gradient(0deg, #050a20f5, transparent 25%, transparent 84%, #080e2436);
 }
 #garage,
 #garage .setup {
@@ -183,36 +188,32 @@ body {
   gap: 24px;
 }
 .wordmark {
-  display: flex;
-  align-items: center;
-  gap: 0.26em;
-  font:
-    900 21px Archivo,
-    sans-serif;
-  letter-spacing: -0.055em;
-  transform: skewX(-12deg);
+  width: 13em;
+  min-width: 0;
+  margin-right: 14px;
+  font-size: clamp(19px, 1.5vw, 28px);
 }
-.wordmark b {
-  font-weight: 450;
+.wordmark svg {
+  display: block;
+  width: 100%;
+  min-height: 12px;
 }
-.wordmark i,
 .eyebrow i {
   display: block;
-  width: 29px;
-  height: 15px;
-  background: repeating-linear-gradient(90deg, var(--accent) 0 7px, transparent 7px 10px);
+  width: 6px;
+  height: 12px;
+  background: var(--accent);
   transform: skewX(-21deg);
-  margin-right: 6px;
 }
 #racing .round {
-  background: #12171ed9;
+  background: var(--tool);
   width: 46px;
   height: 46px;
   border-radius: 50%;
   border: 1px solid #ffffff36;
 }
 #racing .round:hover {
-  background: #262e38;
+  background: var(--tool-hover);
 }
 .setup {
   position: absolute;
@@ -230,11 +231,6 @@ body {
   font-size: 13px;
   font-weight: 700;
 }
-.eyebrow i {
-  height: 12px;
-  width: 6px;
-  margin: 0;
-}
 .eyebrow span {
   color: var(--accent);
 }
@@ -245,19 +241,19 @@ body {
 .switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: #04081066;
-  border: 1px solid #ffffff50;
+  background: var(--control);
+  border: 1px solid var(--control-edge);
   padding: 3px;
 }
 #racing .switch button {
   min-height: clamp(36px, 4.7vh, 54px);
   font-weight: 600;
-  color: #e0e2e4;
+  color: #dce6ff;
   transition: none;
 }
 #racing .switch [aria-pressed="true"] {
-  background: var(--cream);
-  color: #12151b;
+  background: var(--paper);
+  color: #080e24;
   font-weight: 750;
 }
 .details:has(span:empty) {
@@ -277,7 +273,7 @@ body {
 }
 .details small {
   font-size: inherit;
-  color: #c3c9d0;
+  color: #c0cce7;
 }
 .settings .launch-row {
   margin-top: 8px;
@@ -309,8 +305,8 @@ body {
   display: grid;
   grid-template-columns: clamp(28px, var(--setup) * 0.11, 44px) 1fr clamp(28px, var(--setup) * 0.11, 44px);
   align-items: center;
-  background: #04081066;
-  border: 1px solid #ffffff50;
+  background: var(--control);
+  border: 1px solid var(--control-edge);
 }
 #racing .stepper button {
   min-height: clamp(44px, 5.4vh, 58px);
@@ -347,7 +343,7 @@ body {
   display: block;
   font-size: 11px;
   line-height: 1.3;
-  color: #c3c9d0;
+  color: #c0cce7;
 }
 /* the grid from above, with its front on the left. the two cars of a row stand a little apart, as on the road. */
 .rows {
@@ -367,14 +363,14 @@ body {
   align-self: end;
 }
 .rows .own {
-  outline: 2px solid var(--cream);
+  outline: 2px solid var(--accent);
 }
 #racing .primary {
   justify-content: space-between;
   background: var(--accent);
   padding: 0 22px;
   min-height: clamp(54px, 7vh, 72px);
-  color: #0e1015;
+  color: #080e24;
   font-size: 19px;
   font-weight: 800;
   width: 100%;
@@ -386,7 +382,7 @@ body {
   margin-left: 4px;
 }
 #racing .primary:hover {
-  background: #ff744c;
+  background: #e0ff77;
 }
 #racing .primary svg {
   width: 26px;
@@ -459,13 +455,13 @@ body {
   left: 3vw;
   display: flex;
   align-items: center;
-  background: #090e17d9;
+  background: #080e24eb;
   transform: skew(-7deg);
   padding-right: 18px;
   font-size: 18px;
 }
 #place {
-  background: var(--cream);
+  background: var(--paper);
   color: #0b1015;
   text-shadow: none;
   font-weight: 850;
@@ -521,7 +517,7 @@ body {
   text-align: right;
 }
 #gear {
-  background: var(--cream);
+  background: var(--paper);
   color: #101317;
   text-shadow: none;
   padding: 0.1em 0.2em 0.14em;
@@ -544,7 +540,6 @@ body {
   display: block;
   transform-origin: left;
   height: 100%;
-  background: var(--accent);
 }
 /* the engine speed in twenty pieces. a mask would cut them too, but a new browser stops the picture to prepare one. */
 .revs {
@@ -602,12 +597,15 @@ body {
   }
 }
 .tweaks b {
-  color: #ff8969;
+  color: var(--accent);
 }
 #racing .tweaks button {
   font-size: 14px;
   padding: 0 4px 0 0;
   gap: 6px;
+}
+.pedals i {
+  background: #ff755e;
 }
 .pedals i + i {
   background: #64fda4;
@@ -622,7 +620,7 @@ body {
   font-size: 1.58em;
   line-height: 1;
   color: #101521;
-  background: var(--cream);
+  background: var(--paper);
   text-shadow: none;
 }
 #lights:empty {
@@ -632,7 +630,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   bottom: 5vh;
-  background: #0b111eee;
+  background: #101935ee;
   border: 1px solid #ffffff59;
   padding: 0 22px;
 }
@@ -648,7 +646,7 @@ body {
   padding: 5px 6px 5px 20px;
   font-size: 15px;
   white-space: nowrap;
-  background: #0b111eee;
+  background: #101935ee;
   border: 1px solid #ffffff59;
   text-shadow: none;
 }
@@ -660,8 +658,8 @@ body {
   color: #d7d9dd;
 }
 #racing #rescue [data-action="rewind"] {
-  background: var(--cream);
-  color: #12151b;
+  background: var(--paper);
+  color: #080e24;
   font-weight: 750;
 }
 #racing #rescue [data-action="rewind"]:hover {
@@ -707,7 +705,7 @@ body {
   pointer-events: none;
 }
 .sheet {
-  background: #0b1019f7;
+  background: var(--panel);
   padding: clamp(24px, 4vh, 48px);
   width: min(96vw, 508px);
   margin: auto;
@@ -717,7 +715,7 @@ body {
   margin: 0.26em 0 0.4em;
 }
 .sheet .eyebrow {
-  color: #ff7856;
+  color: var(--accent);
 }
 .sheet .keys {
   flex-wrap: wrap;
@@ -748,7 +746,7 @@ body {
 }
 .tuning b {
   text-transform: capitalize;
-  color: #ff8969;
+  color: var(--accent);
 }
 #racing .other {
   margin-top: 12px;
@@ -906,11 +904,11 @@ body {
   #garage {
     background: linear-gradient(
       0deg,
-      #080e17 0%,
-      #080e17de 29%,
+      #080e24 0%,
+      #080e24de 29%,
       transparent 56%,
-      #080e173b 66%,
-      #080e17be 100%
+      #080e243b 66%,
+      #080e24be 100%
     );
   }
   .setup {
@@ -1010,9 +1008,9 @@ body {
      circuit stands over the car. */
   #garage {
     background:
-      linear-gradient(180deg, #080e17b0, #080e1759 30%, transparent 46%),
-      linear-gradient(90deg, #090e15fa 0%, #090e15de 21%, #090d1466 41%, transparent 68%),
-      linear-gradient(0deg, #05090fed, transparent 25%);
+      linear-gradient(180deg, #080e24b0, #080e2459 30%, transparent 46%),
+      linear-gradient(90deg, #070d21fc 0%, #0a1331e3 20%, #101e4259 41%, transparent 66%),
+      linear-gradient(0deg, #050a20f5, transparent 25%);
   }
   .setup {
     top: calc(3vh + 42px);
@@ -1203,11 +1201,11 @@ body {
   #garage {
     background: linear-gradient(
       0deg,
-      #080e17 0%,
-      #080e17e8 29%,
+      #080e24 0%,
+      #080e24eb 29%,
       transparent 51%,
-      #080e1721 67%,
-      #080e17c7 100%
+      #080e2436 67%,
+      #080e24ed 100%
     );
   }
 }
@@ -1309,7 +1307,7 @@ body {
 }
 #racing #dash #target.over {
   color: #ffdfd2;
-  border-color: #ff542a;
+  border-color: #ff755e;
 }
 
 /* the circuits. a wide window has a shelf below the car that shows all of them at once. */
@@ -1322,7 +1320,7 @@ body {
   grid-template-columns: repeat(var(--columns), 1fr);
   gap: 2px;
   padding: 4px;
-  background: #0b101acc;
+  background: #080e24e8;
   border: 1px solid #fff3;
 }
 #racing .venues button {
@@ -1341,12 +1339,12 @@ body {
   height: 34px;
 }
 #racing .venues button[aria-pressed="true"] {
-  background: #ffffff1a;
+  background: #29478c91;
   box-shadow: inset 0 -3px var(--accent);
   color: #fff;
 }
 #racing .venues button[aria-pressed="true"] svg {
-  color: #ff6b44;
+  color: var(--accent);
 }
 #racing .venues button:focus-visible {
   outline-offset: -3px;
@@ -1550,10 +1548,6 @@ the driver goes from one circuit to the next. */
   #garage .wordmark {
     font-size: 14px;
   }
-  #garage .wordmark i {
-    width: 18px;
-    height: 11px;
-  }
 }
 @media (max-aspect-ratio: 24/25) {
   #garage .setup {
@@ -1580,8 +1574,9 @@ the driver goes from one circuit to the next. */
   #hud:has(#takeover:not([hidden])) #minimap {
     bottom: 10vh;
   }
+  #garage h1,
   #garage .eyebrow {
-    text-shadow: 0 1px 5px #10141a;
+    text-shadow: 0 2px 9px #070c21aa;
   }
 }
 @media (min-width: 600px) and (max-aspect-ratio: 24/25) {
@@ -1596,6 +1591,9 @@ the driver goes from one circuit to the next. */
   }
 }
 
+.garage-tools {
+  flex: none;
+}
 .garage-tools,
 .secondary {
   display: flex;
@@ -1603,7 +1601,7 @@ the driver goes from one circuit to the next. */
   gap: 12px;
 }
 #racing .garage-tools [data-action="history"] {
-  background: #101722db;
+  background: var(--tool);
   border: 1px solid #ffffff40;
   border-radius: 24px;
   min-height: 42px;
@@ -1611,7 +1609,7 @@ the driver goes from one circuit to the next. */
   padding: 0 15px;
 }
 #racing .garage-tools [data-action="history"]:hover {
-  background: #28313e;
+  background: var(--tool-hover);
 }
 .garage-tools b:not(:empty) {
   font-size: 12px;
@@ -1689,7 +1687,7 @@ the driver goes from one circuit to the next. */
   gap: 16px;
   min-width: 124px;
   padding: 5px 12px 5px 10px;
-  background: #090e17d9;
+  background: #080e24eb;
   border-left: 4px solid var(--team);
 }
 #near span {
@@ -1759,7 +1757,7 @@ the driver goes from one circuit to the next. */
   white-space: pre;
 }
 #finish .against {
-  color: #c3c9d0;
+  color: #c0cce7;
 }
 #finish p {
   margin: 18px 0 4px;
@@ -1810,10 +1808,6 @@ the driver goes from one circuit to the next. */
 @media (max-width: 480px) and (max-aspect-ratio: 24/25) {
   #garage .wordmark {
     font-size: 16px;
-  }
-  #garage .wordmark i {
-    width: 18px;
-    height: 12px;
   }
   #racing .garage-tools [data-action="history"] {
     font-size: 13px;

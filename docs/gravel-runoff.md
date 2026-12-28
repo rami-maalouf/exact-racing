@@ -8,7 +8,7 @@ In the clip, follow the pedal bars from 36.7 to 37.7 seconds. The car crosses de
 
 The offsets below are specific to the coastal circuit. At [Spa and Spielberg](circuits.md), the car samples each wheel against the kerb, paved area and loose surface on that side of the road at its current position.
 
-Speeds in km/h. The first row comes from the video display at 0.2 s intervals. The other rows come from Exact Racing's Rust simulation. The only shared conditions are entry speed, elapsed time and the displayed pedal inputs.
+Speeds in km/h. The first row comes from the video display at 0.2 s intervals. The other rows come from Open Grand Prix's Rust simulation. The only shared conditions are entry speed, elapsed time and the displayed pedal inputs.
 
 | Run | 0 s | 0.2 s | 0.4 s | 0.6 s | 0.8 s | 1.0 s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -543,7 +543,7 @@ export function telemetryScreen(root, book, icon) {
     else if (scope === "export") {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([csv(a, b)], { type: "text/csv" }));
-      link.download = `exact-racing-${track.key}-lap-${a.lap + 1}.csv`;
+      link.download = `open-grand-prix-${track.key}-lap-${a.lap + 1}.csv`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     }

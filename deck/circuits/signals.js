@@ -226,9 +226,9 @@ export async function signals(ctx) {
   const { track, label, turn } = ctx;
   // a circuit with its own scenery can bring its signs along.
   const { text, place, region, colours, start, bridges, banner = ["#182338", "#f6f6f1"], palette: make } = ctx.signs ?? signs[track.key];
-  const palette = make?.(label) ?? [
+  const palette = make?.(label, ctx.grandPrix) ?? [
     label(text, "#1b2534", "#f9f8f6", 10, true),
-    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    ctx.grandPrix(),
     label(place, colours[0], colours[1], 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
     label(region, colours[2], "#faf6df", 9),

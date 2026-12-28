@@ -1,7 +1,10 @@
 {
-  "name": "Exact Racing",
-  "app": { "id": "com.exact.racing", "name": "Exact Racing" },
+  "name": "Open Grand Prix",
+  "app": { "id": "com.exact.racing", "name": "Open Grand Prix" },
   "version": "0.1.0",
+  "background_color": "#080e24",
+  "theme_color": "#080e24",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "host": {
     "web": {
       "head": [
@@ -16,6 +19,7 @@
         {"link":{"rel":"preload","as":"font","type":"font/woff2","href":"./deck/archivo.woff2","crossorigin":"anonymous"}},
         {"link":{"rel":"preload","as":"font","type":"font/woff2","href":"./deck/anton.woff2","crossorigin":"anonymous"}},
         {"link":{"rel":"modulepreload","href":"./deck/unseen.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/brand.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/models.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/garage.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/lineup.js"}},

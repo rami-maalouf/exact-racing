@@ -76,7 +76,7 @@ function pitHouse(ctx, people) {
   // names on the edge of the terrace.
   const names = [
     label("MONZA", "#1b2534", "#f9f8f6", 9, true),
-    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    ctx.grandPrix(),
     label("B  R  I  A  N  Z  A", "#0f5134", "#f6f3e4", 9),
     label("V E L A   SPORT", "#f5f4e1", "#192030", 9),
   ];
@@ -152,7 +152,7 @@ function podium(ctx) {
   disc(floor, 0.06, 0.95, 0x3b3f42);
   disc(-0.5, floor, 0.16, pale);
   // the rail runs around the side of the road, the wall with the name around the side of the pits.
-  const name = label("EXACT  RACING", "#f4f2ea", "#ab1b21", 3.6),
+  const name = ctx.grandPrix(3.6),
     blank = paint(0x2a3036);
   for (let i = 0; i < 32; i++) {
     const [a, b] = [(i / 32) * 2 * Math.PI, ((i + 1) / 32) * 2 * Math.PI],
@@ -298,7 +298,10 @@ function club(ctx, ground) {
 // two foot bridges cross the last straight on thin steel, and people walk over them.
 function footbridges(ctx) {
   const { track, beam, block, clear, paint, quad, label } = ctx;
-  for (const [s, from, to, wide, name] of [[4437.5, -20, 24, 5.4, "MONZA"], [4730, -20.5, 23, 5, "EXACT  RACING"]]) {
+  for (const [s, from, to, wide, sign] of [
+    [4437.5, -20, 24, 5.4, label("MONZA", "#ab1b21", "#fffaf3", 9)],
+    [4730, -20.5, 23, 5, ctx.grandPrix()],
+  ]) {
     const p = anchor(track.at(s)),
       low = 5.7;
     block(p, (from + to) / 2, 0, low, to - from, 0.35, wide, 0x7b8184, 0, 1300);
@@ -312,8 +315,7 @@ function footbridges(ctx) {
       }
       for (const d of [-13, 13]) block(p, d, along, -1.5, 0.4, low + 1.5, 0.4, 0x68737a, 0, 1000);
       // the name looks at the drivers who come.
-      const sign = label(name, "#ab1b21", "#fffaf3", 9),
-        out = along + Math.sign(along) * 0.2;
+      const out = along + Math.sign(along) * 0.2;
       const at = (d, y) => local(p, d * Math.sign(along), y, out);
       quad(sign, at(7.5, low - 0.1), at(-7.5, low - 0.1), at(-7.5, low + 1.6), at(7.5, low + 1.6), 0, 0, 1, 1, 1300);
     }

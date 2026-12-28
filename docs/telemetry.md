@@ -1,4 +1,4 @@
-# Telemetry in Exact Racing
+# Telemetry in Open Grand Prix
 
 The telemetry screen answers one question: where did the time go, and why? It puts two laps over the same road, two metres at a time.
 

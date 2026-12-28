@@ -1,3 +1,4 @@
+import { paintWordmark } from "../brand.js";
 import * as T from "../three.js";
 import { panel } from "../armco.js";
 import { board } from "../light.js";
@@ -158,6 +159,13 @@ export function kit(scene, track, texture) {
     return paints.get(color);
   }
   const signs = new Map();
+  function grandPrix(aspect = 9) {
+    if (!signs.has(aspect)) {
+      const map = panel(1024, Math.round(1024 / aspect), paintWordmark);
+      signs.set(aspect, board({ map, side: T.DoubleSide }));
+    }
+    return signs.get(aspect);
+  }
   // the flag of the country, as three stripes.
   const colours = {
     spa: ["#16181b", "#ffcd14", "#e63227"],
@@ -310,6 +318,7 @@ export function kit(scene, track, texture) {
     quad,
     paint,
     label,
+    grandPrix,
     sign,
     facade,
     random,

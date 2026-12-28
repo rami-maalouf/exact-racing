@@ -1,4 +1,4 @@
-# Steering, braking and power in Exact Racing
+# Steering, braking and power in Open Grand Prix
 
 ## The current car
 

@@ -8,7 +8,7 @@ export async function signals(ctx) {
   const { label, turn } = ctx;
   const palette = [
     label("MONACO", "#b3141f", "#ffffff", 9),
-    label("EXACT  RACING", "#14213c", "#fffaf3", 9),
+    ctx.grandPrix(),
     label("P O R T   H E R C U L E", "#0d4a63", "#f4f1e4", 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
     label("M O N T E - C A R L O", "#f6f4ee", "#a5121d", 9),

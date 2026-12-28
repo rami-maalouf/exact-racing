@@ -6,7 +6,7 @@ export function outline({ outline, box: [west, north, wide, deep], gate: [x, z, 
   const box = [west - pad, north - pad, wide + 2 * pad, deep + 2 * pad].join(" ");
   const a = scale * 32 * Math.cos(h),
     b = scale * 32 * Math.sin(h);
-  const start = `<path d="M${x - a} ${z - b}l${2 * a} ${2 * b}" stroke="#ff542a" stroke-width="${scale * 19}"/>`;
+  const start = `<path d="M${x - a} ${z - b}l${2 * a} ${2 * b}" stroke="var(--accent)" stroke-width="${scale * 19}"/>`;
   const line = (width, more = "") =>
     `<path d="${outline}" stroke-linejoin="round" stroke-linecap="round" stroke-width="${scale * width}" fill="none" stroke="currentColor"${more}/>`;
   // the shadow of the map in a race. a filter of the page would be worked out again in each picture, and the first one stops

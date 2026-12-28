@@ -339,7 +339,7 @@ function scores(ctx) {
     c.textAlign = "center";
     c.fillStyle = "#fff";
     c.font = "italic 900 56px Archivo,Arial,sans-serif";
-    c.fillText("EXACT", wide / 2, 88, wide - 24);
+    c.fillText("OPEN GP", wide / 2, 88, wide - 24);
     c.font = "900 52px Archivo,Arial,sans-serif";
     c.fillText("LAP", 62, 222);
     c.fillStyle = "#ffa62b";

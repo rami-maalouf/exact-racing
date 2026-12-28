@@ -48,7 +48,7 @@ Short-range occlusion is baked into vertex colours. The [team graphics](../deck/
 
 ## Sharing the cars with Open City Streets
 
-The city project owns the three source meshes in `scene/production/`. Exact Racing owns [model data](../deck/models.js), the [tyre model](../logic/src/dynamics.rs), the [transmission](../logic/src/road.rs) and the [chase camera](../deck/chase.js). Both games include copies so either project can build on its own. Set `CITY_GAME` if the city checkout is outside `../toronto-drive`.
+The city project owns the three source meshes in `scene/production/`. Open Grand Prix owns [model data](../deck/models.js), the [tyre model](../logic/src/dynamics.rs), the [transmission](../logic/src/road.rs) and the [chase camera](../deck/chase.js). Both games include copies so either project can build on its own. Set `CITY_GAME` if the city checkout is outside `../toronto-drive`.
 
 After changing an exterior, run `bun tools/motors/garage.mjs` here to bring the exported meshes into the circuit game. After changing specifications or physics, use the following commands from the racing project. The city command compiles [a small Rust sampler](../tools/motors/pull.rs) for the wheel force tables used to plan city routes.
 

@@ -19,7 +19,7 @@ open_game() {
   if [[ "${1:-}" != --no-open ]] && command -v open >/dev/null; then open "$url"; fi
 }
 if ready; then
-  echo "Exact Racing is running at $url"
+  echo "Open Grand Prix is running at $url"
   open_game "$@"
   exit 0
 fi

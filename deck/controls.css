@@ -1,5 +1,5 @@
 #racing .garage-tools [data-action="controls"] {
-  background: #101722db;
+  background: var(--tool);
   border: 1px solid #ffffff40;
   border-radius: 24px;
   min-height: 42px;
@@ -7,7 +7,7 @@
   padding: 0 15px;
   position: relative;
 }
-#racing .garage-tools [data-action="controls"]:hover { background: #28313e; }
+#racing .garage-tools [data-action="controls"]:hover { background: var(--tool-hover); }
 #racing .garage-tools [data-linked] svg { color: #75eaff; }
 #racing .garage-tools [data-linked]::after {
   content: "";
@@ -104,7 +104,7 @@
   border-left: 3px solid transparent;
   min-height: 50px;
 }
-#racing #steering-modes [aria-pressed="true"] { background: #232f3e; border-color: var(--accent); }
+#racing #steering-modes [aria-pressed="true"] { background: #24345e; border-color: var(--accent); }
 #steering-modes span { color: #cad3de; font-size: 13px; }
 #controllers #motion-note { color: #ffb19d; }
 #controllers #motion-note:empty { display: none; }
@@ -244,10 +244,6 @@
   #racing .garage-tools [data-action="history"] :is(span, b) { display: none; }
   #racing .garage-tools [data-action="controls"] { min-height: 40px; width: 40px; }
   #racing #garage .garage-tools { gap: 5px; }
-}
-@media (max-width: 700px) and (min-aspect-ratio: 24/25), (max-width: 375px) {
-  #racing #garage .wordmark { font-size: 0; }
-  #racing #garage .wordmark i { width: 29px; height: 15px; }
 }
 @media (max-width: 570px) and (min-aspect-ratio: 24/25) {
   #racing #garage header { left: 2vw; right: 2vw; }

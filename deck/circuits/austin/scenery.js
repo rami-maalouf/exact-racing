@@ -18,9 +18,9 @@ export const load = ({ key }, turn) =>
 const signs = {
   text: "AUSTIN",
   start: 297,
-  palette: (label) => [
+  palette: (label, grandPrix) => [
     label("AUSTIN", "#1b2534", "#f9f8f6", 10),
-    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    grandPrix(),
     label("T   E   X   A   S", "#12305c", "#fefffa", 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
     label("H I L L   C O U N T R Y", "#0f4a35", "#f3e9c0", 9),

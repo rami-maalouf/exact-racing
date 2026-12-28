@@ -29,7 +29,7 @@ export const wheel = `<button type="button" data-wheel aria-label="Drag to steer
     <g stroke="currentColor" stroke-width="6"><circle cx="40" cy="40" r="35"/>
     <path d="M5 37h70M40 39v36"/></g>
     <circle cx="40" cy="40" r="12" fill="currentColor"/><circle cx="40" cy="40" r="6" fill="#131e30"/>
-    <path d="M34 5h12" stroke="#ff572b" stroke-width="8"/>
+    <path d="M34 5h12" stroke="var(--accent)" stroke-width="8"/>
   </svg><span>Drag to steer</span></button>`;
 
 export function touchControls(surface, { initial, road, update, notice, remember }) {

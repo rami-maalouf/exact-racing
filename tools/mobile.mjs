@@ -15,7 +15,7 @@ async function run(cwd, ...args) {
   if (code) process.exit(code);
 }
 if (!(await Bun.file(join(output, "exact.mjs")).exists())) {
-  await run(root, join(exact, "scripts/exact.mjs"), "new", output, "--name", "Exact Racing",
+  await run(root, join(exact, "scripts/exact.mjs"), "new", output, "--name", "Open Grand Prix",
     "--bundle-id", "com.exact.racing", "--with", "ios");
 }
 // keep the timestamps of unchanged assets so incremental builds can reuse them.

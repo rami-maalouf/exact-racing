@@ -1,7 +1,9 @@
+import { lime, wordmark } from "./brand.js";
 import { wheelLink, wheelEndpoint } from "./wheel-link.js";
 import { touchControls, wheel } from "./touch.js";
 
 const $ = selector => document.querySelector(selector);
+$(".brand").innerHTML = wordmark;
 const deck = $("#deck");
 const drive = $("#drive");
 const menu = $("#menu");
@@ -74,7 +76,7 @@ function drawMap() {
     for (let i = 3; i >= 0; i--) {
       const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
       dot.setAttribute("r", i ? radius * 0.7 : radius);
-      dot.setAttribute("fill", i ? "#90ebff" : "#ff572b");
+      dot.setAttribute("fill", i ? "#90ebff" : lime);
       dot.setAttribute("stroke", "#fff");
       dot.setAttribute("stroke-width", radius / 4);
       svg.append(dot);

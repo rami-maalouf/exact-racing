@@ -65,7 +65,7 @@ function download(runs) {
   }
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" }));
-  link.download = "exact-racing-history.csv";
+  link.download = "open-grand-prix-history.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

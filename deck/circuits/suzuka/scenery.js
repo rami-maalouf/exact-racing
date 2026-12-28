@@ -22,9 +22,9 @@ const signs = {
   text: "SUZUKA",
   start: 322,
   banner: ["#f1f2ef", "#1b2534"],
-  palette: (label) => [
+  palette: (label, grandPrix) => [
     label("SUZUKA", "#1b2534", "#f9f8f6", 10, true),
-    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    grandPrix(),
     label("M      I      E", "#12473e", "#f2ead2", 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
     label("I  S  E     B  A  Y", "#1a3f66", "#faf6df", 9),
@@ -66,7 +66,7 @@ function mast(ctx, ground) {
 // metres along the lap, and their height from photographs.
 function boards(ctx, ground) {
   const { track, quad, beam, label, paint } = ctx;
-  const faces = [label("EXACT  RACING", "#ab1b21", "#fffaf3", 4.4), label("SUZUKA", "#1b2534", "#f1f2ef", 4.4)],
+  const faces = [ctx.grandPrix(4.4), label("SUZUKA", "#1b2534", "#f1f2ef", 4.4)],
     back = paint(0x2a2f34);
   for (const [k, row] of [[5449, 5454.5, 5459.5, 5465, 5470.5, 5477], [5479, 5485.5, 5492]].entries())
     for (let i = 0; i + 1 < row.length; i++) {

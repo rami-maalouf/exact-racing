@@ -78,7 +78,7 @@ export async function seating(ctx, people, ground) {
   block(end, -9, 0, -7, 16, 14.5, 5, 0x5d7079, 0, 900);
   await terraces(ctx, people, ground, steps);
   // names on tall boards look over the last row of the stands at the bends.
-  const palette = ctx.signs.palette(ctx.label);
+  const palette = ctx.signs.palette(ctx.label, ctx.grandPrix);
   for (const { edge, boards } of steps) {
     if (!boards) continue;
     for (let s = boards[0], i = 0; s < boards[1]; s += 15.5, i++) {

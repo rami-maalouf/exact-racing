@@ -11,13 +11,13 @@
 }
 :root {
   color-scheme: dark;
-  --orange: #ff572b;
-  --ink: #090e16;
-  --text: #faf8f1;
+  --accent: #ceff35;
+  --ink: #080e24;
+  --text: #f5f8ff;
   --muted: #a9bacf;
   --sky: #83ecff;
   --edge: #ffffff30;
-  --panel: #17212f;
+  --panel: #192753;
   background: var(--ink);
   color: var(--text);
   font: 600 16px/1.3 Archivo, Arial, sans-serif;
@@ -52,7 +52,7 @@ button:focus-visible, input:focus { outline: 2px solid var(--sky); outline-offse
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--orange);
+  background: var(--accent);
   border: none;
   width: 100%;
   font-weight: 800;
@@ -68,7 +68,7 @@ button:focus-visible, input:focus { outline: 2px solid var(--sky); outline-offse
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  color: #ff855e;
+  color: var(--accent);
 }
 #pair {
   display: grid;
@@ -76,28 +76,14 @@ button:focus-visible, input:focus { outline: 2px solid var(--sky); outline-offse
   min-height: 100dvh;
   padding: max(env(safe-area-inset-top), 24px) max(env(safe-area-inset-right), 6vw)
     max(env(safe-area-inset-bottom), 24px) max(env(safe-area-inset-left), 6vw);
-  background: radial-gradient(ellipse at 90% -30%, #27394d, transparent 70%);
+  background: radial-gradient(ellipse at 90% -30%, #253977, transparent 70%);
 }
 .card { width: min(100%, 390px); }
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 19px;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  font-style: italic;
+  width: min(270px, 95%);
   margin-bottom: clamp(22px, 6dvh, 55px);
 }
-.brand span { font-weight: 500; }
-.brand i {
-  display: block;
-  width: 28px;
-  height: 14px;
-  background: repeating-linear-gradient(90deg, var(--orange) 0 7px, transparent 7px 10px);
-  transform: skewX(-21deg);
-  margin-right: 7px;
-}
+.brand svg { display: block; width: 100%; }
 h1 {
   font: 400 clamp(40px, 11vw, 58px)/1.06 Anton, Impact, sans-serif;
   text-transform: uppercase;
@@ -213,7 +199,7 @@ header button { min-height: 42px; font-size: 14px; }
 #gauge.mapping > :is(svg, b, strong, span) { display: none; }
 #gauge.mapping small { color: var(--text); }
 #rpm { stroke: var(--sky); stroke-dasharray: 100; stroke-dashoffset: 100; }
-#rpm.high { stroke: var(--orange); }
+#rpm.high { stroke: var(--accent); }
 #gear { font: 400 1.35em/1 Anton, Impact, sans-serif; color: var(--sky); top: 14%; }
 #speed { font: 400 3.1em/1 Anton, Impact, sans-serif; top: 32%; transform: skewX(-5deg); }
 #gauge span { top: 67%; font-size: 0.7em; font-weight: 750; text-transform: uppercase; }

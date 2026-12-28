@@ -49,7 +49,7 @@ function building(ctx, people) {
   const smoke = new T.MeshStandardMaterial({ color: 0x1f272b, metalness: 0.3, roughness: 0.28, envMapIntensity: 0.55, side: T.DoubleSide });
   const names = [
     label("SUZUKA", "#e9eae7", "#1b2534", 9),
-    label("EXACT  RACING", "#ab1b21", "#f4f2ea", 9),
+    ctx.grandPrix(),
     label("V E L A   SPORT", "#e9eae7", "#192030", 9),
     label("M I E", "#12473e", "#f2ead2", 9),
     label("I S E   B A Y", "#1a3f66", "#faf6df", 9),

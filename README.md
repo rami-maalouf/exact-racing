@@ -1,4 +1,4 @@
-<h1 align="center">Exact Racing</h1>
+<h1 align="center">Open Grand Prix</h1>
 <p align="center">A free, open-source racing game in your browser. Twelve circuits, eleven of them measured from real survey data.</p>
 <p align="center">
   <strong><a href="https://race.opencitystreets.com/">Race&nbsp;now</a></strong> ·
@@ -212,7 +212,7 @@ The [development notes](docs/development.md) list every check, and explain how t
 
 ### iPhone prototype
 
-On a Mac with Xcode, follow the setup above through `bun exact.mjs --help`. Run `bun run ios` to build and install Exact Racing on the iPhone 17 simulator. Open Exact Racing from its Home Screen. Use `bun run ios --device --phone "My iPhone"` for a paired iPhone with Developer Mode and an Apple development profile covering `com.exact.racing`. For an archive that another service can sign, run `bun run ios --device --archive ExactRacing.ipa --unsigned`.
+On a Mac with Xcode, follow the setup above through `bun exact.mjs --help`. Run `bun run ios` to build and install Open Grand Prix on the iPhone 17 simulator. Open Open Grand Prix from its Home Screen. Use `bun run ios --device --phone "My iPhone"` for a paired iPhone with Developer Mode and an Apple development profile covering `com.exact.racing`. For an archive that another service can sign, run `bun run ios --device --archive OpenGrandPrix.ipa --unsigned`.
 
 The native Exact host loads the bundled game in WebKit. The Three.js renderer and the Rust simulation compiled to WebAssembly run locally, including on the first launch. Races and time trials use the Formula teams and four road car choices. The prototype leaves out the fan-made character models and hides sign-in, multiplayer and phone pairing. Your web account and Safari history stay separate.
 

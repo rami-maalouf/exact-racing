@@ -7,9 +7,9 @@ interpretations. No certification or endorsement is implied.
 
 Formula and Vector GT
 
-Original chassis, wheels, shaders, numbers and animation rig for Exact
-Racing and Open City Streets. The editable geometry is built in Blender
-from tools/motors in the Exact Racing repository.
+Original chassis, wheels, shaders, numbers and animation rig for Open
+Grand Prix and Open City Streets. The editable geometry is built in Blender
+from tools/motors in the Open Grand Prix repository.
 
 Formula artwork
 

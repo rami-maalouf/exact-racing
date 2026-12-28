@@ -42,9 +42,9 @@ export async function build(ctx, bodies) {
   ctx.signs = {
     text: "LAS VEGAS",
     start: 92,
-    palette: (label) => [
+    palette: (label, grandPrix) => [
       label("LAS VEGAS", "#1b2534", "#f9f8f6", 10),
-      label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+      grandPrix(),
       label("N   E   V   A   D   A", "#3a1650", "#ffd27a", 9),
       label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
       label("T H E   S T R I P", "#0c4a5c", "#faf6df", 9),

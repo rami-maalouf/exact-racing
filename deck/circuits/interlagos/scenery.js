@@ -66,9 +66,9 @@ const posts = [
 const signs = {
   text: "INTERLAGOS",
   start: 78,
-  palette: (label) => [
+  palette: (label, grandPrix) => [
     label("INTERLAGOS", "#1b2534", "#f9f8f6", 10),
-    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    grandPrix(),
     label("S   Ã   O     P   A   U   L   O", "#0d5a4a", "#fefffa", 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
     label("BOA   VIAGEM", "#1c4a94", "#ffe45c", 9),

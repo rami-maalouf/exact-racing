@@ -176,8 +176,10 @@ try {
     const venues = await page.locator(".venues").boundingBox();
     const toolbar = await page.locator(".garage-tools").boundingBox();
     assert.ok(venues && toolbar, "circuit and history controls must be visible");
-    if (logoVisible) assert.ok(logo && logo.x + logo.width < toolbar.x, "history overlaps the logo");
-    else assert.equal(logo, null);
+    if (logoVisible) {
+      assert.ok(logo && logo.width > 0 && logo.height > 0, "missing logo at " + width);
+      assert.ok(logo.x + logo.width < toolbar.x, "history overlaps the logo");
+    } else assert.equal(logo, null);
     assert.ok(
       venues.x + venues.width <= toolbar.x || toolbar.y + toolbar.height <= venues.y,
       "history overlaps the circuit buttons at " + width,

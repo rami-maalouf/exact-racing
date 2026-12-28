@@ -19,9 +19,9 @@ const signs = {
   text: "MONZA",
   start: 347,
   banner: ["#f1f2ef", "#1b2534"],
-  palette: (label) => [
+  palette: (label, grandPrix) => [
     label("MONZA", "#1b2534", "#f9f8f6", 10, true),
-    label("EXACT  RACING", "#ab1b21", "#fffaf3", 9),
+    grandPrix(),
     label("B  R  I  A  N  Z  A", "#0f5134", "#f6f3e4", 9),
     label("V   E   L   A     SPORT", "#f5f4e1", "#192030", 9),
     label("Buon viaggio", "#1a4a86", "#faf6df", 9),
@@ -148,7 +148,7 @@ export async function build(ctx, [land, forest, bodies]) {
   let watched;
   alps(scene);
   const show = await landscape(ctx, async (ground) => {
-    const palette = signs.palette(ctx.label);
+    const palette = signs.palette(ctx.label, ctx.grandPrix);
     await seating(ctx, people, ground, palette);
     await turn();
     ovalRoad(ctx, ground);

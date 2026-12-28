@@ -193,15 +193,15 @@ export function screens(ctx, ground, sites) {
     for (const [i, car] of state.cars.entries()) {
       c.beginPath();
       c.arc(...point(track.at(car.s)), 8, 0, Math.PI * 2);
-      c.fillStyle = i === 0 ? "#ff4827" : "#fed23c";
+      c.fillStyle = i === 0 ? "#ceff35" : "#fed23c";
       c.fill();
     }
     c.fillStyle = "#fff";
     c.font = "900 36px Archivo,Arial";
-    c.fillText(state.phase === "menu" ? "EXACT" : "LAP  " + state.lap + " / 2", 24, 122);
+    c.fillText(state.phase === "menu" ? "OPEN" : "LAP  " + state.lap + " / 2", 24, 122);
     c.font = "italic 900 61px Archivo,Arial";
     c.fillText(
-      state.phase === "menu" ? "RACING" : Math.floor(tick / 60) + ":" + String(tick % 60).padStart(2, "0"),
+      state.phase === "menu" ? "GRAND PRIX" : Math.floor(tick / 60) + ":" + String(tick % 60).padStart(2, "0"),
       21,
       194,
       225,
