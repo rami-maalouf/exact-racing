@@ -123,10 +123,6 @@ pub struct Controls {
     pub reverse: bool,
     pub servo: bool,
     pub aids: Aids,
-    // with a manual gearbox, one step up or down. repeated requests are
-    // ignored until the current shift completes.
-    pub manual: bool,
-    pub shift: i8,
 }
 
 #[derive(Clone, Copy, Default, Data)]
@@ -154,6 +150,7 @@ pub struct Car {
     pub kerb: f32,
     pub gravel: f32,
     pub rear_slip: f32,
+    pub(crate) reverse_ticks: u32,
     pub(crate) shifting: f32,
     pub(crate) drive_request: f32,
     // pitch transfer follows contact forces. aerodynamic drag also affects
@@ -249,15 +246,7 @@ impl Car {
         }
         if self.gear > 0 && self.shifting == 0. {
             let i = self.gear as usize - 1;
-            if c.manual {
-                // refuse a downshift that would throw the engine past its limit.
-                let lower = i > 0 && self.speed < spec.gear_limits[i - 1] * 1.02;
-                if c.shift > 0 && i + 1 < spec.gear_limits.len() {
-                    self.gear += 1;
-                } else if c.shift < 0 && lower {
-                    self.gear -= 1;
-                }
-            } else if let Some(vehicle) = spec.road_car {
+            if let Some(vehicle) = spec.road_car {
                 self.gear =
                     (vehicle.gears_at(i, self.speed, self.chassis.urge, self.brake > 0.) + 1) as u8;
             } else if self.speed > spec.gear_limits[i] * UPSHIFT && i + 1 < spec.gear_limits.len() {

@@ -10,6 +10,40 @@ pub fn steering(wheel: f32) -> f32 {
     wheel * (0.62 + 0.38 * wheel.abs())
 }
 
+impl Controls {
+    pub(crate) fn player(steer: f32, pedal: f32, aids: crate::Aids) -> Self {
+        Self { steer, pedal, reverse: pedal < 0., aids, ..Self::default() }
+    }
+}
+
+impl Car {
+    // sample once per tick, before the four physics steps. give the driver
+    // a moment to release the brake at a stop without backing up.
+    pub(crate) fn player_controls(&mut self, mut input: Controls) -> Controls {
+        let stopped = self.speed.abs() < 0.1;
+        let backing = self.gear == 0;
+        if input.reverse && !backing && stopped {
+            self.reverse_ticks += 1;
+        } else {
+            self.reverse_ticks = 0;
+        }
+        // a room braking an unattended car never requests reverse.
+        if input.pedal < 0. && !input.reverse {
+            return input;
+        }
+        input.reverse = if backing {
+            !stopped || input.pedal <= 0.
+        } else {
+            self.reverse_ticks >= HZ / 5
+        };
+        // in reverse the brake supplies power and gas slows the car first.
+        if input.reverse {
+            input.pedal = -input.pedal;
+        }
+        input
+    }
+}
+
 pub fn grid_car(course: &Circuit, spec: Spec, row: usize, side: f32) -> Car {
     // on costa aurelia the first row stands on the line itself, and the rows are closer.
     let s = if course.id == 0 {

@@ -163,9 +163,6 @@ function receive(msg) {
     const revs = Math.max(0, Math.min(100, msg.revs));
     $("#rpm").style.strokeDashoffset = 100 - revs;
     $("#rpm").classList.toggle("high", revs > 90);
-    const gear = '[data-command="reverse"]';
-    set(gear, msg.gear === 0 ? "Drive" : "Reverse");
-    $(gear).disabled = msg.speed > 5 || msg.lights > 0 || !!msg.auto;
     set('[data-command="pause"]', msg.online ? "Menu" : "Pause");
     $("#takeover").hidden = !msg.auto;
   } else if (msg.type === "expired") finish("Code expired");

@@ -120,23 +120,9 @@ try {
   await button("launch").tap();
   await page.waitForSelector("#hud");
   await shot("grid");
-  // the gear selector and the target speed first appear together at lights out.
   await page.setViewportSize({ width: 320, height: 568 });
   await page.waitForSelector("#target");
-  const gear = button("reverse", "#hud");
-  await gear.waitFor({ state: "visible" });
-  const rect = await gear.boundingBox();
-  assert(rect.height >= 44);
-  for (const id of ["#minimap", "#dash", "#target", ".touch"]) {
-    const other = await page.locator(id).boundingBox();
-    assert(
-      rect.x + rect.width <= other.x ||
-        other.x + other.width <= rect.x ||
-        rect.y + rect.height <= other.y ||
-        other.y + other.height <= rect.y,
-      "gear selector covers " + id,
-    );
-  }
+  assert.equal(await page.locator("#direction, .paddles").count(), 0);
   await shot("stopped");
   const camera = button("camera", "#hud");
   await doubleTap(camera);
@@ -148,19 +134,17 @@ try {
     const map = await page.locator("#minimap").boundingBox();
     const dash = await page.locator("#dash").boundingBox();
     const brakeBox = await page.locator('[data-key="brake"]').boundingBox();
-    const reverse = await gear.boundingBox();
     assert(steering.x + steering.width <= map.x);
-    assert(map.x + map.width <= reverse.x && reverse.x + reverse.width <= dash.x);
+    assert(map.x + map.width <= dash.x);
     assert(dash.x + dash.width <= brakeBox.x, "keep the brake button clear");
     await shot("cockpit-" + width);
   }
   await camera.tap();
   assert.equal(await page.getAttribute("#hud", "data-camera"), "chase");
   await page.setViewportSize({ width: 320, height: 568 });
-  await gear.tap();
+  await touch("touchStart", [await finger("brake", 1)]);
   await page.waitForFunction(() => document.querySelector("#gear").textContent === "R");
-  await gear.tap();
-  await page.waitForFunction(() => document.querySelector("#gear").textContent === "1");
+  await touch("touchEnd");
   await page.setViewportSize({ width: 390, height: 844 });
   const gas = await finger("gas", 1),
     right = await finger("right", 2);

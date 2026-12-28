@@ -16,7 +16,6 @@ component ExactRacing
   state laps = "2"
   state rivals = "club"
   state automatic = false
-  state reverse = false
   state paused = false
   state recovery = false
   state rewind = false
@@ -62,13 +61,11 @@ component ExactRacing
     playing = true
     automatic = demo
     paused = false
-    reverse = false
     analog = ""
     again = not again
 
   action restart
     paused = false
-    reverse = false
     analog = ""
     again = not again
 
@@ -76,7 +73,6 @@ component ExactRacing
     playing = false
     paused = false
     automatic = false
-    reverse = false
     analog = ""
     again = not again
 
@@ -86,15 +82,10 @@ component ExactRacing
   action takeControl
     automatic = false
 
-  action toggleReverse
-    reverse = not reverse
-
   action recover
-    reverse = false
     recovery = not recovery
 
   action takeBack
-    reverse = false
     rewind = not rewind
 
   action setAnalog(value: string)
@@ -162,11 +153,9 @@ component ExactRacing
           text "Pause or resume"
         button testId="auto" press=takeControl
           text "Take control"
-        button testId="reverse" press=toggleReverse
-          text "Toggle reverse"
         button testId="recover" press=recover
           text "Recover car"
         button testId="rewind" press=takeBack
           text "Rewind"
-      canvas surface=world(restart=again, playing=playing, circuit=circuit, road1=road1, road2=road2, road3=road3, road4=road4, trial=trial, formula=formula, vehicle=vehicle, grid=grid, laps=laps, rivals=rivals, paused=paused, automatic=automatic, reverse=reverse, recovery=recovery, rewind=rewind, analog=analog) testId="world" width="100%" height="100%" position="relative"
+      canvas surface=world(restart=again, playing=playing, circuit=circuit, road1=road1, road2=road2, road3=road3, road4=road4, trial=trial, formula=formula, vehicle=vehicle, grid=grid, laps=laps, rivals=rivals, paused=paused, automatic=automatic, recovery=recovery, rewind=rewind, analog=analog) testId="world" width="100%" height="100%" position="relative"
         text hud.frame testId="race-state" aria-hidden=true font-size=0

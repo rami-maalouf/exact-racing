@@ -586,7 +586,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       if (now - lastPacket > 4500) socket?.close();
     } else if (!reconnectBy) connection.hidden = true;
     const [steer, pedal] = paused ? [0, -1] : input.read(held);
-    const state = race.render(now, steer, pedal);
+    const state = race.render(now, steer, pedal, paused);
     if (state) state.paused = paused && state.phase !== "finished";
     return state;
   }
@@ -598,6 +598,5 @@ export function multiplayer(root, identity, icon, callbacks) {
     get resultId() { return "race-" + room.raceId + "-" + room.slot; },
     release: input.release,
     pause() { paused = !paused; input.release(); },
-    reverse() { race?.reverse(); },
   };
 }

@@ -66,9 +66,16 @@ impl Grid {
             let line = car.circuit().plan_of(self.model, level);
             self.input[i] = car.controller(line, spec, level.hand(rank, total, car), cars, i);
         }
+        // keep the raw pedals for the next tick and for client prediction.
+        let mut controls = self.input;
+        for (i, car) in self.cars[..self.count].iter_mut().enumerate() {
+            if self.opponents[i].is_none() {
+                controls[i] = car.player_controls(self.input[i]);
+            }
+        }
         field::advance(
             &mut self.cars[..self.count],
-            &self.input,
+            &controls,
             spec,
             self.tick as f32 / field::HZ as f32,
             field::LAPS,
@@ -114,7 +121,9 @@ impl Grid {
                 c.heading(),
                 input.steer,
                 input.pedal,
-                input.reverse as u8 as f32,
+                // keep the existing slot: zero is brake only, one arms
+                // reverse, and each additional tick counts toward engagement.
+                if input.reverse { 1. + c.reverse_ticks as f32 } else { 0. },
                 self.sequence[i] as f32,
             ]);
             self.wire[base + 29..base + CHASSIS].copy_from_slice(&self.stamps[i]);
@@ -157,6 +166,7 @@ impl Grid {
                 kerb: row[18],
                 gravel: row[19],
                 rear_slip: row[20],
+                reverse_ticks: (row[27] - 1.).max(0.) as u32,
                 shifting: row[21],
                 drive_request: row[22],
                 transfer: row[23],
@@ -165,7 +175,7 @@ impl Grid {
             self.input[i] = Controls {
                 steer: row[25],
                 pedal: row[26],
-                reverse: row[27] == 1.,
+                reverse: row[27] >= 1.,
                 ..Controls::default()
             };
             self.sequence[i] = row[28] as u32;

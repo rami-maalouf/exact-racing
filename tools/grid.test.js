@@ -154,7 +154,7 @@ describe("webgl without a webgpu world", () => {
       solo.action("pause");
       held[1] = -1;
       solo.advance(0.5, held);
-      room.control(0, 2, 0, -1, false);
+      room.control(0, 2, 0, -1, true);
       room.step(30);
       expect(read().cars[0].speed).toBeCloseTo(room.state(0).cars[0].speed, 3);
       expect(read().assisted).toBe(false);
@@ -217,6 +217,28 @@ test("keyboard controls override only the corresponding analogue input", () => {
   expect(driver.read([0.3, -0.52])).toEqual([1, -0.52]);
   driver.release();
   expect(driver.read([0, 0])).toEqual([0, 0]);
+});
+
+test("reverse survives prediction, but pause and lost connections only brake", () => {
+  const start = () => grid(wasm, road("aurelia"), true, 2);
+  const room = start(), prediction = start();
+  const driver = session(wasm, { circuit: "aurelia", formula: true, roster: [{}, {}], slot: 0 },
+    ([, ...input]) => { room.control(0, ...input); return true; });
+  driver.receive(room.snapshot(180), 0);
+  driver.render(0, 0, -1);
+  prediction.restore(room.snapshot(7));
+  expect(room.state(0).cars[0].gear).toBe(1);
+  expect(prediction.snapshot(6)).toEqual(room.snapshot(6));
+  expect(room.state(0).cars[0].gear).toBe(0);
+  driver.receive(room.snapshot(30), 717);
+  expect(room.state(0).cars[0].speed).toBeLessThan(-1);
+  driver.render(717, 0, -1, true);
+  room.step(180);
+  expect(room.state(0).cars[0]).toMatchObject({ gear: 1, speed: 0, brake: 1 });
+  // the room applies partial braking after a disconnect.
+  room.control(0, 2, 0, -0.7, false);
+  room.step(180);
+  expect(room.state(0).cars[0]).toMatchObject({ gear: 1, speed: 0, throttle: 0 });
 });
 
 test("prediction responds before acknowledgment and never awards an unconfirmed finish", () => {

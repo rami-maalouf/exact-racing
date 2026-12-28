@@ -202,7 +202,6 @@ impl Race {
         // a rewind leaves the same continuous drive. keep any earlier recovery or demo flag.
         // what the driver asked for on the way back does not count.
         self.recovery = o.recovery;
-        self.shifts = 0;
         self.ticks = moment.ticks;
         self.cars = moment.cars;
         self.sectors.truncate(moment.sectors as usize);

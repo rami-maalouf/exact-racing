@@ -73,12 +73,6 @@ try {
     const speed = await box("#speed"), gear = await box("#gear");
     assert(steering.y >= speed.y + speed.height);
     assert(pedal.x >= gear.x + gear.width);
-    const reverse = await box("#direction");
-    if (reverse) {
-      const clock = await box("#clock");
-      assert(reverse.y + reverse.height < height / 2);
-      if (clock) assert(reverse.x >= clock.x + clock.width);
-    }
     return { steering, pedal };
   }
   function hintsHidden() {
@@ -126,26 +120,10 @@ try {
   await resize(568, 320);
   await instruments();
   await shot("small");
-  await action("pause");
-  await page.tap('#pause [data-action="gears"]');
-  await action("pause");
-  await page.waitForSelector(".paddles");
-  await hintsHidden();
-  await shot("manual");
-  for (const button of await page.locator(".paddles button").all()) {
-    const { width, height } = await button.boundingBox();
-    assert(width >= 44 && height >= 44);
-    assert(await button.evaluate(el => {
-      const { x, y, width, height } = el.getBoundingClientRect();
-      return document.elementFromPoint(x + width / 2, y + height / 2) === el;
-    }));
-  }
+  assert.equal(await page.locator(".paddles, #direction").count(), 0);
   await resize(480, 320);
   await instruments();
   await shot("narrow");
-  await action("pause");
-  await page.tap('#pause [data-action="gears"]');
-  await action("pause");
   await resize(874, 292);
   await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 62, right: 62, bottom: 21 } });
   await instruments();

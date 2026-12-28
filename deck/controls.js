@@ -60,7 +60,7 @@ export function driverControls(root, icon, act) {
     if (id === "controls" && !remote) {
       if (panel.open || !root.querySelector("dialog[open]")) act("controls");
     } else if (context === "menu") cursor.act(id, remote);
-    else if (["camera", "line", "reverse", "pause", "auto", "rewind", "shift-up", "shift-down"].includes(id)) act(id);
+    else if (["camera", "line", "pause", "auto", "rewind"].includes(id)) act(id);
   }
 
   panel = controllerPanel(root, icon, touch, notify, msg => {
@@ -111,10 +111,8 @@ export function driverControls(root, icon, act) {
 
   function sample(now, dt, state, options, track) {
     const context = mode();
-    const gears = options.setup.gears && !state?.online;
-    options.setup.remote = panel.connected;
-    const device = pad.sample(context, gears);
-    panel.padInfo(device, gears);
+    const device = pad.sample(context);
+    panel.padInfo(device);
     if (!device.name) hand = "";
     else if (device.x || device.y || device.action) hand = device.name;
     if (device.name !== lastPad || context !== previousMode) {

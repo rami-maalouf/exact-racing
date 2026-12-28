@@ -269,29 +269,44 @@ fn tyres_have_a_temperature_window_and_brakes_glow_under_load() {
 }
 
 #[test]
-fn a_manual_gearbox_shifts_only_when_asked_and_protects_the_engine() {
-    let spec = Model::Gt3.spec();
-    let press = |shift| Controls {
-        manual: true,
-        shift,
-        ..pedal(1., Aids::Standard)
-    };
-    let mut car = rolling(spec, 90.);
-    let gear = car.gear;
-    hold(&mut car, spec, press(0), 4., |_| {});
-    assert_eq!(car.gear, gear);
-    // it waits on the limiter instead of changing up by itself.
-    assert!(car.speed < 1.05 * spec.gear_limits[gear as usize - 1]);
-    hold(&mut car, spec, press(1), DT * 1.5, |_| {});
-    assert_eq!(car.gear, gear + 1);
-    // a second request during the shift does nothing.
-    hold(&mut car, spec, press(1), DT * 1.5, |_| {});
-    assert_eq!(car.gear, gear + 1);
-    // two gears down at this speed would destroy the engine.
-    hold(&mut car, spec, press(0), 0.5, |_| {});
-    let fast = car.gear;
-    hold(&mut car, spec, press(-1), 1., |_| {});
-    assert!(car.gear >= fast - 1);
+fn holding_the_brake_reverses_only_after_stopping_and_gas_drives_forward_again() {
+    for model in Model::ALL {
+        let spec = model.spec();
+        let mut car = rolling(spec, 45.);
+        let mut tick = |pressure| {
+            let input = car.player_controls(Controls::player(0., pressure, Aids::Standard));
+            hold(&mut car, spec, input, 4. * DT, |_| {});
+            car
+        };
+        let mut c = tick(-1.);
+        assert!(c.brake > 0. && c.throttle == 0.);
+        for _ in 0..180 {
+            if c.speed == 0. {
+                break;
+            }
+            c = tick(-1.);
+            assert_ne!(c.gear, 0, "{model:?}");
+        }
+        assert_eq!(c.speed, 0., "{model:?}");
+        for _ in 0..6 {
+            assert_eq!(tick(-1.).gear, 1);
+        }
+        assert_eq!(tick(0.).gear, 1);
+        for _ in 0..6 {
+            assert_eq!(tick(-0.6).gear, 1);
+        }
+        for _ in 0..60 {
+            c = tick(-0.6);
+        }
+        assert!(c.speed < -1. && c.gear == 0, "{model:?}");
+        assert_eq!((c.throttle, c.brake), (0.6, 0.));
+        assert_eq!(tick(0.).throttle, 0.);
+        assert_eq!(tick(1.).brake, 1.);
+        for _ in 0..120 {
+            c = tick(1.);
+        }
+        assert!(c.speed > 1. && c.gear > 0, "{model:?}");
+    }
 }
 
 #[test]

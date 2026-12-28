@@ -12,7 +12,7 @@ const pause = () => new Promise((resolve) => setTimeout(resolve));
 // the reference driver runs alone for telemetry, or from the saved grid for a ghost.
 export function drive(module, road, key, model, event) {
   const track = circuit(key);
-  const game = soloGame(module, { aids: "standard", gears: false, lever: 0, rivals: event?.rivals });
+  const game = soloGame(module, { aids: "standard", rivals: event?.rivals });
   const capture = recorder();
   const cars = event?.drivers ?? 4;
   const grid = { cars, place: event?.start ?? cars };

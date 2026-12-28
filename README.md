@@ -90,7 +90,7 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Open Controls | K or the gamepad icon in the garage or pause menu |
 | Controller | Left stick to steer, right stick to look, analogue triggers for the pedals |
 | Touch | In Analog, slide your left thumb sideways to steer. Slide your right thumb up for gas or down to brake |
-| Select reverse or drive | Stop, press V or tap the direction button, then use the accelerator |
+| Reverse | Hold the brake through a stop to back up. Hold gas to stop and drive forward again |
 | Start or resume | Enter |
 | Pause, change settings or recover the car | Escape |
 | Rewind the race | R |
@@ -99,11 +99,10 @@ Each panel pivots around its own trailing edge. A steep red panel calls for heav
 | Rear view | Hold Q |
 | Full line, corners, off | G |
 | Show or hide your ghost | H, or the Ghost button in the garage or pause menu |
-| Gear up, gear down | E, F with **Gears** set to Manual. Touch screens show two paddles |
 | Show or hide live tyres | T |
 | Open telemetry on the finish screen | T, or the Telemetry button |
 
-**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. **Gears** selects an automatic or a manual gearbox. Your choices stay in this browser, also the one for the rivals. Online races use Standard and Automatic for every driver. See [how the car works](docs/handling.md#the-current-car).
+**Aids** in the garage has three levels. Standard gives full ABS, traction and stability control, and it is the best choice for a keyboard. Sport lets the wheels slip more before it helps. Off lets them lock and spin. All cars shift automatically. The browser remembers your aids and rival settings. Online races use Standard aids for every driver. See [how the car works](docs/handling.md#the-current-car).
 
 **Rewind** helps after a mistake. When you crash, spin or run off the track, a short note shows the key. Press R, tap the note, or press Circle or B on a controller. The whole race goes back to the last calm place on the road, with the clock, your tyres and your rivals. Press again to go back further, up to about 20 seconds. The note leaves when you drive on normally. Set **Rewind** to Off in the pause menu to hide the note. R then restarts the race. An online race has no rewind.
 
@@ -120,9 +119,8 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 | Steer / look around | Left / right stick | Left / right stick |
 | Gas / brake | R2 / L2 | RT / LT |
 | Rear view / switch camera | Hold L1 / tap R1 | Hold LB / tap RB |
-| Change guide / reverse at a stop | Square / Triangle | X / Y |
-| Gear up / gear down with manual gears | R1 / L1 | RB / LB |
-| Camera / rear view with manual gears | D-pad up / hold D-pad down | D-pad up / hold D-pad down |
+| Reverse | Hold L2 | Hold LT |
+| Change guide | Square | X |
 | Rewind the race | Circle | B |
 | Pause or resume | Options | Menu |
 | Navigate / select / back in a menu | D-pad / Cross / Circle | D-pad / A / B |
@@ -131,7 +129,7 @@ Pair your controller in your device's Bluetooth settings or connect it by USB. W
 
 **Race on your phone.** Turn the phone sideways for **Analog**. Place one thumb anywhere on each side of the road. Slide your left thumb sideways to steer. Slide your right thumb up for gas or down to brake. The farther you slide, the stronger the input. Return to where you started or lift that thumb to straighten the wheel or coast. You can lift and reposition one thumb while the other keeps driving.
 
-In landscape Analog mode, the corner hints fade on your first touch or just after the start. The blue gauge below your speed shows steering. The gauge beside your gear rises in green for gas and drops in red for braking. When stopped, tap **Reverse** near the camera button to back up.
+In landscape Analog mode, the corner hints fade on your first touch or just after the start. The blue gauge below your speed shows steering. The gauge beside your gear rises in green for gas and drops in red for braking. Keep your thumb down after stopping to reverse. Slide up to drive forward again.
 
 **Controls > Touch** lets you choose Analog, Buttons, Wheel or Tilt. The game remembers your choice of Analog, Buttons or Wheel across rotations and visits. With Buttons, Wheel or Tilt, slide between the pedals and drag on the right side of the road to look around. For Tilt, hold your phone steady as you grant motion access. Tap the wheel to recenter or drag it to switch to Wheel.
 

@@ -47,31 +47,19 @@ pub extern "C" fn solo_step(
     ticks: u32,
     steer: f32,
     pedal: f32,
-    reverse: bool,
     automatic: bool,
     paused: bool,
     recovery: bool,
     rewind: bool,
     aids: u32,
-    manual: bool,
-    lever: i32,
 ) -> usize {
     SOLO.with_borrow_mut(|s| {
         let options = &mut s.options;
-        options.reverse = reverse;
         options.automatic = automatic;
         options.paused = paused;
         options.recovery = recovery;
         options.rewind = rewind;
-        let input = Controls {
-            steer: field::steering(steer),
-            pedal,
-            reverse: reverse && !automatic,
-            aids: Aids::level(aids),
-            manual,
-            ..Controls::default()
-        };
-        s.race.lever(lever);
+        let input = Controls::player(field::steering(steer), pedal, Aids::level(aids));
         for _ in 0..ticks {
             s.race.advance(options, input);
         }

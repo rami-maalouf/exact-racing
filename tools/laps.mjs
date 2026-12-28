@@ -25,12 +25,11 @@ try {
 
   // choices survive a reload and reach the running simulation.
   await page.click('#garage [data-action="aids"]');
-  await page.click('#garage [data-action="gears"]');
   await page.reload();
   await page.waitForSelector("#garage", { timeout: 35000 });
   await started(page);
   assert.equal(await page.textContent('#garage [data-action="aids"] b'), "Sport");
-  assert.equal(await page.textContent('#garage [data-action="gears"] b'), "Manual");
+  assert.equal(await page.locator('[data-action="gears"]').count(), 0);
   await page.click('#garage [data-action="trial"]');
   await page.click('#garage [data-action="launch"]');
   const read = () => page.evaluate(async () => (await import("./deck/racing.js")).telemetry());
@@ -38,15 +37,10 @@ try {
   await page.keyboard.press("t");
   assert.ok(await page.isVisible("#live"));
   await page.keyboard.down("w");
-  await page.waitForTimeout(2500);
+  await page.waitForFunction(() => Number(document.querySelector("#gear").textContent) >= 2);
   const first = await read();
-  assert.deepEqual([first.aids, first.manual, first.cars[0].gear], ["sport", true, 1]);
-  await page.keyboard.press("e");
-  await page.waitForTimeout(400);
-  assert.equal((await read()).cars[0].gear, 2);
+  assert.deepEqual([first.aids, first.manual], ["sport", false]);
   await shot("live");
-  await page.keyboard.press("f");
-  await page.waitForTimeout(400);
   await page.keyboard.up("w");
   await page.keyboard.press("Escape");
   await page.waitForSelector("#pause");

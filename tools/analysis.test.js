@@ -76,18 +76,12 @@ function cruise(setup, share, seconds) {
 test("the setup reaches the simulation and is remembered", () => {
   const disk = store();
   const setup = driverSetup(disk);
-  expect([setup.aids, setup.gears]).toEqual(["standard", false]);
+  expect(setup.aids).toBe("standard");
   setup.cycleAids();
-  setup.toggleGears();
-  expect(driverSetup(disk)).toMatchObject({ aids: "sport", manual: true });
-  setup.shift(1);
-  expect(setup.packet([0.5, -1])).toBe("web:0.5000,-1.0000,1,1,1");
-  // a phone has no shift buttons, so its driver keeps an automatic gearbox.
-  setup.remote = true;
-  setup.shift(1);
-  expect(setup.packet([0, 1])).toBe("web:0.0000,1.0000,1,0,1");
-  expect(driverSetup(store("{broken"))).toMatchObject({ aids: "standard", manual: false });
-  expect(driverSetup(store('{"aids":"none","manual":"yes"}'))).toMatchObject({ aids: "standard", manual: false });
+  expect(driverSetup(disk).aids).toBe("sport");
+  expect(setup.packet([0.5, -1])).toBe("web:0.5000,-1.0000,1");
+  expect(driverSetup(store("{broken")).aids).toBe("standard");
+  expect(driverSetup(store('{"aids":"none"}')).aids).toBe("standard");
 });
 
 test("the screen and the simulation agree on where each tyre works best", () => {
@@ -99,30 +93,20 @@ test("the screen and the simulation agree on where each tyre works best", () => 
   }
 });
 
-test("a manual gearbox changes only when asked", () => {
-  const setup = { aids: "off", gears: true, lever: 0 };
+test("old manual settings still launch with automatic shifts", () => {
+  const setup = driverSetup(store('{"aids":"off","manual":true}'));
   const game = soloGame(module, setup);
   game.launch(road("spa"), { model: "gt3", trial: true });
-  const drive = (seconds, pedal) => {
-    for (let i = 0; i < seconds * 60; i++) game.advance(1 / 60 + 1e-9, [0, pedal]);
-    return readFrame(game.frame);
-  };
-  let state = drive(7, 0.35);
-  expect(state.cars[0].gear).toBe(1);
-  expect([state.aids, state.manual]).toEqual(["off", true]);
-  for (const gear of [2, 3]) {
-    setup.lever++;
-    state = drive(0.5, 0.35);
-    expect(state.cars[0].gear).toBe(gear);
-  }
-  setup.lever--;
-  expect(drive(0.5, 0.2).cars[0].gear).toBe(2);
+  game.advance(7, [0, 1]);
+  const state = readFrame(game.frame);
+  expect([state.aids, state.manual]).toEqual(["off", false]);
+  expect(state.cars[0].gear).toBeGreaterThan(1);
 });
 
 test("a run keeps its tyre channels through storage and names its setup", () => {
   const { run } = drive(module, road("aurelia"), "aurelia", "formula").run(60000);
   expect(run).toMatchObject({ physics, detail: 1, manual: false, recorded: true });
-  const { state, capture } = cruise({ aids: "sport", gears: false, lever: 0 }, 0.6, 4);
+  const { state, capture } = cruise({ aids: "sport" }, 0.6, 4);
   const track = circuits[0];
   const time = state.time + 0.1;
   const end = { ...state, time, phase: "finished", sectors: Array(6).fill(time / 6) };
@@ -137,7 +121,7 @@ test("a run keeps its tyre channels through storage and names its setup", () => 
 });
 
 test("an hour on track drops the tyre channels before it drops the replay", () => {
-  const { state } = cruise({ aids: "standard", gears: false, lever: 0 }, 0.6, 1);
+  const { state } = cruise({ aids: "standard" }, 0.6, 1);
   const capture = recorder();
   const samples = 40000;
   let last;

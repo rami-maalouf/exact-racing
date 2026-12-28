@@ -75,9 +75,11 @@ async function gamepad(name, id) {
     await page.waitForSelector("#hud");
     await page.waitForSelector("#target");
     await tap(3);
-    await wait(page, () => driver().gear === 0);
-    await tap(3);
-    await wait(page, () => driver().gear === 1);
+    assert.equal(await page.evaluate(() => driver().gear), 1);
+    await drive(0, -0.7);
+    await wait(page, () => driver().gear === 0 && driver().speed < -2);
+    await drive(0, 1);
+    await wait(page, () => driver().gear === 1 && driver().speed > 4);
     await drive(-0.64, 0.6);
     await wait(page, () => driver().steer < -0.3 && driver().throttle > 0.48 && driver().throttle < 0.56);
     await drive(0.7, -0.7);

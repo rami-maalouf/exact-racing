@@ -1,22 +1,18 @@
 import { wheelLink, wheelEndpoint } from "./wheel-link.js";
 
-const normal = [
+const guide = [
   ["Left stick", "Left stick", "Steer"],
-  ["RT / LT", "R2 / L2", "Gas / brake"],
+  ["RT", "R2", "Gas"],
+  ["LT", "L2", "Brake, hold to reverse"],
   ["Right stick", "Right stick", "Look around"],
   ["LB", "L1", "Hold to look back"],
   ["RB", "R1", "Change camera"],
-  ["Y", "Triangle", "Reverse when stopped"],
   ["X", "Square", "Racing line"],
   ["B", "Circle", "Rewind the race"],
   ["Menu", "Options", "Pause / resume"],
   ["D-pad", "D-pad", "Move in menus"],
   ["A / B", "Cross / Circle", "Select / back"],
 ];
-
-const manual = normal.map((row) =>
-  row[2] === "Hold to look back" ? ["RB / LB", "R1 / L1", "Gear up / down"]
-    : row[2] === "Change camera" ? ["D-pad", "D-pad", "Up: camera, down: look back"] : row);
 
 function key(layout, xbox, playstation) {
   return layout === "Xbox" || xbox === playstation ? xbox : layout === "PlayStation" ? playstation : xbox + " · " + playstation;
@@ -55,13 +51,13 @@ export function controllerPanel(root, icon, touch, notify, onPhone) {
       <p id="motion-note" role="status"></p>
       <div class="pad-guide" id="analog-guide">
         <div><b>Left thumb</b>Slide left or right to steer.</div>
-        <div><b>Right thumb</b>Slide up for gas, down to brake.</div>
+        <div><b>Right thumb</b>Slide up for gas, down to brake. Hold down to reverse.</div>
         <div><b>Coast or straighten</b>Return to your starting point or lift.</div>
       </div>
       <div class="pad-guide" id="touch-guide">
         <div><b>Drag on the left</b>Steer</div>
         <div><b>Drag on the right</b>Look around</div>
-        <div><b>Slide between pedals</b>Gas / brake</div>
+        <div><b>Slide between pedals</b>Hold Brake to reverse.</div>
       </div>
       <small id="touch-tip"></small>
     </div>
@@ -81,7 +77,7 @@ export function controllerPanel(root, icon, touch, notify, onPhone) {
   const keyboard = root.querySelector("#garage .keys");
   const shortcutsAtRest = keyboard.innerHTML;
   const meters = [...dialog.querySelectorAll("#pad-meters i")];
-  let name, issue, haptics, shifting, pairing = false, connected = false, request;
+  let name, issue, haptics, pairing = false, connected = false, request;
   let rumble = true;
   try {
     rumble = localStorage.getItem("exact-racing:rumble") !== "off";
@@ -100,19 +96,18 @@ export function controllerPanel(root, icon, touch, notify, onPhone) {
     keyboard.innerHTML = device ? shortcuts.map(([k, action]) => `<span><kbd>${k}</kbd> ${action}</span>`).join("") : shortcutsAtRest;
   }
 
-  function padInfo(pad, gears) {
-    if (gears !== shifting || pad.name !== name || pad.issue !== issue || !!pad.haptics !== haptics) {
+  function padInfo(pad) {
+    if (pad.name !== name || pad.issue !== issue || !!pad.haptics !== haptics) {
       if (name && !pad.name) notify(name + " disconnected");
       else if (pad.name && !dialog.open) notify(pad.name + " connected");
       name = pad.name;
       issue = pad.issue;
-      shifting = gears;
       haptics = !!pad.haptics;
       badge();
       $("#pad-name").textContent = name ? name + " connected" : "PlayStation or Xbox";
       $("#pad-help").textContent = issue || (name ? "Move the sticks and squeeze the triggers to test your controls."
         : "Connect with USB or Bluetooth in device settings, then press a button with the game in front.");
-      $(".pad-guide").innerHTML = (gears ? manual : normal).map(([a, b, hint]) => `<div><b>${key(name, a, b)}</b>${hint}</div>`).join("");
+      $(".pad-guide").innerHTML = guide.map(([a, b, hint]) => `<div><b>${key(name, a, b)}</b>${hint}</div>`).join("");
       $("#rumble").hidden = !haptics;
       $("#pad-meters").hidden = !name;
     }

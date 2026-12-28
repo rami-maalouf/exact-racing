@@ -8,8 +8,6 @@ const FLAT: Controls = Controls {
     reverse: false,
     servo: false,
     aids: crate::Aids::Standard,
-    manual: false,
-    shift: 0,
 };
 
 fn options(circuit: &str, formula: bool, trial: bool) -> Options {

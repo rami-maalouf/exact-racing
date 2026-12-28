@@ -51,7 +51,7 @@ async function apart(page, width, height) {
   const note = await page.locator("#rescue").boundingBox();
   assert.ok(note, "the note left too early");
   assert.ok(note.x >= 0 && note.x + note.width <= width, "the note leaves the screen of " + width);
-  const others = ["#minimap", "#dash", "#target", ".touch", ".buttons", "#position", "#order", "#near", "#gap", "#clock", "#split", "#direction"];
+  const others = ["#minimap", "#dash", "#target", ".touch", ".buttons", "#position", "#order", "#near", "#gap", "#clock", "#split"];
   for (const other of others) {
     const box = await page.locator("#hud " + other).boundingBox();
     const free = !box || !box.width || !box.height || note.x + note.width <= box.x || box.x + box.width <= note.x || note.y + note.height <= box.y || box.y + box.height <= note.y;

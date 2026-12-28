@@ -257,12 +257,13 @@ try {
   await phone.waitForSelector("#drive");
   await layout("road");
   await game.waitForSelector("#target");
-  await phone.tap('[data-command="reverse"]:enabled');
-  await wait(() => car().gear === 0);
+  assert.equal(await phone.locator('[data-command="reverse"]').count(), 0);
+  await hold("brake");
+  await wait(() => car().gear === 0 && car().speed < -1);
   await phone.waitForFunction(() => document.querySelector("#gear").textContent === "R");
-  await command("reverse");
-  await wait(() => car().gear === 1);
+  await phone.mouse.up();
   await hold("gas");
+  await wait(() => car().gear === 1);
   await wait(() => car().speed > 8);
   await phone.waitForFunction(() => Number(document.querySelector("#speed").textContent) > 20);
   await shot(phone, "accelerating");

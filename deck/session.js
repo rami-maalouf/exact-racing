@@ -53,7 +53,7 @@ export function session(wasm, room, send) {
   const capture = recorder();
   const pending = [];
   let frame, official, anchor, lastInput, lastSent = -Infinity;
-  let seq = 0, reverse = false, rtt = 0, lastTick = -Infinity;
+  let seq = 0, rtt = 0, lastTick = -Infinity;
 
   function receive(data, now) {
     if (frame && data[0] < frame[0]) return;
@@ -65,7 +65,6 @@ export function session(wasm, room, send) {
       official.retired = true;
     } else capture.sample(official);
     const seen = acknowledged(frame, slot);
-    if (!seq) reverse = official.cars[0].gear === 0;
     seq = Math.max(seq, seen);
     while (pending.length && pending[0].seq <= seen) pending.shift();
     // packet bursts should not speed up the cars or move them backwards.
@@ -78,11 +77,14 @@ export function session(wasm, room, send) {
     rtt = rtt ? rtt * 0.8 + ms * 0.2 : ms;
   }
 
-  function render(now, steer, pedal) {
+  function render(now, steer, pedal, paused = false) {
     if (!frame || official.phase === "finished") return official;
     const target = Math.min(frame[0] + 15, Math.round((now - anchor + Math.min(120, rtt / 2)) / tickMs));
     const tick = lastTick = Math.max(lastTick, target, frame[0]);
     const age = now - lastSent;
+    // only the driver's brake can engage reverse. the room also sends
+    // brake-only input when a driver loses their connection.
+    const reverse = pedal < 0 && !paused;
     const changed = !lastInput || lastInput[0] !== steer || lastInput[1] !== pedal || lastInput[2] !== reverse;
     if ((changed && age > 15) || age >= 150) {
       const input = [steer, pedal, reverse];
@@ -107,5 +109,5 @@ export function session(wasm, room, send) {
     view.place = official.place;
     return view;
   }
-  return { capture, receive, latency, render, reverse() { reverse = !reverse; } };
+  return { capture, receive, latency, render };
 }

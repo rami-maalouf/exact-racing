@@ -2,9 +2,7 @@ import { hands } from "./hands.js";
 
 // standard browser positions match the controls in open city streets.
 const menuKeys = { 0: "select", 1: "back", 8: "controls", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" };
-const driveKeys = { 0: "auto", 1: "rewind", 2: "line", 3: "reverse", 5: "camera", 8: "controls", 9: "pause" };
-// with manual gears the shoulder buttons shift, as they do on a race wheel.
-const shiftKeys = { ...driveKeys, 4: "shift-down", 5: "shift-up", 12: "camera" };
+const driveKeys = { 0: "auto", 1: "rewind", 2: "line", 5: "camera", 8: "controls", 9: "pause" };
 const clamp = value => Math.min(1, Math.max(-1, Number.isFinite(value) ? value : 0));
 const pressed = (pad, i) => !!pad.buttons[i]?.pressed;
 const pressure = (pad, i) => Math.max(0, clamp(pad.buttons[i]?.value || +pressed(pad, i)));
@@ -24,7 +22,7 @@ export function layout(id = "") {
   return "Gamepad";
 }
 
-export function axes(pad, gears = false) {
+export function axes(pad) {
   const [x] = stick(pad, 0);
   const [lookX, lookY] = stick(pad, 2);
   const gas = pressure(pad, 7);
@@ -32,7 +30,7 @@ export function axes(pad, gears = false) {
   // use the same dead zone as the exact host in solo and online races.
   const travel = brake > 0.15 ? -brake : gas;
   const y = Math.sign(travel) * Math.max(0, (Math.abs(travel) - 0.15) / 0.85) || 0;
-  return { x, y, gas, brake, lookX, lookY, rear: pressed(pad, gears ? 13 : 4) };
+  return { x, y, gas, brake, lookX, lookY, rear: pressed(pad, 4) };
 }
 
 // each picture renews the effect before the last one ends. milliseconds.
@@ -50,7 +48,7 @@ function rumble(pad, { heavy, light, brake, gas }) {
 
 export function gamepad(read = () => navigator.getGamepads?.()) {
   let current, previous = [], direction, lastPulse = 0, last = 0, feel = hands(), steerBlocked, pedalBlocked;
-  function sample(mode, gears = false) {
+  function sample(mode) {
     let devices;
     try {
       devices = read();
@@ -70,8 +68,8 @@ export function gamepad(read = () => navigator.getGamepads?.()) {
     }
     const fresh = !active || pad !== active;
     current = pad;
-    const input = axes(pad, gears);
-    const keys = mode !== "drive" ? menuKeys : gears ? shiftKeys : driveKeys;
+    const input = axes(pad);
+    const keys = mode !== "drive" ? menuKeys : driveKeys;
     let action;
     // a press used to wake the controller must never confirm a menu item.
     for (let i = 0; i <= 15; i++) {

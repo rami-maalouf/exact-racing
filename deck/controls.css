@@ -356,22 +356,6 @@
     @media (min-width: 700px) {
       #target { right: calc(100% + 8px); bottom: 0; transform: none; }
     }
-    #direction {
-      inset: max(4vh, 18px, env(safe-area-inset-top)) calc(3vw + 106px) auto auto;
-      transform: none;
-      padding: 0 10px;
-      border-radius: 12px;
-      min-height: 44px;
-    }
-    &:has(.voice-control:not([hidden])) #direction { right: calc(3vw + 164px); }
-    @media (max-width: 620px) {
-      &:has(.voice-control:not([hidden])) #direction {
-        top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 50px);
-        right: calc(3vw + 54px);
-      }
-    }
-    .paddles { bottom: calc(var(--base) + var(--dash-height) + 6px); right: 50%; transform: translateX(50%); gap: 126px; }
-    .paddles button { width: 46px; height: 44px; }
     .axis { display: contents; }
     .axis i {
       position: absolute;
@@ -404,10 +388,8 @@
     @media (max-width: 700px) {
       #position { font-size: 11px; padding-right: 6px; }
       #place { font-size: 13px; margin-right: 6px; padding: 7px 6px; }
-      #direction { font-size: 12px; padding: 0 7px; }
     }
     @media (max-width: 540px) {
-      #direction { top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 50px); right: 3vw; }
       #live { top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 100px); }
       .steer-axis b, .pedal-axis span { padding: 10px; font-size: 11px; }
     }

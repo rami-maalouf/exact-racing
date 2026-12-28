@@ -56,7 +56,7 @@ function icon(name) {
 const offline = document.documentElement.hasAttribute("data-offline");
 let track = circuit(new URL(location.href).searchParams.get("track") ?? "spa");
 const controls =
-  "<span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>Q</kbd> Look back</span><span><kbd>Esc</kbd> Pause</span>";
+  "<span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Brake / reverse</span><span><kbd>C</kbd> Camera</span><span><kbd>Q</kbd> Look back</span><span><kbd>Esc</kbd> Pause</span>";
 // two buttons around a number. a held button goes on by itself.
 const stepper = (id, less, more) =>
   `<div class="stepper" id="${id}"><button data-action="${less}" data-held>−</button><span><b></b><small></small></span><button data-action="${more}" data-held>+</button></div>`;
@@ -98,7 +98,6 @@ root.innerHTML = `
         </div>
         <div class="secondary tweaks">
           <button data-action="aids">Aids <b></b></button>
-          <button data-action="gears">Gears <b></b></button>
         </div>
       </div>
     </div>
@@ -118,12 +117,10 @@ root.innerHTML = `
     <div id="dash"><small id="target" hidden></small><div class="revs"><i></i></div><div class="numbers"><b id="speed">0</b><small>km/h</small><b id="gear">1</b></div>
     <div class="pedals"><i></i><i></i></div><div class="lamps" aria-hidden="true"><i>ABS</i><i>TC</i><i>ESC</i></div></div>
     <canvas id="live" role="img" aria-label="Live tyre temperature, slip, brakes and cornering force" hidden></canvas>
-    <div class="paddles" hidden><button data-shift="-1" aria-label="Gear down">−</button><button data-shift="1" aria-label="Gear up">+</button></div>
     ${rescue}
-    <button id="direction" data-action="reverse" hidden></button>
     <button id="takeover" data-action="auto" hidden>Take control</button>
     <div class="touch">
-      <button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake">Brake</button><button data-key="gas">Gas</button>
+      <button data-key="left" aria-label="Steer left">‹</button><button data-key="right" aria-label="Steer right">›</button>${wheel}<button data-key="brake" aria-label="Brake, hold to reverse">Brake</button><button data-key="gas">Gas</button>
       <div class="axis steer-axis" aria-hidden="true"><b>Steer</b><i></i></div>
       <div class="axis pedal-axis" aria-hidden="true"><i></i><span><b>Gas</b><b>Brake</b></span></div>
     </div>
@@ -137,12 +134,12 @@ root.innerHTML = `
       <button data-action="audio">Sound <b></b></button>
       <button data-action="blur">Motion blur <b></b></button>
       <button data-action="ghost">Ghost <b></b></button>
-      <button data-action="aids">Aids <b></b></button><button data-action="gears">Gears <b></b></button>
+      <button data-action="aids">Aids <b></b></button>
       <button data-action="live">Live tyres <b></b></button>
       <button data-action="rewinds" title="After a crash, R takes the race back to a good place">Rewind <b></b></button>
       <button data-action="recover">Recover car</button><button data-action="controls">Controls ${icon("controls")}</button></div>
       <div class="ghost-info"></div>
-      <div class="keys">${controls}<span class="rewind-key"><kbd>R</kbd> Rewind</span><span class="restart-key"><kbd></kbd> Restart</span><span><kbd>H</kbd> Ghost</span><span><kbd>T</kbd> Live tyres</span><span class="shift-keys"><kbd>E F</kbd> Gear up, down</span></div>
+      <div class="keys">${controls}<span class="rewind-key"><kbd>R</kbd> Rewind</span><span class="restart-key"><kbd></kbd> Restart</span><span><kbd>H</kbd> Ghost</span><span><kbd>T</kbd> Live tyres</span></div>
       ${action("pause", "Resume")}
       <div class="other"><button data-action="restart">Restart</button><button data-action="menu">Exit to garage</button></div>
     </div>
@@ -533,24 +530,16 @@ function choices() {
       ? "H · Show the selected run"
       : "H · Show your fastest recorded run for this car, circuit and session";
   }
-  const { aids: help, manual, gears } = options.setup;
   const shared = !!state?.online;
-  for (const [id, value] of [
-    ["aids", aids[aidIndex(help)]],
-    ["gears", { label: manual ? "Manual" : "Automatic", hint: "E shifts up and F shifts down. On a gamepad, use the shoulder buttons" }],
-  ]) {
-    for (const node of root.querySelectorAll('[data-action="' + id + '"]')) {
-      node.querySelector("b").textContent = value.label;
-      node.title = value.hint;
-      // every car on a shared grid has the same aids and an automatic gearbox.
-      node.hidden = shared;
-    }
+  const aid = aids[aidIndex(options.setup.aids)];
+  for (const node of root.querySelectorAll('[data-action="aids"]')) {
+    node.querySelector("b").textContent = aid.label;
+    node.title = aid.hint;
+    node.hidden = shared;
   }
   for (const id of ["ghost", "recover", "rewinds"]) $('#pause [data-action="' + id + '"]').hidden = shared;
   $(".rewind-key").hidden = !options.setup.rewind;
   set(".restart-key kbd", options.setup.rewind ? "Shift R" : "R");
-  $(".shift-keys").hidden = shared || !gears;
-  $(".paddles").hidden = shared || !gears;
   $("#live").hidden = !options.setup.live;
   $(".audio").innerHTML = icon(options.sound ? "sound" : "mute");
   $(".audio").setAttribute("aria-pressed", options.sound);
@@ -695,7 +684,6 @@ function act(id) {
       online.pause();
       return;
     }
-    if (id === "reverse" && Math.abs(state.cars[0].speed) < 1.5) online.reverse();
     if (!["camera", "audio", "line", "live", "blur"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
@@ -782,9 +770,6 @@ function act(id) {
     case "aids":
       options.setup.cycleAids();
       break;
-    case "gears":
-      options.setup.toggleGears();
-      break;
     case "live":
       options.setup.toggleLive();
       break;
@@ -794,10 +779,6 @@ function act(id) {
     case "blur":
       options.setup.cycleBlur();
       break;
-    case "shift-up":
-    case "shift-down":
-      options.setup.shift(id === "shift-up" ? 1 : -1);
-      return;
     case "line":
       options.line = { full: "corners", corners: "off", off: "full" }[options.line];
       break;
@@ -809,9 +790,6 @@ function act(id) {
       if (!rewindable()) return;
       send("rewind");
       if (state.paused) send("pause");
-      break;
-    case "reverse":
-      if (!state.auto && Math.abs(state.cars[0].speed) < 1.5) send("reverse");
       break;
     case "auto":
       release();
@@ -884,10 +862,6 @@ for (const button of root.querySelectorAll("[data-held]")) {
       act(button.dataset.action);
   }, { passive: false });
 }
-$(".paddles").addEventListener("pointerdown", (event) => {
-  const step = event.target.closest("[data-shift]")?.dataset.shift;
-  if (step) act(step > 0 ? "shift-up" : "shift-down");
-});
 // use only the empty area of the garage. a swipe that starts over a menu
 // control must never turn the car, even when it finishes over the asphalt.
 const garage = $("#garage");
@@ -1011,7 +985,7 @@ window.addEventListener(
         act("auto");
       if (!online?.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
       if (e.code === "KeyQ") inputs.rear(true);
-      const id = { Escape: "pause", KeyR: !e.shiftKey && rewindable() ? "rewind" : "restart", KeyC: "camera", KeyG: "line", KeyV: "reverse", KeyT: "live", KeyE: "shift-up", KeyF: "shift-down" }[e.code];
+      const id = { Escape: "pause", KeyR: !e.shiftKey && rewindable() ? "rewind" : "restart", KeyC: "camera", KeyG: "line", KeyT: "live" }[e.code];
       if (id) {
         e.preventDefault();
         act(id);
@@ -1117,8 +1091,7 @@ function status(s) {
   }
   set("#speed", Math.round(Math.hypot(c.speed, c.lateral) * 3.6));
   set("#gear", c.gear === 0 ? "R" : c.gear);
-  hide("#direction", s.auto || s.phase !== "racing" || Math.abs(c.speed) >= 1.5);
-  set("#direction", c.gear === 0 ? "Drive" : "Reverse");
+
   keep(".revs i").style.clipPath = "inset(0 " + (100 - (100 * c.rpm) / vehicle(vehicleId(s)).rpm) + "% 0 0)";
   if (options.setup.live) live(c, vehicleId(s), performance.now());
   keep(".pedals i").style.transform = "scaleX(" + c.brake + ")";

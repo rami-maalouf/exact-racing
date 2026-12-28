@@ -62,8 +62,9 @@ async function drive(car) {
         const [driver, , , rival] = state.cars;
         // a rival holds its line while a faster car passes in a clear lane. so the gt waits until it is beside the other
         // car and turns into its side. who turns in earlier drives past behind it.
+        // at 4.3 m the formula car can hit through the rival's centre and barely turn it.
         const alongside = state.formula
-          ? rival.s - driver.s < 4.3 && rival.offset < driver.offset - 2.5
+          ? rival.s - driver.s < 4.1 && rival.offset < driver.offset - 2.5
           : rival.s - driver.s < 3 && rival.offset < driver.offset - 1.2;
         if (state.phase !== "racing" || !alongside) return false;
         // the race stands until the key is down.
@@ -118,6 +119,7 @@ async function drive(car) {
     await page.keyboard.up("a");
     await go();
     await shot("contact");
+    const turn = await turned;
     assert.ok(steer > 0.8 && hit.cars[0].steer < 0);
     const rival = hit.cars.findIndex((c, i) => i > 0 && c.hits && c.impact > 0);
     assert.equal(rival, 3);
@@ -133,7 +135,7 @@ async function drive(car) {
     assert.ok(endOn || Math.abs(other.yaw - before.cars[rival].yaw) > 0.1);
     const after = await wait(hit.time + 0.65);
     assert.equal(after.cars[0].steer, 0);
-    assert.ok((await turned) > 0.03);
+    assert.ok(turn > 0.03);
     assert.ok(Math.abs(after.cars[0].offset - driver.offset) > 0.3);
     await shot("deflected");
     console.log(
@@ -173,16 +175,20 @@ async function drive(car) {
     );
     await page.keyboard.up("w");
     await page.keyboard.down("s");
-    await wait(5);
-    await page.keyboard.up("s");
-    await page.waitForSelector("#direction");
+    const until = async condition => page.waitForFunction(condition, null, { timeout: 9000 });
+    await page.evaluate(async () => {
+      const { telemetry } = await import("/deck/racing.js");
+      window.driver = () => telemetry().cars[0];
+    });
+    await until(() => driver().speed > 0 && driver().brake === 1);
+    await until(() => driver().speed === 0 && driver().gear === 1);
     const stopped = (await read()).cars[0];
-    assert.ok(Math.abs(stopped.speed) < 0.2);
-    await page.keyboard.press("v");
-    await page.waitForFunction(() => document.querySelector("#gear").textContent === "R");
+    await until(() => driver().gear === 0 && driver().speed < -3);
+    assert.ok((await read()).cars[0].s < stopped.s);
+    await shot("reverse");
+    await page.keyboard.up("s");
     await page.keyboard.down("w");
-    const backwards = (await wait(6)).cars[0];
-    assert.ok(backwards.speed < 0 && backwards.s < stopped.s);
+    await until(() => driver().gear === 1 && driver().speed > 3);
     await page.keyboard.up("w");
     if (car === "formula") {
       const attempts = [];

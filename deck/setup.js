@@ -20,19 +20,10 @@ export function driverSetup(storage = globalThis.localStorage) {
     start: 0,
     rivals: usualLevel,
     aids: "standard",
-    manual: false,
     live: false,
     // after a crash the driver may take the race back, with a note and one key.
     rewind: true,
     blur: calm() ? "off" : "low",
-    // gear changes since the page opened, up minus down. the simulation acts
-    // on the difference, so a dropped frame can never lose a shift.
-    lever: 0,
-    // a paired phone has no shift buttons, so its gearbox stays automatic.
-    remote: false,
-    get gears() {
-      return setup.manual && !setup.remote;
-    },
     addLaps(step) {
       setup.laps = Math.max(1, Math.min(maxLaps, setup.laps + step));
       save();
@@ -55,10 +46,6 @@ export function driverSetup(storage = globalThis.localStorage) {
       setup.aids = aids[(aidIndex(setup.aids) + 1) % aids.length].id;
       save();
     },
-    toggleGears() {
-      setup.manual = !setup.manual;
-      save();
-    },
     toggleLive() {
       setup.live = !setup.live;
       save();
@@ -72,18 +59,15 @@ export function driverSetup(storage = globalThis.localStorage) {
       setup.blur = names[(names.indexOf(setup.blur) + 1) % names.length];
       save();
     },
-    shift(step) {
-      if (setup.gears) setup.lever += step;
-    },
     // the hidden field that carries analogue input into the simulation.
     packet([x, y]) {
-      return ["web:" + x.toFixed(4), y.toFixed(4), aidIndex(setup.aids), +setup.gears, setup.lever].join(",");
+      return ["web:" + x.toFixed(4), y.toFixed(4), aidIndex(setup.aids)].join(",");
     },
   };
   function save() {
-    const { laps, drivers, start, rivals, aids, manual, live, rewind, blur } = setup;
+    const { laps, drivers, start, rivals, aids, live, rewind, blur } = setup;
     try {
-      storage.setItem(store, JSON.stringify({ laps, drivers, start, rivals, aids, manual, live, rewind, blur }));
+      storage.setItem(store, JSON.stringify({ laps, drivers, start, rivals, aids, live, rewind, blur }));
     } catch {}
   }
   try {
@@ -93,7 +77,6 @@ export function driverSetup(storage = globalThis.localStorage) {
     if (Number.isInteger(saved?.start) && saved.start > 0 && saved.start < setup.drivers) setup.start = saved.start;
     if (levels.some(({ id }) => id === saved?.rivals)) setup.rivals = saved.rivals;
     if (aids.some(({ id }) => id === saved?.aids)) setup.aids = saved.aids;
-    setup.manual = saved?.manual === true;
     setup.live = saved?.live === true;
     setup.rewind = saved?.rewind !== false;
     if (saved?.blur in exposures) setup.blur = saved.blur;

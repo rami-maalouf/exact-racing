@@ -63,8 +63,6 @@ pub struct Options {
     #[live]
     pub automatic: bool,
     #[live]
-    pub reverse: bool,
-    #[live]
     pub recovery: bool,
     #[live]
     pub rewind: bool,
@@ -83,9 +81,7 @@ fn lineup(grid: &str) -> (usize, usize) {
     (cars, next().unwrap_or(cars).clamp(1, cars))
 }
 
-// the last value counts the driver's gear changes, up minus down. a count
-// survives any number of skipped or repeated frames between ticks.
-fn manual(input: &Input, frame: &str, reverse: bool) -> (Controls, i32) {
+fn driver_input(input: &Input, frame: &str) -> Controls {
     let read = |s: &str| {
         s.parse::<f32>()
             .ok()
@@ -100,8 +96,6 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> (Controls, i32) {
     let mut next = || fields.next().unwrap_or("");
     let (x, y) = (next(), next());
     let aids = Aids::level(next().parse().unwrap_or(0));
-    let own_gears = next() == "1";
-    let lever = next().parse().unwrap_or(0);
     let stronger = |a: f32, b: f32| if a.abs() > b.abs() { a } else { b };
     let (wheel, mut pedal) = if browser.is_some() {
         (read(x), read(y))
@@ -120,15 +114,7 @@ fn manual(input: &Input, frame: &str, reverse: bool) -> (Controls, i32) {
     } else if pedal >= 0. && input.held("gas") {
         pedal = 1.
     }
-    let controls = Controls {
-        steer,
-        pedal,
-        reverse,
-        aids,
-        manual: own_gears,
-        ..Controls::default()
-    };
-    (controls, lever)
+    Controls::player(steer, pedal, aids)
 }
 
 #[derive(Resource, Default)]
@@ -149,9 +135,6 @@ pub struct Race {
     rewind: bool,
     tape: rewind::Tape,
     aids: Aids,
-    manual: bool,
-    lever: Option<i32>,
-    shifts: i32,
 }
 
 impl Race {
@@ -203,19 +186,7 @@ impl Race {
         }
     }
 
-    // queue what the driver asked for since the last tick. the first reading
-    // of a race only sets the reference.
-    fn lever(&mut self, count: i32) {
-        let change = count.wrapping_sub(self.lever.unwrap_or(count));
-        self.lever = Some(count);
-        self.shifts = if self.ticks < COUNTDOWN {
-            0
-        } else {
-            self.shifts.saturating_add(change).clamp(-3, 3)
-        };
-    }
-
-    pub fn advance(&mut self, o: &Options, mut manual: Controls) {
+    pub fn advance(&mut self, o: &Options, input: Controls) {
         if o.paused || !o.playing || self.cars[0].finish > 0. {
             return;
         }
@@ -227,7 +198,7 @@ impl Race {
             return;
         }
         self.ticks += 1;
-        (self.aids, self.manual) = (manual.aids, manual.manual);
+        self.aids = input.aids;
         if self.ticks <= COUNTDOWN {
             self.recovery = o.recovery;
             if self.ticks == COUNTDOWN {
@@ -242,10 +213,7 @@ impl Race {
             self.recovery = o.recovery;
         }
         self.assisted |= o.automatic;
-        if manual.manual && self.cars[0].shifting == 0. {
-            manual.shift = self.shifts.signum() as i8;
-            self.shifts -= self.shifts.signum();
-        }
+        let player = self.cars[0].player_controls(input);
         let elapsed = self.elapsed();
         let rivals = self.cars.len() - 1;
         let control = |(i, c): (usize, &Car)| {
@@ -255,7 +223,7 @@ impl Race {
             } else if o.automatic {
                 c.controller(course.plan(model), spec, 1., &self.cars, i)
             } else {
-                manual
+                player
             }
         };
         let controls: Vec<_> = self.cars.iter().enumerate().map(control).collect();
@@ -315,8 +283,8 @@ impl Race {
             .div_ceil(ExactRacing::HZ);
         let lap = (1 + self.sectors.len() as u32 / SECTORS).min(self.laps);
         let mut json = String::with_capacity(2000 + 900 * self.cars.len());
-        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":{},"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"rewinding":{},"trouble":"{}","trial":{},"rivals":"{}","formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"laps":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
-            self.aids.id(),self.manual,self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,self.tape.rolling(),self.tape.trouble(),o.trial,self.level.id(),o.formula,model.id(),countdown,elapsed,lap,self.laps,position,self.last,self.best,self.sectors).unwrap();
+        write!(json,r#"{{"physics":{PHYSICS},"aids":"{}","manual":false,"phase":"{}","circuit":"{}","paused":{},"auto":{},"assisted":{},"rewinding":{},"trouble":"{}","trial":{},"rivals":"{}","formula":{},"model":"{}","countdown":{},"time":{:.4},"lap":{},"laps":{},"place":{},"last":{:.4},"best":{:.4},"sectors":{:?},"cars":["#,
+            self.aids.id(),self.phase(o),player.circuit().key,o.paused,o.automatic,self.assisted,self.tape.rolling(),self.tape.trouble(),o.trial,self.level.id(),o.formula,model.id(),countdown,elapsed,lap,self.laps,position,self.last,self.best,self.sectors).unwrap();
         for (i, c) in self.cars.iter().enumerate() {
             if i > 0 {
                 json.push(',');
@@ -391,9 +359,7 @@ impl Game for ExactRacing {
             if race.cars[0].finish > 0. {
                 return;
             }
-            let (controls, lever) = manual(input, &o.analog, o.reverse && !o.automatic);
-            race.lever(lever);
-            race.advance(o, controls);
+            race.advance(o, driver_input(input, &o.analog));
             (race.publish(o), race.phase(o))
         };
         w.publish("frame", frame);

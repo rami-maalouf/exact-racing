@@ -15,7 +15,7 @@ await surveyed(track.key);
 
 // a whole race in which the same driver as in the demonstration sits in the car of the player.
 function race(rivals, options = {}) {
-  const game = soloGame(wasm, { aids: "standard", gears: false, lever: 0, rivals });
+  const game = soloGame(wasm, { aids: "standard", rivals });
   game.launch(road(track.key), { model: "gt3", trial: false, grid: { cars: 4, place: 4 }, ...options }, true);
   const capture = recorder();
   let state;

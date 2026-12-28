@@ -112,9 +112,9 @@ try {
   assert(!await b.isVisible('#pause [data-action="restart"]'));
   await b.waitForTimeout(650);
   assert((await read(a)).time > back.time + 0.4);
-  await a.keyboard.up("s");
-  await a.keyboard.press("v");
   await a.waitForFunction(() => document.querySelector("#gear").textContent === "R");
+  assert((await read(a)).cars[0].speed < 0);
+  await a.keyboard.up("s");
   await action(b, "menu");
   await b.waitForSelector("#garage");
   await a.waitForFunction(() => document.querySelector("#order").textContent.includes("DNF"));

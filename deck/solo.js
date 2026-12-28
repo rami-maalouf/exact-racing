@@ -8,24 +8,24 @@ import { driverInput } from "./session.js";
 
 // webgl draws the track on every browser. if the host cannot launch its
 // webgpu world, drive that same rust game directly at its fixed tick rate.
-export function soloGame(module, setup = { aids: "standard", gears: false, lever: 0 }) {
+export function soloGame(module, setup = { aids: "standard" }) {
   const sim = new WebAssembly.Instance(module).exports;
   const decode = new TextDecoder();
   const input = driverInput();
   let grid = { cars: most, place: most };
   let venue, modelIndex, laps, trial, playing, automatic;
-  let paused, reverse, recovery, rewind, elapsed, frame;
+  let paused, recovery, rewind, elapsed, frame;
 
   function publish(ticks = 0, steer = 0, pedal = 0) {
-    const size = sim.solo_step(ticks, steer, pedal, reverse, automatic, paused, recovery, rewind,
-      aidIndex(setup.aids), setup.gears, setup.lever);
+    const size = sim.solo_step(ticks, steer, pedal, automatic, paused, recovery, rewind,
+      aidIndex(setup.aids));
     frame = decode.decode(new Uint8Array(sim.memory.buffer, sim.solo_frame(), size));
   }
 
   function reset(active) {
     input.release();
     elapsed = 0;
-    paused = reverse = recovery = rewind = false;
+    paused = recovery = rewind = false;
     playing = active;
     sim.solo_grid(venue, modelIndex, grid.cars, grid.place, levelIndex(setup.rivals), trial, playing, laps);
     publish();
@@ -49,15 +49,8 @@ export function soloGame(module, setup = { aids: "standard", gears: false, lever
     }
     if (id === "restart") return reset(true);
     if (id === "pause") paused = !paused;
-    if (id === "reverse") reverse = !reverse;
-    if (id === "recover") {
-      recovery = !recovery;
-      reverse = false;
-    }
-    if (id === "rewind") {
-      rewind = !rewind;
-      reverse = false;
-    }
+    if (id === "recover") recovery = !recovery;
+    if (id === "rewind") rewind = !rewind;
     if (id === "auto") automatic = false;
     publish();
   }
