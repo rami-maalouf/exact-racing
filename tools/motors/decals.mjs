@@ -17,11 +17,11 @@ try {
   const images = await page.evaluate(
     async ({ module, team, sheet }) => {
       const url = URL.createObjectURL(new Blob([module], { type: "text/javascript" }));
-      const { colours, prepareMarks } = await import(url);
+      const { colours, prepareMarks, paintMap } = await import(url);
       await prepareMarks(sheet);
-      return [colours(0), colours(0, team)].flatMap(({ body, side }) =>
-        [body, ...side].map((material) => material.map.image.toDataURL().split(",")[1]),
-      );
+      const textures = [colours(0), colours(0, team)].flatMap(({ body, side }) =>
+        [body, ...side].map((material) => material.map));
+      return [...textures, paintMap(team)].map((texture) => texture.image.toDataURL().split(",")[1]);
     },
     {
       module: await bundle.outputs[0].text(),
@@ -29,7 +29,8 @@ try {
       sheet: "data:image/webp;base64," + Buffer.from(marks).toString("base64"),
     },
   );
-  for (const [index, label] of ["Ink", "Right", "Left", "FormulaInk", "FormulaRight", "FormulaLeft"].entries()) {
+  const labels = ["Ink", "Right", "Left", "FormulaInk", "FormulaRight", "FormulaLeft", "FormulaPaint"];
+  for (const [index, label] of labels.entries()) {
     await Bun.write(join(process.argv[2], label + ".png"), Buffer.from(images[index], "base64"));
   }
 } finally {

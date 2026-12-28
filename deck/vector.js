@@ -227,7 +227,10 @@ export function motor(source, tag, lettering, winged = true) {
       }
       // every brake has its own heat.
       if (mesh.material.name === "Rim") mesh.material = mesh.material.clone();
-      if (mesh.material.name === "Lettering") mesh.material = lettering.side[pivot.position.x > 0 ? 1 : 0];
+      if (mesh.material.name === "Lettering") {
+        const side = lettering.side[pivot.position.x > 0 ? 1 : 0];
+        mesh.material = side.map ? side.clone() : side;
+      }
       hub.add(mesh);
     }
     pivot.userData.stand = (...args) => {
@@ -236,7 +239,7 @@ export function motor(source, tag, lettering, winged = true) {
     pivot.userData.hub = hub;
     // keep the caliper on the upright.
     pivot.add(hub);
-    pivot.userData.whirl = whirl(pivot, radius);
+    pivot.userData.whirl = whirl(pivot, radius, lettering?.side);
     return restful(pivot);
   });
   const far = silhouette(source, body, wheels, radius, winged);

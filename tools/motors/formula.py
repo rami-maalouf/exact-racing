@@ -21,7 +21,6 @@ from geometry import (
 )
 
 DARK = 0x10141D
-SILVER = 0xC5CCD0
 LIME = 0xD4FF42
 
 
@@ -115,7 +114,7 @@ def floor(parts):
         metal.tube([(0, 0.462, -2.011), (0, 0.483, -2.223)], radius, colour, 32)
     metal.tube([(0, 0.483, -2.224), (0, 0.483, -2.246)], 0.093, 0xAB9873, 36, caps=True)
     trim.tube([(0, 0.483, -2.247), (0, 0.483, -2.249)], 0.084, 0x07090C, 32, caps=True)
-    trim.box((0, 0.28, -2.24), (0.135, 0.179, 0.024), 0x330A09)
+    trim.box((0, 0.28, -2.24), (0.122, 0.169, 0.024), 0x330A09)
     for i in range(-2, 3):
         for j in range(-3, 4):
             parts["Brakelight"].box((i * 0.023, 0.28 + j * 0.023, -2.255), (0.017, 0.017, 0.009))
@@ -204,92 +203,72 @@ def wings(parts):
                 )
                 for x, y, z in shape
             ]
-            wing_skin(paint if i == 1 else blade, rows, WHITE if i == 1 else CARBON)
+            wing_skin(blade, rows, CARBON)
             if i != 1:
-                blade.tube([(x, y + r, z - d) for x, y, z, d, r in rows], 0.006, SILVER if not i else LIME, 5)
+                blade.tube([(x, y + r, z - d) for x, y, z, d, r in rows], 0.006, DARK, 5)
         for x, h in [(0.268, 0.104), (0.64, 0.127)]:
             blade.tube([(x, h, 2.356), (x, h + 0.182, 2.225)], (0.01, 0.023), BLACK, 6)
         plate = [
-            (2.554, 0.053),
-            (2.563, 0.108),
-            (2.39, 0.244),
-            (2.164, 0.318),
-            (2.051, 0.308),
-            (2.021, 0.19),
-            (2.102, 0.052),
+            (2.645, 0.108),
+            (2.651, 0.163),
+            (2.615, 0.232),
+            (2.406, 0.353),
+            (2.282, 0.39),
+            (2.068, 0.392),
+            (2.023, 0.28),
+            (2.061, 0.114),
         ]
-        paint.solid(*[[(x, y, z) for z, y in plate] for x in [0.916, 0.935]])
-        trim.box((0.932, 0.056, 2.29), (0.139, 0.015, 0.541), 0x1C2028)
-        blade.grid(
-            [[(x, y, z) for x, y in [(0.935, 0.068), (0.976, 0.159)]] for z in [2.14, 2.355]], X, 0x2F3748
-        )
-        # swept end fences and the slotted upper rear flap.
+        paint.solid(*[[(x, y, z) for z, y in plate] for x in [0.912, 0.935]])
+        trim.box((0.93, 0.109, 2.339), (0.112, 0.015, 0.616), 0x1C2028)
+        # the rear endplate extends behind the flap and tapers into the diffuser.
         back = [
-            (-1.773, 0.785),
-            (-1.882, 1.003),
-            (-2.212, 1.075),
-            (-2.257, 1.006),
-            (-2.221, 0.622),
-            (-2.094, 0.533),
-            (-1.886, 0.647),
+            (-1.766, 0.797),
+            (-1.789, 0.927),
+            (-1.846, 0.961),
+            (-2.373, 0.979),
+            (-2.377, 0.804),
+            (-2.204, 0.418),
+            (-2.034, 0.418),
         ]
-        paint.solid(*[[(x, y, z) for z, y in back] for x in [0.54, 0.561]])
-        blade.polygon(
-            [
-                (0.563, 0.612, -2.185),
-                (0.563, 0.788, -2.201),
-                (0.563, 0.716, -1.924),
-                (0.563, 0.653, -1.904),
-                (0.563, 0.555, -2.083),
-            ],
-            X,
-            CARBON,
-        )
-        for y in (0.68, 0.721, 0.762):
-            parts["Brakelight"].box((0.543, y, -2.244), (0.016, 0.025, 0.012))
+        paint.solid(*[[(x, y, z) for z, y in back] for x in [0.596, 0.617]])
+        trim.box((0.606, 0.383, -2.103), (0.026, 0.075, 0.166), DARK)
+        for i in range(7):
+            parts["Brakelight"].box((0.606, 0.808 + i * 0.025, -2.38), (0.016, 0.018, 0.012))
         post = [
             (-1.785, 0.406),
             (-1.914, 0.704),
-            (-1.857, 0.809),
-            (-1.79, 0.835),
-            (-1.867, 0.886),
+            (-1.857, 0.739),
+            (-1.79, 0.76),
+            (-1.867, 0.774),
             (-2.033, 0.764),
             (-1.935, 0.442),
         ]
         trim.solid(*[[(x, y, z) for z, y in post] for x in [0.107, 0.131]], CARBON)
-        for n in [0, 1]:
-            spans = [
-                (x, 0.406 + n * 0.104 + 0.39 * x * x, -1.977, 0.186, 0.063) for x in samples(0, 0.538, 8)
-            ]
-            wing_skin(blade, spans, 0x262933)
         wing_skin(
-            blade, [(x, 0.714 + 0.2 * x * x, -1.806, 0.34, 0.151) for x in samples(0, 0.558, 12)], CARBON
+            blade, [(x, 0.729 + 0.111 * x * x, -1.806, 0.34, 0.089) for x in samples(0, 0.599, 12)], CARBON
         )
-        trim.tube([(0.13, 0.397, -2.039), (0.455, 0.63, -2.102)], 0.013, BLACK, 6)
+        trim.tube([(0.15, 0.354, -2.039), (0.596, 0.688, -2.102)], (0.018, 0.037), BLACK, 8)
+
+    # the front flap badges follow its curvature and point at the grandstand.
+    def badge(x, t):
+        y, z = spline(shape, abs(x))
+        rise = (0.126 * (1 - 0.39 * (x / 0.94) ** 2)
+                + 0.107 * (1 - abs(x) * 0.4) * (0.48 * t + 0.52 * t * t))
+        thickness = 0.002 + 0.00614 * sin(t * pi) ** 0.57
+        return (x, y + rise + thickness + 0.003, z - 0.344 - 0.118 * t)
+
+    for side in (-1, 1):
+        xs = samples(0.485 * side - 0.176, 0.485 * side + 0.176, 10)
+        decal(parts, [[badge(x, t) for x in xs] for t in samples(0.04, 0.97, 5)], Y, 4)
 
     # carbon flap and the identification markings follow the same camber.
     def flap(x, t, offset=0):
-        return (x, 0.844 + 0.179 * t + x * x * 0.115, -2.096 - 0.146 * t - offset)
+        return (x, 0.809 + 0.132 * t + x * x * 0.081, -2.126 - 0.221 * t - offset)
 
-    xs = samples(0.542, -0.542, 26)
+    xs = samples(0.599, -0.599, 26)
     blade.grid([[flap(x, t) for x in xs] for t in [0, 1]], -Z, DARK)
-    blade.tube([flap(x, 1) for x in xs], 0.009, SILVER, 6)
+    blade.tube([flap(x, 1) for x in xs], 0.006, DARK, 6)
     decal(parts, [[flap(x, v, 0.003) for x in xs] for v in [0.04, 0.97]], -Z, 0)
-    for side in (-1, 1):
-        decal(
-            parts,
-            [[(0.563 * side, y, z) for z in [-1.866, -2.203]] for y in [0.769, 0.978]],
-            X * side,
-            2,
-            side < 0,
-        )
-        decal(
-            parts,
-            [[(0.937 * side, y, z) for z in [2.385, 2.081]] for y in [0.153, 0.232]],
-            X * side,
-            4,
-            side < 0,
-        )
 
 
 def hull(parts):
@@ -297,8 +276,8 @@ def hull(parts):
     # top of the nose stands proud of the shoulders, then dips into the wing.
     stations = MONOCOQUE
     paint.loft(stations, power=0.635, sides=32)
+    nose_end = len(paint.points)
 
-    # a slender dark stripe tapers in the same plane as the nose.
     def nose(x, z, lift=0.0025):
         width, y0, y1 = spline(stations, z)
         f = (1 - abs(x) ** (2 / 0.635)) ** (0.635 * 0.5)
@@ -306,28 +285,22 @@ def hull(parts):
 
     with parts.pair():
 
-        def stripe(widths, colour):
-            blade.grid(
-                [
-                    [nose(mix(a, b, t), z) for t in widths]
-                    for z, a, b in refine(
-                        [
-                            (0.682, 0.96, 0.963),
-                            (1.039, 0.626, 0.921),
-                            (1.71, 0.495, 0.816),
-                            (2.184, 0.62, 0.72),
-                            (2.484, 0.665, 0.668),
-                        ],
-                        6,
-                    )
-                ],
-                Y,
-                colour,
-            )
-
-        stripe([0, 0.19], SILVER)
-        stripe([0.19, 0.66, 1], CARBON)
         trim.tube([(0.229, 0.397, 1.403), (0.226, 0.364, 1.087), (0.245, 0.31, 0.868)], (0.067, 0.013), DARK)
+        # a raised shoulder encloses the driver's seat below the halo.
+        paint.grid(
+            [
+                [(x + dx, y - dy, z) for dx, dy in [(-0.055, 0.005), (0, 0), (0.03, 0.024), (0.045, 0.19)]]
+                for z, x, y in [
+                    (-0.56, 0.145, 0.721),
+                    (-0.41, 0.238, 0.755),
+                    (-0.19, 0.305, 0.797),
+                    (0.12, 0.3, 0.773),
+                    (0.39, 0.266, 0.701),
+                    (0.63, 0.212, 0.677),
+                ]
+            ],
+            X + Y,
+        )
         # a contrasting roll around the shallow cockpit recess.
         rim = [
             (0.291, 0.682, -0.416),
@@ -341,14 +314,15 @@ def hull(parts):
         trim.tube([(x - 0.038, y + 0.025, z) for x, y, z in rim], 0.031, CARBON, 10)
     decal(
         parts,
-        [[nose(x, z, 0.004) for x in samples(-0.465, 0.465, 5)] for z in samples(2.016, 1.698, 7)],
+        [[nose(x, z, 0.004) for x in samples(-0.465, 0.465, 5)] for z in samples(1.942, 1.70, 7)],
         Y,
         3,
     )
     decal(
-        parts, [[nose(x, z, 0.004) for x in samples(-0.47, 0.47, 6)] for z in samples(1.47, 1.064, 7)], Y, 5
+        parts, [[nose(x, z, 0.004) for x in samples(-0.47, 0.47, 6)] for z in samples(1.517, 1.179, 7)], Y, 5
     )
-    # give the nose tip its own badge. the endplates are much wider for their height.
+    decal(parts, [[nose(x, z) for x in samples(-0.54, 0.54, 5)] for z in samples(1.096, 0.87, 4)], Y, 1)
+    # give the nose tip its own badge.
     decal(parts, [[nose(x, z) for x in samples(-0.523, 0.523, 6)] for z in samples(2.38, 2.214, 4)], Y, 6)
 
     # barrel-shaped cooling spine, roll intake, shark fin and tv pod.
@@ -356,77 +330,59 @@ def hull(parts):
         [
             (-1.982, 0.063, 0.333, 0.556),
             (-1.653, 0.134, 0.225, 0.629),
-            (-1.386, 0.171, 0.15, 0.721),
-            (-0.889, 0.239, 0.24, 0.923),
-            (-0.634, 0.263, 0.391, 1.044),
-            (-0.402, 0.217, 0.532, 1.083),
-            (-0.327, 0.171, 0.603, 1.005),
+            (-1.386, 0.171, 0.15, 0.649),
+            (-1.21, 0.19, 0.16, 0.669),
+            (-0.858, 0.243, 0.223, 0.843),
+            (-0.498, 0.266, 0.311, 0.969),
+            (-0.256, 0.209, 0.425, 0.999),
+            (-0.122, 0.162, 0.62, 0.982),
         ],
         3,
     )
-    paint.loft(engine, power=0.94)
-    # follow the changing curvature of the engine cowl rather than
-    # projecting the wordmark onto the vertical tail fin.
-    for sign in (-1, 1):
-
-        def skin(z, frac, sign=sign):
-            width, y0, y1 = spline(engine, z)
-            x = width * (1 - frac ** (2 / 0.94)) ** 0.47
-            return (sign * (x + 0.004), mix(y0, y1, (frac + 1) / 2), z)
-
-        # turn the badge with the slope of the engine cover.
-        decal(
-            parts,
-            [[skin(z - (a - 0.62) * 0.14, a) for z in samples(-0.477, -1.398, 24)] for a in samples(0.36, 0.88, 4)],
-            sign * X,
-            7,
-            sign < 0,
-        )
-        trim.tube([skin(z, 0.32) for z in samples(-0.48, -1.4, 24)], 0.006, DARK, 5)
+    paint.loft(engine, power=0.76)
     fin = [
-        (-1.914, 0.534),
-        (-1.904, 0.805),
-        (-1.666, 0.876),
-        (-0.753, 1.045),
-        (-0.517, 1.066),
-        (-0.574, 0.798),
-        (-1.312, 0.525),
+        (-1.475, 0.56),
+        (-1.38, 0.866),
+        (-1.16, 0.882),
+        (-0.633, 0.974),
+        (-0.33, 0.995),
+        (-0.48, 0.737),
+        (-1.298, 0.505),
     ]
     paint.solid(*[[(x, y, z) for z, y in fin] for x in [-0.012, 0.012]])
-    trim.tube([(0, 0.803, -1.904), (0, 0.875, -1.666), (0, 1.045, -0.758)], 0.014, BLACK, 7)
+    for side in (-1, 1):
+        decal(
+            parts,
+            [[(side * 0.014, y, z) for z in [-1.176, -1.391]] for y in [0.712, 0.866]],
+            X * side,
+            2,
+            side < 0,
+        )
+    inlet = len(paint.points)
     cover = [
-        (0, 1.078),
-        (0.107, 1.072),
-        (0.134, 1.05),
-        (0.136, 1.015),
-        (0.077, 0.914),
-        (0.044, 0.893),
-        (-0.044, 0.893),
-        (-0.077, 0.914),
-        (-0.136, 1.015),
-        (-0.134, 1.05),
-        (-0.107, 1.072),
+        (0, 0.985), (0.108, 0.979), (0.134, 0.951), (0.132, 0.904),
+        (0.044, 0.825), (-0.044, 0.825), (-0.132, 0.904), (-0.134, 0.951), (-0.108, 0.979),
     ]
-    mouth = [(x, y, -0.282) for x, y in cover]
-    lip = [(x * 1.19, 0.987 + (y - 0.987) * 1.19, -0.324) for x, y in cover]
+    mouth = [(x, y, -0.064) for x, y in cover]
+    lip = [(x * 1.16, 0.9 + (y - 0.9) * 1.16, -0.136) for x, y in cover]
     paint.solid(lip, mouth, smooth=True, caps=False)
     trim.polygon(mouth, Z, 0x05080A)
-    trim.box((0, 0.999, -0.277), (0.014, 0.171, 0.015), CARBON)
-    trim.tube([(0, 1.066, -0.418), (0, 1.173, -0.403)], (0.024, 0.049), CARBON)
-    trim.box((0, 1.171, -0.4), (0.337, 0.062, 0.134), DARK, 0.052)
-    blade.box((0, 1.205, -0.403), (0.329, 0.013, 0.119), LIME, 0.052)
+    trim.box((0, 0.905, -0.058), (0.014, 0.159, 0.015), CARBON)
+    trim.tube([(0, 0.98, -0.18), (0, 1.073, -0.174)], (0.022, 0.05), CARBON)
+    trim.box((0, 1.074, -0.178), (0.301, 0.047, 0.131), DARK, 0.052)
     for side in (-1, 1):
         blade.tube(
-            [(side * 0.089, 1.169, -0.337), (side * 0.089, 1.169, -0.322)], 0.022, 0x43576B, 12, caps=True
+            [(side * 0.089, 1.07, -0.117), (side * 0.089, 1.07, -0.101)], 0.018, 0x43576B, 12, caps=True
         )
+    return nose_end, inlet
 
 
 def radiators(parts):
     paint, trim, metal = parts["Paint"], parts["Trim"], parts["Metal"]
     profile = [
-        (0.979, 0.547),
-        (1, 0.738),
-        (0.979, 0.913),
+        (0.934, 0.079),
+        (1, 0.438),
+        (0.985, 0.85),
         (0.912, 0.985),
         (0.76, 1),
         (0.5, 0.939),
@@ -437,21 +393,21 @@ def radiators(parts):
         (0.08, 0.167),
         (0.217, 0.04),
         (0.39, 0),
-        (0.594, 0.119),
-        (0.716, 0.332),
-        (0.822, 0.433),
+        (0.55, 0.012),
+        (0.717, 0.026),
+        (0.849, 0.041),
     ]
     # sweep the sill in and down underneath the intake. narrow at the rear
     # to open the channel between the wheel and engine cover.
     sections = refine(
         [
-            (-1.482, 0.118, 0.29, 0.199, 0.409),
-            (-1.147, 0.134, 0.514, 0.147, 0.358),
-            (-0.919, 0.164, 0.694, 0.141, 0.398),
-            (-0.642, 0.192, 0.842, 0.136, 0.498),
-            (-0.128, 0.244, 0.917, 0.141, 0.644),
-            (0.283, 0.26, 0.918, 0.191, 0.688),
-            (0.577, 0.247, 0.898, 0.282, 0.671),
+            (-1.482, 0.118, 0.29, 0.223, 0.398),
+            (-1.147, 0.134, 0.514, 0.247, 0.405),
+            (-0.919, 0.164, 0.714, 0.233, 0.443),
+            (-0.642, 0.192, 0.842, 0.236, 0.517),
+            (-0.128, 0.244, 0.917, 0.231, 0.609),
+            (0.283, 0.26, 0.918, 0.27, 0.653),
+            (0.577, 0.247, 0.898, 0.359, 0.665),
             (0.71, 0.28, 0.849, 0.374, 0.662),
             (0.769, 0.318, 0.822, 0.448, 0.643),
         ],
@@ -504,18 +460,20 @@ def radiators(parts):
                 Y,
                 DARK,
             )
-        # a twin coach line picks up the top edge of the undercut.
-        edge = [point(z, 0.981, 0.546, 0.002) for z, *_ in sections[4:-2]]
-        trim.tube(edge, 0.016, DARK, 6)
-        metal.tube([(x + 0.006, y + 0.011, z) for x, y, z in edge], 0.005, 0xEEE8DD, 5)
-        trim.grid(
-            [
-                [point(z, u, v, 0.0024) for u, v in [(0.705, 0.33), (0.836, 0.44), (0.98, 0.545)]]
-                for z, *_ in sections[4:-2]
-            ],
-            X,
-            0x171B21,
-        )
+        # a shadow line separates the fence from the leading edge of the floor.
+        for i in range(3):
+            trim.tube(
+                [(0.513, 0.147 + i * 0.05, 0.893), (0.882, 0.192 + i * 0.068, 0.986)],
+                (0.006, 0.028), 0x27282C, 6,
+            )
+        # the carbon footplate sits outboard of the radiator inlet.
+        fence = [(0.414, 0.162), (0.43, 0.293), (0.716, 0.455), (1.006, 0.447),
+                 (1.008, 0.167), (0.963, 0.148), (0.49, 0.151)]
+        trim.solid(*[[(x, y, z) for z, y in fence] for x in [0.914, 0.933]], 0x242529)
+        for x in [0.89, 0.845]:
+            trim.box((x, 0.292, 0.98), (0.009, 0.304, 0.114), CARBON)
+        trim.tube([(0.932, 0.154, 0.424), (0.932, 0.154, 0.98), (0.932, 0.186, 1.009),
+                   (0.932, 0.445, 1.009)], 0.008, BLACK, 5)
         # slim mirror nacelle with a diagonal outrigger and a back-silvered lens.
         trim.tube(
             [(0.256, 0.636, 0.471), (0.551, 0.749, 0.551), (0.732, 0.779, 0.576)], (0.012, 0.029), BLACK
@@ -531,13 +489,11 @@ def radiators(parts):
             sides=12,
         )
         metal.box((0.702, 0.773, 0.49), (0.194, 0.056, 0.012), 0x657887)
-    for sign in (-1, 1):
-        rows = [
-            [point(z, u, v, 0.004, sign) for z in samples(0.54, -0.569, 32)]
-            # leave clearance above the thin metal strip at the undercut.
-            for u, v in [(0.985, 0.596), (1.0, 0.75), (0.979, 0.904)]
-        ]
-        decal(parts, rows, X * sign, 1, sign < 0)
+    for side in (-1, 1):
+        decal(
+            parts, [[(0.935 * side, y, z) for z in [0.581, 0.965]] for y in [0.21, 0.317]],
+            X * side, 7, side > 0,
+        )
 
 
 def driver(parts):
@@ -618,29 +574,34 @@ def driver(parts):
         12,
         axis=Y,
     )
+    # seat the driver low behind the shoulders, in front of the air intake.
+    for part in (cabin, parts["Glass"]):
+        for p in part.points:
+            p.y -= 0.088
+            p.z += 0.21
     # continuous halo, with the centre support just behind the nose camera.
     rail = [
-        (-0.384, 0.292, 0.734),
-        (-0.317, 0.311, 0.874),
-        (-0.134, 0.308, 0.954),
-        (0.118, 0.282, 0.98),
-        (0.312, 0.209, 0.962),
-        (0.429, 0.105, 0.932),
-        (0.463, 0, 0.919),
+        (-0.17, 0.292, 0.727),
+        (-0.076, 0.311, 0.788),
+        (0.132, 0.308, 0.84),
+        (0.359, 0.282, 0.874),
+        (0.51, 0.209, 0.882),
+        (0.631, 0.105, 0.875),
+        (0.674, 0, 0.86),
     ]
     # it goes from shoulder to shoulder in one piece. two halves would show a crease in front of the driver.
     around = lambda keys, up: through(
         [(x, y + up, z) for z, x, y in keys] + [(-x, y + up, z) for z, x, y in reversed(keys[:-1])], 4
     )
-    trim.tube(around(rail, 0), (0.028, 0.036), CARBON, 10)
-    blade.tube(around(rail[2:], 0.025), 0.005, SILVER, 6)
+    trim.tube(around(rail, 0), (0.021, 0.027), CARBON, 10)
+    blade.tube(around(rail[2:], 0.019), 0.004, DARK, 6)
     # swap the near pillar with the helmet and wheel in the driver's view.
     cabin.loft(
         [
-            (0.397, 0.013, 0.921, 0.943),
-            (0.456, 0.022, 0.786, 0.945),
-            (0.547, 0.025, 0.666, 0.774),
-            (0.579, 0.022, 0.643, 0.68),
+            (0.627, 0.012, 0.853, 0.881),
+            (0.675, 0.021, 0.797, 0.874),
+            (0.733, 0.025, 0.666, 0.785),
+            (0.776, 0.022, 0.638, 0.681),
         ],
         0x171B24,
         sides=12,
@@ -651,6 +612,32 @@ def single_seater(parts, spec):
     floor(parts)
     suspension(parts, spec)
     wings(parts)
-    hull(parts)
+    paint = parts["Paint"]
+    endplates = len(paint.points)
+    nose, inlet = hull(parts)
+    pods = len(paint.points)
     radiators(parts)
     driver(parts)
+
+    def project(face, index):
+        # use the side of the face, so opposite lettering meets at the centreline.
+        # blender's vertical axis is z and the car points down its y axis.
+        x, depth, _ = face.center
+        _, y, z = paint.points[index]
+        u, v = 462.5 + 191.5 * z, 214 - 191.5 * y
+        if index < endplates:
+            if face.normal.x * x < 0.2:
+                u, v = 12, 122
+        elif index < nose:
+            if depth > -0.69:
+                v = 194 + v / 5
+            elif depth < -1.88:
+                u, v = 807, 112
+        elif index >= pods and face.normal.z > 0.69:
+            # unlettered shoulder colour over the cooling louvres.
+            v = 194 + v / 5
+        elif inlet <= index < pods:
+            u = 450
+        return ((16 + u) / 1024, 1 - (20 + v + (256 if x > 0 else 0)) / 512)
+
+    paint.projection = project

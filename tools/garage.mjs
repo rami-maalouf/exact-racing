@@ -105,13 +105,24 @@ try {
   // check the material submitted to webgl, including changes when the chassis stays the same.
   await page.evaluate(async () => {
     const T = await import("/deck/three.js");
-    const { colours } = await import("/deck/team.js");
+    const { colours, paintMap } = await import("/deck/team.js");
     const { constructors } = await import("/deck/lineup.js");
-    const sheets = new Map(constructors.map(team => [colours(0, team).body.map, team.name]));
+    const sheets = new Map(constructors.map(team => [colours(0, team).body.map, team]));
     const before = T.Scene.prototype.onBeforeRender;
     T.Scene.prototype.onBeforeRender = function (...args) {
       const ink = this.getObjectByName("Ink");
-      if (ink) window.shownTeam = sheets.get(ink.material.map);
+      const team = ink && sheets.get(ink.material.map);
+      if (team) {
+        const car = ink.parent.parent;
+        const paint = car.getObjectByName("Paint");
+        const { side } = colours(0, team);
+        const wheels = ["RearR", "RearL", "FrontR", "FrontL"].every((name, i) => {
+          const wheel = car.getObjectByName(name);
+          const face = wheel.userData.hub.children.find(mesh => mesh.name.startsWith("Lettering"));
+          return face.material.map === side[i % 2].map;
+        });
+        window.shownTeam = wheels && paint.material.map === paintMap(team) && team.name;
+      }
       return before.apply(this, args);
     };
     window.restoreTeamCheck = () => { T.Scene.prototype.onBeforeRender = before; };
@@ -176,7 +187,7 @@ try {
       if (active !== mode) await click("camera", "#hud");
       await page.waitForSelector('#hud[data-camera="' + mode + '"]');
       await shot(model + "-" + mode);
-      if (mode === "cockpit" && model !== "formula") {
+      if (mode === "cockpit") {
         const view = await page.waitForFunction(() => window.windshield);
         assert.deepEqual(await view.jsonValue(), [], model + " blocked windshield");
       }

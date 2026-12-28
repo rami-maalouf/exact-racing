@@ -79,6 +79,7 @@ class Part:
         self.uv = []
         self.smooth = []
         self.has_uv = False
+        self.projection = None
 
     def point(self, point, colour, uv=None):
         self.points.append(V(point))

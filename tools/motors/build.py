@@ -83,9 +83,16 @@ def make_part(name, part, parent, tag=None):
     mesh.update()
     if mesh.validate(verbose=True):
         raise ValueError(f"invalid geometry in {name}")
-    if part.has_uv:
+    if part.has_uv or part.projection:
         uv = mesh.uv_layers.new(name="Layout")
-        layout = [part.uv[corner.vertex_index] for corner in mesh.loops]
+        if part.projection:
+            layout = [
+                part.projection(face, i)
+                for face in mesh.polygons
+                for i in face.vertices
+            ]
+        else:
+            layout = [part.uv[corner.vertex_index] for corner in mesh.loops]
         if name == "Rubber":
             # separate only the texture seam. the normal stays continuous
             # across the join, so the tyre never flashes once per turn.

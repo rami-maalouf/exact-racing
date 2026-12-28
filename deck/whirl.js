@@ -37,19 +37,42 @@ function look(mesh, rings) {
   return { near, tint };
 }
 
-// how much of a ring of the side wall its lettering covers.
-function ink(material, radius) {
-  const { image } = material.map, size = image.width;
+// average the ink over each revolution in linear light. the axle geometry stays
+// shared, only the colours change with the team. mirroring has the same average.
+function painted(base, image, radius) {
+  const size = image.width;
   const { data } = image.getContext("2d").getImageData(0, 0, size, size);
-  return (r) => {
+  const geometry = new T.BufferGeometry().setIndex(base.index);
+  for (const [name, attribute] of Object.entries(base.attributes)) {
+    geometry.setAttribute(name, name === "color" ? attribute.clone() : attribute);
+  }
+  const { position, color } = geometry.attributes;
+  const wide = sectors / 2;
+  const tint = new T.Color(), sample = new T.Color();
+  for (let row = 0; row < position.count; row += wide) {
+    const r = position.getY(row) / (2 * radius);
+    tint.setScalar(0);
     let cover = 0;
     for (let i = 0; i < 360; i++) {
-      const x = Math.floor(size * (0.5 + (r * Math.sin(i)) / (2 * radius)));
-      const y = Math.floor(size * (0.5 + (r * Math.cos(i)) / (2 * radius)));
-      cover += data[(x + y * size) * 4 + 3] / 255 / 360;
+      const angle = (i * Math.PI) / 180;
+      const x = Math.floor(size * (0.5 + r * Math.sin(angle)));
+      const y = Math.floor(size * (0.5 + r * Math.cos(angle)));
+      const at = (x + y * size) * 4;
+      const alpha = data[at + 3] / 255 / 360;
+      if (!alpha) continue;
+      sample.setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, T.SRGBColorSpace);
+      tint.add(sample.multiplyScalar(alpha));
+      cover += alpha;
     }
-    return cover;
-  };
+    if (!cover) continue;
+    for (let i = row; i < row + wide; i++) {
+      const behind = (1 - cover) * color.getW(i);
+      const opacity = behind + cover;
+      sample.fromBufferAttribute(color, i).multiplyScalar(behind).add(tint).multiplyScalar(1 / opacity);
+      color.setXYZW(i, sample.r, sample.g, sample.b, opacity);
+    }
+  }
+  return geometry;
 }
 
 // where a calliper lies around its axle: the middle and half of its height, and the middle and half of its angle. the
@@ -67,10 +90,9 @@ export function span({ attributes: { position } }) {
 function shape(rim, brake, lettering, radius) {
   rim.geometry.computeBoundingBox();
   const { x: face, y: lip } = rim.geometry.boundingBox.max;
-  const cover = lettering?.material.map && ink(lettering.material, radius);
-  const inner = Math.round(lip / cell), rings = cover ? Math.round(lettered / cell) : inner;
+  const inner = Math.round(lip / cell), rings = lettering ? Math.round(lettered / cell) : inner;
   const wheel = look(rim, inner), still = look(brake ?? { geometry: new T.BufferGeometry().setIndex([]) }, inner);
-  const yellow = new T.Color(0xf9cf45), size = brake ? span(brake.geometry).x : 0;
+  const size = brake ? span(brake.geometry).x : 0;
   const place = [], normal = [], colour = [], inside = [], index = [], mean = [0, 0, 0];
   for (let ring = 0; ring < rings; ring++) {
     const r = ((ring + 0.5) * cell * lip) / (inner * cell), from = ring * sectors;
@@ -81,7 +103,7 @@ function shape(rim, brake, lettering, radius) {
     // the spokes keep the sun from what is behind them.
     const shade = ring < inner ? wheel.near.subarray(from, from + sectors).reduce((sum, near) => sum + (face - near < 0.045), 0) / sectors : 0;
     for (let j = 0; j < sectors; j += 2) {
-      let disc = 0, dark = 0, seen = 0, clear = ring < inner ? 1 : cover(r);
+      let disc = 0, dark = 0, seen = 0;
       const angle = (j / sectors) * 2 * Math.PI;
       place.push(out, reach * Math.cos(angle), reach * Math.sin(angle));
       normal.push(1, 0, 0);
@@ -99,10 +121,9 @@ function shape(rim, brake, lettering, radius) {
           if (r > 0.605 * size && r < 1.18 * size && depth > 0.055 && depth < 0.085) disc += 1 / sectors;
           dark += T.MathUtils.smoothstep(depth, 0.02, 0.12) / sectors;
         }
-        clear = seen;
         for (let k = 0; k < 3; k++) mean[k] /= seen || 1;
-      } else yellow.toArray(mean);
-      colour.push(...mean, clear);
+      } else mean.fill(0);
+      colour.push(...mean, seen);
       inside.push(disc, dark);
       if (!ring) continue;
       const wide = sectors / 2, here = ring * wide + j / 2, next = ring * wide + ((j / 2 + 1) % wide);
@@ -158,15 +179,27 @@ export function front({ geometry }) {
 
 // the parts of one wheel. the result fades from the sharp wheel to its rings: it takes
 // the angle in radians that the wheel turns while the eye collects one picture.
-export function whirl(pivot, radius) {
+export function whirl(pivot, radius, sides) {
   const { hub } = pivot.userData;
   const part = (group, name) => group.children.find((mesh) => mesh.name.startsWith(name));
   const rim = part(hub, "Rim"), lettering = part(hub, "Lettering");
   if (!rim?.geometry.attributes.color) return () => {};
-  if (!shapes.has(rim.geometry)) shapes.set(rim.geometry, shape(rim, part(pivot, "Calliper"), lettering, radius));
+  if (!shapes.has(rim.geometry)) {
+    shapes.set(rim.geometry, { base: shape(rim, part(pivot, "Calliper"), lettering, radius), colours: new WeakMap() });
+  }
+  const { base, colours } = shapes.get(rim.geometry);
   const { metalness, roughness } = rim.material;
   const material = new T.MeshStandardMaterial({ vertexColors: true, transparent: true, metalness, roughness });
-  const rings = new T.Mesh(shapes.get(rim.geometry), material);
+  const rings = new T.Mesh(base, material);
+  if (lettering?.material.map) {
+    pivot.userData.setSide = (pair) => {
+      lettering.material.map = pair[pivot.position.x > 0 ? 1 : 0].map;
+      const key = pair[0].map;
+      if (!colours.has(key)) colours.set(key, painted(base, key.image, radius));
+      rings.geometry = colours.get(key);
+    };
+    pivot.userData.setSide(sides);
+  }
   rings.visible = false;
   pivot.add(rings);
   return (angle) => {

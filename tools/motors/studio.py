@@ -70,6 +70,12 @@ def finishes(spec, traffic, graphics):
     mix.blend_type = "MULTIPLY"
     mix.inputs[0].default_value = 1
     mix.inputs[2].default_value = (*spec.swatch, 1)
+    if graphics and spec.name == "formula":
+        tex = tree.nodes.new("ShaderNodeTexImage")
+        tex.location = (-540, -40)
+        tex.image = bpy.data.images.load(str(graphics / "FormulaPaint.png"))
+        tex.image.pack()
+        tree.links.new(tex.outputs["Color"], mix.inputs[2])
     tree.links.new(inputs["Base Color"].links[0].from_socket, mix.inputs[1])
     tree.links.new(mix.outputs[0], inputs["Base Color"])
 

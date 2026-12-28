@@ -243,7 +243,8 @@ export function driverSeat(renderer) {
     eye.z -= head.ahead * 1000;
     // the detailed interior has its own fixed coordinates. translate its eye
     // into the seating position inside each exterior for the road view.
-    const raise = ["g63", "larry-rv", "tow-mater", "fillmore", "sarge"].includes(id) ? 0.57 : id === "m3" ? 0.116 : 0;
+    const forward = formula ? 0.21 : 0;
+    const raise = formula ? -0.064 : ["g63", "larry-rv", "tow-mater", "fillmore", "sarge"].includes(id) ? 0.57 : id === "m3" ? 0.116 : 0;
     camera.userData.head = eye.y * 0.001 + raise;
     view.rotation.set(0, 0, 0);
     view.rotateY(-(options.pan || 0) * 1.13 - head.yaw);
@@ -251,11 +252,12 @@ export function driverSeat(renderer) {
     view.rotateZ(head.lean);
     camera.position.set(-eye.x, eye.y, -eye.z).multiplyScalar(0.001);
     camera.position.y += raise;
+    camera.position.z += forward;
     body.localToWorld(camera.position);
     body.getWorldQuaternion(camera.quaternion);
     camera.rotateY(Math.PI);
     local.copy(camera.quaternion).invert();
-    seat.makeScale(-0.001, 0.001, -0.001).setPosition(0, raise, 0).premultiply(body.matrixWorld);
+    seat.makeScale(-0.001, 0.001, -0.001).setPosition(0, raise, forward).premultiply(body.matrixWorld);
     shine.sit(formula ? "formula" : "gt", seat, beam.copy(light.sun.value).applyQuaternion(local));
     camera.quaternion.multiply(view.quaternion);
 

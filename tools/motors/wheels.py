@@ -51,36 +51,34 @@ def make_wheel(parts, spec, axle, small):
     turn(rim, [(-w + 0.011, 0.003), (-w + 0.011, lip), (w, lip)], CARBON, n, smooth=False)
     turn(rim, [(w - 0.012, lip - 0.015), (-w + 0.01, lip - 0.015)], 0x272930, n)
     if formula:
-        turn(rim, [(w + 0.004, lip), (w + 0.003, lip - 0.013)], 0x565B62, n)
-        # a shallow stepped fairing with machined slots and a centre lock.
+        turn(rim, [(w + 0.002, lip), (w + 0.001, lip - 0.013)], 0x23252A, n)
+        # the rounded carbon annulus surrounds six pairs of recessed alloy spokes.
         turn(
             rim,
             [
                 (w - 0.004, 0.226),
                 (w - 0.001, 0.207),
-                (w - 0.015, 0.148),
-                (w - 0.024, 0.121),
-                (w - 0.039, 0.077),
-                (w - 0.039, 0.009),
+                (w - 0.003, 0.169),
+                (w - 0.01, 0.157),
+                (w - 0.055, 0.156),
+                (w - 0.055, 0.009),
             ],
-            0x373B42,
+            0x1C1F24,
             n,
         )
-        for i in range(24):
-            spoke(
-                rim,
-                i * tau / 24,
-                [(w - 0.017, 0.141, -0.07), (w, 0.2, -0.02), (w, 0.2, 0.072), (w - 0.017, 0.141, 0.03)],
-                0.005,
-                0x0E1118,
-            )
-        turn(rim, [(w - 0.021, 0.122), (w - 0.022, 0.119)], 0xB7B9AC, n)
-        nut = w - 0.012
-        # a radial uv island allows the session to select sidewall graphics.
+        for i in range(6):
+            for sign in (-1, 1):
+                section = [(0.048, 0.10), (0.158, 0.11), (0.158, 0.20), (0.075, 0.32), (0.051, 0.48)]
+                face = [(w - 0.01, d, sign * angle) for d, angle in section]
+                spoke(rim, i * tau / 6, face, 0.019, 0x33353A)
+        turn(rim, [(w - 0.029, 0.063), (w - 0.008, 0.052), (w - 0.008, 0.032)], 0x2B2D32, 24)
+        nut = w - 0.002
+        # one radial uv island follows the tyre, the rim and the removable cover.
         p = parts["Lettering"]
-        radii = [r - 0.036, r - 0.057, lip + 0.02]
+        radii = [r - 0.036, lip, 0.158, 0.038]
+        offsets = [0.001, 0.004, 0.001, -0.006]
         p.grid(
-            [[radial(w + 0.001, d, j * tau / n) for j in range(n)] for d in radii],
+            [[radial(w + x, d, j * tau / n) for j in range(n)] for d, x in zip(radii, offsets)],
             wrap=True,
             uv=lambda i, j: (
                 0.5 - radii[i] * sin(j * tau / n) / (2 * r),
@@ -170,13 +168,31 @@ def make_wheel(parts, spec, axle, small):
         for angle in samples(0, tau, 5)[:-1]:
             x, y, z = radial(nut, 0.045, angle)
             rim.tube([(x, y, z), (x + 0.006, y, z)], 0.008, 0xBABCC2, 6, caps=True)
-    size = 0.062 if formula else 0.033
+    size = 0.042 if formula else 0.033
     turn(
         rim,
         [(nut - 0.035, size), (nut, size), (nut + 0.006, size * 0.81)],
-        0xD2AC4F if formula else 0xB5BABF,
+        0xBCC0C5 if formula else 0xB5BABF,
         12,
         smooth=False,
     )
-    turn(rim, [(nut + 0.006, size * 0.82), (nut + 0.006, 0.002)], BLACK, 24)
+    if formula:
+        # a toothed steel socket with a dark channel around the spindle.
+        socket = [
+            (0.006, 0.0345, 0.0345, 0xCDD0D1),
+            (0.006, 0.031, 0.017, 0x171920),
+            (0.012, 0.012, 0.012, 0xA2A4A8),
+            (0.013, 0.002, 0.002, 0x44464B),
+        ]
+        rim.grid(
+            [
+                [radial(nut + x, high if j % 2 else low, j * tau / 20) for j in range(20)]
+                for x, high, low, _ in socket
+            ],
+            colour=lambda i, j: socket[i][3],
+            wrap=True,
+            smooth=False,
+        )
+    else:
+        turn(rim, [(nut + 0.006, size * 0.82), (nut + 0.006, 0.002)], BLACK, 24)
     turn(rim, [(-w + 0.011, 0.199), (-w + 0.011, 0.005)], BLACK, 24)

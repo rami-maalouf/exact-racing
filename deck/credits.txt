@@ -16,11 +16,14 @@ Formula artwork
 The paint schemes and placements are our interpretations. Team, sponsor
 and tyre marks in formula-marks.webp belong to their respective owners
 and are excluded from the MIT license below. No affiliation or endorsement
-is implied. Some marks use a single ink for contrast.
+is implied. Some marks use a single ink or a keyline for contrast.
+The proportions follow the standard 2026 team profiles and race photos.
+One shared chassis represents all eleven cars. Event artwork varies.
 
 The eleven team badges come from Formula 1's 2026 team directory.
 https://www.formula1.com/en/teams
 https://media.formula1.com/image/upload/v1740000001/common/f1/2026/{id}/2026{id}logo.png
+https://media.formula1.com/image/upload/v1740000001/common/f1/2026/{id}/2026{id}car{right,left}.png
 In sheet order the ids are ferrari, mclaren, mercedes, redbullracing,
 williams, astonmartin, alpine, audi, haasf1team, racingbulls and cadillac.
 
@@ -65,25 +68,123 @@ bp
 TOYOTA
   https://delivery.tcom.assetscs.toyota.com/adobe/assets/urn:aaid:aem:caee6520-2e75-4408-b632-247c747a3e53/as/VIS_toyota_logo_horiz_black_RGB_2023.svg
 GR
-  https://upload.wikimedia.org/wikipedia/commons/e/e6/Toyota_Gazoo_Racing_emblem.svg
+  https://www.haasf1team.com/themes/haas/assets/logos/new/TGRHF1_Team_Logo_Full_Vert.svg
 VISA
   https://www.visacashapprb.com/_next/static/media/visa.d9ba188f.svg
 Cash App
   https://www.visacashapprb.com/_next/static/media/cash-app.a0187d18.svg
 TWG
-  https://www.twgmotorsports.com/wp-content/uploads/2025/02/twg-footer.png
+  https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/rVgZnBclx9dp89ToLdOSa/d6f34d0b35395c690579a722206c7b6f/TWG_AI_PARTER_UPDATE.png
 Telcel
   https://www.telcel.com/content/dam/htmls/img/icons/logo-telcel.svg
 Pirelli
   https://www.pirelli.com/tyres/en-gb/car/catalogue/product/p-zero
 P Zero
   https://cdn.worldvectorlogo.com/logos/p-zero.svg
-Ferrari wordmark
-  https://upload.wikimedia.org/wikipedia/commons/9/9b/Ferrari_wordmark.svg
 Cadillac wordmark
   https://upload.wikimedia.org/wikipedia/commons/f/fc/Cadillac_Wordmark.svg
 AMG
   https://upload.wikimedia.org/wikipedia/commons/c/c9/AMG_logo.svg
+Cisco
+  https://images.ctfassets.net/gy95mqeyjg28/4xkddFed42KAVnGwd1dRRK/ed548bbc8d95fffed1620cf32c8259e7/Cisco-Blk320x180.png
+Workday
+  https://images.ctfassets.net/gy95mqeyjg28/3Rav9uo3lEl8HJonfFZMQo/fd2be4456b93842bb7d94d47769fc1c5/Workday_2025_Updated-Blk160x90.png
+Dell
+  https://images.ctfassets.net/gy95mqeyjg28/01o0VUyYNunzSU40fL0xle/1f524ddd787dabe9ef0d24640bea8a71/Dell-Blk320x180.png
+IWC
+  https://images.ctfassets.net/1fvlg6xqnm65/1nVI8i2OPpTbQZy9VuIMP2/41c7115ecbce6b0712567147a76ea2b4/iwc_storage_footer_logo.png
+Snapdragon
+  https://images.ctfassets.net/1fvlg6xqnm65/zVLeaFlwtPShBiJLlQICh/d82231f05029755c8c43e95d9154373d/snapdragon_footer_logo.png
+OKX
+  https://images.ctfassets.net/gy95mqeyjg28/7GtdXiUvxoozRm823EYw7u/efad0599932e7eb087e859bc338ae022/TEST-320x180-OKX__1_.png
+TeamViewer
+  https://images.ctfassets.net/1fvlg6xqnm65/70qJmSBxhRaBpgzktp4r0o/f8f1672a8ed5a607428daad8d7425512/MF1_230217_Web_Split_logos_TeamViewer_WHT__1_.png
+Allwyn
+  https://images.ctfassets.net/gy95mqeyjg28/4UTq3cmiXU9eV5yct5TIbj/708fd483d4c3df8daf73ce91b1a5d058/Allwyn-Blk-320x180.png
+Dropbox
+  https://images.ctfassets.net/gy95mqeyjg28/3XanD7IsZwmoZfLougOL3l/4c67c232879ea9a1241eb76fbf973256/Dropbox-Blk320x180.png
+IBM
+  https://upload.wikimedia.org/wikipedia/commons/5/51/IBM_logo.svg
+Gemini
+  https://upload.wikimedia.org/wikipedia/commons/d/d9/Google_Gemini_logo_2025.svg
+Microsoft
+  https://upload.wikimedia.org/wikipedia/commons/9/96/Microsoft_logo_(2012).svg
+UniCredit
+  https://cdn.worldvectorlogo.com/logos/unicredit-1.svg
+V-Power
+  https://cdn.worldvectorlogo.com/logos/v-power.svg
+CEVA Logistics
+  https://upload.wikimedia.org/wikipedia/commons/d/d3/Logo_of_CEVA_Logistics_%282023%29.svg
+Richard Mille
+  https://images.ctfassets.net/gy95mqeyjg28/17HoBghPhFyyY2CuyGEtZB/1414116fecb205646e38d8ed9297858c/Richard_Mille_-_260x150.png
+Groq
+  https://images.ctfassets.net/gy95mqeyjg28/35bcCSFYgFFRmM0E82nbdz/bb0b8cf85c66adfd23e823c122bbe75a/Groq_2025_Update_V2-160x90.png
+CrowdStrike
+  https://images.ctfassets.net/1fvlg6xqnm65/7kV12gdw6Rkq79wGV9MLVX/c989cfa87af6e69364161d081abced18/crowdstrike.png
+Solera
+  https://images.ctfassets.net/1fvlg6xqnm65/4pPFW7Y73xPJE9bYkVQieh/ce12562a5eaa087f9f39989ea241fbc9/Solera_footer_logo.png
+Signify
+  https://images.ctfassets.net/1fvlg6xqnm65/6b5xBXlA72EuBjYztJ3h1K/cceee2f24e27ffdfdb4c087434b2773b/SIGNIFY_LOGO_MONO_W.png
+DP World
+  https://images.ctfassets.net/gy95mqeyjg28/3SqbFGNOHeMr2GQpoDOyJS/2368fbdc4b32bbb85c5b4e502870cc86/DPWorld-Blk-320x180.png
+Red Bull wordmark and single bull
+  https://www.visacashapprb.com/_next/static/media/red-bull.aaa14f5d.svg
+Ford
+  https://a.storyblok.com/f/250901/300x145/ee66c44e8d/ford-racing.svg
+ROKT
+  https://a.storyblok.com/f/250901/300x84/ce73e28078/rokt.svg
+HUGO
+  https://www.visacashapprb.com/_next/static/media/hugo.cc2fc965.svg
+Komatsu
+  https://www.komatsu.com/content/dam/komatsu/icons/website-app/blue-logo.svg
+Duracell
+  https://www.duracell.co.uk/app/themes/duracell/img/home/logo.svg
+Coinbase
+  https://assets.astonmartinf1.com/public/cms/7I4jNnDw1F7u8C1e5hkFgQ/5fbaa90431640acf5a28a56aced2751a/Coinbase-Mono-White.svg
+MAADEN
+  https://assets.astonmartinf1.com/public/cms/53GUgvKoVQr76P8xWvwr9o/2afd6b8cbcf73d34f868765aabb7bc34/Maaden-Mono-White_2.svg
+BOSS
+  https://assets.astonmartinf1.com/public/cms/4lRpIKTkt17MtATMOrlRLt/ff45a9078a22dc6b4d9a04d726682f06/Boss-Mono-White.svg
+Valvoline
+  https://assets.astonmartinf1.com/public/cms/1Cl4QlVcDJeUGz3SdfcCSQ/a15aebb7e141e0fac3a6dc72024ebea7/Valvoline-Mono-White.svg
+Kraken
+  https://assets-cms.kraken.com/images/51n36hrp/facade/366edcca7010f528066023891f570c69543d0733-80x16.svg
+Celsius
+  https://assets.astonmartinf1.com/public/cms/6smkwHzSxSjWYISjVnBWT7/d7a568f4e1195b6b5acd14c38db5c48d/Celsius-Mono-White__1_.svg
+Jackpot City
+  https://cdn.sanity.io/images/fnx611yr/productionv2/ff98bc9929822de0c8f842ab20001def9e19d8c9-82x22.svg
+HAAS
+  https://cdn.haasf1team.com/s3fs-public/2020-03/Haas%20Automation%402x.png
+ENI
+  https://alpinef1-assets.dropt.app/ENI_52abbd9129.png
+Visit Qatar
+  https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_visitqatar_logo_teaser_01.png
+Nexo
+  https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_nexo_logo_teaser_01.png
+NinjaOne
+  https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_ninjaone_logo_teaser_01.png
+Castrol
+  https://www.audif1.com/cms/api/media/file/audif1_2026_june_partner_castrol_logo_teaser_01.png
+Core Scientific
+  https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/2ZBiJ5vro5p125kLhWJ1pI/05798aafdf1fb83a01ed77b91d8dfde4/CORE_SCEINTIFIC.png
+IFS
+  https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/VCRgj5ZedA6JziK0CuNbf/07feac7095f6c8b30cb77f15f0fe2022/IFS.png
+Alpine wordmark
+  https://www.alpinecars.fr/
+Ruckus
+  https://cdn.haasf1team.com/s3fs-public/2026-12/ruckus-logo_black_02_new.jpg
+Ambipar
+  https://cdn-sites-assets.mziq.com/wp-content/uploads/sites/1645/2026/10/Logo_Ambipar_Branco_Transparente-1.png
+Peroni
+  https://files.brandlogos.net/svg/p9rFMhuYOp/peroni-nastro-azzurro-logo-brandlogos.net_lpczq3x4r.svg
+ZYN
+  https://images.seeklogo.com/logo-png/53/1/zyn-logo-png_seeklogo-534279.png
+Keeper
+  https://cdn.sanity.io/images/fnx611yr/productionv2/723547b40af3650da29d498e339dcb2f0de0e80e-59x47.svg
+Betway
+  https://cdn.sanity.io/images/fnx611yr/productionv2/044a68a3e24dd0929cbf7d82bbb9e57241a94195-59x47.svg
+Jim Beam
+  https://www.cadillacf1team.com/ctfassets/images/123jt18lixwc/3oBk8yJoMYf90Rqok6BXzv/c1bfaa6457b30803bf3b0e0d881f7205/JIM_BEAN.png
 
 MIT License
 
