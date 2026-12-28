@@ -3,6 +3,7 @@ import { nextCamera } from "./controls.js";
 import { circuit, circuits } from "./track.js";
 import { outline } from "./venues.js";
 import { playback } from "./recording.js";
+import { estimate } from "./reference.js";
 import { handling, sameEvent } from "./runs.js";
 import { aids } from "./chassis.js";
 import { level } from "./levels.js";
@@ -122,6 +123,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     book.number ? "Driver #" + book.number : !book.available() || book.runs.some(book.temporary) ? "Session only" : "This browser";
 
   function detail(run) {
+    loading = null;
     selected = run;
     const track = circuit(run.circuit);
     const previous = filtered.find(
@@ -130,8 +132,11 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     const change = previous && !run.assisted ? Number((run.time - previous.time).toFixed(3)) : undefined;
     const playable = run.recorded && run.length === track.length;
     const raceable = !run.online && !run.assisted;
-    const note = run.legacy
-      ? "The earlier version saved only your total time. No splits or replay were recorded."
+    const estimated = !run.online && !run.recorded && run.length === track.length;
+    const note = estimated
+      ? run.legacy
+        ? "Only your finish time was saved. The estimated ghost matches that time."
+        : "The estimated ghost matches your sector times. Its driving line may differ from yours."
       : run.assisted && !playable
         ? "Assisted run. Times only."
         : !playable
@@ -144,7 +149,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     const lap = !run.legacy && Math.min(...lapTimes(run.sectors));
     $(".run-detail").innerHTML = `
       <div class="run-info">
-        <div class="eyebrow">${car(run)} <span>/</span> ${session(run)}${run.place && !run.trial ? " / " + (run.drivers ?? 4) : ""}</div>
+        <div class="eyebrow">${car(run)} <span>/</span> ${session(run)}${run.place && !run.trial ? "&#8239;/&#8239;" + (run.drivers ?? 4) : ""}</div>
         <h3>${track.name}</h3>
         <small>${[when(run), setup(run)].filter(Boolean).join("<br>")}</small>
         ${outline(track)}
@@ -171,7 +176,9 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
         <button data-log="review" class="${raceable ? "" : "primary"}">${icon("watch")} Replay</button>
         <button data-log="telemetry">${icon("traces")} Telemetry</button>
       </div>`
-          : ""
+          : estimated
+            ? `<div class="run-actions"><button data-log="challenge" class="primary">Race estimated ghost ${icon("arrow")}</button></div>`
+            : ""
       }`;
     for (const button of $(".run-list").children) {
       button.setAttribute("aria-pressed", String(filtered[Number(button.dataset.run)] === run));
@@ -324,22 +331,25 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
       case "review": {
         if (loading) return;
         const run = selected;
-        loading = run;
+        loading = button;
         startAudio();
+        if (!run.recorded) $(".run-note").textContent = "Building your ghost…";
         try {
-          const [frames] = await Promise.all([book.read(run), prepare(vehicleId(run), run.circuit)]);
-          const drive = playback(run, frames);
-          if (loading !== run || run !== selected || !dialog.open) return;
+          const [drive] = await Promise.all([
+            run.recorded ? book.read(run).then((frames) => playback(run, frames)) : estimate(run, book, () => loading === button && dialog.open),
+            prepare(vehicleId(run), run.circuit),
+          ]);
+          if (!drive || loading !== button || run !== selected || !dialog.open) return;
           if (button.dataset.log === "review") watch(drive);
           else {
             dialog.close();
             challenge(drive);
           }
         } catch {
-          if (selected === run)
-            $(".run-note").textContent = "Recording unavailable. Your times are still here.";
+          if (loading === button)
+            $(".run-note").textContent = run.recorded ? "Recording unavailable. Your times are still here." : "Couldn’t build this ghost. Try again.";
         } finally {
-          loading = null;
+          if (loading === button) loading = null;
         }
         break;
       }

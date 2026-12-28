@@ -232,6 +232,21 @@ function lowerBound(size, value, at) {
   return lo;
 }
 
+// an estimate has one car, no rival positions, and no measured telemetry.
+export function ghostFrames(samples) {
+  const rows = tape(2 + channels.length);
+  for (const { time, car } of samples) rows.write([time, 1], channels.map((key) => car[key]));
+  return rows.rows();
+}
+
+export function estimatedGhost(run, frames) {
+  if (run.recorded || run.online) throw Error("Expected a time-only solo result");
+  const drive = playback({ trial: true, time: run.time }, frames);
+  const finish = (run.laps ?? 2) * run.length;
+  if (Math.abs(drive.at(run.time).cars[0].s - finish) > 0.02) throw Error("Invalid ghost distance");
+  return { run, estimated: true, compare: drive.compare, timeAt: drive.timeAt };
+}
+
 export function playback(run, data) {
   const count = run.trial ? 1 : run.drivers ?? 4;
   const together = run.poses ? 1 : count;

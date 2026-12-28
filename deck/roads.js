@@ -26,6 +26,7 @@ export function stations(file) {
   const left = verge(9),
     right = verge(15);
   return {
+    sectors: [numbers[4], numbers[5]],
     points: Array.from({ length: count }, (_, i) => ({
       x: x[i],
       z: z[i],

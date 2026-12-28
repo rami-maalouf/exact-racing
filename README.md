@@ -163,6 +163,8 @@ Finish a race or time trial you drove from the start without using **Recover car
 
 Open [Race history](docs/history.jpg) from the garage or the finish screen. Each model has separate records and ghosts. Earlier GT recordings still use the Vector GT. Choose **Race this ghost** to challenge a particular result, including a slower one. Retries keep that choice until you return to the garage. **Replay** plays the saved field at half, normal or double speed. Drag the timeline or press the left and right arrows to move five seconds at a time. Press C to change cameras and Escape to return to the results.
 
+For older solo results without a recording, choose **Race estimated ghost**. The ghost follows a simulated line and matches your saved sector times, or just your finish time if that’s all the game saved. It appears as **Est. ghost** while you race. The estimate stays separate from your records, replays and telemetry.
+
 Every race or time trial you finish saves a replay. If you use **Recover car** or take over a running demo, **Race history** marks the run as assisted. You can watch it from the start and review its telemetry. It won’t set a personal best or become a raceable ghost. Watching a demo to the end, restarting or leaving early creates no result.
 
 The small numbers under lap and sector times compare the selected run with your previous unassisted finish for that car, circuit and session. **Export CSV** downloads the filtered results. Earlier personal bests appear as time-only entries.

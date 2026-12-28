@@ -148,5 +148,16 @@ export function raceBook(circuits = [], number = null) {
     if (db && run.recorded) return transaction(db, false, (_, drives) => drives.get(run.id));
   }
 
-  return { runs, ready, save, read, cache, number, temporary: (run) => pending.has(run.id), available: () => !!db };
+  // estimates travel in local backups, separately from the original account results and recordings.
+  const ghosts = new Map();
+  async function readGhost(run) {
+    if (ghosts.has(run.id)) return ghosts.get(run.id);
+    if (db) return transaction(db, false, (_, drives) => drives.get(["ghost", run.id]));
+  }
+  async function saveGhost(run, frames) {
+    if (db) await transaction(db, true, (_, drives) => drives.put(frames, ["ghost", run.id]));
+    else ghosts.set(run.id, frames);
+  }
+
+  return { runs, ready, save, read, readGhost, saveGhost, cache, number, temporary: (run) => pending.has(run.id), available: () => !!db };
 }

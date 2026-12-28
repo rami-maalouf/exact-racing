@@ -74,9 +74,16 @@ try {
   await shot("all");
   await page.locator('[data-run="6"]').click();
   assert.equal(await page.textContent(".run-total strong"), "1:59.000");
-  assert.equal(await page.locator(".run-panel table, .run-actions").count(), 0);
-  assert.match(await page.textContent(".run-note"), /only your total time/);
+  assert.equal(await page.locator(".run-panel table, [data-log=review], [data-log=telemetry]").count(), 0);
+  assert.match(await page.textContent(".run-note"), /Only your finish time/);
+  assert.equal(await page.textContent("[data-log=challenge]").then(text => text.trim()), "Race estimated ghost");
   await shot("earlier-record");
+  await log("challenge");
+  await page.waitForSelector("#hud");
+  assert.equal(await page.textContent("#gap span"), "Est. ghost");
+  assert.equal(await page.textContent("#gap strong"), "1:59.000");
+  await exitRace();
+  await click("history");
   const filter = (field, value) => page.locator(`#history select[aria-label="${field}"]`).selectOption(value);
   await filter("Circuit", "spielberg");
   assert.equal(await count(), 1);

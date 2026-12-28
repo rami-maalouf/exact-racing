@@ -351,6 +351,7 @@ function updateGhost(s) {
     marker.setAttribute("transform", "translate(" + p.x + " " + p.z + ") rotate(45)");
   }
   hide("#gap", !active);
+  if (active) set("#gap span", drive?.estimated ? "Est. ghost" : "Ghost");
   if (s.paused) {
     set(
       ".ghost-info",
@@ -362,7 +363,7 @@ function updateGhost(s) {
             ? "The saved recording could not be loaded."
             : !drive
               ? "Finish without using Recover car to record a ghost."
-              : (pinned ? "Selected ghost   " : "Best ghost   ") + time(drive.run.time),
+              : (drive.estimated ? "Estimated ghost   " : pinned ? "Selected ghost   " : "Best ghost   ") + time(drive.run.time),
     );
   }
   if (!active) return;
@@ -396,7 +397,7 @@ function updateSplit(s) {
     "#split span",
     k === 0
       ? best
-        ? "Best   " + time(best.time)
+        ? (attempt.drive?.estimated ? "Target   " : "Best   ") + time(best.time)
         : vehicle(vehicleId(s)).short
       : lap
         ? "Lap " + k / 3 + "   " + time(s.last)
@@ -612,7 +613,7 @@ function results(s) {
   if (comparison) {
     const { label, value } = gap(s.time - attempt.drive.run.time, 3);
     $("#finish .margin").dataset.gap = label;
-    set("#finish .margin", "Ghost   " + value + "   " + label);
+    set("#finish .margin", (attempt.drive.estimated ? "Est. ghost   " : "Ghost   ") + value + "   " + label);
   }
   const gained = s.online || s.trial || s.auto ? 0 : options.start - s.place;
   const places = Math.abs(gained) + (Math.abs(gained) === 1 ? " place " : " places ") + (gained > 0 ? "gained" : "lost");

@@ -1,6 +1,6 @@
 import { raceBook } from "./runs.js";
 import { pack, unpack, summary, maxRunBytes } from "./archive.js";
-import { playback } from "./recording.js";
+import { estimatedGhost, playback } from "./recording.js";
 
 export async function profile() {
   if (!document.querySelector('meta[name="race-services"]')) return null;
@@ -127,7 +127,8 @@ export function driverBook(circuits, number, changed) {
 export async function backup(book) {
   const parts = ["EXACT-RACES/1\n"];
   for (const run of book.runs) {
-    const data = pack(run, await book.read(run));
+    const ghost = !run.recorded && !run.online && await book.readGhost?.(run);
+    const data = pack(run, await book.read(run), ghost);
     const size = new DataView(new ArrayBuffer(4));
     size.setUint32(0, data.byteLength, true);
     parts.push(size.buffer, data);
@@ -138,19 +139,25 @@ export async function backup(book) {
 export async function restore(book, file) {
   const header = "EXACT-RACES/1\n";
   if (await file.slice(0, header.length).text() !== header) throw Error("Unknown file");
-  const known = new Set(book.runs.map((r) => r.id));
+  const known = new Map(book.runs.map((r) => [r.id, r]));
   let added = 0;
   for (let at = header.length; at < file.size;) {
     const bytes = new DataView(await file.slice(at, at + 4).arrayBuffer()).getUint32(0, true);
     at += 4;
     if (!bytes || bytes > 32 * 1024 * 1024 || at + bytes > file.size) throw Error("Invalid recording size");
-    const { run, frames } = unpack(await file.slice(at, at + bytes).arrayBuffer());
+    const { run, frames, ghost } = unpack(await file.slice(at, at + bytes).arrayBuffer());
     at += bytes;
-    if (known.has(run.id)) continue;
-    if (run.recorded) playback(run, frames);
-    await book.save({ run, frames });
-    known.add(run.id);
-    added++;
+    const existing = known.get(run.id);
+    if (ghost) estimatedGhost(run, ghost);
+    if (!existing) {
+      if (run.recorded) playback(run, frames);
+      await book.save({ run, frames });
+      known.set(run.id, run);
+      added++;
+    }
+    if (ghost && (!existing || JSON.stringify(summary(existing)) === JSON.stringify(run)) && !await book.readGhost(run)) {
+      await book.saveGhost(run, ghost);
+    }
   }
   book.runs.sort((a, b) => b.date - a.date);
   return added;

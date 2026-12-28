@@ -83,8 +83,14 @@ export function summary(input) {
   };
 }
 
-export function pack(run, frames) {
-  const json = new TextEncoder().encode(JSON.stringify(summary(run)));
+export function pack(run, frames, ghost) {
+  const entry = summary(run);
+  if (ghost) {
+    if (frames || entry.online || entry.recorded) throw Error("Invalid estimated ghost");
+    entry.estimated = true;
+    frames = ghost;
+  }
+  const json = new TextEncoder().encode(JSON.stringify(entry));
   const start = 4 + Math.ceil(json.length / 4) * 4;
   const data = new Uint8Array(start + (frames?.byteLength ?? 0));
   new DataView(data.buffer).setUint32(0, json.byteLength, true);
@@ -97,8 +103,13 @@ export function unpack(buffer) {
   const size = new DataView(buffer).getUint32(0, true);
   const start = 4 + Math.ceil(size / 4) * 4;
   if (size > 2048 || start > buffer.byteLength || buffer.byteLength % 4) throw Error("Invalid file");
-  const run = summary(JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))));
+  const entry = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
+  const run = summary(entry);
   const frames = start === buffer.byteLength ? null : new Float32Array(buffer, start);
+  if (entry.estimated === true) {
+    if (run.online || run.recorded || !frames) throw Error("Invalid estimated ghost");
+    return { run, frames: null, ghost: frames };
+  }
   if (!!frames !== run.recorded) throw Error("Missing recording");
   return { run, frames };
 }
