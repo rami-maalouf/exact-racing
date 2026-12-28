@@ -5,7 +5,7 @@
 const file = (name) => new URL("./sound/" + name, import.meta.url).href;
 
 export function powerUnit() {
-  let audio, voice, write, silence, last = 0, heard = false;
+  let audio, game, voice, write, silence, last = 0, heard = false;
 
   // all of it comes with the first tap, so the start of the game does not wait for it.
   async function build() {
@@ -33,7 +33,7 @@ export function powerUnit() {
       voice = (row) => mix.hear(row);
       voice.load = (tape, rate) => mix.crowd.load(tape, rate);
     }
-    node.connect(audio.destination);
+    node.connect(game);
     try {
       const response = await fetch(file("crowd.mp3"));
       if (response.ok) {
@@ -50,6 +50,8 @@ export function powerUnit() {
     if (!audio) {
       // to open the speakers stops the page for 140 ms in chromium. a silent context starts at once and gets them later.
       const ctx = (audio = new AudioContext({ sinkId: { type: "none" } }));
+      game = ctx.createGain();
+      game.connect(ctx.destination);
       ctx.setSinkId?.("").catch(() => {});
       build().catch((error) => {
         console.warn("The race has no sound.", error);
@@ -72,5 +74,10 @@ export function powerUnit() {
     heard = audible;
     last = now;
   }
-  return { start, update };
+  // room voice has its own volume path. only the cars recede when a driver speaks.
+  function voices() {
+    start();
+    return { audio, game: game.gain };
+  }
+  return { start, update, voices };
 }

@@ -867,6 +867,8 @@ function drivingTouch(event) {
   // after a drag, a new finger can arrive without a cancelable gesture or a click.
   if (event.cancelable) event.preventDefault();
   else if (event.touches.length === 1) return;
+  const mic = event.target.closest(".voice-control");
+  if (mic) return mic.click();
   const button = event.target.closest("[data-action]");
   if (button) act(button.dataset.action);
 }
@@ -1185,6 +1187,8 @@ async function boot() {
   account = accountPanel(root, icon, identity, book, guest, changed);
   online = multiplayer(root, identity, icon, {
     accountChanged,
+    voices: engine.voices,
+    pause: () => act("pause"),
     audio() {
       if (options.sound) engine.start();
     },

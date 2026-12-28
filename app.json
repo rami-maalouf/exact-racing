@@ -41,6 +41,8 @@
         {"link":{"rel":"modulepreload","href":"./deck/multiplayer.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/session.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/timing.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/voice-panel.js"}},
+        {"link":{"rel":"modulepreload","href":"./deck/voice.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/near.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/agree.js"}},
         {"link":{"rel":"modulepreload","href":"./deck/shutter.js"}},

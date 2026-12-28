@@ -486,3 +486,108 @@
   #multiplayer.private-room .race-options { margin-bottom: 8px; }
   #multiplayer.private-room .invite { margin-bottom: 8px; }
 }
+
+/* the microphone stays with the room, including the podium and the next grid. */
+#racing .voice-control:not(.round) {
+  font-size: 14px;
+  padding: 0 13px;
+  border: 1px solid #ffffff38;
+  background: #172534;
+  color: #c6eaf3;
+  border-radius: 24px;
+  white-space: nowrap;
+}
+#racing .voice-control:not(.round):hover { background: #26394c; }
+#racing .voice-control[data-voice="open"] { color: #8df3bf; border-color: #8df3bf99; background: #102c26f5; }
+#racing .voice-control[data-voice="closed"] { color: #ffb89e; }
+#racing .voice-control.talking { box-shadow: 0 0 0 3px #83ffc56b; }
+#racing .voice-control[data-active]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8df3bf;
+}
+#racing .round.voice-control[data-active]::after { position: absolute; margin: -23px 0 0 24px; }
+#racing .voice-control[data-voice="open"] .slash,
+#voice-chat:not([data-voice="open"]) .slash { display: none; }
+#multiplayer .voice-control { margin-left: auto; }
+#racing #pause .tuning .voice-control { border: none; border-radius: 0; }
+#finish .voice-control { margin: 12px 0; }
+.radio-call {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  background: #071914e8;
+  border-right: 3px solid #8df3bf;
+  color: #a3ffd0;
+  font-size: 14px;
+  padding: 7px 11px;
+  max-width: min(35vw, 260px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#voice-chat .voice-actions { display: flex; gap: 12px; align-items: center; }
+#racing #voice-chat .primary { flex: 1; width: auto; justify-content: center; }
+#voice-chat .shortcut kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding-bottom: 3px;
+  text-align: center;
+  border: 1px solid #ffffff54;
+  border-radius: 4px;
+  font: 800 15px/1 Archivo, sans-serif;
+  color: var(--cream);
+}
+#racing #voice-chat .voice-actions button:not(.primary) { padding-inline: 8px; }
+#voice-chat h3 {
+  margin: 26px 0 0;
+  color: #b7c3d3;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+.speakers > div {
+  border-top: 1px solid #ffffff24;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+}
+.speakers { margin-top: 10px; }
+.speakers > div > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#voice-chat .speakers small { margin: 3px 0 0; }
+#voice-chat .talking strong { color: #8df3bf; }
+#voice-chat .talking small { color: #8df3bf; }
+#racing .speakers button { padding-inline: 6px; font-size: 14px; color: #9de9fa; }
+#racing .speakers button:last-child { color: #ffc2aa; }
+#racing .speakers button:disabled { cursor: default; background: none; opacity: 1; color: #b7c3d3; }
+#hud:has(.radio-call:not([hidden])) #live { margin-top: 33px; }
+@media (max-width: 620px) {
+  #hud .buttons .voice-control { position: absolute; top: calc(100% + 6px); right: 0; }
+  #hud .radio-call { top: calc(100% + 56px); }
+  #hud:has(.voice-control:not([hidden])) #live { margin-top: 50px; }
+  #hud:has(.radio-call:not([hidden])) #live { margin-top: 80px; }
+}
+@media (pointer: coarse) {
+  #voice-chat .shortcut { display: none; }
+}
+@media (max-width: 659px), (max-height: 460px) {
+  #multiplayer.private-room:has(.voice-control:not([hidden])) .pit-head > div { padding-right: 0; }
+  #multiplayer.private-room .voice-control { margin-right: 80px; }
+  #multiplayer .pit-head { gap: 8px; }
+  #racing #multiplayer .voice-control:not([hidden]) { font-size: 12px; padding-inline: 9px; }
+  #racing #multiplayer .voice-control svg { width: 17px; }
+  #racing #voice-chat .primary { font-size: 14px; padding-inline: 8px; }
+  .radio-call { font-size: 12px; padding: 6px 8px; }
+}
+@media (max-width: 659px) {
+  #racing #multiplayer:has(.voice-control:not([hidden])) [data-room="leave"] { position: static; }
+  #multiplayer.private-room .voice-control { margin-right: 0; }
+}
+@media (max-width: 430px) {
+  #racing #multiplayer .voice-control:not([hidden]) { width: 40px; min-height: 40px; }
+  #multiplayer .voice-control span { display: none; }
+  #racing #multiplayer .voice-control[data-active]::after { position: absolute; margin: -21px 0 0 21px; }
+}

@@ -155,6 +155,14 @@ An occupied private room stays open. When everyone leaves, the room keeps its se
 
 After the first finish the remaining drivers have 90 seconds to complete their laps, with a 20-minute limit for the race. At the results screen the remaining drivers can choose **Ready for rematch**. Online races are saved separately from solo records. Use **Race history** in the garage to watch a finished multiplayer race from your own car.
 
+### Voice chat
+
+When voice is available, open **Voice chat** in a public or private room. Choose **Join with mic** to talk or **Listen only** to hear the room without giving microphone access. Guests can join too. Everyone who joins can hear each other at any distance, from the lobby through the race, results and rematches. Voice starts off and stays out of recordings and replays.
+
+Tap the microphone on track or press **.** to mute or unmute yourself. When muted, hold **.** to talk and release it to mute again. The name under the microphone tells you who’s speaking. The engine gets quieter while another driver speaks.
+
+Open **Voice chat** from the race menu to see who’s listening, mute a driver or leave voice without leaving the race. Muting a driver cuts audio both ways and this browser remembers your choice. You can report someone you’ve heard after muting them. Leaving the room or reloading the page turns voice off.
+
 Guests get a random name that stays in this browser. Open the driver icon to use your Play the 6ix / Open City Streets account, reserve a username or back up your races. After signing in you can add this device's guest races from **Driver profile**. Each account has its own local copy and private backup. Sign in on another device to see results and load recordings on demand.
 
 ## Race your ghost

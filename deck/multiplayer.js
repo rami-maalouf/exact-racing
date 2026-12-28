@@ -7,6 +7,7 @@ import { ranking } from "./grid.js";
 import { driverInput, physics, session } from "./session.js";
 import { onlineSite } from "./account.js";
 import { time } from "./timing.js";
+import { voicePanel } from "./voice-panel.js";
 
 export { colors };
 const valid = /^[A-HJ-NP-Z2-9]{7}$/;
@@ -217,6 +218,9 @@ export function multiplayer(root, identity, icon, callbacks) {
   let track, model, socket, wasm, room, race, order, pending, paused, reconnectBy, retry;
   let pingAt = 0, lastPacket = 0, lastTable = 0;
   let preparing = false;
+  const chat = window.RTCPeerConnection && window.AudioContext && window.isSecureContext
+    ? voicePanel(root, icon, callbacks.voices, data => send({ type: "voice", ...data }), callbacks.pause)
+    : null;
 
   function route(hash = "") {
     history.replaceState(history.state, "", location.pathname + location.search + hash);
@@ -319,7 +323,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   }
 
   function send(message) {
-    if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 4096) return false;
+    if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > (message.type === "voice" ? 131072 : 4096)) return false;
     socket.send(JSON.stringify(message));
     return true;
   }
@@ -327,6 +331,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   function disconnect() {
     clearTimeout(pending);
     clearTimeout(retry);
+    chat?.disconnect(true);
     send(["leave"]);
     socket?.close();
     socket = room = race = order = null;
@@ -381,6 +386,7 @@ export function multiplayer(root, identity, icon, callbacks) {
       return;
     }
     if (first) {
+      chat?.close();
       dialog.close();
       document.activeElement?.blur();
       root.classList.add("in-race");
@@ -415,6 +421,7 @@ export function multiplayer(root, identity, icon, callbacks) {
 
   function lost(code, path) {
     clearTimeout(pending);
+    chat?.disconnect(false);
     if (room?.quick && (code === 4000 || code === 4004)) {
       return fail("This public race has closed. Join another public race to try again.");
     }
@@ -466,6 +473,7 @@ export function multiplayer(root, identity, icon, callbacks) {
     ws.onmessage = event => {
       if (ws !== socket) return;
       const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      if (data.type === "voice") return chat?.packet(data);
       if (data.type === "room" && course !== data.circuit) {
         clearTimeout(pending);
         course = data.circuit;

@@ -363,6 +363,13 @@
       border-radius: 12px;
       min-height: 44px;
     }
+    &:has(.voice-control:not([hidden])) #direction { right: calc(3vw + 164px); }
+    @media (max-width: 620px) {
+      &:has(.voice-control:not([hidden])) #direction {
+        top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 50px);
+        right: calc(3vw + 54px);
+      }
+    }
     .paddles { bottom: calc(var(--base) + var(--dash-height) + 6px); right: 50%; transform: translateX(50%); gap: 126px; }
     .paddles button { width: 46px; height: 44px; }
     .axis { display: contents; }

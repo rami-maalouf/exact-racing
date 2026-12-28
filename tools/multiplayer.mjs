@@ -9,7 +9,10 @@ import { signIn } from "./login.mjs";
 
 const base = new URL(process.argv[2] || "http://127.0.0.1:8795/");
 const member = process.env.MEMBER === "1";
-const browser = await chromium.launch({ channel: "chromium", headless: true });
+const voice = process.env.VOICE === "1";
+if (voice) assert(["localhost", "127.0.0.1"].includes(base.hostname));
+const browser = await chromium.launch({ channel: "chromium", headless: true,
+  args: voice ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--mute-audio"] : [] });
 const errors = [];
 const room = (page, action) => page.click('[data-room="' + action + '"]');
 const click = (page, panel, action) => page.click("#" + panel + ' [data-action="' + action + '"]');
@@ -147,6 +150,15 @@ try {
   assert.notEqual(await names(a), await names(b));
   if (member) assert.match(await names(a), /^Racer_/);
   assert.match(await names(b), /^Guest /);
+  if (voice) {
+    for (const p of pages) {
+      await p.click("#multiplayer .voice-control");
+      await p.click("#voice-chat .primary");
+      await p.waitForSelector('#voice-chat[data-voice="open"]');
+      await p.click("#voice-chat .round");
+    }
+    await b.keyboard.press(".");
+  }
   await room(a, "ready");
   await b.waitForSelector(".lobby .prepared");
   await shot(b, "joined");
@@ -169,6 +181,10 @@ try {
   const results = await Promise.all(finishes);
   assert.deepEqual(results.map(s => s.place), [1, 2]);
   for (const p of pages) await p.waitForSelector("#finish .primary:enabled");
+  if (voice) {
+    await a.waitForSelector('#finish .voice-control[data-voice="open"]');
+    await b.waitForSelector('#finish .voice-control[data-voice="closed"]');
+  }
   const classification = p => p.locator("#classification small").allTextContents();
   assert.deepEqual(await classification(a), await classification(b));
   await shot(a, "results");
@@ -191,12 +207,14 @@ try {
   }
   await b.reload();
   await b.waitForSelector("#finish");
+  if (voice) await b.waitForSelector('#finish .voice-control[data-voice="off"]');
   await b.waitForFunction(() => /saved/i.test(document.querySelector(".save-state").textContent));
   assert((await log(b)).run.recorded, "a reconnect lost the original replay");
   await click(a, "finish", "restart");
   await b.waitForSelector("#classification .prepared");
   await click(b, "finish", "restart");
   await a.waitForSelector("#hud");
+  if (voice) await a.waitForSelector('#hud .voice-control[data-voice="open"]');
   await a.keyboard.down("w");
   await a.waitForFunction(() => +document.querySelector("#speed").textContent > 35);
   await a.keyboard.up("w");
