@@ -1939,6 +1939,15 @@ the driver goes from one circuit to the next. */
     min-width: 104px;
   }
 }
+/* the two gaps to rivals can reach the rewind prompt on a small landscape screen. */
+@media (max-width: 700px) and (orientation: landscape) {
+  #near:not([hidden]) ~ #rescue {
+    top: calc(max(4vh, 18px, env(safe-area-inset-top)) + 96px);
+  }
+  #gap:not([hidden]) + #near:not([hidden]) ~ #rescue {
+    margin-top: 32px;
+  }
+}
 @media (max-aspect-ratio: 24/25) {
   #gap {
     left: 50%;

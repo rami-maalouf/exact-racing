@@ -36,7 +36,7 @@ async function open(name, options, before) {
     await shot("film");
     const place = await when((t) => { const s = window.game(); return !s.rewinding && s.time < t && s; }, from.time);
     assert.equal(place.phase, "racing");
-    assert.equal(place.assisted, true);
+    assert.equal(place.assisted, false);
     assert.ok(from.time - place.time > 2.4, "back by " + (from.time - place.time));
     assert.ok(place.cars[0].gravel === 0 && place.cars[0].hits <= from.cars[0].hits);
     await page.waitForSelector("#rescue", { state: "hidden" });

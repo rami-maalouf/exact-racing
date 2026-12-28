@@ -117,6 +117,43 @@ describe("recording", () => {
     expect(drive.at(10).cars[0].h).toBeCloseTo(Math.PI);
   });
 
+  test("repeated rewinds replace the discarded laps, rivals and peak speed in the saved ghost", () => {
+    function field(t, s, other, overrides) {
+      const state = frame(t, s, { trial: false, physics: 2, aids: "off", manual: true, ...overrides });
+      state.cars.push({ ...state.cars[0], s: other });
+      return state;
+    }
+    const discarded = field(12, 160, 140, { aids: "standard", manual: false });
+    discarded.cars[0].speed = 80;
+    const { run, frames } = record([
+      field(0, 0, -5),
+      field(5, 50, 45),
+      discarded,
+      field(9, 110, 100, { rewinding: true }),
+      field(7, 70, 65),
+      field(11, 130, 125),
+      // the next rewind lands on an existing sample without showing the way back.
+      field(7, 70, 65),
+      field(11, 85, 90, { place: 2 }),
+      field(21, 200, 195),
+    ]);
+    expect(run).toMatchObject({ recorded: true, peak: 36, aids: "off", manual: true });
+    const saved = unpack(pack(run, frames));
+    const drive = playback(saved.run, saved.frames);
+    expect(drive.at(5).cars[0].s).toBe(50);
+    expect(drive.at(11).place).toBe(2);
+    expect(drive.at(11).cars.map((car) => car.s)).toEqual([85, 90]);
+    expect(drive.timeAt(85)).toBe(11);
+    expect(drive.compare(11, 85).seconds).toBe(0);
+  });
+
+  test("rewinding to the start keeps a single grid frame and the new launch", () => {
+    const { run, frames } = record([frame(0, 0), frame(2, 40), frame(0, 0), frame(2, 10), frame(21, 200)]);
+    const drive = playback(run, frames);
+    expect(drive.at(0).cars[0].s).toBe(0);
+    expect(drive.timeAt(10)).toBe(2);
+  });
+
   // a race of so many cars, with a picture of it sixty times in a second.
   const race = (count, seconds, place = count) =>
     Array.from({ length: seconds * 60 + 1 }, (_, i) => {

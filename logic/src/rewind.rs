@@ -199,7 +199,7 @@ impl Race {
         let Some(moment) = self.tape.roll() else {
             return false;
         };
-        self.assisted = true;
+        // a rewind leaves the same continuous drive. keep any earlier recovery or demo flag.
         // what the driver asked for on the way back does not count.
         self.recovery = o.recovery;
         self.shifts = 0;

@@ -61,8 +61,9 @@ function tape(width, free = 0) {
     return true;
   }
   return {
-    get empty() {
-      return !used;
+    truncate(time) {
+      const from = Math.fround(time);
+      while (used && data[used - width] >= from) used -= width;
     },
     write(...groups) {
       if (used === data.length) {
@@ -93,30 +94,40 @@ function thinner(data, width) {
 }
 
 export function recorder() {
+  // only changes to the run summary need a timestamp to undo them on rewind.
+  const summaries = [{ time: -Infinity, peak: 0, level: Infinity, manual: true }];
   let driver,
     rivals,
     // a recovery or a takeover ends the recording, but not the result.
     broken = false,
     last = -Infinity,
     lastRivals = -Infinity,
-    peak = 0,
+    previous = -Infinity,
     start,
     format,
     braking,
     driving,
-    gear,
-    // the most help used at any point describes the whole run.
-    level = Infinity,
-    manual = true;
+    gear;
   function sample(state) {
     const { time, phase, cars, assisted, paused, online } = state;
+    if (paused || state.auto || state.rewinding) return;
     if (time === 0) start = state.place;
-    if (paused || state.auto) return;
-    peak = Math.max(peak, Math.hypot(cars[0].speed, cars[0].lateral));
+    // the first frame after a rewind replaces the abandoned drive for the entire field.
+    // the clock can jump back even when no frame of the rewind was shown.
+    if (!online && time < previous) {
+      driver?.truncate(time);
+      rivals?.truncate(time);
+      last = lastRivals = -Infinity;
+      while (summaries.at(-1).time >= time) summaries.pop();
+    }
+    previous = time;
+    const prior = summaries.at(-1);
+    const peak = Math.max(prior.peak, Math.round(Math.hypot(cars[0].speed, cars[0].lateral) * 3.6));
     // the grid still shows the defaults until the first tick reads the driver.
-    if (time > 0) {
-      level = Math.min(level, aidIndex(state.aids));
-      manual &&= !!state.manual;
+    const level = time > 0 ? Math.min(prior.level, aidIndex(state.aids)) : prior.level;
+    const manual = prior.manual && (time === 0 || !!state.manual);
+    if (peak !== prior.peak || level !== prior.level || manual !== prior.manual) {
+      summaries.push({ time, peak, level, manual });
     }
     // discard partial drives, including takeovers and recovery teleports.
     if (assisted || (!driver && time !== 0)) broken = true;
@@ -155,6 +166,7 @@ export function recorder() {
 
   function finish(state, track) {
     const { circuit, formula, trial, time, place, sectors, assisted, cars, physics, online } = state;
+    const { peak, level, manual } = summaries.at(-1);
     const recorded = !!driver && !broken;
     let own, others, frames, width, extra;
     if (recorded) {
@@ -195,7 +207,7 @@ export function recorder() {
       ...(state.laps !== undefined ? { laps: state.laps } : {}),
       assisted,
       hits: cars[0].hits,
-      peak: Math.round(peak * 3.6),
+      peak,
       length: track.length,
       recorded,
       ...(physics ? { physics, aids: aids[Math.min(level, aids.length - 1)].id, manual } : {}),

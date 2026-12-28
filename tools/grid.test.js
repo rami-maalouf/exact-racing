@@ -5,10 +5,11 @@ import { testDriver } from "./test-driver.mjs";
 import { acknowledged, courses, grid, ranking, width } from "../deck/grid.js";
 import { pack, unpack } from "../deck/archive.js";
 import { restore, backup } from "../deck/sync.js";
-import { raceBook } from "../deck/runs.js";
+import { bestRun, raceBook } from "../deck/runs.js";
+import { readFrame } from "../deck/chassis.js";
 import { driverInput, session } from "../deck/session.js";
 import { soloGame } from "../deck/solo.js";
-import { playback } from "../deck/recording.js";
+import { playback, recorder } from "../deck/recording.js";
 import { lay, nameOf, parts, road, text } from "../deck/roads.js";
 import { circuit, circuits, surveyed } from "../deck/track.js";
 import { circuits as surveys } from "./courses.js";
@@ -98,6 +99,39 @@ describe("unassisted road car trials", () => {
 });
 
 describe("webgl without a webgpu world", () => {
+  test("a faster race with two rewinds becomes the personal best and the next ghost", () => {
+    const track = circuit("spielberg");
+    const game = soloGame(wasm);
+    const capture = recorder();
+    const decide = testDriver(track, { car: "formula", pace: 0.95, pad: true, paced: true });
+    game.launch(road(track.key), { model: "formula", trial: false, laps: 1, grid: { cars: 4, place: 1 } });
+    capture.sample(readFrame(game.frame));
+    game.advance(3, [0, 1]);
+    const requests = [10, 22];
+    let state, rewinds = 0;
+    for (let i = 0; i < 6000; i++) {
+      const rolling = state?.rewinding;
+      state = readFrame(game.frame);
+      if (rolling && !state.rewinding) rewinds++;
+      capture.sample(state);
+      if (state.phase === "finished") break;
+      if (requests.length && state.time > requests[0]) {
+        requests.shift();
+        game.action("rewind");
+      }
+      game.advance(2 / 60, decide(state.cars[0], state.guide));
+    }
+    expect(state.phase).toBe("finished");
+    expect(rewinds).toBe(2);
+    const { run, frames } = capture.finish(state, track);
+    expect(run).toMatchObject({ assisted: false, recorded: true, detail: 1 });
+    const saved = unpack(pack(run, frames));
+    const runs = [{ ...run, time: run.time + 1 }, saved.run];
+    expect(bestRun(runs, run, false)).toBe(saved.run);
+    expect(bestRun(runs, run)).toBe(saved.run);
+    expect(playback(saved.run, saved.frames).at(run.time).cars).toHaveLength(4);
+  });
+
   test("solo and network cars respond identically to the same pedals", () => {
     const solo = soloGame(wasm);
     const read = () => JSON.parse(solo.frame);
@@ -134,6 +168,7 @@ describe("webgl without a webgpu world", () => {
       expect(read().phase).toBe("racing");
       for (let i = 0; i < 120 && read().rewinding; i++) solo.advance(1 / 60, held);
       expect(read().rewinding).toBe(false);
+      expect(read().assisted).toBe(true);
       expect(time - read().time).toBeGreaterThan(2.4);
       held[1] = 0;
       solo.action("restart");

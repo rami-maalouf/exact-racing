@@ -361,7 +361,7 @@ function updateGhost(s) {
           : attempt.unavailable
             ? "The saved recording could not be loaded."
             : !drive
-              ? "Finish without rewind or recovery to record a ghost."
+              ? "Finish without using Recover car to record a ghost."
               : (pinned ? "Selected ghost   " : "Best ghost   ") + time(drive.run.time),
     );
   }
@@ -620,7 +620,7 @@ function results(s) {
     "#finish p",
     (gained ? places + "   /   " : "") +
       (s.assisted
-        ? "Demo, rewind or recovery used. Personal best unchanged."
+        ? "Demo or recovery used. Personal best unchanged."
         : improved
           ? "New personal best"
           : "Personal best   " + time(best)),

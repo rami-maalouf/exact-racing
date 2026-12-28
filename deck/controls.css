@@ -325,7 +325,8 @@
       width: var(--map-width);
     }
     #minimap .route { max-height: min(22vh, 90px); }
-    #turn { left: 0; top: max(100%, 88px); transform: none; }
+    #turn { left: 0; top: max(100%, 94px); transform: none; }
+    #gap:not([hidden]) + #near:not([hidden]) ~ #minimap #turn { top: max(100%, 126px); }
     :is(#position, #gap, #near, #order) { left: calc(2vw + var(--map-width) + 6px); }
     #position { font-size: 13px; padding-right: 10px; }
     #place { font-size: 16px; margin-right: 9px; padding: 8px 10px; }

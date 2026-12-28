@@ -132,7 +132,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     const note = run.legacy
       ? "The earlier version saved only your total time. No splits or replay were recorded."
       : run.assisted
-        ? "Demo, rewind or recovery used. Times only."
+        ? "Assisted run. Times only."
         : !playable
           ? "Only times are available for this run."
           : book.temporary(run)
@@ -195,7 +195,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
       $(".log-empty").innerHTML = runs.length
         ? '<h3>No matching results</h3><button data-log="reset">Clear filters</button>'
         : `<div class="empty-mark">${icon("history")}</div><h3>Your first finish goes here</h3>
-           <p>Finish a race or time trial to save every lap and sector. Drive without a rewind or recovery to unlock the replay and race your ghost.</p>`;
+           <p>Finish a race or time trial to save every lap and sector. You can rewind and still set a personal best, watch the replay and race your ghost.</p>`;
       return;
     }
     const best = new Map();
