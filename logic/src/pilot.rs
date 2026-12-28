@@ -67,10 +67,13 @@ impl Car {
         let watchful = watchful(course);
         let rear = if watchful { 24. } else { 15. };
         let mut lane = 0_f32;
+        let mut passing_lane = 0_f32;
         let mut holding = 0_f32;
         let mut defend = false;
         let mut attack: Option<(f32, f32)> = None;
         let mut traffic = 0_f32;
+        let mut speed_risk = 0_f32;
+        let cornering = turning >= 0.4 || self.ay.abs() >= 0.35 * spec.grip_at(v);
         let mut blocked = 0_f32;
         let mut around: Option<(f32, f32, f32)> = None;
         let mut care = 0_f32;
@@ -144,6 +147,15 @@ impl Car {
             if apart && distance < 0. {
                 continue;
             }
+            // a follower can affect where we steer without setting our pace.
+            // in a bend check whether we still follow the same arc over the
+            // next 0.35 s, the same horizon used for lateral clearance below.
+            let parallel = (other.relative - self.relative).abs() * v < 0.6
+                && (other.lateral - self.lateral).abs() < 0.6;
+            let same_arc = parallel && (self.yaw - other.yaw).abs() * v * 0.35 <= 0.6;
+            let contested = distance > -2. * spec.half_length
+                || gap.abs() > 2. * spec.half_width
+                || (cornering && !same_arc);
             let side = gap - 0.55 * (here.offset - line.at(other.s).offset);
             let closing = (v - other.speed).max(0.);
             let gain = other.speed - v - 0.7;
@@ -158,8 +170,11 @@ impl Car {
             };
             if !course.roomy {
                 let extent = if distance < 0. { 15. } else { 34. };
-                let risk = ((extent - distance.abs()) / (extent - 7.)).clamp(0., 1.);
-                traffic = traffic.max(risk * conflict);
+                let risk = conflict * ((extent - distance.abs()) / (extent - 7.)).clamp(0., 1.);
+                traffic = traffic.max(risk);
+                if contested {
+                    speed_risk = speed_risk.max(risk);
+                }
             }
             // reserve room for the neighbour's body before our bumpers overlap.
             // use actual sideways travel here, including a neighbour moving away.
@@ -178,8 +193,7 @@ impl Car {
             let arriving = (-notice..0.).contains(&distance)
                 && gain > 1.
                 && building > 0.
-                && (other.relative - self.relative).abs() * v < 0.6
-                && (other.lateral - self.lateral).abs() < 0.6
+                && parallel
                 && !others.iter().enumerate().any(|(j, c)| {
                     j != id && j != i && c.finish == 0. && separation(c.s - self.s, lap).abs() < 15.
                 });
@@ -189,9 +203,8 @@ impl Car {
                 && (arriving || distance.abs() < 2. * spec.half_length)
                 && (v - other.speed).abs() < 15.
                 && self.offset.abs() < margin
-                && turning < 0.4
-                && (other.relative - self.relative).abs() < 0.08
-                && self.ay.abs() < 0.35 * spec.grip_at(v);
+                && !cornering
+                && (other.relative - self.relative).abs() < 0.08;
             if side.abs() > 0.75 && distance.abs() < notice && !apart {
                 // when braking with a faster car close behind, open the gap
                 // before its nose reaches the outside corner of the bumper.
@@ -275,6 +288,7 @@ impl Car {
                     1.
                 };
                 lane = pass * weight;
+                passing_lane = if contested { lane } else { 0. };
             }
             // a gap on the inside can close as the leader brakes and turns.
             // project closing speed 200 ms ahead. leave extra space only
@@ -316,9 +330,10 @@ impl Car {
         if course.roomy {
             // only who passes on the outside of a bend leaves the line there, and would run wide at its speed.
             traffic = (-lane * load).clamp(0., 1.);
+            speed_risk = traffic;
         }
         let pass = paired.speed * pace * 0.93;
-        speed += (pass - speed).min(0.) * traffic;
+        speed += (pass - speed).min(0.) * speed_risk;
         let width = 1. - lane.abs().max(traffic) * 0.45;
         let mut offset = here.offset * width + lane * 1.95 + drift;
         let mut heading = math::atan2(slope * width, length);
@@ -360,8 +375,8 @@ impl Car {
         // an inside pass has a tighter radius than the solo line. allow
         // extra turning grip before reaching the bend, while there is still
         // room to brake. on a straight the additional margin falls to zero.
-        let inside = (lane * load).clamp(0., 1.);
-        speed *= 1. - 0.035 * lane.abs() - 0.03 * inside;
+        let inside = (passing_lane * load).clamp(0., 1.);
+        speed *= 1. - 0.035 * passing_lane.abs() - 0.03 * inside;
         // check the radius of the actual passing lane. start shedding the
         // excess speed now if holding it would push us across the other car.
         let required = speed * speed * upcoming.abs() / (1. - offset * upcoming).max(0.6);
@@ -601,6 +616,49 @@ mod tests {
         for _ in 0..4 {
             car.drive(inputs, spec, 1. / 240.);
             contact::resolve(std::slice::from_mut(car), spec);
+        }
+    }
+
+    #[test]
+    fn a_car_on_the_tail_does_not_trigger_the_brakes() {
+        use crate::{field, level::Level, models::Model, track::SPA};
+
+        // compare the same driver at race speed on the kemmel straight,
+        // then keep checking through the braking zone for les combes.
+        let model = Model::Formula;
+        let spec = model.spec();
+        for level in Level::ALL {
+            let line = SPA.plan_of(model, level);
+            let mut lead = field::grid_car(&SPA, spec, 0, 0.);
+            let mut accelerating = false;
+            let mut braking = false;
+            for _ in 0..60 * field::HZ {
+                let hand = level.hand(1, 1, &lead);
+                let alone = lead.controller(line, spec, hand, &[], 0);
+                if (1350. ..2390.).contains(&lead.s) {
+                    accelerating |= alone.pedal > 0.9;
+                    braking |= alone.pedal < -0.5;
+                    for (distance, offset) in [(6., 0.), (8., 0.5), (13., -0.5)] {
+                        let mut player = lead;
+                        player.s -= distance;
+                        player.offset += offset;
+                        let chased = lead.controller(line, spec, hand, &[player, lead], 1);
+                        if alone.pedal >= 0. {
+                            assert_eq!(chased.pedal, alone.pedal, "{level:?} at {} m, gap {distance}", lead.s);
+                        } else if alone.pedal < -0.5 {
+                            assert!(chased.pedal < 0.);
+                        }
+                    }
+                }
+                if lead.s >= 2390. {
+                    break;
+                }
+                field::advance(
+                    std::slice::from_mut(&mut lead), &[alone], spec, 0., field::LAPS,
+                    &mut [], |_, _, _| {},
+                );
+            }
+            assert!(accelerating && braking, "{level:?} reached {} m", lead.s);
         }
     }
 
