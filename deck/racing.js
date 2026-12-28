@@ -943,7 +943,7 @@ function release() {
 window.addEventListener(
   "keydown",
   (e) => {
-    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || (e.repeat && e.code !== "KeyQ")) return;
     if (e.code === "KeyK" && (inputs.open || !root.querySelector("dialog[open]"))) {
       e.preventDefault();
       act("controls");
@@ -952,6 +952,11 @@ window.addEventListener(
     if (root.querySelector("dialog[open]")) return;
     syncState();
     const playing = ["grid", "racing"].includes(state.phase);
+    if (playing && e.code === "KeyQ") {
+      e.preventDefault();
+      inputs.rear(true);
+      return;
+    }
     if (playing && !state.paused && online?.key(e.code, true)) {
       e.preventDefault();
       return;
@@ -984,7 +989,6 @@ window.addEventListener(
       )
         act("auto");
       if (!online?.playing && !state.paused && solo?.input.key(e.code, true)) e.preventDefault();
-      if (e.code === "KeyQ") inputs.rear(true);
       const id = { Escape: "pause", KeyR: !e.shiftKey && rewindable() ? "rewind" : "restart", KeyC: "camera", KeyG: "line", KeyT: "live" }[e.code];
       if (id) {
         e.preventDefault();
@@ -1001,8 +1005,12 @@ window.addEventListener("keyup", (e) => {
   solo?.input.key(e.code, false);
   if (e.code === "KeyQ") inputs.rear(false);
 });
-window.addEventListener("blur", release);
+window.addEventListener("blur", () => {
+  inputs.rear(false);
+  release();
+});
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden) inputs.rear(false);
   if (document.hidden && !state.paused && ["grid", "racing"].includes(state.phase)) act("pause");
 });
 const dots = Array.from({ length: most }, () => {

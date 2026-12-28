@@ -174,6 +174,22 @@ try {
   assert.equal(grid[0].cars[0].s, grid[1].cars[1].s);
   console.log("on grid", grid[0].circuit, grid[0].model);
   await shot(b, "grid");
+  if (voice) {
+    await a.waitForSelector("#target");
+    await a.keyboard.press("Escape");
+    await a.click("#pause .voice-control");
+    await a.click("#voice-chat .round");
+    // send the key before the first resumed frame, while the race menu is still visible.
+    await a.evaluate(() => {
+      document.querySelector('#pause [data-action="pause"]').click();
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyQ", key: "q" }));
+    });
+    await a.waitForSelector('#hud .voice-control[data-voice="open"]');
+    await a.waitForFunction(() => document.querySelector("#target").hidden, null, { timeout: 2500 });
+    await shot(a, "voice-rear");
+    await a.keyboard.up("q");
+    await a.waitForSelector("#target");
+  }
   const finishes = pages.map(race);
   await a.waitForFunction(() => +document.querySelector("#speed").textContent > 100);
   await shot(a, "race");

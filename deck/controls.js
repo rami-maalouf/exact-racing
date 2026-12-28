@@ -83,7 +83,8 @@ export function driverControls(root, icon, act) {
   });
 
   function release() {
-    keyRear = false;
+    // a resume or a change of driver can reset the pedals between q down and q up.
+    // keep the held view until keyup or loss of focus.
     phone = null;
     touch.release();
     cursor.clear();

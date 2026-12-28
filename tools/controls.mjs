@@ -91,6 +91,15 @@ async function gamepad(name, id) {
     await shot(page, name + "-rear");
     await button(4, false);
     await page.waitForSelector("#target");
+    await page.keyboard.down("q");
+    await wait(page, () => document.querySelector("#target").hidden);
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await page.waitForSelector("#target");
+    // a held key repeats when focus returns, without a new press.
+    await page.keyboard.down("q");
+    await wait(page, () => document.querySelector("#target").hidden);
+    await page.keyboard.up("q");
+    await page.waitForSelector("#target");
     await page.evaluate(() => controller.axes[2] = 0.8);
     await page.waitForTimeout(280);
     await shot(page, name + "-look");
