@@ -594,6 +594,7 @@ export function multiplayer(root, identity, icon, callbacks) {
   return {
     open, leave, render, ready, key, drawResults,
     get playing() { return !!race; },
+    get quick() { return !!room?.quick; },
     get capture() { return race?.capture; },
     get resultId() { return "race-" + room.raceId + "-" + room.slot; },
     release: input.release,

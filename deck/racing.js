@@ -224,7 +224,7 @@ function keep(name, find = $) {
 const guest = raceBook(circuits);
 const signedIn = profile();
 let book = guest;
-let account, identity, log, scope, online, solo;
+let account, identity, log, scope, online, solo, counter;
 const options = {
   model: selectedCar(new URL(location.href).searchParams.get("car")),
   get formula() { return this.model === "formula"; },
@@ -1098,6 +1098,7 @@ function status(s) {
     ahead(track.key);
     showCircuit(root, track, dots);
   }
+  counter?.follow(s, s.online ? (online.quick ? "public" : "private") : s.trial ? "trial" : "solo", track.key);
   if (!s.online) near.sample(s);
   const phase = s.paused ? "paused" : s.phase;
   if (s.phase === "menu") {
@@ -1230,6 +1231,9 @@ async function boot() {
   }
   requestAnimationFrame(tick);
   identity = await signedIn;
+  // the public site counts its visits and races. a local game, the phone app and a check send nothing, and nobody waits.
+  if (identity && !navigator.webdriver)
+    import("./activity.js").then(({ playCounter }) => (counter = playCounter())).catch(() => {});
   function changed() {
     account?.draw();
     if (state.phase === "menu") choices();
@@ -1406,6 +1410,7 @@ function tick(now) {
     if (!raw && !fallback && document.querySelector("[data-gpu-refusal]")) fallback = startSolo();
   }
   if (wish && needs[wish]()) act(wish);
+  if (counter && !counter.running && able()) counter.start();
   const replay = log?.frame(dt);
   shutter.value = state.paused && !replay ? 0 : exposures[options.setup.blur];
   if (replay) {

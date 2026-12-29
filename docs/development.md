@@ -51,6 +51,12 @@ The [SDK baseline](../pins.json) covers the garage and save checks in [proof.mjs
 
 The track, cars and HUD use WebGL 2, and they cover the picture that Exact draws of its own world with WebGPU. So the game asks for a plain one, and [the page](../deck/unseen.js) lets the engine build a shader only when it draws with it. A new player would wait two seconds for all of them. When a browser cannot start the Exact WebGPU world, [the local driver](../deck/solo.js) runs the same Rust game from [the grid module](../grid/solo.rs). The opponents, vehicle model, timing and recordings stay the same. Multiplayer always runs the official race in the room.
 
+## What the public site counts
+
+On the public site, [a small counter](../deck/activity.js) sends fixed words to the server: the game has loaded, it was visible for 1, 2, 5, 10, 20, 30 or 60 minutes, or a race has started, finished, retired or restarted, with its circuit and type. A pause or a rewind belongs to the same race. The server adds these words to hourly totals and stores nothing about the driver. The [hosting guide](https://github.com/rami-maalouf/open-city-streets/blob/main/hosting/README.md#play-time-and-races) explains the report.
+
+The local game, the phone app and automated browsers send nothing. The counter loads after the game, so a browser that blocks it still plays.
+
 ## On a phone
 
 The page reaches under the camera and the round corners of a phone. The scene lies there, and each section keeps what a player reads or presses between the ends of the screen. The engine writes this rule into the page too, but only once it runs, and Safari then finds each finger 62 points beside the place that it touches, on iOS 26 and 27. So [the head of the page](../tools/preload.mjs) says it before anything is laid out. `bun tools/touch.mjs` checks it with the ends of an iPhone's screen.
