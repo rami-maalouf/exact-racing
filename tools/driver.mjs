@@ -93,7 +93,8 @@ async function race(context, car, reference) {
     });
     await page.goto(url);
     await garage();
-    if (webglOnly) assert.equal(await page.locator("[data-gpu-refusal]").count(), 1);
+    // the page adds this sign a moment after the garage opens.
+    if (webglOnly) await page.waitForSelector("[data-gpu-refusal]", { state: "attached" });
     await click(choice);
     await click(trial ? "trial" : "race");
     await click("configure");

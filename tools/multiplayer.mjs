@@ -210,7 +210,7 @@ try {
   for (const p of pages) {
     await p.waitForSelector("#telemetry[open] .board:not(.waiting)");
     const times = await p.locator("#finish tbody td:last-child span").allTextContents();
-    assert.deepEqual(await p.locator('#telemetry [data-pick="lap"] option').allTextContents(),
+    assert.deepEqual(await p.locator('#telemetry [data-pick="lap"] [label="This run"] option').allTextContents(),
       times.map((time, i) => `Lap ${i + 1} · ${time}`));
     await shot(p, p === a ? "telemetry" : "mobile-telemetry");
     await p.click('[data-scope="close"]');
