@@ -57,8 +57,8 @@
 #history [data-log="close"] {
   flex-shrink: 0;
 }
-#history .export[hidden] + button {
-  margin-left: auto;
+#racing #history .export + .export {
+  margin-left: 0;
 }
 .filters {
   gap: 10px;

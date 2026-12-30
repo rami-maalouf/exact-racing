@@ -4,14 +4,13 @@ import { circuit, circuits } from "./track.js";
 import { outline } from "./venues.js";
 import { playback } from "./recording.js";
 import { estimate } from "./reference.js";
-import { handling, sameEvent } from "./runs.js";
+import { handling, mode, sameEvent } from "./runs.js";
 import { aids } from "./chassis.js";
 import { level } from "./levels.js";
 import { physics } from "./grid.js";
 import { lapAt, lapTable, lapTimes, time } from "./timing.js";
 
 const car = (run) => modelInfo(vehicleId(run)).label;
-const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
 const rivals = (run) => (run.rivals ? level(run.rivals).label : "");
 const session = (run) =>
   [mode(run), (run.laps ?? 2) + (run.laps === 1 ? " lap" : " laps"), rivals(run), run.trial || run.legacy ? "" : "P" + run.place].filter(Boolean).join(" · ");
@@ -81,6 +80,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
           <div class="eyebrow" id="log-count"></div>
           <h2 id="history-title">Race history</h2>
         </div>
+        <button class="export" data-action="leaderboard" aria-label="Leaderboard">${icon("board")}<span>Leaderboard</span></button>
         <button class="export" data-log="export" aria-label="Export results as CSV">${icon("download")}<span>Export CSV</span></button>
         <button class="round" data-log="close" aria-label="Close history" autofocus>${icon("close")}</button>
       </div>
@@ -196,7 +196,7 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     const count = filtered.length;
     $("#log-count").textContent = count + (count === 1 ? " result" : " results") + " / " + storage();
     $(".filters").hidden = !runs.length;
-    $(".export").hidden = !count;
+    $('[data-log="export"]').hidden = !count;
     $(".log-body").hidden = !count;
     $(".log-empty").hidden = !!count;
     dialog.classList.toggle("detail-open", !!preferred);

@@ -1,0 +1,420 @@
+/* the leaderboard. the ranking takes the room, the circuit explains it. */
+#leaderboard {
+  width: min(1120px, 96vw);
+  max-width: 100%;
+  height: min(820px, 94dvh);
+  max-height: 100%;
+  padding: 0;
+  color: #edf2f7;
+  background: #0c121c;
+  border: 1px solid var(--hairline);
+  color-scheme: dark;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#leaderboard::backdrop {
+  background: #060c17c4;
+  backdrop-filter: blur(10px);
+}
+.ranks {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 26px 14px;
+}
+.ranks header {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.ranks .eyebrow {
+  color: #ff7856;
+  font-size: 11px;
+}
+#racing #leaderboard h2 {
+  font-size: 40px;
+  margin: 6px 0 0;
+}
+#racing #leaderboard .round {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+}
+.ranks nav {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ranks nav .switch {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+}
+#racing .ranks nav .switch button {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+  /* one weight for both states keeps the row still. */
+  font-weight: 650;
+  white-space: nowrap;
+}
+.ranks-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 34px;
+}
+.ranks aside {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.section-map {
+  display: block;
+  width: 100%;
+  height: clamp(170px, 30vh, 250px);
+  margin-bottom: 16px;
+}
+.section-map text {
+  font-family: Archivo, sans-serif;
+  font-weight: 600;
+}
+#leaderboard h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 750;
+}
+#leaderboard p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--muted);
+}
+.section-info dl {
+  margin: 18px 0 0;
+  display: grid;
+  gap: 15px;
+}
+.section-info dt {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.section-info dd {
+  margin: 3px 0 0;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.section-info small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #c3cedb;
+}
+#leaderboard .section-note:not(:empty) {
+  margin-top: 18px;
+}
+/* the headings scroll with the rows, so both always share one width. */
+.ranking {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+}
+.ranking ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ranking-head,
+#racing .ranking button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 96px 84px 20px;
+  gap: 12px;
+  align-items: center;
+  padding: 0 14px;
+}
+.ranking-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #0c121c;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ranking-head span:nth-child(n + 3) {
+  text-align: right;
+}
+#racing .ranking button {
+  width: 100%;
+  min-height: 52px;
+  text-align: left;
+  border-bottom: 1px solid #ffffff14;
+}
+#racing .ranking button:disabled {
+  cursor: default;
+}
+#racing .ranking button:disabled:hover {
+  background: none;
+}
+#racing .ranking button:focus-visible {
+  outline-offset: -2px;
+}
+.ranking b {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ranking strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ranking small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ranking :is(em, i) {
+  font-style: normal;
+  text-align: right;
+}
+.ranking em {
+  font-size: 16px;
+  font-weight: 700;
+}
+.ranking i {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+}
+#racing .ranking svg {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+}
+#racing .ranking .own button {
+  background: #ff542a1f;
+  box-shadow: inset 3px 0 var(--accent);
+}
+#racing .ranking .own button:not(:disabled):hover {
+  background: #ff542a38;
+}
+#racing .ranking .shown button {
+  background: #ff542a45;
+}
+.ranking .own :is(b, small, i),
+#racing .ranking .own svg {
+  color: #f3d9d0;
+}
+.ranks-status {
+  min-height: 16px;
+  font-size: 13px;
+  color: #ffac87;
+}
+@media (max-width: 900px) {
+  .ranks {
+    padding: 16px 16px 8px;
+    gap: 12px;
+  }
+  .ranks nav .switch {
+    flex: 1;
+    grid-auto-columns: 1fr;
+  }
+  .ranks-body {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 18px;
+  }
+  .section-map {
+    height: 150px;
+  }
+}
+@media (max-width: 640px) {
+  #leaderboard {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .ranks {
+    padding: max(12px, env(safe-area-inset-top)) 14px max(4px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .ranks header {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .ranks .scope-title {
+    flex: 0 0 100%;
+    padding-right: 52px;
+  }
+  .ranks header .pick {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .ranks .eyebrow {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #racing #leaderboard h2 {
+    font-size: 30px;
+  }
+  #racing #leaderboard .round {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .ranks nav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ranks .pick select {
+    width: 100%;
+    min-width: 0;
+  }
+  #racing .ranks nav .switch button {
+    padding: 0 4px;
+    font-size: 13px;
+    min-height: 42px;
+  }
+  .ranks-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  /* the circuit and your own numbers become one short band. */
+  .ranks aside {
+    flex: none;
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+    overflow: visible;
+  }
+  .section-map {
+    height: 104px;
+    margin: 0;
+  }
+  .section-map text {
+    display: none;
+  }
+  #leaderboard h3 {
+    font-size: 16px;
+  }
+  .section-info dl {
+    margin-top: 8px;
+    display: flex;
+    gap: 18px;
+  }
+  .section-info dl div:nth-child(3) {
+    display: none;
+  }
+  .section-info dd {
+    font-size: 17px;
+  }
+  .section-info :is(dt, small) {
+    font-size: 12px;
+  }
+  #leaderboard .section-note:not(:empty) {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  /* the whole page scrolls, so a small phone still has room for the list. */
+  .ranking {
+    flex: none;
+    overflow: visible;
+  }
+  .ranking-head,
+  #racing .ranking button {
+    grid-template-columns: 24px minmax(0, 1fr) 68px 60px 16px;
+    gap: 7px;
+    padding: 0 8px;
+  }
+  .ranking strong {
+    font-size: 14px;
+  }
+  .ranking em {
+    font-size: 14px;
+  }
+  .ranking i {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .ranking :is(strong, small) {
+    white-space: normal;
+  }
+}
+@media (max-height: 560px) and (min-width: 641px) {
+  #leaderboard {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .ranks {
+    padding: 8px 20px 2px;
+    gap: 7px;
+  }
+  #racing .ranks nav .switch button {
+    min-height: 32px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .ranks .eyebrow,
+  .ranks .pick span {
+    display: none;
+  }
+  .ranks header {
+    align-items: center;
+  }
+  .ranks .pick select {
+    height: 34px;
+  }
+  #racing #leaderboard h2 {
+    font-size: 25px;
+    margin: 0;
+  }
+  #racing #leaderboard .round {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+  .section-map {
+    height: 100px;
+    margin-bottom: 8px;
+  }
+  .section-info dl {
+    margin-top: 8px;
+    gap: 8px;
+  }
+  .section-info dd {
+    font-size: 17px;
+  }
+  #racing .ranking button {
+    min-height: 44px;
+  }
+}

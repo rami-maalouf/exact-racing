@@ -25,6 +25,7 @@ import { level, levels, nextLevel } from "./levels.js";
 import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
+import { leaderboard } from "./leaderboard.js";
 import { soloGame } from "./solo.js";
 import { rescue, rescueNote } from "./rewind.js";
 import { raceHistory } from "./history.js";
@@ -46,6 +47,7 @@ const glyphs = {
   configure: '<path d="M2 6h4m5 0h11M2 18h11m5 0h4"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/>',
   watch: '<path d="M6 3l14 9-14 9z"/>',
   history: '<path d="M3 5v6h6M3 11a9 9 0 1 1 2.5 7.5M12 6v6l4 2.5"/>',
+  board: '<path d="M3 21v-8h6v8m0-5V4h6v17m0-10h6v10"/>',
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   traces: '<path d="M3 4v16h18"/><path d="m6 15 4-7 4 4 6-8"/>',
@@ -108,7 +110,8 @@ root.innerHTML = `
         </div>
       </div>
     </div>
-    <footer><div class="keys">${controls}</div><div id="record"></div></footer>
+    <footer><div class="keys">${controls}</div><div id="record"></div>
+      <button data-action="leaderboard" title="Leaderboard (L)">${icon("board")}Leaderboard</button></footer>
     <dialog id="track-picker" aria-labelledby="tracks-heading">
       <header><h2 id="tracks-heading">Choose track</h2>
         <button data-action="close-tracks" aria-label="Close track selection">${icon("close")}</button>
@@ -204,7 +207,8 @@ root.innerHTML = `
       <div class="save-state" role="status"></div>
       ${action("restart", "Race again")}
       <button data-action="next-rivals" class="next-rivals" hidden></button>
-      <div class="other"><button data-action="history">${icon("history")}Race history</button>
+      <div class="other"><button data-action="leaderboard">${icon("board")}Leaderboard</button>
+        <button data-action="history">${icon("history")}Race history</button>
         <button data-action="telemetry">${icon("traces")}Telemetry</button>
         <button data-action="menu">Exit to garage</button></div>
     </div>
@@ -224,7 +228,7 @@ function keep(name, find = $) {
 const guest = raceBook(circuits);
 const signedIn = profile();
 let book = guest;
-let account, identity, log, scope, online, solo, counter;
+let account, identity, log, scope, board, online, solo, counter;
 const options = {
   model: selectedCar(new URL(location.href).searchParams.get("car")),
   get formula() { return this.model === "formula"; },
@@ -731,7 +735,7 @@ function act(id) {
       online.pause();
       return;
     }
-    if (!["camera", "audio", "line", "live", "blur", "telemetry"].includes(id)) return;
+    if (!["camera", "audio", "line", "live", "blur", "telemetry", "leaderboard"].includes(id)) return;
   }
   if (state.phase === "menu" && picker.act(id)) return;
   if (id === "tracks") {
@@ -780,6 +784,12 @@ function act(id) {
     case "history":
       picker.cancel();
       log.open(state.phase === "finished" ? finishedRun : undefined);
+      return;
+    case "leaderboard":
+      if (!["menu", "finished"].includes(state.phase)) return;
+      picker.cancel();
+      $("#history")?.close();
+      board.open({ circuit: track.key, chosen: options.model, laps: options.laps, run: state.phase === "finished" ? finishedRun : undefined });
       return;
     case "telemetry":
       if (state.phase === "finished" && finishedRun?.recorded)
@@ -1065,6 +1075,8 @@ window.addEventListener(
         e.preventDefault();
         act(id);
       }
+    } else if (e.code === "KeyL" && state.phase !== "loading") {
+      act("leaderboard");
     } else if (state.phase === "finished" && ["KeyR", "KeyT"].includes(e.code)) {
       act(e.code === "KeyR" ? "restart" : "telemetry");
     }
@@ -1252,6 +1264,7 @@ async function boot() {
     prepare,
     start(room) {
       scope.close();
+      board.close();
       release();
       selectTrack(circuit(room.circuit));
       options.model = vehicleId(room);
@@ -1260,6 +1273,7 @@ async function boot() {
     },
     garage() {
       scope.close();
+      board.close();
       release();
       raw = previousPhase = undefined;
       syncState();
@@ -1268,6 +1282,8 @@ async function boot() {
   log = raceHistory(root, book, icon, challenge, () => {
     if (options.sound) engine.start();
   }, prepare, (run) => scope.open(run));
+  // the lap screen comes last, because it opens over the other two.
+  board = leaderboard(root, book, icon, (subject, place) => scope.open(subject, place));
   scope = telemetryScreen(root, book, icon);
   if (book.number) {
     book.sync();

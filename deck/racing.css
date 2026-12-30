@@ -1456,7 +1456,7 @@ the driver goes from one circuit to the next. */
 #racing #finish .other {
   font-size: clamp(13px, 3.6vw, 15px);
 }
-#finish .other:has([data-action="telemetry"]:not([hidden])) [data-action="menu"] {
+#finish .other:has([data-action="telemetry"][hidden]) [data-action="menu"] {
   grid-column: 1 / -1;
 }
 @media (max-width: 1180px) {

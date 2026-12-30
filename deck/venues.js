@@ -32,6 +32,7 @@ const labels = {
   monza: ["Monza", "Monza"],
   miami: ["Miami", "Miami"],
 };
+export const shortName = ({ key }) => labels[key][0];
 export const selector = circuits.map(track => {
   const { key, name, length, corners } = track;
   const photo = new URL(`./roads/${key}.webp`, import.meta.url);
