@@ -67,8 +67,8 @@ export function leaderboard(root, book, icon, analyse) {
     const scale = frameRoad(svg, track);
     svg.setAttribute("aria-label", part ? `Circuit map with ${sections.find(({ id }) => id === section).title} marked` : "Circuit map");
     svg.innerHTML =
-      road(track, 0, track.length, part ? "#ffffff45" : "#ff542a", part ? 3 : 4.5, { close: true }) +
-      (part ? road(track, from, to, "#ff542a", 5.5) : "") +
+      road(track, 0, track.length, part ? "#ffffff45" : "var(--accent)", part ? 3 : 4.5, { close: true }) +
+      (part ? road(track, from, to, "var(--accent)", 5.5) : "") +
       startLine(track) +
       // names only help to say where a sector is.
       (part ? cornerLabels(track, scale, from, to) : "");

@@ -122,6 +122,9 @@ try {
       }
     }
   };
+  await page.setViewportSize({ width: 844, height: 390 });
+  const sheet = await page.locator("#finish .sheet").boundingBox(), strip = await page.locator("#finish .places").boundingBox();
+  assert.ok(strip.y >= 0 && strip.y + strip.height <= 390 && sheet.height <= 390, "a low screen shows the whole result");
   await inside("finish", ["#finish .primary", "#finish .places button", "#finish .other button"]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await press("l");

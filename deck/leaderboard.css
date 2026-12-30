@@ -6,7 +6,7 @@
   max-height: 100%;
   padding: 0;
   color: #edf2f7;
-  background: #0c121c;
+  background: var(--panel);
   border: 1px solid var(--hairline);
   color-scheme: dark;
   overscroll-behavior: contain;
@@ -29,7 +29,7 @@
   gap: 12px;
 }
 .ranks .eyebrow {
-  color: #ff7856;
+  color: var(--accent);
   font-size: 11px;
 }
 #racing #leaderboard h2 {
@@ -147,7 +147,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #0c121c;
+  background: var(--panel);
   padding-bottom: 9px;
   border-bottom: 1px solid var(--hairline);
   font-size: 13px;
@@ -214,18 +214,18 @@
   color: var(--muted);
 }
 #racing .ranking .own button {
-  background: #ff542a1f;
+  background: #ceff3517;
   box-shadow: inset 3px 0 var(--accent);
 }
 #racing .ranking .own button:not(:disabled):hover {
-  background: #ff542a38;
+  background: #ceff352b;
 }
 #racing .ranking .shown button {
-  background: #ff542a45;
+  background: #ceff3533;
 }
 .ranking .own :is(b, small, i),
 #racing .ranking .own svg {
-  color: #f3d9d0;
+  color: #dbe6c0;
 }
 .ranks-status {
   min-height: 16px;

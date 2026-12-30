@@ -991,6 +991,15 @@ body {
     break-before: column;
     margin-top: 0;
   }
+  /* the places open the second column when there are any. */
+  #racing #finish .places:not([hidden]) {
+    break-before: column;
+    margin-top: 0;
+  }
+  #racing #finish .places:not([hidden]) + p {
+    break-before: auto;
+    margin-top: 12px;
+  }
   #finish table {
     margin-top: 10px;
     font-size: 13px;
