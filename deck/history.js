@@ -413,5 +413,9 @@ export function raceHistory(root, book, icon, challenge, startAudio, prepare, an
     get visible() {
       return dialog.open;
     },
+    // the circuit that the list is narrowed to.
+    get circuit() {
+      return dialog.open ? venue.value : "";
+    },
   };
 }

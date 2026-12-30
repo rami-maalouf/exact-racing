@@ -26,6 +26,7 @@ import { shutter } from "./shutter.js";
 import { livePanel } from "./live.js";
 import { telemetryScreen } from "./telemetry.js";
 import { leaderboard } from "./leaderboard.js";
+import { eventOf, places } from "./standings.js";
 import { soloGame } from "./solo.js";
 import { rescue, rescueNote } from "./rewind.js";
 import { raceHistory } from "./history.js";
@@ -203,6 +204,7 @@ root.innerHTML = `
       <div id="classification" class="roster"></div>
       <div class="lap-table"></div>
       <div class="field" hidden></div>
+      <div class="places" hidden><span>Your place with this car</span><div></div></div>
       <p></p>
       <div class="save-state" role="status"></div>
       ${action("restart", "Race again")}
@@ -301,7 +303,7 @@ const picker = carPicker(root, options, prepare, choices);
 const booted = () => ready;
 const able = () =>
   ready && (solo || state.circuit === track.key) && !picker.loading && prepared === track.key + "/" + options.model;
-const needs = { launch: able, watch: able, online: booted, account: booted, history: booted };
+const needs = { launch: able, watch: able, online: booted, account: booted, history: booted, leaderboard: booted };
 // for the checks: resolves when all that this car can show on this circuit is prepared, also its seat.
 export async function settled() {
   while (!able()) await new Promise(requestAnimationFrame);
@@ -632,6 +634,7 @@ function results(s) {
   hide("#finish .next-rivals", !next);
   if (next) set("#finish .next-rivals", (s.place === 1 ? "Move up to " : "Try ") + next.label + " rivals");
   finishedRun = undefined;
+  drawPlaces();
   const lapScreen = $('#finish [data-action="telemetry"]');
   lapScreen.hidden = true;
   $("#finish .primary").disabled = false;
@@ -698,6 +701,7 @@ function results(s) {
     });
   }
   lapScreen.hidden = !finishedRun?.recorded;
+  drawPlaces();
 }
 function send(id) {
   if (solo) {
@@ -710,6 +714,31 @@ function send(id) {
 }
 // there is nothing to take back on the grid, in a demonstration and in a race that others share.
 const rewindable = () => options.setup.rewind && state.phase === "racing" && !state.auto && !online?.playing;
+// after a finish the board begins with that result. from the history it shows the circuit that is chosen there.
+function showBoard(section) {
+  const run = state.phase === "finished" ? finishedRun : undefined;
+  board.open({
+    circuit: log.circuit || track.key, chosen: options.model, laps: options.laps, run,
+    ...(run && { section: section ?? "race", car: vehicleId(run), session: (section ?? "race") === "race" ? eventOf(run) : "" }),
+  });
+}
+// the finish screen says where this run stands with this car, in the whole race, its best lap and each sector.
+function drawPlaces() {
+  const node = $("#finish .places");
+  const list = finishedRun ? places(book.runs, finishedRun, track) : [];
+  node.hidden = !list.length;
+  node.querySelector("div").replaceChildren(
+    ...list.map(({ id, label, title, place, of, gap }) => {
+      const button = document.createElement("button");
+      button.dataset.section = id;
+      button.title = `${title}: place ${place} of ${of}` + (gap ? `, ${gap.toFixed(3)} s behind` : "");
+      button.setAttribute("aria-label", button.title);
+      button.innerHTML = `<small>${label}</small><b>${place}<sup>${["st", "nd", "rd"][place % 100 > 10 && place % 100 < 14 ? 3 : (place % 10) - 1] ?? "th"}</sup></b>`;
+      button.classList.toggle("first", place === 1);
+      return button;
+    }),
+  );
+}
 function act(id) {
   // a chosen ghost waits together with its race. whoever does something else takes both back.
   if (wish && wish !== id) pinned = undefined;
@@ -788,8 +817,7 @@ function act(id) {
     case "leaderboard":
       if (!["menu", "finished"].includes(state.phase)) return;
       picker.cancel();
-      $("#history")?.close();
-      board.open({ circuit: track.key, chosen: options.model, laps: options.laps, run: state.phase === "finished" ? finishedRun : undefined });
+      showBoard();
       return;
     case "telemetry":
       if (state.phase === "finished" && finishedRun?.recorded)
@@ -907,6 +935,8 @@ root.addEventListener("click", (event) => {
     stepped = false;
     if (event.target.closest("[data-held]")) return;
   }
+  const part = event.target.closest("#finish [data-section]");
+  if (part) return showBoard(part.dataset.section);
   const id = event.target.closest("[data-action]")?.dataset.action;
   if (id) act(id);
 });
@@ -1249,6 +1279,8 @@ async function boot() {
   function changed() {
     account?.draw();
     if (state.phase === "menu") choices();
+    board?.refresh();
+    if (state.phase === "finished" && finishedRun) drawPlaces();
     if (finishedRun && book.backed?.(finishedRun)) set(".save-state", "Saved to your account");
   }
   book = identity?.player ? driverBook(circuits, identity.player.number, changed) : guest;

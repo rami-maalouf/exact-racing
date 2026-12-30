@@ -2,7 +2,7 @@ import { corners } from "./analysis.js";
 import { pace } from "./pace.js";
 import { physics } from "./grid.js";
 import { vehicleId } from "./models.js";
-import { handling, mode, sameEvent } from "./runs.js";
+import { handling, mode, sameEvent, startOf } from "./runs.js";
 import { lapTime, lapTimes } from "./timing.js";
 
 // who is fastest, over which part of the circuit, without any drawing. each
@@ -30,6 +30,13 @@ export function split(run, section) {
   return { time: times[lap], lap };
 }
 
+// a session, and for a race also its place on the grid: whoever starts further back has a longer way to the finish.
+export const eventOf = (run) => (startOf(run) ? "Race:" + startOf(run) : mode(run));
+export const eventName = (event) => event.replace(":", " from P");
+// the places on the grid that your races here began from.
+export const startsOn = (runs, track) =>
+  [...new Set(runs.filter((run) => run.circuit === track.key).map(startOf))].filter(Boolean).sort((a, b) => a - b);
+
 // where a section lies on the road, in metres from the timing line.
 export function stretch(track, section) {
   const [s1, s2] = track.sectors;
@@ -51,16 +58,18 @@ export function target(circuit, model, laps = 2) {
 // neither can hold a place. both are counted, so nothing disappears silently.
 // a full race only compares with races over the same distance. every lap and every sector counts from all of them.
 export function standings(runs, track, { section, car = "", session = "", laps = 2 }) {
-  const left = { assisted: 0, earlier: 0 };
+  const left = { assisted: 0, earlier: 0, whole: 0 };
   let entries = [];
   for (const run of runs) {
     const model = vehicleId(run);
-    if (run.circuit !== track.key || (car && car !== model) || (session && session !== mode(run)) || (section === "race" && distance(run) !== laps)) continue;
+    if (run.circuit !== track.key || (car && car !== model) || (session && session !== mode(run) && session !== eventOf(run)) || (section === "race" && distance(run) !== laps)) continue;
     if (run.assisted) left.assisted++;
     else if (handling(run) !== physics || run.length !== track.length) left.earlier++;
     else {
       const best = split(run, section);
       if (best) entries.push({ run, model, ...best });
+      // the oldest results are one time for the whole race.
+      else left.whole++;
     }
   }
   // the full board has one line per car. a single car shows every attempt.
@@ -83,6 +92,18 @@ export function standings(runs, track, { section, car = "", session = "", laps =
     return { ...entry, place, gap: entry.time - leader };
   });
   return { rows, left };
+}
+
+// where a run stands among every attempt with the same car, section by section.
+export function places(runs, run, track) {
+  if (run.assisted || handling(run) !== physics) return [];
+  return sections.map((section) => {
+    const { rows } = standings(runs, track, {
+      section: section.id, car: vehicleId(run), laps: distance(run), session: section.id === "race" ? eventOf(run) : "",
+    });
+    const row = rows.find((row) => row.run === run);
+    return row && { ...section, place: row.place, of: rows.length, gap: row.gap };
+  }).filter(Boolean);
 }
 
 // your recorded laps on this circuit, best first. they line up by distance.

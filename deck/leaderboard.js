@@ -1,8 +1,7 @@
 import { cornerLabels, frameRoad, road, startLine } from "./lap-view.js";
 import { vehicle, vehicles } from "./models.js";
-import { mode } from "./runs.js";
 import { maxLaps } from "./setup.js";
-import { distance, sections, split, standings, stretch, target, turnsIn } from "./standings.js";
+import { distance, eventName, eventOf, sections, split, standings, startsOn, stretch, target, turnsIn } from "./standings.js";
 import { time } from "./timing.js";
 import { circuits, surveyed } from "./track.js";
 import { shortName } from "./venues.js";
@@ -23,7 +22,7 @@ export function leaderboard(root, book, icon, analyse) {
         <label class="pick"><span>Car</span><select data-pick="car"><option value="">All cars</option>${vehicles
           .map(({ id, label }) => `<option value="${id}">${label}</option>`)
           .join("")}</select></label>
-        <label class="pick"><span>Session</span><select data-pick="session"><option value="">All sessions</option><option>Race</option><option>Time trial</option><option>Multiplayer</option></select></label>
+        <label class="pick"><span>Session</span><select data-pick="session"></select></label>
         <label class="pick distance"><span>Distance</span><select data-pick="laps">${Array.from({ length: maxLaps }, (_, i) => `<option value="${i + 1}">${plural(i + 1, "lap", "laps")}</option>`).join("")}</select></label>
         <button class="round" data-rank="close" aria-label="Close leaderboard" autofocus>${icon("close")}</button>
       </header>
@@ -51,6 +50,15 @@ export function leaderboard(root, book, icon, analyse) {
   const $ = (selector) => dialog.querySelector(selector);
   const [car, session, laps, venue] = dialog.querySelectorAll("select");
   let track = circuits[0], section = "race", chosen, shown, rows, turn = 0;
+
+  // races from different places on the grid can be compared alone, when there is more than one.
+  function sessions(value) {
+    const starts = startsOn(book.runs, track);
+    const events = ["", "Race", ...(starts.length > 1 ? starts.map((start) => "Race:" + start) : []), "Time trial", "Multiplayer"];
+    if (session.options.length !== events.length || events.some((event, i) => session.options[i].value !== event))
+      session.replaceChildren(...events.map((event) => new Option(event ? eventName(event) : "All sessions", event)));
+    session.value = events.includes(value) ? value : value.split(":")[0];
+  }
 
   function map() {
     const svg = $(".section-map");
@@ -108,6 +116,7 @@ export function leaderboard(root, book, icon, analyse) {
     }
     $(".section-note").textContent = [
       left.assisted && plural(left.assisted, "run with Recover car or a demo start has", "runs with Recover car or a demo start have") + " no place.",
+      left.whole && plural(left.whole, "older run has", "older runs have") + " no lap or sector times.",
       left.earlier && plural(left.earlier, "run with the earlier car model has", "runs with the earlier car model have") + " no place.",
     ].filter(Boolean).join(" ");
   }
@@ -116,6 +125,7 @@ export function leaderboard(root, book, icon, analyse) {
     standings(book.runs, track, { section, car: model, session: session.value }).rows.filter((row) => row.run).map((row) => row.run);
 
   function draw() {
+    sessions(session.value);
     const board = standings(book.runs, track, { section, car: car.value, session: session.value, laps: Number(laps.value) });
     rows = board.rows;
     venue.value = track.key;
@@ -129,8 +139,8 @@ export function leaderboard(root, book, icon, analyse) {
       ...rows.map((row, i) => {
         const { run, place, time: total, gap, models } = row;
         const item = document.createElement("li");
-        const what = run && [mode(run), run.date && date.format(run.date)].filter(Boolean).join(" · ");
-        const who = car.value ? [run ? "You" : "Reference driver", what] : [label(row), run ? "You · " + what : "Reference driver" + (models.length > 1 ? ` · ${models.length} cars with equal speed` : "")];
+        const what = run && [eventName(eventOf(run)), run.date && date.format(run.date)].filter(Boolean).join(" · ");
+        const who = car.value ? [run ? "You" : "Reference driver", run ? what : "Alone, Standard assists"] : [label(row), run ? "You · " + what : "Reference driver" + (models.length > 1 ? ` · ${models.length} cars with equal speed` : "")];
         const playable = !run || run.recorded;
         item.innerHTML = `<button data-row="${i}"><b>${place}</b><span><strong></strong><small></small></span>
           <em>${clock(total, section)}</em><i>${gap ? "+" + gap.toFixed(3) : "Fastest"}</i>${playable ? icon("traces") : "<span></span>"}</button>`;
@@ -187,17 +197,30 @@ export function leaderboard(root, book, icon, analyse) {
     }
   }
 
+  // more results can arrive from the account while the board is open. the place in the list stays.
+  function refresh() {
+    if (!dialog.open || !rows) return;
+    const scrollers = [$(".ranking"), $(".ranks-body")], tops = scrollers.map((node) => node.scrollTop);
+    const held = document.activeElement?.closest("[data-row]") && rows[document.activeElement.dataset.row];
+    draw();
+    scrollers.forEach((node, i) => { node.scrollTop = tops[i]; });
+    if (!held) return;
+    const at = rows.findIndex((row) => (held.run ? row.run === held.run : row.reference && row.model === held.model));
+    dialog.querySelector(`[data-row="${Math.max(0, at)}"]`).focus({ preventScroll: true });
+  }
+
   // car narrows the board to one car. chosen only says which one matters now.
-  function open({ circuit: key, section: part = section, car: model = "", chosen: near = model, laps: count = 2, run }) {
+  function open({ circuit: key, section: part = section, car: model = "", chosen: near = model, laps: count = 2, session: event = "", run }) {
     laps.value = run ? distance(run) : count;
     section = part;
     car.value = model;
-    session.value = "";
     chosen = near;
     shown = run;
     dialog.showModal();
+    track = circuits.find((track) => track.key === key);
+    sessions(event);
     return choose(key);
   }
 
-  return { open, close: () => dialog.close(), get visible() { return dialog.open; } };
+  return { open, refresh, close: () => dialog.close(), get visible() { return dialog.open; } };
 }

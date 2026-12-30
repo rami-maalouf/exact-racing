@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { fastBrowser } from "./fast.mjs";
+import { connectGamepad } from "./gamepad.mjs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:8794/";
 const car = process.env.CAR ?? "mcqueen";
@@ -13,7 +14,7 @@ const count = (selector) => page.locator(selector).count();
 const shot = async (name) => {
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "results-" + name + ".png") });
 };
-const board = () => page.waitForFunction(() => document.querySelector("#leaderboard").open && document.querySelector("#leaderboard li"));
+const board = () => page.waitForSelector("#leaderboard[open] li");
 const lap = () => page.waitForFunction(() => document.querySelector("#telemetry").open && /\d/.test(document.querySelector("#telemetry .verdict strong").textContent));
 const press = (key) => page.keyboard.press(key);
 async function exit() {
@@ -24,6 +25,10 @@ async function exit() {
 try {
   await page.goto(`${url}?track=${track}&car=${car}`);
   await page.waitForSelector("#garage", { timeout: 35000 });
+  // a click before the game is ready waits for it.
+  await press("l");
+  await board();
+  await press("Escape");
 
   await click("trial");
   assert.match(await text('#garage [data-action="configure"] small'), /^2 laps/);
@@ -51,6 +56,7 @@ try {
   await press("Escape");
   await click("recover", "#pause");
   await drive({ car, pace: 0.9 });
+  assert.ok(!(await page.isVisible("#finish .places")), "a run with a recovery has no place");
   await click("history", "#finish");
   assert.deepEqual(
     [await count("[data-log=telemetry]"), await count("[data-log=review]"), await count("[data-log=challenge]")],
@@ -70,10 +76,11 @@ try {
   const total = await text("#finish .final-time");
   await shot("finish");
   const sector = await page.evaluate(async () => (await import("/deck/racing.js")).telemetry().sectors);
-  await click("leaderboard", "#finish");
+  // the finish says where the run stands, and each part opens its own board.
+  assert.equal(await count("#finish .places button"), 5);
+  await page.click('#finish .places [data-section="s2"]');
   await board();
-  await page.selectOption('#leaderboard [data-pick="car"]', car);
-  await page.click('#leaderboard [data-section="s2"]');
+  assert.equal(await page.inputValue('#leaderboard [data-pick="car"]'), car);
   assert.equal(await page.getAttribute('[data-section="s2"][aria-pressed]', "aria-pressed"), "true");
   assert.equal(await count("#leaderboard li"), 2, "one car: this run and its reference lap");
   assert.equal(await text("#leaderboard .shown em"), Math.min(sector[1], sector[4]).toFixed(3));
@@ -115,7 +122,7 @@ try {
       }
     }
   };
-  await inside("finish", ["#finish .primary", "#finish .other button"]);
+  await inside("finish", ["#finish .primary", "#finish .places button", "#finish .other button"]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await press("l");
   await board();
@@ -135,9 +142,37 @@ try {
   // the garage hides its footer on a phone, so race history leads there too.
   await page.setViewportSize({ width: 390, height: 844 });
   await click("history");
+  await page.selectOption('#history select[aria-label="Circuit"]', "monza");
   await click("leaderboard", "#history");
   await board();
+  assert.equal(await page.inputValue('#leaderboard [data-pick="track"]'), "monza");
   await press("Escape");
+  assert.ok(await page.isVisible("#history"), "closing the board returns to the history");
+  await press("Escape");
+
+  // a gamepad reaches the filters too, and each press takes the next entry.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await connectGamepad(page);
+  await page.goto(url + "?track=" + track + "&car=" + car);
+  await page.waitForSelector("#garage", { timeout: 35000 });
+  const push = async (button) => {
+    for (const pressed of [true, false]) {
+      // the game reads the pad once in each picture, and the first ones after the start are slow.
+      await page.evaluate(async ([button, pressed]) => {
+        window.controller.buttons[button] = { value: +pressed, pressed };
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      }, [button, pressed]);
+    }
+  };
+  await press("l");
+  await board();
+  const marked = () => page.evaluate(() => document.querySelector("#leaderboard [data-pad-focus]")?.dataset.pick);
+  for (let i = 0; i < 12 && (await marked()) !== "car"; i++) await push((await marked()) ? 14 : 12);
+  assert.equal(await marked(), "car");
+  await push(0);
+  assert.notEqual(await page.inputValue('#leaderboard [data-pick="car"]'), "");
+  await push(1);
+  assert.ok(!(await page.isVisible("#leaderboard")));
 
   assert.deepEqual(errors, []);
   console.log("leaderboard sections, filters, recovery, reference laps and small layouts passed");

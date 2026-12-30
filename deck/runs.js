@@ -43,7 +43,7 @@ export const sameEvent = (a, b) =>
 // the last on a grid of twenty has a longer way to the finish than the first, so each place on the grid has its own best
 // time. before there was a choice, every race began on place 4.
 const usualStart = 4;
-const startOf = (run) => (run.trial || run.online ? 0 : run.start ?? usualStart);
+export const startOf = (run) => (run.trial || run.online ? 0 : run.start ?? usualStart);
 
 export function recordKey(circuit, event) {
   const model = vehicleId(event);

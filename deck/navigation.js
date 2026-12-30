@@ -13,6 +13,12 @@ function allowed(button) {
   return remoteChoices.has(action) || action?.startsWith("venue-") || action?.startsWith("team-") || action?.startsWith("pick-") || remoteLobby.has(room);
 }
 
+// a pad has no list to open, so each press of select takes the next entry of a filter.
+function step(list) {
+  if (list.length < 2) return;
+  list.selectedIndex = (list.selectedIndex + 1) % list.length;
+  list.dispatchEvent(new Event("change", { bubbles: true }));
+}
 const visible = el => !el.disabled && el.getClientRects().length > 0;
 function move(current, buttons, direction) {
   // use actual positions, so d-pad navigation follows the responsive layout.
@@ -71,7 +77,7 @@ export function navigation(root) {
     return [...root.querySelectorAll("dialog[open]")].at(-1) || root.querySelector("#garage:not([hidden]), #pause:not([hidden]), #finish:not([hidden])");
   }
   function choices(remote) {
-    return [...scope.querySelectorAll("button")].filter(b => (!remote || allowed(b)) && visible(b));
+    return [...scope.querySelectorAll("button, dialog select")].filter(b => (!remote || allowed(b)) && visible(b));
   }
   function focus(remote) {
     const page = visibleMenu();
@@ -112,7 +118,9 @@ export function navigation(root) {
       else if (action === "start") scope.querySelector(".primary")?.click();
       else mark(scope.querySelector(".primary"));
     } else if (button && action === "select") {
-      if (visible(button)) button.click();
+      if (!visible(button)) return;
+      if (button.tagName === "SELECT") step(button);
+      else button.click();
     } else if (button && ["up", "down", "left", "right"].includes(action)) {
       mark(move(button, choices(remote), action));
     }

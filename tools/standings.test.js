@@ -4,7 +4,7 @@ import { drive } from "../deck/reference.js";
 import { fetchRoad } from "../deck/roads.js";
 import { physics } from "../deck/grid.js";
 import { vehicles } from "../deck/models.js";
-import { quickest, rival, split, standings, stretch, target, turnsIn } from "../deck/standings.js";
+import { places, quickest, rival, sections, split, startsOn, standings, stretch, target, turnsIn } from "../deck/standings.js";
 import { circuit, circuits, surveyed } from "../deck/track.js";
 import { measure } from "./pace.mjs";
 
@@ -79,7 +79,29 @@ describe("leaderboard", () => {
     expect(mine("Time trial")).toEqual([349]);
     expect(mine("Race")).toEqual([24]);
     expect(mine("Multiplayer")).toEqual([30]);
-    expect(board(runs).left).toEqual({ assisted: 1, earlier: 1 });
+    expect(board(runs).left).toEqual({ assisted: 1, earlier: 1, whole: 0 });
+  });
+
+  test("races from different places on the grid can be compared alone, and count together", () => {
+    const race = (start, time) => run([time, 80, 45, 50, 81, 45], { trial: false, start });
+    const runs = [race(20, 60), race(20, 58), race(1, 51), race(undefined, 53), mixed];
+    const mine = (session) => board(runs, { car: "mcqueen", session }).rows.filter((row) => row.run).map((row) => row.run);
+    expect(startsOn(runs, spa)).toEqual([1, 4, 20]);
+    expect(mine("Race:20")).toEqual([runs[1], runs[0]]);
+    expect(mine("Race:4")).toEqual([runs[3]]);
+    expect(mine("Race")).toHaveLength(4);
+    // the finish compares a whole race with the same start only, and a lap with every lap.
+    const list = places(runs, runs[0], spa);
+    expect(list.map(({ id }) => id)).toEqual(sections.map(({ id }) => id));
+    expect(list[0]).toMatchObject({ of: 3 });
+    expect(list[1]).toMatchObject({ of: 6 });
+    expect(places(runs, run([1, 1, 1, 1, 1, 1], { assisted: true }), spa)).toEqual([]);
+  });
+
+  test("an old result without sectors has a race time, and the other boards say that it is missing", () => {
+    const old = run([50, 80, 45, 50, 80, 45], { sectors: undefined, time: 350 });
+    expect(board([old], { car: "mcqueen" }).rows).toHaveLength(2);
+    expect(board([old], { car: "mcqueen", section: "s1" })).toMatchObject({ rows: [{ reference: true }], left: { whole: 1 } });
   });
 
   test("a full race only meets the same distance, and a lap or a sector counts from every distance", () => {
