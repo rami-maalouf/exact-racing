@@ -1,11 +1,15 @@
-/* the lap screen. plots take the room, everything else stays beside them. */
-#telemetry {
+/* one set of inks for every screen that explains a lap. */
+#telemetry,
+#leaderboard {
   --muted: #a3b0c2;
   --hairline: #ffffff24;
   --mine: var(--accent);
   --theirs: #69abff;
   --gained: #0ca30c;
   --lost: #d55181;
+}
+/* the lap screen. plots take the room, everything else stays beside them. */
+#telemetry {
   width: min(1560px, 97vw);
   max-width: 100%;
   height: min(1040px, 95dvh);
@@ -62,6 +66,9 @@
   font-weight: 550;
   color: var(--muted);
 }
+.pick b {
+  font-weight: inherit;
+}
 .pick i,
 .keys-row i {
   width: 14px;
@@ -82,6 +89,10 @@
   border: 1px solid #ffffff2b;
   border-radius: 0;
   cursor: pointer;
+}
+/* its menu lists whole runs. the field only has to show a lap. */
+.mine select {
+  width: 172px;
 }
 .verdict {
   min-width: 124px;
@@ -493,7 +504,8 @@
     white-space: nowrap;
     font-size: 11px;
   }
-  .pick select {
+  .pick select,
+  .mine select {
     width: 100%;
     max-width: none;
     font-size: 13px;
@@ -590,10 +602,12 @@
   .pick span {
     display: none;
   }
-  .pick select {
-    box-shadow: inset 3px 0 var(--mine);
+  .scope .pick select {
     padding-left: 11px;
     height: 34px;
+  }
+  .mine select {
+    box-shadow: inset 3px 0 var(--mine);
   }
   .theirs select {
     box-shadow: inset 3px 0 var(--theirs);

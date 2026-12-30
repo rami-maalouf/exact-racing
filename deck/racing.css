@@ -991,6 +991,15 @@ body {
     break-before: column;
     margin-top: 0;
   }
+  /* the places open the second column when there are any. */
+  #racing #finish .places:not([hidden]) {
+    break-before: column;
+    margin-top: 0;
+  }
+  #racing #finish .places:not([hidden]) + p {
+    break-before: auto;
+    margin-top: 12px;
+  }
   #finish table {
     margin-top: 10px;
     font-size: 13px;
@@ -1420,6 +1429,52 @@ the driver goes from one circuit to the next. */
   font-size: 13px;
   color: #d8dde3;
 }
+/* where this run stands with this car. each part opens its own leaderboard. */
+#finish .places:not([hidden]) {
+  display: block;
+  margin-top: 16px;
+  break-inside: avoid;
+}
+#finish .places > span {
+  font-size: 13px;
+  color: #aabac8;
+}
+#finish .places > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+#racing #finish .places button {
+  display: grid;
+  place-content: center start;
+  justify-items: start;
+  gap: 2px;
+  min-height: 46px;
+  padding: 6px 9px;
+  background: #ffffff0c;
+  white-space: nowrap;
+}
+#racing #finish .places button:hover {
+  background: #ffffff26;
+}
+.places small {
+  font-size: 12px;
+  color: #c0cce7;
+}
+.places b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.places sup {
+  font-size: 11px;
+  vertical-align: 0.35em;
+  line-height: 0;
+}
+.places .first b {
+  color: var(--accent);
+}
 [data-gap="Ahead"] {
   color: #83ffbd;
 }
@@ -1456,7 +1511,7 @@ the driver goes from one circuit to the next. */
 #racing #finish .other {
   font-size: clamp(13px, 3.6vw, 15px);
 }
-#finish .other:has([data-action="telemetry"]:not([hidden])) [data-action="menu"] {
+#finish .other:has([data-action="telemetry"][hidden]) [data-action="menu"] {
   grid-column: 1 / -1;
 }
 @media (max-width: 1180px) {

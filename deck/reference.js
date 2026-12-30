@@ -7,7 +7,10 @@ import { soloGame } from "./solo.js";
 import { circuit, surveyed } from "./track.js";
 
 const cache = new Map();
-const pause = () => new Promise((resolve) => setTimeout(resolve));
+// wait for the next picture, so long work never holds one back. a hidden tab
+// draws nothing and continues with a timer.
+export const nextFrame = () =>
+  new Promise((resolve) => (document.hidden ? setTimeout(resolve) : requestAnimationFrame(() => resolve())));
 
 // the reference driver runs alone for telemetry, or from the saved grid for a ghost.
 export function drive(module, road, key, model, event) {
@@ -78,7 +81,7 @@ export async function estimate(run, book, active = () => true) {
   while (active()) {
     const source = lap.run(10);
     if (source) return estimatedGhost(run, fitGhost(run, track, source));
-    await pause();
+    await nextFrame();
   }
   return null;
 }
@@ -89,9 +92,9 @@ export function reference(key, model) {
     const result = (async () => {
       const lap = drive(await physics(), await fetchRoad(key), key, model);
       for (;;) {
-        const done = lap.run(10);
+        await nextFrame();
+        const done = lap.run(8);
         if (done) return done;
-        await pause();
       }
     })();
     result.catch(() => cache.delete(id));

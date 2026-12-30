@@ -192,7 +192,9 @@ export function plots(base, overlay) {
       const wide = c.measureText(row.label).width;
       c.fillStyle = inks.muted;
       c.font = "500 11px Archivo, sans-serif";
-      c.fillText(row.unit + (row.note && width > 620 ? "   " + row.note : ""), left + wide + 7, row.start + 12.5);
+      const detail = row.unit + (row.note && width > 620 ? "   " + row.note : "");
+      c.fillText(detail, left + wide + 7, row.start + 12.5);
+      row.titled = wide + 7 + c.measureText(detail).width;
     }
 
     const metres = (scene.to - scene.from) * scene.step;
@@ -217,6 +219,8 @@ export function plots(base, overlay) {
     o.textBaseline = "middle";
     o.textAlign = "right";
     for (const row of rows) {
+      // the line stops behind a title, so its unit stays readable.
+      o.clearRect(left - 3, row.start + 3, row.titled + 6, 18);
       let end = width - right;
       for (const [values, ink] of row.gap ? [[row.a, inks.text]] : [[row.b, inks.b], [row.a, inks.a]]) {
         if (!values) continue;

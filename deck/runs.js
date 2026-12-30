@@ -36,13 +36,14 @@ function transaction(db, write, perform) {
 // a time only means something beside others set with the same car behaviour.
 // runs from before the four tyre model have no number.
 export const handling = (run) => run.physics ?? 1;
+export const mode = (run) => (run.online ? "Multiplayer" : run.trial ? "Time trial" : "Race");
 export const sameEvent = (a, b) =>
   (a.laps ?? 2) === (b.laps ?? 2) && handling(a) === handling(b) && a.circuit === b.circuit && vehicleId(a) === vehicleId(b) && a.trial === b.trial && !!a.online === !!b.online;
 
 // the last on a grid of twenty has a longer way to the finish than the first, so each place on the grid has its own best
 // time. before there was a choice, every race began on place 4.
 const usualStart = 4;
-const startOf = (run) => (run.trial || run.online ? 0 : run.start ?? usualStart);
+export const startOf = (run) => (run.trial || run.online ? 0 : run.start ?? usualStart);
 
 export function recordKey(circuit, event) {
   const model = vehicleId(event);

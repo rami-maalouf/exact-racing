@@ -22,7 +22,7 @@ await follow(join(deck, "drive.js"));
 const engine = ["gpu-glue", "gpu", "timer-glue", "documents-glue", "input-glue"];
 
 const place = (path) => "./" + relative(root, path);
-const styles = ["history", "garage", "online", "controls", "telemetry", "stills", "racing"];
+const styles = ["history", "garage", "online", "controls", "telemetry", "leaderboard", "stills", "racing"];
 // the page of a phone reaches under its camera. the engine says so too, but only once it runs, and safari then finds a finger
 // 62 points beside the place that it touches. so the page says it before anything is laid out.
 const cover =

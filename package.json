@@ -17,6 +17,8 @@
     "test:smooth": "bun tools/smooth.mjs",
     "test:history": "bun tools/history.mjs && HISTORY=1 TRIAL=1 PAD=1 bun tools/driver.mjs",
     "test:laps": "bun tools/laps.mjs",
+    "test:results": "bun tools/results.mjs",
+    "pace": "bun tools/pace.mjs",
     "test:accounts": "bun tools/account.mjs",
     "test:rooms": "bun tools/rooms.mjs",
     "test:room-setup": "bun tools/room-setup.mjs",
