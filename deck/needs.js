@@ -11,6 +11,7 @@ export const needs = {
     "aurelia/fronts.webp",
     "aurelia/garden.json",
     "aurelia/ground.json",
+    "aurelia/isles.json",
     "aurelia/leaves.webp",
     "aurelia/relief.webp",
     "aurelia/shade.webp",
