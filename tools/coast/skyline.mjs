@@ -42,12 +42,15 @@ async function scan({ WIDE, TALL, rings }) {
   // both sheets of water share one list of these faces.
   const own = named("sunk town").geometry.index.array;
   for (let i = 0; i < own.length; i += 3) sunk.add(own[i] + ":" + own[i + 1]);
-  scene.traverse(({ name, geometry }) => {
-    if (name !== "town") return;
-    const { start, count } = geometry.drawRange;
-    const part = Array.from(geometry.index.array.subarray(start, start + count));
-    geometry.setIndex(part.filter((_, i) => !sunk.has(part[i - (i % 3)] + ":" + part[i - (i % 3) + 1]))).setDrawRange(0, Infinity);
-  });
+  const walls = named("town"),
+    all = walls.geometry.index.array,
+    dry = [];
+  for (const patch of walls.patches) {
+    const start = dry.length;
+    for (let i = patch.start; i < patch.start + patch.count; i += 3) if (!sunk.has(all[i] + ":" + all[i + 1])) dry.push(all[i], all[i + 1], all[i + 2]);
+    Object.assign(patch, { start, count: dry.length - start });
+  }
+  walls.geometry.setIndex(dry);
   named("tubes").geometry.instanceCount -= named("sunk tubes").geometry.instanceCount;
   const hidden = ["still water", "lagoon", "sails", "sunk sails", "sunk town", "sunk tubes"];
   scene.traverse((o) => hidden.includes(o.name) && (o.visible = false));

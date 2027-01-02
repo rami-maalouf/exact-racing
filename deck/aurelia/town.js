@@ -1,6 +1,7 @@
 import * as T from "../three.js";
 import { light } from "../light.js";
 import { layers } from "../layers.js";
+import { Patches } from "../patches.js";
 import { lay } from "./plan.js";
 import { tubes } from "../tubes.js";
 import { PAN } from "./saltworks.js";
@@ -156,16 +157,17 @@ function plaster(size) {
   return { material, mirror };
 }
 
-// the triangles in eight groups that lie together, so that the graphics card skips the houses beside and behind the eye.
-// three times each group falls apart in the middle of its longer side.
-async function quarters(index, position, turn) {
+// the triangles in small groups that lie together, so that the graphics card skips the houses beside and behind the eye.
+// each round cuts every group in the middle of its longer side. eight groups are the best: with more of them the chip has fewer
+// triangles, but it also has to begin more often.
+async function parted(index, position, rounds, turn) {
   const count = index.length / 3;
   const middle = [0, 2].map((axis) => Float32Array.from({ length: count }, (_, i) => {
     const at = (k) => position[index[i * 3 + k] * 3 + axis];
     return (at(0) + at(1) + at(2)) / 3;
   }));
   let groups = [Uint32Array.from({ length: count }, (_, i) => i)];
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < rounds; round++) {
     await turn();
     groups = groups.flatMap((group) => {
       const sides = middle.map((values) => Float32Array.from(group, (i) => values[i]).sort());
@@ -175,17 +177,15 @@ async function quarters(index, position, turn) {
       return [group.filter((i) => middle[axis][i] < edge), group.filter((i) => middle[axis][i] >= edge)];
     });
   }
-  const sorted = new index.constructor(index.length), spot = new T.Vector3();
+  const sorted = new index.constructor(index.length),
+    patches = [];
   let to = 0;
-  return groups.map((group) => {
-    const box = new T.Box3(), start = to;
-    for (const i of group)
-      for (let k = 0; k < 3; k++, to++) {
-        sorted[to] = index[i * 3 + k];
-        box.expandByPoint(spot.fromArray(position, sorted[to] * 3));
-      }
-    return { sorted, start, count: to - start, ball: box.getBoundingSphere(new T.Sphere()) };
-  });
+  for (const group of groups) {
+    const start = to;
+    for (const i of group) for (let k = 0; k < 3; k++) sorted[to++] = index[i * 3 + k];
+    if (to > start) patches.push({ start, count: to - start });
+  }
+  return [sorted, patches];
 }
 
 export async function town(scene, lists, turn) {
@@ -202,17 +202,10 @@ export async function town(scene, lists, turn) {
   put("paint", built.paint, 4, true);
   put("skin", built.skin, 4, true);
   const { material, mirror } = plaster(built.size);
-  let order;
-  for (const { sorted, start, count, ball } of await quarters(built.index, built.position, turn)) {
-    order ??= new T.BufferAttribute(sorted, 1);
-    const group = new T.BufferGeometry();
-    for (const name in shape.attributes) group.setAttribute(name, shape.attributes[name]);
-    group.setIndex(order).setDrawRange(start, count);
-    group.boundingSphere = ball;
-    const mesh = new T.Mesh(group, material);
-    mesh.name = "town";
-    scene.add(mesh);
-  }
+  const [sorted, patches] = await parted(built.index, built.position, 3, turn);
+  const walls = new Patches(shape.setIndex(new T.BufferAttribute(sorted, 1)), material, patches);
+  walls.name = "town";
+  scene.add(walls);
   tubes(scene, [...mason.tubes, ...mason.flock]);
   // the same faces and birds once more, upside down in the salt pans.
   const upturned = ([x, y, z, r]) => [x, 2 * PAN - Math.max(y, PAN), z, r];

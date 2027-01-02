@@ -4,24 +4,29 @@ import { light } from "../light.js";
 // islands in the haze of the evening, six and twelve kilometres away. tools/coast/isles.py takes their shape from real
 // heights. the light is worked out at the corners, because so far away the air covers every smaller thing.
 export function islands(scene, groups) {
+  const many = groups.reduce((sum, { x }) => sum + x.length, 0),
+    place = new Float32Array(many * 3),
+    share = new Float32Array(many),
+    order = [];
+  let first = 0;
   for (const { grain, x, z, y, lit, face } of groups) {
-    const place = new Float32Array(x.length * 3),
-      share = new Float32Array(x.length);
-    let [px, pz, py, corner] = [0, 0, 0, 0];
+    let [px, pz, py, corner] = [0, 0, 0, first];
     for (let i = 0; i < x.length; i++) {
-      place.set([(px += x[i]) * grain, (py += y[i]), (pz += z[i]) * grain], i * 3);
-      share[i] = lit[i] / 9;
+      place.set([(px += x[i]) * grain, (py += y[i]), (pz += z[i]) * grain], (first + i) * 3);
+      share[first + i] = lit[i] / 9;
     }
-    const shape = new T.BufferGeometry();
-    shape.setAttribute("position", new T.BufferAttribute(place, 3));
-    shape.setAttribute("share", new T.BufferAttribute(share, 1));
-    shape.setIndex(face.map((step) => (corner += step)));
-    shape.computeVertexNormals();
-    const mesh = new T.Mesh(shape, paint);
-    mesh.name = "islands";
-    mesh.frustumCulled = false;
-    scene.add(mesh);
+    for (const step of face) order.push((corner += step));
+    first += x.length;
   }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.BufferAttribute(place, 3));
+  shape.setAttribute("share", new T.BufferAttribute(share, 1));
+  shape.setIndex(order);
+  shape.computeVertexNormals();
+  const mesh = new T.Mesh(shape, paint);
+  mesh.name = "islands";
+  mesh.frustumCulled = false;
+  scene.add(mesh);
 }
 
 // they stand far behind the last plane of the camera. so the camera sees them small and near, and the air takes their true
