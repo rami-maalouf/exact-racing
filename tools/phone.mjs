@@ -244,10 +244,11 @@ try {
   await phone.waitForSelector("#menu");
   await localPad(0, 0);
   await wait(() => document.querySelector("#pad-name").textContent === "PlayStation connected");
-  // up goes to setup, then the current session.
+  // up goes to setup, then the current session. "Race setup" starts with "Race" too, so only the whole name counts:
+  // otherwise the button comes up again before the game has seen it.
   for (const [button, label] of [[12, "Race setup"], [12, "Race"], [15, "Time trial"]]) {
     await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = true, button);
-    await phone.waitForFunction(text => document.querySelector("#selection").textContent.startsWith(text), label);
+    await phone.waitForFunction(text => document.querySelector("#selection").textContent.split(",")[0] === text, label);
     await game.evaluate(i => navigator.getGamepads()[0].buttons[i].pressed = false, button);
     await game.waitForTimeout(100);
   }
