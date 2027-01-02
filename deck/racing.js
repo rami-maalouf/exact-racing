@@ -215,7 +215,7 @@ root.innerHTML = `
         <button data-action="menu">Exit to garage</button></div>
     </div>
   </section>
-  <section id="frost" class="overlay"></section>
+  <section id="frost" class="overlay" aria-hidden="true"><i></i><div><i></i><b></b><svg viewBox="0 0 16 16">${'<path d="m2 8 4 4 8-8"/>'.repeat(7)}</svg></div></section>
 `;
 document.body.append(root);
 const $ = (s) => root.querySelector(s);

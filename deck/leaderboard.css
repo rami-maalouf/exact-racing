@@ -14,7 +14,7 @@
 }
 #leaderboard::backdrop {
   background: #060c17c4;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(9px);
 }
 .ranks {
   height: 100%;

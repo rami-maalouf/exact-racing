@@ -58,7 +58,7 @@
 }
 :is(#road-cars, #track-picker, #race-setup)::backdrop {
   background: #020617b8;
-  backdrop-filter: blur(7px);
+  backdrop-filter: blur(9px);
 }
 :is(#road-cars, #track-picker, #race-setup)[open] {
   display: flex;

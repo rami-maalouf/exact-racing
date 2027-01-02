@@ -615,6 +615,36 @@ body {
   opacity: 0.004;
   pointer-events: none;
 }
+/* two more things would stop the picture when they come first: a box with soft ends, as the clock of a race has it, and a
+   photo, as the choice of a track shows it. a layer with many lines, as the map of the track, has shaders of its own, so
+   the second box stands in one. half a pixel keeps the edges of the boxes soft. */
+#frost div {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 130px;
+  height: 50px;
+  will-change: transform;
+}
+#frost i {
+  position: absolute;
+  width: 90px;
+  height: 30px;
+  background: linear-gradient(90deg, transparent, #08101dcc 28%, #08101dcc 72%, transparent);
+  transform: translate(0.5px, 0.5px);
+}
+#frost b {
+  position: absolute;
+  left: 100px;
+  width: 20px;
+  height: 20px;
+  background: url("data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAA4BaJaACdAFAAAD+71e//+IGNbTD5OqZjCaiKgAA") center/cover;
+}
+#frost svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: white;
+}
 .sheet {
   background: var(--panel);
   padding: clamp(24px, 4vh, 48px);
