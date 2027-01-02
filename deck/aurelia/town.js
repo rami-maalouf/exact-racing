@@ -20,8 +20,8 @@ function plaster(size) {
   const material = new T.ShaderMaterial({
     uniforms: {
       ...light,
-      fronts: { value: layers(here("fronts.webp"), 128, 61, T.SRGBColorSpace) },
-      relief: { value: layers(here("relief.webp"), 128, 61) },
+      fronts: { value: layers(here("fronts.webp"), 128, 62, T.SRGBColorSpace) },
+      relief: { value: layers(here("relief.webp"), 128, 62) },
       lamp: { value: lamp },
       lampSize: { value: new T.Vector2(...size) },
     },

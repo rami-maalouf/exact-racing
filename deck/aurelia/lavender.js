@@ -7,6 +7,8 @@ import { inside } from "./saltworks.js";
 const WAY = (18 * Math.PI) / 180;
 const [dx, dz] = [Math.sin(WAY), -Math.cos(WAY)];
 const GAP = 1.8;
+// the length of the last plant of a row.
+const TIP = 0.7;
 
 // the field ends some metres before the barrier, behind the stand, and in the east before the wall of the town.
 const edge = (first, last, step, side) => Array.from({ length: Math.floor((last - first) / step) + 1 }, (_, i) => beside(first + i * step, side).slice(0, 2));
@@ -29,8 +31,9 @@ function free(field, from) {
   let parts = inside(field, from, [dx, dz]);
   for (const yard of yards)
     for (const [low, high] of inside(yard, from, [dx, dz]))
-      parts = parts.flatMap(([a, b]) => (high < a || low > b ? [[a, b]] : [[a, low], [high, b]])).filter(([a, b]) => b - a > 1.5);
-  return parts;
+      parts = parts.flatMap(([a, b]) => (high < a || low > b ? [[a, b]] : [[a, low], [high, b]]));
+  // nobody plants a row of two bushes.
+  return parts.filter(([a, b]) => b - a > 8);
 }
 
 function rows(mason, dice) {
@@ -38,14 +41,24 @@ function rows(mason, dice) {
     across = field.map(([x, z]) => -x * dz + z * dx),
     [first, last] = [Math.min(...across), Math.max(...across)];
   // stems below and flowers above on both sides of a row, flowers alone on its top.
-  const bush = { skin: cell.lavender, paint: [255, 255, 255], fine: 0.6, glow: 26, bay: 2.8, storey: 3.1 };
+  const bush = { skin: cell.lavender, fine: 0.6, glow: 64, bay: 2.8, storey: 3.1 };
   for (let v = first + 1; v < last; v += GAP) {
-    const from = [-dz * v, dx * v];
+    const from = [-dz * v, dx * v],
+      tone = 0.8 + dice() * 0.2;
+    // no two rows have the same colour: one is younger and greener, one has more flowers.
+    bush.paint = [226, 226 - dice() * 16, 236].map((c) => Math.round(c * tone));
     for (const [a, b] of free(field, from)) {
-      const count = Math.max(1, Math.round((b - a) / 7)),
+      const count = Math.round((b - a - 2 * TIP) / 3.4) + 2,
         slip = dice() * 2.8;
-      // each row grows a little unevenly.
-      const posts = Array.from({ length: count + 1 }, (_, i) => ({ u: a + ((b - a) * i) / count, high: 0.5 + dice() * 0.16, half: 0.46 + dice() * 0.12, lean: dice() * 0.16 - 0.08 }));
+      // the plants grow a little unevenly, and the row is round like they are: a foot, a shoulder and a ridge. its two ends go
+      // down to the ground, because the driver looks along some rows.
+      const posts = Array.from({ length: count + 1 }, (_, i) => ({
+        u: i === 0 ? a : i === count ? b : a + TIP + ((b - a - 2 * TIP) * (i - 1)) / (count - 2),
+        high: 0.5 + dice() * 0.18,
+        half: 0.46 + dice() * 0.14,
+        lean: dice() * 0.16 - 0.08,
+      }));
+      for (const end of [posts[0], posts[count]]) Object.assign(end, { high: 0.1, half: end.half * 0.4 });
       const at = ({ u, lean }, side, y) => {
         const [x, z] = [from[0] + dx * u - dz * (side + lean), from[1] + dz * u + dx * (side + lean)];
         return [x, y + rise(x, z), z];
@@ -53,9 +66,12 @@ function rows(mason, dice) {
       for (let i = 0; i < count; i++) {
         const [p, q] = [posts[i], posts[i + 1]],
           [near, far] = [p.u - a + slip, q.u - a + slip];
+        const foot = ({ half }, side) => [side * half, 0.02],
+          shoulder = ({ half, high }, side) => [side * half * 0.76, high * 0.72],
+          ridge = ({ high }) => [0, high];
         for (const side of [-1, 1])
-          mason.toward([[...at(p, side * p.half, 0.02), near, 0], [...at(q, side * q.half, 0.02), far, 0], [...at(q, side * q.half * 0.62, q.high), far, 0.62], [...at(p, side * p.half * 0.62, p.high), near, 0.62]], [-dz * side, 0.5, dx * side], bush);
-        mason.toward([[...at(p, -p.half * 0.62, p.high), near, 1.1], [...at(q, -q.half * 0.62, q.high), far, 1.1], [...at(q, q.half * 0.62, q.high), far, 1.72], [...at(p, p.half * 0.62, p.high), near, 1.72]], [0, 1, 0], bush);
+          for (const [low, up, from, to, rises] of [[foot, shoulder, 0, 0.5, 0.5], [shoulder, ridge, 1.41 + side * 0.31, 1.41, 1]])
+            mason.toward([[...at(p, ...low(p, side)), near, from], [...at(q, ...low(q, side)), far, from], [...at(q, ...up(q, side)), far, to], [...at(p, ...up(p, side)), near, to]], [-dz * side, rises, dx * side], bush);
       }
     }
   }

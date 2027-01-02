@@ -15,7 +15,7 @@ from PIL import Image
 
 data = pathlib.Path(os.environ["COAST_DATA"])
 out = pathlib.Path(__file__).resolve().parents[2] / "deck/aurelia"
-W, H, GAP, SIDE, BAYS = 2.8, 3.1, 9.6, 128, 61
+W, H, GAP, SIDE, BAYS = 2.8, 3.1, 9.6, 128, 62
 
 def bays(name):
     channels = OpenEXR.File(str(data / f"facade-{name}.exr")).channels()

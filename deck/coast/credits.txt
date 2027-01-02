@@ -32,9 +32,10 @@ Palm Tree Bark by Dimitrios Savva and Rico Cilliers
 https://polyhaven.com/a/palm_tree_bark
 The plants themselves grow and are drawn by tools/flora.
 
-The land, the old town and the hills beyond
+The land, the old town, the hills beyond and the islands on the horizon
 Laser heights, ground plans, air photographs and land cover of IGN France,
 moved, turned and drawn anew: LiDAR HD, RGE ALTI, BD TOPO, BD ORTHO and
 CoSIA 2021-2023, as published on 23 December 2026.
+The islands are Riou with its islets, and Port-Cros with Levant.
 Licence Ouverte 2.0, https://www.etalab.gouv.fr/licence-ouverte-open-licence
 https://geoservices.ign.fr

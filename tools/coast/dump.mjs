@@ -1,7 +1,10 @@
 // the mesh that the game builds, written down for the light baker.
 //   COAST_DATA=<folder> bun tools/coast/dump.mjs
 import { lay } from "../../deck/aurelia/plan.js";
+import { surveyed } from "../../deck/track.js";
 
+// the plan asks the road where it stands.
+await surveyed("aurelia");
 const read = async (name) => JSON.parse(await Bun.file(new URL(`../../deck/aurelia/${name}.json`, import.meta.url)).text());
 const mason = lay({ ...(await read("town")), ...(await read("ground")) });
 const mesh = mason.finish(512);

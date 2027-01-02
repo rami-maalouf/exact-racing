@@ -1,11 +1,11 @@
 # runs in blender: a sheet of house fronts, stone and roof tiles for the old town.
-#   blender -b -P tools/coast/facades.py -- <COAST_DATA> [pixels per cell] [samples]
+#   blender -b -P tools/coast/facades.py -- <COAST_DATA> [pixels per cell] [samples] [one cell alone]
 # every cell is one bay of one storey, 2.8 metres wide and 3.1 high. it repeats beside itself.
 # five pictures: the bay under an open sky, three with the sun from one side each, and what may be painted.
 import math, pathlib, random, sys, time
 import bpy, numpy as np
 
-folder, size, samples = pathlib.Path(sys.argv[sys.argv.index("--") + 1]), *(int(v) for v in (sys.argv[sys.argv.index("--") + 2:] + ["256", "128"][len(sys.argv) - sys.argv.index("--") - 2:]))
+folder, size, samples, alone = pathlib.Path(sys.argv[sys.argv.index("--") + 1]), *(int(v) for v in (sys.argv[sys.argv.index("--") + 2:] + ["256", "128", "-1"][len(sys.argv) - sys.argv.index("--") - 2:]))
 W, H, COLS, ROWS, GAP = 2.8, 3.1, 8, 8, 9.6
 # the sun stands 16 degrees high. these are its sides as seen from the wall, positive from the left of the picture.
 suns = {"left": 68, "front": -12, "right": -58}
@@ -18,7 +18,7 @@ paints = {
     "wall": ((0.80, 0.80, 0.80), 1.0), "shutter": ((0.80, 0.80, 0.80), 0.66), "frame": ((0.70, 0.66, 0.58), 0.33), "glass": ((0.022, 0.028, 0.034), 0.0),
     "curtain": ((0.42, 0.40, 0.36), 0.33), "stone": ((0.50, 0.41, 0.30), 0.33), "iron": ((0.030, 0.034, 0.040), 0.33), "wood": ((0.17, 0.085, 0.04), 0.33), "teal": ((0.045, 0.13, 0.12), 0.33),
     "dark": ((0.018, 0.016, 0.014), 0.33), "clay": ((0.40, 0.17, 0.09), 0.33), "leaf": ((0.045, 0.085, 0.022), 0.33), "bloom": ((0.55, 0.05, 0.11), 0.33), "white": ((0.78, 0.77, 0.74), 0.33),
-    "red": ((0.55, 0.06, 0.04), 0.33), "blue": ((0.05, 0.12, 0.30), 0.33), "yellow": ((0.75, 0.46, 0.09), 0.33), "metal": ((0.32, 0.33, 0.33), 0.33), "lavender": ((0.21, 0.125, 0.46), 0.33), "sage": ((0.125, 0.15, 0.085), 0.33), "vine": ((0.29, 0.38, 0.12), 1.0), "lamp": ((0.9, 0.62, 0.30), 0.33),
+    "red": ((0.55, 0.06, 0.04), 0.33), "blue": ((0.05, 0.12, 0.30), 0.33), "yellow": ((0.75, 0.46, 0.09), 0.33), "metal": ((0.32, 0.33, 0.33), 0.33), "lavender": ((0.25, 0.165, 0.33), 1.0), "tip": ((0.42, 0.32, 0.50), 1.0), "sage": ((0.125, 0.15, 0.085), 0.33), "vine": ((0.29, 0.38, 0.12), 1.0), "lamp": ((0.9, 0.62, 0.30), 0.33),
 }
 # one mesh for each paint. a stone or a tile also gets a tone of its own.
 solids = {name: ([], []) for name in paints}
@@ -124,12 +124,36 @@ class Bay:
             s = self.random.uniform(0.07, 0.17)
             self.block("bloom" if self.random.random() < bloom else leaf, self.random.uniform(0, W), self.random.uniform(0, H), self.random.uniform(-0.12, 0.1), s, s * 0.8, 0.012, tone=self.random.uniform(0.5, 1.7), tip=self.random.uniform(-1.1, 0.3), swing=self.random.uniform(-1, 1))
     def lavender(self):
-        """a row of lavender. the lowest 62 centimetres are its side with stems and flowers, above them are flowers as seen from the sky."""
+        """a row of lavender with three round plants in each bay. the lowest 62 centimetres are its side with stems and flowers, above them are flowers as seen from the sky."""
         self.back("sage", -0.10)
-        dice = self.random
-        for _ in range(900): self.block("sage", dice.uniform(0, W), dice.uniform(0, 0.36), dice.uniform(-0.1, 0.02), 0.022, dice.uniform(0.12, 0.26), 0.012, tone=dice.uniform(0.45, 1.5), swing=dice.uniform(-0.35, 0.35))
-        for _ in range(1500): self.block("lavender", dice.uniform(0, W), dice.triangular(0.2, 0.6, 0.48), dice.uniform(-0.06, 0.09), 0.03, dice.uniform(0.07, 0.15), 0.02, tone=dice.uniform(0.45, 1.5), swing=dice.uniform(-0.3, 0.3))
-        for _ in range(7000): self.block("lavender" if dice.random() < 0.86 else "sage", dice.uniform(0, W), dice.uniform(0.64, H), dice.uniform(-0.09, 0.09), dice.uniform(0.03, 0.05), dice.uniform(0.04, 0.09), 0.02, tone=dice.uniform(0.4, 1.55), swing=dice.uniform(-1.5, 1.5))
+        dice, ends = self.random, (0, 0.78, 1.9, W)
+        flower = lambda: "tip" if dice.random() < 0.28 else "lavender"
+        def dome(x):
+            """1 in the middle of a plant and 0 where two of them meet. no two plants are equally wide."""
+            k = 0 if x < ends[1] else 1 if x < ends[2] else 2
+            return math.sqrt(max(0.0, 1 - ((x - ends[k]) / (ends[k + 1] - ends[k]) * 2 - 1) ** 2))
+        for _ in range(1000):
+            x = dice.uniform(0, W)
+            self.block("sage", x, dice.uniform(0, 0.2 + 0.16 * dome(x)), dice.uniform(-0.1, 0.02), 0.022, dice.uniform(0.12, 0.26), 0.012, tone=dice.uniform(0.4, 1.4), swing=dice.uniform(-0.35, 0.35))
+        for _ in range(1900):
+            x = dice.uniform(0, W); round_ = dome(x)
+            self.block(flower(), x, (0.36 + 0.24 * round_) * (1 - abs(dice.gauss(0, 0.2))), -0.07 + 0.16 * round_ * dice.random(), 0.03, dice.uniform(0.07, 0.15), 0.02, tone=(0.42 + 0.62 * round_) * dice.uniform(0.6, 1.5), swing=dice.uniform(-0.3, 0.3))
+        for _ in range(7600):
+            x, y = dice.uniform(0, W), dice.uniform(0.64, H)
+            round_ = dome(x) * math.sqrt(max(0.0, 1 - min(1.0, abs(y - 1.41) / 0.46) ** 2)) if 0.95 < y < 1.87 else dome(x)
+            self.block(flower() if dice.random() < 0.55 + 0.4 * round_ else "sage", x, y, -0.09 + 0.18 * round_ * dice.uniform(0.6, 1), dice.uniform(0.03, 0.05), dice.uniform(0.04, 0.09), 0.02, tone=(0.44 + 0.62 * round_) * dice.uniform(0.6, 1.5), swing=dice.uniform(-0.5, 0.5))
+    def boards(self, across=14):
+        """old boards side by side, each bleached and bent in its own way, with one joint in each storey."""
+        self.back("dark", -0.06)
+        step = W / across
+        for i in range(across):
+            x, tone, joint = (i + 0.5) * step, self.random.uniform(0.62, 1.12), self.random.uniform(0.3, H - 0.3)
+            for foot, top, shade in ((0, joint, 1), (joint + 0.012, H, self.random.uniform(0.85, 1.15))):
+                out, swing = self.random.uniform(-0.012, 0.012), self.random.uniform(-0.05, 0.05)
+                # three strips of one board: the grain is darker in one of them.
+                for k, grain in enumerate(self.random.sample((0.82, 1.0, 1.06), 3)):
+                    self.block("wall", x + (k - 1) * step * 0.31, (foot + top) / 2, out - 0.02, step * 0.32, top - foot, 0.03, tone=tone * shade * grain, swing=swing)
+                for y in (foot + 0.09, top - 0.09): self.block("dark", x, y, out - 0.003, 0.016, 0.016, 0.006)
     def tiles(self, rows=9, across=14, spread=0.4):
         """roman tiles, seen square to the roof. the next roof pitch is the shader's work."""
         step, long = W / across, H / rows
@@ -193,6 +217,7 @@ def cells():
     c = b(2, 7); c.window(w=1.9, h=2.1, foot=0.15, shutters="none", trim="none", veil=0.35); c.rail(W / 2, 0.1, W, 0.95, 0.2, step=0.14)
     c = b(3, 7); c.window(w=2.0, h=1.35, foot=0.95, shutters="none", trim="sill", veil=0.4)
     b(4, 7, storeys=3).lavender()
+    b(5, 7, storeys=3).boards()
 cells()
 
 def material(name):
@@ -246,6 +271,12 @@ wide, high = COLS * GAP, ROWS * GAP
 lens.ortho_scale = max(wide, high)
 camera.location = (wide / 2 - (GAP - W) / 2, -(ROWS - 1) * GAP + high / 2 - (GAP - H) / 2, 20)
 scene.render.resolution_x, scene.render.resolution_y = round(wide * size / W), round(high * size / W)
+if alone >= 0:
+    # a quick look at one cell. the others stay black.
+    left, top = (alone % COLS * GAP) / wide, (alone // COLS * GAP) / high
+    scene.render.use_border = True
+    scene.render.border_min_x, scene.render.border_max_x = left, left + GAP / wide
+    scene.render.border_max_y, scene.render.border_min_y = 1 - top, 1 - top - GAP / high
 scene.render.engine = "CYCLES"
 devices = bpy.context.preferences.addons["cycles"].preferences
 devices.compute_device_type = "METAL"; devices.get_devices()

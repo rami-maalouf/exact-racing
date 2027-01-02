@@ -29,6 +29,7 @@ export const cell = {
   balcony: 58,
   modern: 59,
   lavender: 60,
+  boards: 61,
 };
 // paints that more than one building needs.
 export const tone = { stone: [255, 246, 228], iron: [38, 44, 48], cream: [240, 222, 186], white: [246, 241, 230] };

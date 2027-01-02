@@ -20,7 +20,7 @@ const spot = (x, z, turn) => {
 function punt(mason, x, z, turn, paint) {
   const at = spot(x, z, turn);
   const ribs = [[-2.5, 0.34, 0.5], [-1.3, 0.62, 0.36], [0.2, 0.7, 0.33], [1.6, 0.5, 0.42], [2.7, 0.07, 0.68]];
-  const look = { skin: cell.plain, paint, fine: 0.8, mirror: true };
+  const look = { skin: cell.boards, paint, fine: 0.8, mirror: true };
   const inner = { ...look, paint: wood };
   for (let i = 0; i + 1 < ribs.length; i++) {
     const [a, wideA, highA] = ribs[i],
@@ -28,7 +28,8 @@ function punt(mason, x, z, turn, paint) {
     for (const side of [-1, 1]) {
       const wall = [at(side * wideA * 0.8, a, -0.1), at(side * wideB * 0.8, b, -0.1), at(side * wideB, b, highB), at(side * wideA, a, highA)];
       const way = at(side, 0, 0).map((v, k) => v - at(0, 0, 0)[k]);
-      const flat = (corners) => corners.map((p, k) => [...p, k === 1 || k === 2 ? b - a : 0, k > 1 ? 0.6 : 0]);
+      // the boards lie along the boat.
+      const flat = (corners) => corners.map((p, k) => [...p, k > 1 ? 0.6 : 0, k === 1 || k === 2 ? b : a]);
       mason.toward(flat(wall), way, look);
       mason.toward(flat(wall), way.map((v) => -v), inner);
     }
@@ -44,7 +45,7 @@ function trabocco(mason, x, z, turn, size, dice) {
     pole = (a, b, r, paint = wood, thin = r) => mason.flock.push([[...at(...a), r], [...at(...b), thin], paint]);
   const box = (across, ahead, w, d, low, high, look) => {
     const [px, , pz] = at(across, ahead, 0);
-    mason.box({ x: px, z: pz, w, d, turn, low: PAN + low, high: PAN + high, skin: cell.plain, paint: wood, fine: 0.8, mirror: true, ...look });
+    mason.box({ x: px, z: pz, w, d, turn, low: PAN + low, high: PAN + high, skin: cell.boards, paint: wood, fine: 0.8, mirror: true, ...look });
   };
   const [w, d, floor] = [5.4 * size, 4.6 * size, 1.7];
   // piles, each a little crooked, and two bars across.
@@ -60,7 +61,7 @@ function trabocco(mason, x, z, turn, size, dice) {
   for (const [a, b] of [[-0.5 - d * 0.46, -0.5], [-0.5 + d * 0.62, -0.5]])
     for (const way of [1, -1])
       mason.toward([at(-w * 0.5, a, floor + 2.36), at(w * 0.5, a, floor + 2.36), at(w * 0.5, b, floor + 3.3), at(-w * 0.5, b, floor + 3.3)].map((p, k) => [...p, k % 3 ? w : 0, k > 1 ? 2.4 : 0]), [0, way, 0], { skin: cell.plain, paint: [164, 112, 88], fine: 0.8, mirror: true });
-  for (const u of [-1, 1]) mason.toward([[...at(u * w * 0.43, -0.5 - d * 0.36, floor + 2.4), 0, 0], [...at(u * w * 0.43, -0.5 + d * 0.36, floor + 2.4), 2, 0], [...at(u * w * 0.43, -0.5, floor + 3.24), 1, 1]], at(u, 0, 0).map((v, k) => v - at(0, 0, 0)[k]), { skin: cell.plain, paint: [172, 150, 124], fine: 0.8, mirror: true });
+  for (const u of [-1, 1]) mason.toward([[...at(u * w * 0.43, -0.5 - d * 0.36, floor + 2.4), 0, 2.24], [...at(u * w * 0.43, -0.5 + d * 0.36, floor + 2.4), d * 0.72, 2.24], [...at(u * w * 0.43, -0.5, floor + 3.24), d * 0.36, 3.08]], at(u, 0, 0).map((v, k) => v - at(0, 0, 0)[k]), { skin: cell.boards, paint: [172, 150, 124], fine: 0.8, mirror: true });
   // a rail around the floor.
   for (const u of [-1, 1]) pole([u * w * 0.63, -d * 0.6, floor + 1.05], [u * w * 0.63, d * 0.64, floor + 1.05], 0.035, pale);
   // the arms start at the foot of a mast and reach out over the water. ropes hold them.
@@ -97,7 +98,7 @@ export function fishery(mason, dice) {
     long = Math.hypot(bx - ax, bz - az),
     turn = Math.atan2(bx - ax, az - bz),
     at = spot(ax, az, turn);
-  mason.box({ x: (ax + bx) / 2, z: (az + bz) / 2, w: 1.1, d: long, turn, low: PAN + 1.02, high: PAN + 1.14, skin: cell.plain, paint: pale, fine: 0.6, mirror: true });
+  mason.box({ x: (ax + bx) / 2, z: (az + bz) / 2, w: 1.1, d: long, turn, low: PAN + 1.02, high: PAN + 1.14, skin: cell.boards, paint: pale, fine: 0.6, mirror: true });
   for (let u = 1.5; u < long; u += 3.4) for (const side of [-0.5, 0.5]) mason.flock.push([[...at(side + dice() * 0.1, u, -0.3), 0.07], [...at(side, u, side > 0 ? 2.05 : 1.05), 0.06], wood]);
   for (let u = 1.5; u + 3.4 < long; u += 3.4) mason.flock.push([[...at(0.5, u, 2.0), 0.02], [...at(0.5, u + 3.4, 2.0), 0.02], rope]);
   for (const [x, z, a, paint] of [[251.5, 93, 0.5, [70, 128, 142]], [255, 98, 0.2, [214, 208, 190]], [226, 62, 2.2, [176, 74, 52]], [300, 70, 1.1, [60, 92, 128]], [330, 60, -0.7, [214, 208, 190]]]) punt(mason, x, z, a, paint);
