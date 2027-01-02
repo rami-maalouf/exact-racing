@@ -131,6 +131,8 @@ def waterfront():
         d, storeys = float(dice.uniform(8.5, 10.5)), int(dice.choice([3, 3, 4, 4, 5]))
         paint = int(dice.choice([k for k in range(len(paints)) if k != last])); last = paint
         kind = int(dice.choice([1, 1, 1, 0, 2]))
+        # the first house stands free and shows two sides to the road, so it gets a ridge like the others.
+        if not rows: kind = 1
         high = storeys * 3.1 + 0.6 + (0 if kind == 0 else (d if kind == 1 else w) / 2 * 0.4)
         # the front stands on the line, the house behind it.
         rows.append([round(float(v), 1) for v in (x + np.cos(h) * d / 2, z + np.sin(h) * d / 2, w, d)] + [round((h - np.pi / 2) % (2 * np.pi), 3), -0.3, round(high, 1), kind, 0.4, 15, 1.4, int(dice.integers(1, 256)), int(dice.integers(0, 4)) * 8, list(paints[paint]), int(dice.choice(8, p=[0.27, 0.23, 0.15, 0.10, 0.06, 0.09, 0.07, 0.03])), 1])

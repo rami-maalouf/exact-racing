@@ -179,6 +179,11 @@ for k in np.arange(6, len(foot) - 6, 3.1):
         x, z = foot[int(k)] - into[int(k)] * dice.uniform(0.3, 1.6)
         plant(str(dice.choice(["bush", "agave"], p=[0.75, 0.25])), x, z, dice.uniform(0.6, 1.3), foot=0.15, gap=0.5, clear=14.6)
 
+# scrub and young olives break the bare bank over the last arches. they come last, so that no other plant moves.
+for kind, x, z, tall in (("olive", 400.8, -227.6, 3.4), ("bush", 403.0, -224.6, 2.1), ("oleander", 405.6, -224.2, 2.0), ("olive", 408.4, -225.4, 3.6), ("bush", 410.6, -222.2, 2.0), ("agave", 412.4, -220.9, 1.1), ("bush", 414.8, -221.6, 1.8),
+    ("olive", 413.6, -225.6, 3.2), ("bush", 398.0, -226.4, 2.2), ("agave", 401.6, -223.4, 1.0), ("agave", 407.0, -221.4, 1.0), ("bush", 395.6, -228.4, 2.0), ("bush", 399.6, -224.2, 1.6), ("bush", 405.4, -221.6, 1.5)):
+    if at(built, x, z) == 0: rows.append([x, at(h, x, z) - 0.2, z, tall, kinds.index(kind), 1, 0])
+
 crowns = json.loads((pathlib.Path(sys.argv[1]) / "crowns.json").read_text())
 balls = []
 for x, y, z, tall, kind, turn, _ in rows:
